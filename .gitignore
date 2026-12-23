@@ -1,0 +1,13 @@
+*.exe
+*.dll
+*.pdb
+*.tmp
+*.bak
+.atualizador/
+.env
+.env.*
+*.pem
+*.key
+paper*.json
+market*.json
+*.log
