@@ -1,0 +1,71 @@
+name: Publicar versao paper
+on:
+  push:
+    branches: [main]
+    paths: [Agent.cs, release-version.txt, .github/workflows/publicar.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bnb-paper-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar e testar
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" Agent.cs
+          if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
+          $p=Start-Process "$env:RUNNER_TEMP\Candidate.exe" -ArgumentList '--self-test-quiet' -PassThru
+          if(!$p.WaitForExit(20000)){$p.Kill();throw 'Timeout no teste'}
+          if($p.ExitCode -ne 0){throw 'Teste falhou'}
+      - name: Assinar pacote
+        shell: powershell
+        env:
+          SIGN_KEY: ${{ secrets.BNB_RELEASE_SIGNING_KEY }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if(!$env:SIGN_KEY){throw 'Secret BNB_RELEASE_SIGNING_KEY ausente'}
+          $version=(Get-Content release-version.txt -Raw).Trim()
+          if($version -cnotmatch '^[1-9][0-9]{0,8}$' -or [long]$version -le 500){throw 'Versao invalida'}
+          $payload=[IO.File]::ReadAllBytes((Join-Path (Get-Location) 'Agent.cs'))
+          if($payload.Length -gt 2097152){throw 'Codigo maior que 2MB'}
+          $hash=(Get-FileHash Agent.cs -Algorithm SHA256).Hash.ToLowerInvariant()
+          $utf8=New-Object Text.UTF8Encoding($false)
+          $manifest=$utf8.GetBytes((@{format=1;product='BNB-Intelligence-Agent';mode='paper-only';version=[long]$version;sha256=$hash;size=$payload.Length}|ConvertTo-Json -Compress))
+          $rsa=New-Object Security.Cryptography.RSACryptoServiceProvider
+          try {
+            $rsa.PersistKeyInCsp=$false
+            $rsa.FromXmlString($env:SIGN_KEY)
+            $sig=$rsa.SignData($manifest,[Security.Cryptography.CryptoConfig]::MapNameToOID('SHA256'))
+            $envelope=@{manifest=[Convert]::ToBase64String($manifest);signature=[Convert]::ToBase64String($sig);payload=[Convert]::ToBase64String($payload)}|ConvertTo-Json -Compress
+            [IO.File]::WriteAllText("$env:RUNNER_TEMP\update.json",$envelope,$utf8)
+          } finally {$rsa.Dispose()}
+      - name: Publicar no canal
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          function GitOk { & git @args; if($LASTEXITCODE -ne 0){throw 'Falha git'} }
+          $version=[long](Get-Content release-version.txt -Raw)
+          git ls-remote --exit-code --heads origin updates
+          $status=$LASTEXITCODE
+          if($status -eq 0){
+            GitOk fetch origin updates
+            GitOk checkout -B updates FETCH_HEAD
+            if(!(Test-Path update.json)){throw 'Canal existente sem manifesto'}
+            $old=Get-Content update.json -Raw|ConvertFrom-Json
+            $oldManifest=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($old.manifest))|ConvertFrom-Json
+            if($version -le [long]$oldManifest.version){throw 'Aumente release-version.txt antes de publicar'}
+          }elseif($status -eq 2){GitOk switch --orphan updates}
+          else{throw 'Nao foi possivel consultar branch updates'}
+          Copy-Item "$env:RUNNER_TEMP\update.json" -Destination update.json -Force
+          GitOk config user.name 'bnb-release'
+          GitOk config user.email 'actions@users.noreply.github.com'
+          GitOk add update.json
+          GitOk commit -m "Paper release $version"
+          GitOk push origin HEAD:updates
