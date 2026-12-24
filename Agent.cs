@@ -266,10 +266,25 @@ namespace BNBIntelligence {
    base.WndProc(ref m);
   }
  }
+ // Dashboard-only animation: rotating arc while work is actually in flight;
+ // soft heartbeat when enabled and waiting. Static on pause or error.
+ public sealed class ActivityLamp:Control {
+  Color tint=Color.FromArgb(124,144,165);int animation=0;float angle=0;
+  public ActivityLamp(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);Size=new Size(38,38);BackColor=Color.Transparent;TabStop=false;AccessibleName="Indicador de atividade";}
+  public void Frame(Color color,int mode){bool changed=tint!=color||animation!=mode;tint=color;animation=mode;if(animation!=0)angle=(angle+(animation==2?18f:9f))%360f;if(changed||animation!=0)Invalidate();}
+  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;float x=Width/2f,y=Height/2f,r=Math.Min(Width,Height)*.35f;var ring=new RectangleF(x-r,y-r,r*2,r*2);
+   using(var pen=new Pen(Color.FromArgb(45,tint),2))g.DrawEllipse(pen,ring);
+   if(animation==2){using(var pen=new Pen(tint,3)){pen.StartCap=System.Drawing.Drawing2D.LineCap.Round;pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;g.DrawArc(pen,ring,angle,110);}}
+   else if(animation==1){int alpha=45+(int)(60*(1+Math.Sin(angle*Math.PI/180)));using(var brush=new SolidBrush(Color.FromArgb(alpha,tint)))g.FillEllipse(brush,ring);}
+   using(var brush=new SolidBrush(tint))g.FillEllipse(brush,x-4.5f,y-4.5f,9,9);
+  }
+ }
  public class MainForm:Form {
-  const string BuildLabel="V5.2  |  BUILD 503";
-  readonly Color Bg=Color.FromArgb(10,15,22), PanelColor=Color.FromArgb(19,28,40), TextColor=Color.FromArgb(235,242,250), Muted=Color.FromArgb(157,176,197), Gold=Color.FromArgb(246,198,77), Green=Color.FromArgb(66,222,175);
-  readonly Color BorderColor=Color.FromArgb(40,57,75), SidebarColor=Color.FromArgb(13,23,34), Red=Color.FromArgb(248,116,126), Blue=Color.FromArgb(111,183,255);
+  const string BuildLabel="V5.3  |  BUILD 504";
+  readonly Color Bg=Color.FromArgb(9,14,22), PanelColor=Color.FromArgb(17,25,37), TextColor=Color.FromArgb(238,244,252), Muted=Color.FromArgb(157,178,199), Gold=Color.FromArgb(250,204,90), Green=Color.FromArgb(74,224,179);
+  readonly Color BorderColor=Color.FromArgb(36,51,69), SidebarColor=Color.FromArgb(13,20,31), Red=Color.FromArgb(255,133,144), Blue=Color.FromArgb(126,185,255);
+  readonly Timer pulseTimer=new Timer();readonly ToolTip hints=new ToolTip{AutoPopDelay=12000,InitialDelay=350,ReshowDelay=150};
+  ActivityLamp activityLamp;Button startPaperButton,researchButton,pauseButton,opportunitySort;Label phaseLabel,lastCycleLabel,decisionCount;bool ascendingOpportunity=false,scanRunning=false,scanFailed=false;string scanPhase="Aguardando primeira consulta",scanIssue="";DateTime cycleStarted,lastSuccessfulCycle;int completedCycles;
   FlowLayoutPanel navigation; readonly Dictionary<TabPage,Button> navButtons=new Dictionary<TabPage,Button>(); Label pageTitle, modeLabel, kCount,kAudit,kPositions,kPnl,kCash,focusSymbol,focusInfo; Button focusInvestigate;
   TabPage agentPage;
   static readonly string[] StrategyNames={"Migrated Four.meme","New Pool","Momentum","Narrativa"};
@@ -281,7 +296,7 @@ namespace BNBIntelligence {
  ComboBox strategyMode,migrationFilter; List<string> newsHeadlines=new List<string>(); DateTime newsAttempt; string newsState="RSS ainda nao consultado"; CheckBox dynamicExit,researchOnly; NumericUpDown dailyLoss,lossStreak,trailGap; DataGridView strategyStats,observationsGrid; Label regimeLabel,auditState; PendingPaper pending;
   DataGridView grid,positions,history,decisions; Label agentState; NumericUpDown agentLiq,agentVol,agentTop,agentDev; readonly Dictionary<string,DateTime> auditAttempts=new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase); TabControl tabs; RichTextBox detail,logs,narratives; TextBox search,ca,thesis,bundle,insider,manualNarrative; Label status,cash,quote,selection; ComboBox sort; NumericUpDown minL,amount,fee,gas,slip,autoScore,autoTP,autoSL,autoMax; CheckBox autoScan,autoPaper; ListBox axiomCandidates;
   readonly Dictionary<string,Token> tokens=new Dictionary<string,Token>(StringComparer.OrdinalIgnoreCase); readonly HashSet<string> autoTraded=new HashSet<string>(StringComparer.OrdinalIgnoreCase); Token selected; Book book; bool busy=false,reading=false; readonly Timer timer=new Timer(); readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BNBIntelligenceAgentV2"); readonly JavaScriptSerializer js=new JavaScriptSerializer{MaxJsonLength=16000000}; 
-  public MainForm(){Text="BNB Intelligence | "+BuildLabel+" • Windows";Width=1380;Height=870;MinimumSize=new Size(1080,700);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=TextColor;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;book=LoadBook("Legado/manual");books["Legado/manual"]=book;foreach(var name in StrategyNames)books[name]=LoadBook(name);LoadFrames();Build();timer.Interval=30000;timer.Tick+=async delegate{if(autoScan.Checked&&!busy)await Scan();};timer.Start();monitorTimer.Interval=8000;monitorTimer.Tick+=async delegate{if(autoPaper.Checked&&!monitoring&&!closing)await Monitor();};monitorTimer.Start();Shown+=async delegate{if(storageFault)MessageBox.Show(storageIssue,"Armazenamento: simulacao bloqueada");await Scan();};FormClosing+=delegate{closing=true;timer.Stop();monitorTimer.Stop();SaveAll();};}
+  public MainForm(){Text="BNB Intelligence | "+BuildLabel+" • Windows";Width=1380;Height=870;MinimumSize=new Size(1080,700);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=TextColor;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;book=LoadBook("Legado/manual");books["Legado/manual"]=book;foreach(var name in StrategyNames)books[name]=LoadBook(name);LoadFrames();Build();timer.Interval=30000;timer.Tick+=async delegate{if(autoScan.Checked&&!busy)await Scan();};timer.Start();monitorTimer.Interval=8000;monitorTimer.Tick+=async delegate{if(autoPaper.Checked&&!monitoring&&!closing)await Monitor();};monitorTimer.Start();pulseTimer.Interval=120;pulseTimer.Tick+=delegate{UpdateLiveUi();};pulseTimer.Start();Shown+=async delegate{if(storageFault)MessageBox.Show(storageIssue,"Armazenamento: simulacao bloqueada");await Scan();};FormClosing+=delegate{closing=true;timer.Stop();monitorTimer.Stop();pulseTimer.Stop();pulseTimer.Dispose();hints.Dispose();SaveAll();};}
   string BookPath(string name){return Path.Combine(folder,name=="Legado/manual"?"paper.json":"paper-v5-"+Array.IndexOf(StrategyNames,name)+".json");}
   Book LoadBook(string name){try{Directory.CreateDirectory(folder);string path=BookPath(name);if(!File.Exists(path))return new Book();var value=js.Deserialize<Book>(File.ReadAllText(path));if(value==null||value.Positions==null||value.History==null||value.Cash<0||double.IsNaN(value.Cash))throw new Exception("Livro invalido");if(value.Observations==null)value.Observations=new List<Observation>();if(value.Equity==null)value.Equity=new List<EquityPoint>();return value;}catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}}
   void Atomic(string path,string content){Directory.CreateDirectory(folder);string tmp=path+".tmp";File.WriteAllText(tmp,content);if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
@@ -298,28 +313,28 @@ namespace BNBIntelligence {
   Label L(string text,int size=10){return new Label{Text=text,AutoSize=true,ForeColor=Muted,Font=new Font("Segoe UI",size),Margin=new Padding(6,8,6,4)};}
   Label Title(string text,int size){return new Label{Text=text,AutoSize=true,ForeColor=TextColor,Font=new Font("Segoe UI",size,FontStyle.Bold),Margin=new Padding(0)};}
 
-  Button B(string text,Action fn,bool primary=false){var b=new Button{Text=text,AutoSize=true,Height=36,MinimumSize=new Size(0,36),Padding=new Padding(10,2,10,2),FlatStyle=FlatStyle.Flat,BackColor=primary?Gold:PanelColor,ForeColor=primary?Bg:TextColor,Margin=new Padding(4),Cursor=Cursors.Hand,Font=new Font("Segoe UI Semibold",9.5f)};b.FlatAppearance.BorderColor=primary?Gold:BorderColor;b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(255,214,111):Color.FromArgb(35,47,63);b.Click+=delegate{try{fn();}catch(Exception e){Log(e.Message);MessageBox.Show(e.Message,"BNB Agent");}};return b;}
+  Button B(string text,Action fn,bool primary=false){var b=new Button{Text=text,AutoSize=true,Height=34,MinimumSize=new Size(0,34),Padding=new Padding(10,1,10,1),FlatStyle=FlatStyle.Flat,BackColor=primary?Gold:PanelColor,ForeColor=primary?Bg:TextColor,Margin=new Padding(4),Cursor=Cursors.Hand,Font=new Font("Segoe UI Semibold",9.5f)};b.FlatAppearance.BorderColor=primary?Gold:BorderColor;b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(255,214,111):Color.FromArgb(35,47,63);b.Click+=delegate{try{fn();}catch(Exception e){Log(e.Message);MessageBox.Show(e.Message,"BNB Agent");}};return b;}
   TextBox T(string text="",int width=180){return new TextBox{Text=text,Width=width,BackColor=PanelColor,ForeColor=TextColor,BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(4)};}
   NumericUpDown N(decimal value,decimal maximum,decimal minimum=0,int decimals=2){return new NumericUpDown{Maximum=maximum,Minimum=minimum,Value=value,DecimalPlaces=decimals,Increment=decimals==0?1m:.01m,Width=92,BackColor=PanelColor,ForeColor=TextColor,Margin=new Padding(4)};}
-  FlowLayoutPanel Flow(params Control[] c){var p=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true,Padding=new Padding(10,5,10,5),BackColor=PanelColor,Margin=new Padding(0,0,0,8)};p.Controls.AddRange(c);return p;}
+  FlowLayoutPanel Flow(params Control[] c){var p=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true,Padding=new Padding(9,3,9,3),BackColor=PanelColor,Margin=new Padding(0,0,0,6)};p.Controls.AddRange(c);return p;}
   RichTextBox R(){return new RichTextBox{Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=TextColor,ReadOnly=true,BorderStyle=BorderStyle.None,Font=new Font("Consolas",11),DetectUrls=false,Margin=new Padding(0)};}
   DataGridView G(params string[] cols){
-   var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,EnableHeadersVisualStyles=false,ColumnHeadersHeight=42,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,RowTemplate={Height=42},CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,Margin=new Padding(0)};
-   g.DefaultCellStyle.BackColor=PanelColor;g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(23,31,42);g.DefaultCellStyle.ForeColor=TextColor;g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(39,67,89);g.DefaultCellStyle.SelectionForeColor=Color.White;g.DefaultCellStyle.Padding=new Padding(8,0,6,0);g.DefaultCellStyle.Font=new Font("Segoe UI",10);
-   g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(25,34,46);g.ColumnHeadersDefaultCellStyle.ForeColor=Muted;g.ColumnHeadersDefaultCellStyle.SelectionBackColor=g.ColumnHeadersDefaultCellStyle.BackColor;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI Semibold",9);g.ColumnHeadersDefaultCellStyle.Padding=new Padding(8,0,0,0);g.GridColor=BorderColor;
+   var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,EnableHeadersVisualStyles=false,ColumnHeadersHeight=37,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,RowTemplate={Height=36},CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,Margin=new Padding(0)};
+   g.DefaultCellStyle.BackColor=PanelColor;g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(20,30,43);g.DefaultCellStyle.ForeColor=TextColor;g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(30,56,75);g.DefaultCellStyle.SelectionForeColor=Color.White;g.DefaultCellStyle.Padding=new Padding(8,0,6,0);g.DefaultCellStyle.Font=new Font("Segoe UI",10);
+   g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(21,33,48);g.ColumnHeadersDefaultCellStyle.ForeColor=Muted;g.ColumnHeadersDefaultCellStyle.SelectionBackColor=g.ColumnHeadersDefaultCellStyle.BackColor;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI Semibold",9);g.ColumnHeadersDefaultCellStyle.Padding=new Padding(8,0,0,0);g.GridColor=BorderColor;
    foreach(var x in cols)g.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=x,SortMode=DataGridViewColumnSortMode.NotSortable,MinimumWidth=45});return g;
   }
-  TabPage Page(string title){var p=new TabPage(title){BackColor=Bg,ForeColor=TextColor,Padding=new Padding(16,10,16,12)};tabs.TabPages.Add(p);return p;}
+  TabPage Page(string title){var p=new TabPage(title){BackColor=Bg,ForeColor=TextColor,Padding=new Padding(18,6,18,12)};tabs.TabPages.Add(p);return p;}
   void Build(){
    var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,BackColor=Bg,Margin=new Padding(0),Padding=new Padding(0)};
-   root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,204));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,78));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));Controls.Add(root);
+   root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,204));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,74));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));Controls.Add(root);
    var brand=new Panel{Dock=DockStyle.Fill,BackColor=SidebarColor,Margin=new Padding(0)};
    var logo=Title("◆  BNB INTEL",17);logo.ForeColor=Gold;logo.Location=new Point(14,15);brand.Controls.Add(logo);
-   var version=Title(BuildLabel,11);version.ForeColor=Blue;version.Location=new Point(17,46);brand.Controls.Add(version);root.Controls.Add(brand,0,0);
+   var version=Title(BuildLabel,10);version.ForeColor=Muted;version.Location=new Point(17,46);brand.Controls.Add(version);root.Controls.Add(brand,0,0);
    var top=new Panel{Dock=DockStyle.Fill,BackColor=Bg,Margin=new Padding(0)};
    pageTitle=Title("Agente automático",20);pageTitle.Location=new Point(17,8);top.Controls.Add(pageTitle);
    status=L("Scanner BNB Chain  •  aguardando dados",9);status.Location=new Point(17,44);top.Controls.Add(status);
-   modeLabel=Title("●  PAPER ONLY",10);modeLabel.ForeColor=Green;modeLabel.Anchor=AnchorStyles.Top|AnchorStyles.Right;top.Controls.Add(modeLabel);var build=Title("VERSÃO 5.2 • BUILD 503",9);build.ForeColor=Blue;build.Anchor=AnchorStyles.Top|AnchorStyles.Right;top.Controls.Add(build);Action placeHeader=delegate{modeLabel.Location=new Point(Math.Max(0,top.ClientSize.Width-modeLabel.Width-20),12);build.Location=new Point(Math.Max(0,top.ClientSize.Width-build.Width-20),39);status.MaximumSize=new Size(Math.Max(160,top.ClientSize.Width-build.Width-56),24);};top.Resize+=delegate{placeHeader();};modeLabel.SizeChanged+=delegate{placeHeader();};placeHeader();root.Controls.Add(top,1,0);
+   modeLabel=Title("●  PAPER ONLY",10);modeLabel.ForeColor=Green;modeLabel.Anchor=AnchorStyles.Top|AnchorStyles.Right;top.Controls.Add(modeLabel);var build=Title("VERSÃO 5.3 • BUILD 504",9);build.ForeColor=Muted;build.Anchor=AnchorStyles.Top|AnchorStyles.Right;top.Controls.Add(build);Action placeHeader=delegate{modeLabel.Location=new Point(Math.Max(0,top.ClientSize.Width-modeLabel.Width-20),12);build.Location=new Point(Math.Max(0,top.ClientSize.Width-build.Width-20),39);status.MaximumSize=new Size(Math.Max(160,top.ClientSize.Width-build.Width-56),24);};top.Resize+=delegate{placeHeader();};modeLabel.SizeChanged+=delegate{placeHeader();};placeHeader();root.Controls.Add(top,1,0);
    var side=new Panel{Dock=DockStyle.Fill,BackColor=SidebarColor,Margin=new Padding(0)};navigation=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(11,10,11,4),BackColor=SidebarColor};side.Controls.Add(navigation);
    var footer=new Panel{Dock=DockStyle.Bottom,Height=118,BackColor=SidebarColor};var fl=Title("BNB SMART CHAIN",9);fl.Location=new Point(16,9);fl.ForeColor=Muted;footer.Controls.Add(fl);var fm=L("Simulação local • sem ordens reais",8);fm.Location=new Point(12,29);fm.ForeColor=Green;footer.Controls.Add(fm);var updates=B("Ver atualizações",ShowUpdates);updates.Location=new Point(11,57);updates.AutoSize=false;updates.Width=182;footer.Controls.Add(updates);side.Controls.Add(footer);footer.BringToFront();root.Controls.Add(side,0,1);
    tabs=new DeckTabs{Dock=DockStyle.Fill,Appearance=TabAppearance.FlatButtons,SizeMode=TabSizeMode.Fixed,ItemSize=new Size(1,1),TabStop=false,Margin=new Padding(0),Padding=new Point(0,0)};root.Controls.Add(tabs,1,1);
@@ -328,47 +343,73 @@ namespace BNBIntelligence {
    var br=Page("AXIOM / BRAVE");axiomCandidates=new ListBox{Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=TextColor,Font=new Font("Consolas",12)};br.Controls.Add(axiomCandidates);br.Controls.Add(Flow(B("Abrir Pulse no Brave",BraveReader.Open,true),B("Ler aba Pulse (experimental)",async delegate{await ReadBrave();}),B("Investigar endereco selecionado",async delegate{if(axiomCandidates.SelectedItem!=null){await Lookup(axiomCandidates.SelectedItem.ToString());tabs.SelectedIndex=1;}}),B("Copiar selecionado",delegate{if(axiomCandidates.SelectedItem!=null)Clipboard.SetText(axiomCandidates.SelectedItem.ToString());})));br.Controls.Add(Flow(L("Leitura somente de enderecos publicos visiveis. Selecione BNB no Pulse. Nenhuma compra, clique ou assinatura automatica.")));
    var narr=Page("NARRATIVAS");narratives=R();narr.Controls.Add(narratives);narr.Controls.Add(Flow(L("Classificacao local + noticias RSS quando disponiveis. Sem X ou IA semantica; coincidencias nao confirmam narrativa.")));
    var paper=Page("PAPER TRADING");var split=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Horizontal};positions=G("Token","Custo USD","Saida est. USD","PnL %","Tese");history=G("Data","Token","Lado","Valor","PnL","Registro");split.Panel1.Controls.Add(positions);split.Panel2.Controls.Add(history);paper.Controls.Add(split);split.SizeChanged+=delegate{if(split.Height>400)split.SplitterDistance=Math.Min(270,split.Height-150);};cash=L("Saldo virtual",17);selection=L("Nenhum token selecionado");quote=L("Estimativa");amount=N(5,100000,.01m);fee=N(.8m,99);gas=N(.06m,100);slip=N(1,99);thesis=T("",220);foreach(var v in new[]{amount,fee,gas,slip})v.ValueChanged+=delegate{ShowQuote();RenderBook();};portfolioView=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=175,BackColor=PanelColor,ForeColor=TextColor,FlatStyle=FlatStyle.Flat};portfolioView.Items.AddRange(StrategyNames.Cast<object>().Concat(new object[]{"Legado/manual"}).ToArray());portfolioView.SelectedItem="Migrated Four.meme";book=books["Migrated Four.meme"];portfolioView.SelectedIndexChanged+=delegate{var name=Convert.ToString(portfolioView.SelectedItem);if(books.ContainsKey(name)){book=books[name];RenderBook();ShowDetail();}};paper.Controls.Add(Flow(L("Carteira (visualizacao)"),portfolioView,cash,selection));paper.Controls.Add(Flow(L("USD total"),amount,L("Taxa %"),fee,L("Gas USD"),gas,L("Desvio %"),slip,L("Tese"),thesis,B("Simular compra",Buy,true),B("Vender 50%",delegate{SellSelected(.5);}),B("Vender tudo",delegate{SellSelected(1);}),B("CSV",Export),B("Parar agente",delegate{autoPaper.Checked=false;autoScan.Checked=false;Log("Agente pausado.");})));paper.Controls.Add(Flow(quote));autoPaper=new CheckBox{Text="Auto paper (opt-in)",AutoSize=true,Checked=false,ForeColor=Gold};autoScore=N(55,100,0,0);autoTP=N(30,10000,1,0);autoSL=N(20,100,1,0);autoMax=N(1,10,1,0);paper.Controls.Add(Flow(autoPaper,L("Oportunidade min."),autoScore,L("TP %"),autoTP,L("SL %"),autoSL,L("Max posicoes"),autoMax,L("Usa GoPlus recente, limites de risco e regras experimentais.")));
-   var logpage=Page("LOGS / FONTES");logs=R();logpage.Controls.Add(logs);logpage.Controls.Add(Flow(B("Abrir pasta de dados",delegate{Directory.CreateDirectory(folder);Process.Start("explorer.exe",folder);}),B("Atualizações",ShowUpdates),B("DEX Screener docs",delegate{Process.Start("https://docs.dexscreener.com/api/reference");}),B("Axiom docs",delegate{Process.Start("https://axiom.trade/docs/axiom/finding-tokens/pulse");})));var ag=Page("AGENTE AUTO");agentPage=ag;agentState=L("●  PAUSADO",11);researchOnly=new CheckBox{Text="Auditar sem operar",AutoSize=true,Checked=true,ForeColor=Blue,Margin=new Padding(8)};auditState=L("Pesquisa: aguardando primeiro ciclo",9);decisions=G("Token","Oportun.","Risco","Narrativa","Dados %","Conf. hist.","Decisao / motivo");
-   decisions.Columns[0].FillWeight=126;decisions.Columns[6].FillWeight=270;decisions.Columns[5].FillWeight=118;for(int c=1;c<=4;c++)decisions.Columns[c].FillWeight=88;decisions.CellPainting+=PaintScore;decisions.SelectionChanged+=delegate{UpdateFocus();};var decisionBody=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,BackColor=Bg,Margin=new Padding(0)};decisionBody.RowStyles.Add(new RowStyle(SizeType.Percent,100));decisionBody.RowStyles.Add(new RowStyle(SizeType.Absolute,78));decisionBody.Controls.Add(decisions,0,0);
+   var logpage=Page("LOGS / FONTES");logs=R();logpage.Controls.Add(logs);logpage.Controls.Add(Flow(B("Abrir pasta de dados",delegate{Directory.CreateDirectory(folder);Process.Start("explorer.exe",folder);}),B("Atualizações",ShowUpdates),B("DEX Screener docs",delegate{Process.Start("https://docs.dexscreener.com/api/reference");}),B("Axiom docs",delegate{Process.Start("https://axiom.trade/docs/axiom/finding-tokens/pulse");})));var ag=Page("AGENTE AUTO");agentPage=ag;agentState=Title("PAPER DESATIVADO",12);researchOnly=new CheckBox{Text="Auditar com paper desligado",AutoSize=true,Checked=true,ForeColor=Blue,Margin=new Padding(8)};auditState=L("Pesquisa: aguardando primeiro ciclo",9);decisions=G("Token","Oportun.","Risco","Narrativa","Dados %","Conf. hist.","Decisao / motivo");
+   decisions.Columns[0].FillWeight=118;decisions.Columns[6].FillWeight=268;decisions.Columns[5].FillWeight=114;for(int c=1;c<=4;c++)decisions.Columns[c].FillWeight=88;
+   decisions.Columns[0].DefaultCellStyle.Font=new Font("Segoe UI Semibold",10);decisions.Columns[1].SortMode=DataGridViewColumnSortMode.Programmatic;decisions.Columns[1].ValueType=typeof(double);decisions.Columns[1].DefaultCellStyle.Format="F0";
+   decisions.Columns[1].HeaderCell.ToolTipText="Oportunidade heurística de 0 a 100: maior é melhor. Não é probabilidade de lucro.";
+   decisions.Columns[2].HeaderCell.ToolTipText="Risco: maior é pior. ND = dados insuficientes.";
+   decisions.Columns[3].HeaderCell.ToolTipText="Narrativa: índice local, maior = mais atividade. Não mede viralidade.";
+   decisions.Columns[4].HeaderCell.ToolTipText="Cobertura dos dados disponíveis, não confiança de compra.";
+   decisions.Columns[5].HeaderCell.ToolTipText="Confiança histórica calculada somente após 20 operações comparáveis.";
+   decisions.ColumnHeaderMouseClick+=delegate(object sender,DataGridViewCellMouseEventArgs e){if(e.ColumnIndex==1)ToggleOpportunitySort();};
+   decisions.CellPainting+=PaintScore;decisions.SelectionChanged+=delegate{UpdateFocus();};
+   var decisionBody=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,BackColor=Bg,Margin=new Padding(0)};
+   decisionBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));decisionBody.RowStyles.Add(new RowStyle(SizeType.Absolute,46));decisionBody.RowStyles.Add(new RowStyle(SizeType.Percent,100));decisionBody.RowStyles.Add(new RowStyle(SizeType.Absolute,68));
+   var tableHeader=new Panel{Dock=DockStyle.Fill,BackColor=PanelColor,Margin=new Padding(0,0,0,1)};var tableTitle=Title("Tokens analisados",12);tableTitle.Location=new Point(12,12);tableHeader.Controls.Add(tableTitle);
+   decisionCount=L("0 registros",9);decisionCount.Location=new Point(172,15);tableHeader.Controls.Add(decisionCount);
+   opportunitySort=B("Oportunidade: maior ↓",ToggleOpportunitySort);opportunitySort.AutoSize=false;opportunitySort.Width=188;opportunitySort.Anchor=AnchorStyles.Top|AnchorStyles.Right;tableHeader.Controls.Add(opportunitySort);
+   tableHeader.Resize+=delegate{opportunitySort.Location=new Point(Math.Max(0,tableHeader.ClientSize.Width-opportunitySort.Width-8),5);};opportunitySort.Location=new Point(Math.Max(0,tableHeader.ClientSize.Width-opportunitySort.Width-8),5);
+   hints.SetToolTip(opportunitySort,"Altera apenas a exibição. A ordem de avaliação e as regras do bot não mudam.");
+   decisionBody.Controls.Add(tableHeader,0,0);decisionBody.Controls.Add(decisions,0,1);
    var focus=new Panel{Dock=DockStyle.Fill,BackColor=PanelColor,Margin=new Padding(0,8,0,0)};
    focusSymbol=Title("Selecione um token",12);focusSymbol.Location=new Point(12,8);focusSymbol.AutoEllipsis=true;focusSymbol.AutoSize=false;focusSymbol.Height=25;focus.Controls.Add(focusSymbol);
-   focusInfo=L("Clique duas vezes para investigar.",9);focusInfo.Location=new Point(12,36);focus.Controls.Add(focusInfo);
-   focusInvestigate=B("Investigar token",delegate{var t=FocusedToken();if(t!=null){selected=t;tabs.SelectedIndex=1;ShowDetail();}});focusInvestigate.Anchor=AnchorStyles.Top|AnchorStyles.Right;focus.Controls.Add(focusInvestigate);focus.Resize+=delegate{focusInvestigate.Location=new Point(Math.Max(0,focus.ClientSize.Width-focusInvestigate.Width-12),13);focusSymbol.Width=Math.Max(80,focus.ClientSize.Width-focusInvestigate.Width-36);focusInfo.MaximumSize=new Size(Math.Max(80,focus.ClientSize.Width-focusInvestigate.Width-36),30);};decisionBody.Controls.Add(focus,0,1);ag.Controls.Add(decisionBody);decisions.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex<0)return;var t=decisions.Rows[e.RowIndex].Tag as Token;if(t!=null){selected=t;tabs.SelectedIndex=1;ShowDetail();}};
+   focusInfo=L("Clique duas vezes para investigar.",9);focusInfo.Location=new Point(10,33);focus.Controls.Add(focusInfo);
+   focusInvestigate=B("Investigar token",delegate{var t=FocusedToken();if(t!=null){selected=t;tabs.SelectedIndex=1;ShowDetail();}});focusInvestigate.Anchor=AnchorStyles.Top|AnchorStyles.Right;focus.Controls.Add(focusInvestigate);focus.Resize+=delegate{focusInvestigate.Location=new Point(Math.Max(0,focus.ClientSize.Width-focusInvestigate.Width-12),9);focusSymbol.Width=Math.Max(80,focus.ClientSize.Width-focusInvestigate.Width-36);focusInfo.MaximumSize=new Size(Math.Max(80,focus.ClientSize.Width-focusInvestigate.Width-36),30);};decisionBody.Controls.Add(focus,0,2);ag.Controls.Add(decisionBody);decisions.CellDoubleClick+=delegate(object sender,DataGridViewCellEventArgs e){if(e.RowIndex<0)return;var t=decisions.Rows[e.RowIndex].Tag as Token;if(t!=null){selected=t;tabs.SelectedIndex=1;ShowDetail();}};
    strategyMode=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=180,BackColor=PanelColor,ForeColor=TextColor,FlatStyle=FlatStyle.Flat};strategyMode.Items.AddRange(new object[]{"Auto (4 estrategias)","Migrated Four.meme","New Pool","Momentum","Narrativa"});strategyMode.SelectedIndex=0;
    dynamicExit=new CheckBox{Text="Saidas dinamicas",Checked=true,AutoSize=true,ForeColor=TextColor,Margin=new Padding(8)};
    dailyLoss=N(10,100000,1);lossStreak=N(3,30,1,0);trailGap=N(12,100,1,0);
    regimeLabel=L("Amplitude do scanner: aguardando",10);
    agentLiq=N(10000,100000000,0,0);agentVol=N(500,100000000,0,0);agentTop=N(45,100,0,0);agentDev=N(10,100,0,0);
-   ag.Controls.Add(Flow(L("Estrategia"),strategyMode,dynamicExit,L("Perda diaria USD"),dailyLoss,L("Perdas seguidas"),lossStreak,L("Trailing pp"),trailGap));ag.Controls.Add(Flow(L("Liq. min USD"),agentLiq,L("Vol 5m min USD"),agentVol,L("Top EOA max %"),agentTop,L("Creator max %"),agentDev));
-   ag.Controls.Add(Flow(B("INICIAR AUTO PAPER",async delegate{autoScan.Checked=true;autoPaper.Checked=true;UpdateAgent();await Scan();},true),B("SÓ PESQUISAR",async delegate{autoPaper.Checked=false;researchOnly.Checked=true;autoScan.Checked=true;UpdateAgent();await Scan();}),B("PAUSAR TUDO",delegate{autoPaper.Checked=false;autoScan.Checked=false;UpdateAgent();}),B("Configurar capital e saidas",delegate{tabs.SelectedIndex=4;}),agentState,researchOnly));
-   var guide=Flow(L("Oportunidade e narrativa: maior é melhor  •  Risco: maior é pior  •  Confiança histórica: após 20 operações comparáveis"));guide.BackColor=Bg;ag.Controls.Add(guide);
-   ag.Controls.Add(Flow(regimeLabel));ag.Controls.Add(MetricStrip());
+   var strategyBar=Flow(L("Estratégia"),strategyMode,dynamicExit,L("Perda diária USD"),dailyLoss,L("Perdas seguidas"),lossStreak,L("Trailing pp"),trailGap);
+   var riskBar=Flow(L("Liquidez mínima"),agentLiq,L("Vol. 5m mínimo"),agentVol,L("Top EOA máx. %"),agentTop,L("Creator máx. %"),agentDev);
+   startPaperButton=B("INICIAR AUTO PAPER",async delegate{if(autoPaper.Checked&&autoScan.Checked)return;if(storageFault){UpdateAgent();return;}autoScan.Checked=true;autoPaper.Checked=true;UpdateAgent();await Scan();},true);
+   startPaperButton.AutoSize=false;startPaperButton.Width=194;startPaperButton.AccessibleName="Iniciar auto paper, apenas simulação";
+   researchButton=B("SÓ PESQUISAR",async delegate{autoPaper.Checked=false;researchOnly.Checked=true;autoScan.Checked=true;UpdateAgent();await Scan();});
+   pauseButton=B("PAUSAR TUDO",delegate{autoPaper.Checked=false;autoScan.Checked=false;UpdateAgent();});
+   var settingsButton=B("Capital e saídas",delegate{tabs.SelectedIndex=4;});var actionBar=Flow(startPaperButton,researchButton,pauseButton,settingsButton,researchOnly);
+   hints.SetToolTip(startPaperButton,"Inicia pesquisa e compras/vendas virtuais. Nunca envia ordens reais.");
+   hints.SetToolTip(researchButton,"Realiza pesquisas e auditorias sem simular operações automáticas.");
+   hints.SetToolTip(pauseButton,"Desativa o auto paper e o scanner automático; uma consulta em curso pode terminar sem executar novas operações automáticas.");
+   var activity=BuildActivityPanel();
+   ag.Controls.Add(strategyBar);ag.Controls.Add(riskBar);
    
    var research=Page("LABORATORIO");var researchSplit=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Horizontal};strategyStats=G("Carteira","Caixa","Fechadas","Acertos","PnL","Profit factor","Expect./trade","DD max.","Abertas");
    observationsGrid=G("Hora","Token","Estrategia","Motivo","Retorno 30min","Retorno 120min");observationsGrid.Columns[3].FillWeight=220;researchSplit.Panel1.Controls.Add(strategyStats);researchSplit.Panel2.Controls.Add(observationsGrid);research.Controls.Add(researchSplit);
    research.Controls.Add(Flow(L("Laboratorio | resultados de simulacao e retornos brutos observados, nao lucros executaveis."),B("Exportar observacoes CSV",ExportObservations)));
    researchSplit.SizeChanged+=delegate{if(researchSplit.Height>400)researchSplit.SplitterDistance=Math.Min(235,researchSplit.Height-150);};
    var replay=Page("REPLAY / TESTES");replayGrid=G("Estrategia","Periodo","Fechadas","Win %","PnL","PF","Expectativa","DD max","Abertas","Lacunas");replay.Controls.Add(replayGrid);replayState=L("Replay: aguardando capturas locais",10);replay.Controls.Add(Flow(B("Executar replay 70/30",RunReplay,true),B("Testar falhas",RunDiagnostics),B("Exportar capturas",ExportFrames),replayState));replay.Controls.Add(Flow(L("Replay V5.2: base TP/SL integral + stress de custos no periodo posterior. Nao replica saidas dinamicas.")));
-   monitorState=L("Monitor de posicoes: aguardando",10);ag.Controls.Add(Flow(monitorState,auditState));
-   autoPaper.CheckedChanged+=delegate{if(!autoPaper.Checked){pending=null;queues.Clear();}if(autoPaper.Checked&&storageFault){autoPaper.Checked=false;return;}UpdateAgent();};foreach(TabPage page in tabs.TabPages)FixPage(page);
+   monitorState=L("Monitor: aguardando posições",9);regimeLabel.Font=new Font("Segoe UI",9);
+   var telemetry=Flow(monitorState,auditState,regimeLabel);telemetry.Padding=new Padding(5,0,5,0);telemetry.Margin=new Padding(0,0,0,6);
+   ag.Controls.Add(telemetry);ag.Controls.Add(actionBar);ag.Controls.Add(activity);ag.Controls.Add(MetricStrip());
+   autoPaper.CheckedChanged+=delegate{if(!autoPaper.Checked){pending=null;queues.Clear();}if(autoPaper.Checked&&storageFault){autoPaper.Checked=false;return;}UpdateAgent();};autoScan.CheckedChanged+=delegate{UpdateAgent();};researchOnly.CheckedChanged+=delegate{UpdateAgent();};foreach(TabPage page in tabs.TabPages)FixPage(page);
    AddNav(ag,"Agente automático","◉");AddNav(scan,"Radar de tokens","▤");AddNav(inv,"Investigador","⌕");AddNav(narr,"Narrativas","≋");AddNav(paper,"Paper trading","↗");AddNav(br,"Axiom / Brave","↗");AddNav(research,"Laboratorio","▧");AddNav(replay,"Replay / testes","◫");AddNav(logpage,"Logs e fontes","≡");
-   tabs.SelectedIndexChanged+=delegate{UpdateNav();};tabs.SelectedTab=ag;UpdateNav();UpdateAgent();UpdateFocus();
+   tabs.SelectedIndexChanged+=delegate{UpdateNav();};tabs.SelectedTab=ag;UpdateNav();UpdateAgent();ApplyOpportunitySort(null,null);UpdateFocus();
    
-   Log(BuildLabel+" • interface renovada; carteiras independentes, replay local, monitor e diagnosticos; indices separados; calibracao historica somente apos 20 operacoes comparaveis. Fontes publicas: DEX Screener, GeckoTerminal, GoPlus e PublicNode. Axiom somente leitura experimental. Sem X/IA semantica, sem ordens reais.");RenderBook();}
+   Log(BuildLabel+" • interface renovada; monitor visual de atividade e ordenação de oportunidades; carteiras independentes, replay local, monitor e diagnosticos; indices separados; calibracao historica somente apos 20 operacoes comparaveis. Fontes publicas: DEX Screener, GeckoTerminal, GoPlus e PublicNode. Axiom somente leitura experimental. Sem X/IA semantica, sem ordens reais.");RenderBook();}
   void ShowUpdates(){string updateLog=Path.Combine(Application.StartupPath,".atualizador","log.txt");string summary=BuildLabel+"\n\nEsta versão está em execução. O atualizador consulta a publicação ao abrir o launcher.\n\n";try{if(File.Exists(updateLog)){var lines=File.ReadAllLines(updateLog);summary+=string.Join(Environment.NewLine,lines.Skip(Math.Max(0,lines.Length-8)).ToArray());}else summary+="Log local do atualizador não encontrado. Abra pelo BNB-Intelligence.exe ou iniciar.cmd.";}catch(Exception e){summary+="Não foi possível ler o log: "+e.Message;}MessageBox.Show(this,summary,"Atualizações • BNB Intelligence",MessageBoxButtons.OK,MessageBoxIcon.Information);}
   void AddNav(TabPage page,string title,string glyph){
    var b=new Button{Text=glyph+"   "+title,Tag=title,Width=182,Height=42,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(8,0,0,0),FlatStyle=FlatStyle.Flat,BackColor=SidebarColor,ForeColor=Muted,Font=new Font("Segoe UI Semibold",9.5f),Margin=new Padding(0,2,0,3),Cursor=Cursors.Hand};
-   b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=PanelColor;b.Click+=delegate{tabs.SelectedTab=page;};navigation.Controls.Add(b);navButtons[page]=b;
+   b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=PanelColor;b.Paint+=delegate(object sender,PaintEventArgs e){if(tabs.SelectedTab==page)using(var pen=new Pen(Green,3))e.Graphics.DrawLine(pen,1,8,1,b.Height-8);};b.Click+=delegate{tabs.SelectedTab=page;};navigation.Controls.Add(b);navButtons[page]=b;
   }
-  void UpdateNav(){if(tabs.SelectedTab==null)return;foreach(var v in navButtons){bool on=v.Key==tabs.SelectedTab;v.Value.BackColor=on?Color.FromArgb(34,52,66):SidebarColor;v.Value.ForeColor=on?Gold:Muted;if(on)pageTitle.Text=Convert.ToString(v.Value.Tag);}}
+  void UpdateNav(){if(tabs.SelectedTab==null)return;foreach(var v in navButtons){bool on=v.Key==tabs.SelectedTab;v.Value.BackColor=on?Color.FromArgb(24,45,52):SidebarColor;v.Value.ForeColor=on?Green:Muted;v.Value.Invalidate();if(on)pageTitle.Text=Convert.ToString(v.Value.Tag);}}
   Panel MetricCard(string caption,out Label metric,Color accent){
-   var card=new Panel{Dock=DockStyle.Fill,MinimumSize=new Size(0,77),BackColor=PanelColor,Margin=new Padding(0,0,8,0)};var edge=new Panel{Dock=DockStyle.Left,Width=3,BackColor=accent};card.Controls.Add(edge);
-   var label=L(caption,9);label.Location=new Point(12,9);card.Controls.Add(label);
-   metric=Title("—",19);metric.ForeColor=accent;metric.Location=new Point(12,31);card.Controls.Add(metric);
+   var card=new Panel{Dock=DockStyle.Fill,MinimumSize=new Size(0,72),BackColor=PanelColor,Margin=new Padding(0,0,8,0)};card.Paint+=delegate(object sender,PaintEventArgs e){using(var pen=new Pen(BorderColor))e.Graphics.DrawRectangle(pen,0,0,Math.Max(0,card.Width-1),Math.Max(0,card.Height-1));using(var brush=new SolidBrush(accent))e.Graphics.FillRectangle(brush,12,1,30,3);};
+   var label=L(caption,9);label.Location=new Point(12,12);card.Controls.Add(label);
+   metric=Title("—",21);metric.ForeColor=accent;metric.Location=new Point(12,33);card.Controls.Add(metric);
    return card;
   }
   Control MetricStrip(){
-   var strip=new TableLayoutPanel{Dock=DockStyle.Top,ColumnCount=5,RowCount=1,Height=82,MinimumSize=new Size(0,82),BackColor=Bg,Margin=new Padding(0,0,0,10)};
+   var strip=new TableLayoutPanel{Dock=DockStyle.Top,ColumnCount=5,RowCount=1,Height=78,MinimumSize=new Size(0,78),BackColor=Bg,Margin=new Padding(0,0,0,8)};
    for(int i=0;i<5;i++)strip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,20));
    strip.Controls.Add(MetricCard("TOKENS NO RADAR",out kCount,TextColor),0,0);
    strip.Controls.Add(MetricCard("AUDITORIAS RECENTES",out kAudit,Blue),1,0);
@@ -391,7 +432,62 @@ namespace BNBIntelligence {
    e.Paint(b,DataGridViewPaintParts.Border);e.Handled=true;
   }
   void FixPage(TabPage page){var all=page.Controls.Cast<Control>().ToArray();var fill=all.FirstOrDefault(c=>c.Dock==DockStyle.Fill);if(fill==null)return;var bars=all.Where(c=>c!=fill).Reverse().ToArray();page.Controls.Clear();var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=bars.Length+1,Margin=new Padding(0)};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));for(int i=0;i<bars.Length;i++){layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));bars[i].Dock=DockStyle.Fill;layout.Controls.Add(bars[i],0,i);}layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.Controls.Add(fill,0,bars.Length);page.Controls.Add(layout);}
-  void UpdateAgent(){if(agentState!=null){agentState.Text=autoPaper.Checked?"●  AGENTE ATIVO":"●  AGENTE PAUSADO";agentState.ForeColor=autoPaper.Checked?Green:Muted;}if(modeLabel!=null){modeLabel.Text=autoPaper.Checked?"●  PAPER ATIVO":"●  PAPER ONLY";modeLabel.ForeColor=autoPaper.Checked?Green:Gold;}UpdateMetrics();}
+  Control BuildActivityPanel(){
+   var panel=new Panel{Dock=DockStyle.Top,Height=68,MinimumSize=new Size(0,68),BackColor=PanelColor,Margin=new Padding(0,0,0,6)};
+   panel.Paint+=delegate(object sender,PaintEventArgs e){using(var pen=new Pen(BorderColor))e.Graphics.DrawRectangle(pen,0,0,Math.Max(0,panel.Width-1),Math.Max(0,panel.Height-1));};
+   activityLamp=new ActivityLamp{Location=new Point(10,15)};panel.Controls.Add(activityLamp);
+   agentState.Location=new Point(54,8);panel.Controls.Add(agentState);
+   phaseLabel=L("Aguardando primeira consulta",9);phaseLabel.Location=new Point(54,36);phaseLabel.AutoSize=false;phaseLabel.Height=25;phaseLabel.AutoEllipsis=true;panel.Controls.Add(phaseLabel);
+   lastCycleLabel=Title("Último ciclo: —",9);lastCycleLabel.ForeColor=Muted;lastCycleLabel.Anchor=AnchorStyles.Top|AnchorStyles.Right;panel.Controls.Add(lastCycleLabel);
+   Action place=delegate{lastCycleLabel.Location=new Point(Math.Max(0,panel.ClientSize.Width-lastCycleLabel.Width-13),12);phaseLabel.Width=Math.Max(40,panel.ClientSize.Width-68);};
+   panel.Resize+=delegate{place();};lastCycleLabel.SizeChanged+=delegate{place();};place();
+   hints.SetToolTip(activityLamp,"Anel girando: ciclo ou monitor em execução. Pulso suave: agente habilitado, aguardando. Sem movimento: pausado ou falha.");
+   hints.SetToolTip(lastCycleLabel,"Hora local da última conclusão com dados de mercado. Não confirma que todas as fontes responderam.");
+   return panel;
+  }
+  static void SetLabel(Label l,string value,Color color){if(l==null)return;if(l.Text!=value)l.Text=value;if(l.ForeColor!=color)l.ForeColor=color;}
+  void SetModeButton(Button b,string value,Color back,Color fore,Color border){if(b==null)return;if(b.Text!=value)b.Text=value;if(b.BackColor!=back)b.BackColor=back;if(b.ForeColor!=fore)b.ForeColor=fore;if(b.FlatAppearance.BorderColor!=border)b.FlatAppearance.BorderColor=border;}
+  void UpdateLiveUi(){
+   if(closing||startPaperButton==null||phaseLabel==null)return;
+   bool paper=autoPaper.Checked&&!storageFault,scan=autoScan.Checked,work=scanRunning||monitoring||busy,enabled=paper||scan;DateTime now=DateTime.UtcNow;
+   bool stale=lastSuccessfulCycle!=DateTime.MinValue&&now-lastSuccessfulCycle>TimeSpan.FromMinutes(2);
+   Color signal=storageFault?Red:!enabled?Muted:scanFailed&&!scanRunning?Red:!scan&&paper?Gold:scan&&lastSuccessfulCycle==DateTime.MinValue?Gold:stale&&scan?Gold:paper?Green:Blue;
+   string mode=storageFault?"PAPER BLOQUEADO":paper?(scan?"AUTO PAPER ATIVO":"PAPER ATIVO • SCANNER PAUSADO"):scan?(researchOnly.Checked?"PESQUISA ATIVA • PAPER DESLIGADO":"SCANNER ATIVO • PAPER DESLIGADO"):"AGENTE PAUSADO";
+   string phase;
+   if(storageFault)phase="Simulação bloqueada por falha de armazenamento. Consulte Logs e fontes.";
+   else if(scanRunning)phase=scanPhase+"  •  "+Math.Max(0,(int)(now-cycleStarted).TotalSeconds)+"s"+(enabled?"":"  •  pausa solicitada");
+   else if(monitoring)phase="Monitor de posições virtuais em execução";
+   else if(busy)phase="Consulta manual em andamento";
+   else if(!enabled)phase="Scanner automático e auto paper desativados";
+   else if(scanFailed)phase="Último ciclo falhou: "+scanIssue+(scan?"  •  aguardando nova tentativa":"");
+   else if(!scan)phase="Monitor virtual habilitado; scanner de entradas desativado";
+   else if(lastSuccessfulCycle==DateTime.MinValue)phase="Aguardando primeira conclusão do scanner";
+   else if(stale)phase="Dados do último ciclo antigos  •  aguardando nova consulta";
+   else phase="Aguardando próximo ciclo  •  scanner a cada 30s"+(paper?"  •  monitor a cada 8s":"");
+   SetLabel(agentState,mode,signal);SetLabel(phaseLabel,phase,enabled&&scanFailed&&!scanRunning?Red:Muted);SetLabel(lastCycleLabel,"Último ciclo: "+(lastSuccessfulCycle==DateTime.MinValue?"—":lastSuccessfulCycle.ToLocalTime().ToString("HH:mm:ss")+"  ·  "+completedCycles+" concluídos"),Muted);
+   activityLamp.Frame(signal,storageFault?0:work?2:enabled&&!scanFailed?1:0);
+   SetModeButton(startPaperButton,storageFault?"PAPER BLOQUEADO":paper?"● AUTO PAPER ATIVO":"INICIAR AUTO PAPER",storageFault?PanelColor:paper?Color.FromArgb(19,82,70):Gold,storageFault?Red:paper?Green:Bg,storageFault?Red:paper?Green:Gold);
+   startPaperButton.FlatAppearance.MouseOverBackColor=paper?Color.FromArgb(27,103,88):storageFault?PanelColor:Color.FromArgb(255,221,136);
+   SetModeButton(researchButton,scan&&!paper&&researchOnly.Checked?"● PESQUISA ATIVA":"SÓ PESQUISAR",scan&&!paper&&researchOnly.Checked?Color.FromArgb(25,53,77):PanelColor,scan&&!paper&&researchOnly.Checked?Blue:TextColor,scan&&!paper&&researchOnly.Checked?Blue:BorderColor);
+   SetModeButton(pauseButton,!enabled?"● PAUSADO":"PAUSAR TUDO",PanelColor,!enabled?Muted:TextColor,BorderColor);
+   SetLabel(modeLabel,paper?"● PAPER ONLY  •  ATIVO":"● PAPER ONLY",paper?Green:Gold);
+  }
+  void UpdateAgent(){UpdateLiveUi();UpdateMetrics();}
+  void SetScanPhase(string phase){scanPhase=phase;UpdateLiveUi();}
+  void ToggleOpportunitySort(){ascendingOpportunity=!ascendingOpportunity;var t=FocusedToken();string reason=decisions.SelectedRows.Count>0?Convert.ToString(decisions.SelectedRows[0].Cells[6].Value):null;ApplyOpportunitySort(t==null?null:t.Address,reason);}
+  public static void SortOpportunityGrid(DataGridView view,bool ascending){
+   if(view.Rows.Count>0)view.Sort(view.Columns[1],ascending?System.ComponentModel.ListSortDirection.Ascending:System.ComponentModel.ListSortDirection.Descending);
+   view.Columns[1].HeaderCell.SortGlyphDirection=ascending?SortOrder.Ascending:SortOrder.Descending;
+  }
+  void ApplyOpportunitySort(string address,string reason){
+   if(decisions==null||opportunitySort==null)return;
+   opportunitySort.Text=ascendingOpportunity?"Oportunidade: menor ↑":"Oportunidade: maior ↓";
+   SortOpportunityGrid(decisions,ascendingOpportunity);
+   var all=decisions.Rows.Cast<DataGridViewRow>().ToArray();var pick=all.FirstOrDefault(r=>r.Tag is Token&&((Token)r.Tag).Address==address&&Convert.ToString(r.Cells[6].Value)==reason)??all.FirstOrDefault(r=>r.Tag is Token&&((Token)r.Tag).Address==address)??all.FirstOrDefault();
+   if(pick!=null){decisions.ClearSelection();decisions.CurrentCell=pick.Cells[0];pick.Selected=true;}
+   decisionCount.Text=all.Length+" registros • "+all.Select(r=>r.Tag as Token).Where(t=>t!=null).Select(t=>t.Address).Distinct(StringComparer.OrdinalIgnoreCase).Count()+" tokens";
+   UpdateFocus();
+  }
 
   static string USD(double? n){return n.HasValue?n.Value.ToString("C2",CultureInfo.GetCultureInfo("en-US")):"—";}static string P(double? n){return n.HasValue?n.Value.ToString("F1",CultureInfo.InvariantCulture)+"%":"—";}static string Dec(double? n){return n.HasValue?n.Value.ToString("0.########",CultureInfo.InvariantCulture):"—";}
   void Log(string text){if(logs!=null)logs.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+text+Environment.NewLine);}
@@ -403,22 +499,24 @@ namespace BNBIntelligence {
    tokens[audited.Address]=audited;if(selected!=null&&selected.Address==audited.Address)selected=audited;
   }
   async Task Monitor(){
-   var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;monitoring=true;
+   var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;monitoring=true;UpdateLiveUi();
    try{var rows=await Task.Run(()=>PublicApi.RefreshPositions(ids));if(closing)return;foreach(var t in rows)Merge(t);lastMonitor=DateTime.UtcNow;monitorFailures=0;
     if(autoPaper.Checked&&!storageFault){var refreshed=new HashSet<string>(rows.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);foreach(var n in books.Keys.ToArray())InBook(n,()=>{ManageExits(refreshed);RecordEquity();});}
     monitorState.Text="Monitor: "+rows.Count+"/"+ids.Length+" cotacoes | "+DateTime.Now.ToString("HH:mm:ss");RenderBook();
-   }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;}
+   }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
   }
-  async Task Scan(){if(busy)return;busy=true;status.Text="Consultando DEX Screener…";try{var now=DateTime.UtcNow;var due=books.Values.SelectMany(b=>b.Observations).Where(o=>(!o.Return30.HasValue&&!o.Miss30&&now>=o.Time.AddMinutes(30)&&now<=o.Time.AddMinutes(35))||(!o.Return120.HasValue&&!o.Miss120&&now>=o.Time.AddMinutes(120)&&now<=o.Time.AddMinutes(125))).Select(o=>o.Address).Distinct().Take(12);
+  async Task Scan(){if(busy||closing)return;busy=true;scanRunning=true;cycleStarted=DateTime.UtcNow;SetScanPhase("Buscando tokens e cotações");status.Text="Consultando DEX Screener…";try{var now=DateTime.UtcNow;var due=books.Values.SelectMany(b=>b.Observations).Where(o=>(!o.Return30.HasValue&&!o.Miss30&&now>=o.Time.AddMinutes(30)&&now<=o.Time.AddMinutes(35))||(!o.Return120.HasValue&&!o.Miss120&&now>=o.Time.AddMinutes(120)&&now<=o.Time.AddMinutes(125))).Select(o=>o.Address).Distinct().Take(12);
    var tracked=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(queues.Values.Select(q=>q.Address)).Concat(selected==null?new string[0]:new[]{selected.Address}).Concat(due).Distinct().ToArray();var rows=await Task.Run(()=>PublicApi.Scan(tracked));if(closing)return;foreach(var t in rows)Merge(t);var keep=new HashSet<string>(rows.Select(x=>x.Address).Concat(tracked),StringComparer.OrdinalIgnoreCase);foreach(var key in tokens.Keys.ToArray()){if(!keep.Contains(key))tokens.Remove(key);else if(!rows.Any(x=>x.Address.Equals(key,StringComparison.OrdinalIgnoreCase))&&!Held(key))tokens[key].Seen=DateTime.MinValue;}status.Text="DEX Screener • "+rows.Count+" tokens • "+DateTime.Now.ToString("HH:mm:ss")+" • PAPER ONLY";Log(status.Text);RenderGrid();
-   if(autoPaper.Checked||researchOnly.Checked){status.Text="Pesquisa: analisando contratos e eventos BSC...";
+   if(autoPaper.Checked||researchOnly.Checked){SetScanPhase("Pesquisando contratos, holders e eventos BSC");status.Text="Pesquisa: analisando contratos e eventos BSC...";
     if(DateTime.UtcNow-newsAttempt>TimeSpan.FromMinutes(10)){newsAttempt=DateTime.UtcNow;try{newsHeadlines=await Task.Run(()=>PublicApi.News());if(closing)return;newsState="Cointelegraph RSS consultado "+DateTime.Now.ToString("HH:mm");}catch(Exception e){newsHeadlines.Clear();newsState="RSS indisponivel: "+e.Message;}}
 
     var targets=tokens.Values.Where(t=>Fresh(t)&&(Held(t.Address)||(t.Liquidity??0)>=(double)agentLiq.Value&&(t.Volume??0)>=(double)agentVol.Value)&&(!t.RecentSecurity||!t.RecentChain||!t.FreshMigration||!t.FreshChart||!t.CreatorRecipients.HasValue)&&(!auditAttempts.ContainsKey(t.Address)||DateTime.UtcNow-auditAttempts[t.Address]>TimeSpan.FromMinutes(2))).OrderByDescending(t=>Held(t.Address)).ThenByDescending(t=>queues.Values.Any(q=>q.Address==t.Address)).ThenBy(t=>auditAttempts.ContainsKey(t.Address)?auditAttempts[t.Address]:DateTime.MinValue).ThenByDescending(t=>t.Opportunity).Take(2).Select(t=>t.Copy()).ToArray();
-    auditState.Text="Pesquisa: "+targets.Length+" consultas em andamento • sem ordem real";
+    auditState.Text="Pesquisa: "+targets.Length+" consultas em andamento • sem ordem real";SetScanPhase(targets.Length>0?"Auditando "+targets.Length+" token(s) • contratos e BSC":"Atualizando análises existentes");
     await Task.WhenAll(targets.Select(async clone=>{auditAttempts[clone.Address]=DateTime.UtcNow;try{var audited=await Task.Run(()=>PublicApi.AuditAll(clone));if(closing)return;ApplyAudit(audited);Log("Auto auditoria: "+audited.Symbol+" | "+audited.ChainEvidence);}catch(Exception e){Log("Auto auditoria "+clone.Symbol+": "+e.Message);}}));
    }
-   if(closing)return;auditState.Text="Pesquisa: "+tokens.Values.Count(t=>t.RecentSecurity)+" GoPlus recentes / "+tokens.Values.Count(t=>t.RecentChain)+" BSC recentes • "+DateTime.Now.ToString("HH:mm:ss");status.Text="DEX Screener + fontes publicas • "+rows.Count+" tokens • "+DateTime.Now.ToString("HH:mm:ss")+" • PAPER ONLY";RenderGrid();CaptureFrame();RunPaper();RenderBook();}catch(Exception e){status.Text="Consulta falhou • cotacoes anteriores podem estar desatualizadas";Log(e.Message);}finally{busy=false;}}
+   if(closing)return;auditState.Text="Pesquisa: "+tokens.Values.Count(t=>t.RecentSecurity)+" GoPlus recentes / "+tokens.Values.Count(t=>t.RecentChain)+" BSC recentes • "+DateTime.Now.ToString("HH:mm:ss");status.Text="DEX Screener + fontes publicas • "+rows.Count+" tokens • "+DateTime.Now.ToString("HH:mm:ss")+" • PAPER ONLY";SetScanPhase(autoPaper.Checked?"Avaliando entradas e saídas virtuais":"Atualizando ranking e observações");RenderGrid();CaptureFrame();RunPaper();RenderBook();
+   if(rows.Count>0){lastSuccessfulCycle=DateTime.UtcNow;completedCycles++;scanFailed=false;scanIssue="";}else{scanFailed=true;scanIssue="nenhuma cotação retornada";}
+   }catch(Exception e){scanFailed=true;scanIssue="consulte Logs e fontes";status.Text="Consulta falhou • cotacoes anteriores podem estar desatualizadas";Log(e.Message);}finally{busy=false;scanRunning=false;UpdateLiveUi();}}
   async Task Lookup(string input){if(busy)return;busy=true;try{var t=await Task.Run(()=>PublicApi.Lookup(input));Merge(t);selected=t;search.Text="";RenderGrid();ShowDetail();tabs.SelectedIndex=1;Log("Endereco BNB resolvido: "+t.Address);}catch(Exception e){Log(e.Message);MessageBox.Show(e.Message,"Consulta");}finally{busy=false;}}
   async Task Audit(){if(selected==null||busy)return;busy=true;var address=selected.Address;try{var clone=selected.Copy();clone.ChainSeen=clone.MigrationSeen=clone.ChartSeen=DateTime.MinValue;var t=await Task.Run(()=>PublicApi.AuditAll(clone));ApplyAudit(t);if(selected!=null&&selected.Address==address)selected=t;Log("GoPlus respondeu: "+address);RenderGrid();ShowDetail();}catch(Exception e){Log("GoPlus: "+e.Message);MessageBox.Show(e.Message,"Analise");}finally{busy=false;}}
   async Task ReadBrave(){if(reading)return;reading=true;Log("Leitura experimental iniciada; apenas enderecos visiveis.");try{var job=Task.Run(()=>BraveReader.Read());var complete=await Task.WhenAny(job,Task.Delay(15000));if(complete!=job){Log("UI Automation demorou. Leitura continua em segundo plano; use CA manual.");return;}var arr=await job;axiomCandidates.Items.Clear();foreach(var a in arr)axiomCandidates.Items.Add(a);Log("Axiom: "+arr.Count+" candidatos (CA ou par; valide na consulta).");if(arr.Count==0)MessageBox.Show("Nenhum endereco completo exposto na arvore acessivel. Copie o CA no Pulse e cole no Radar.","Leitura Axiom");}catch(Exception e){Log(e.Message);MessageBox.Show(e.Message,"Leitura Axiom");}finally{reading=false;}}
@@ -506,17 +604,17 @@ namespace BNBIntelligence {
    return null;
   }
   void DecisionRow(Token t,string reason){
-   int i=decisions.Rows.Add(t.Symbol,Number(t.Opportunity),Number(t.Risk),Number(t.NarrativeScore),t.DataCoverage+"%",Confidence(t,Stats(book,Cohort(t))),reason);
+   int i=decisions.Rows.Add(t.Symbol,t.Opportunity,Number(t.Risk),Number(t.NarrativeScore),t.DataCoverage+"%",Confidence(t,Stats(book,Cohort(t))),reason);
    var row=decisions.Rows[i];row.Tag=t;
    row.Cells[1].Style.ForeColor=t.Opportunity>=55?Green:Muted;
    row.Cells[2].Style.ForeColor=!t.Risk.HasValue?Muted:t.Risk.Value>=65?Color.Salmon:t.Risk.Value>=35?Gold:Green;
    row.Cells[6].Style.ForeColor=reason.StartsWith("COMPRA VIRTUAL")?Green:reason.StartsWith("Ordem virtual")?Gold:reason.IndexOf("critico",StringComparison.OrdinalIgnoreCase)>=0?Red:Muted;row.Cells[6].ToolTipText=reason;row.Cells[0].ToolTipText=t.Name+" | Estrategia: "+(Strategy(t)??"ND")+" | "+t.Address+" | "+(t.MigrationEvidence??"Migração ND")+" | "+(t.Structure??"OHLCV ND");
   }
   void RunPaper(){
-   if(decisions==null)return;decisions.Rows.Clear();if(autoPaper==null||!autoPaper.Checked||storageFault){foreach(var t in tokens.Values.OrderByDescending(x=>x.Opportunity))DecisionRow(t,storageFault?"Armazenamento bloqueado":researchOnly.Checked&&autoScan.Checked?"Pesquisa: "+(MarketReject(t)??"Setup observado, sem ordem"):"Agente pausado");UpdateFocus();return;}
+   if(decisions==null)return;var old=FocusedToken();string address=old==null?null:old.Address;string reasonText=decisions.SelectedRows.Count>0?Convert.ToString(decisions.SelectedRows[0].Cells[6].Value):null;decisions.Rows.Clear();if(autoPaper==null||!autoPaper.Checked||storageFault){foreach(var t in tokens.Values.OrderByDescending(x=>x.Opportunity))DecisionRow(t,storageFault?"Armazenamento bloqueado":researchOnly.Checked&&autoScan.Checked?"Pesquisa: "+(MarketReject(t)??"Setup observado, sem ordem"):"Agente pausado");ApplyOpportunitySort(address,reasonText);return;}
    string chosen=Convert.ToString(strategyMode.SelectedItem);
    foreach(var name in books.Keys.ToArray())InBook(name,()=>{EvaluateObservations();ManageExits();if(name!="Legado/manual"&&(chosen=="Auto (4 estrategias)"||chosen==name))RunEntries(name);else pending=null;RecordEquity();SaveBook();});
-   UpdateFocus();
+   ApplyOpportunitySort(address,reasonText);
   }
   void ManageExits(HashSet<string> refreshed=null){
    if(storageFault)return;
@@ -621,6 +719,13 @@ namespace BNBIntelligence {
   }
 
   static void SelfTest(){FailureTests();
+   using(var g=new DataGridView{AllowUserToAddRows=false,ReadOnly=true}){
+    g.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Token",SortMode=DataGridViewColumnSortMode.NotSortable});
+    g.Columns.Add(new DataGridViewTextBoxColumn{HeaderText="Opportunity",SortMode=DataGridViewColumnSortMode.Programmatic,ValueType=typeof(double)});
+    g.Rows.Add("low",9d);g.Rows.Add("high",100d);g.Rows.Add("mid",55d);g.Rows[1].Tag="high-tag";
+    MainForm.SortOpportunityGrid(g,false);if(Convert.ToDouble(g.Rows[0].Cells[1].Value)!=100||Convert.ToString(g.Rows[0].Tag)!="high-tag"||Convert.ToDouble(g.Rows[2].Cells[1].Value)!=9)throw new Exception("Falha na ordenacao decrescente.");
+    MainForm.SortOpportunityGrid(g,true);if(Convert.ToDouble(g.Rows[0].Cells[1].Value)!=9||Convert.ToDouble(g.Rows[2].Cells[1].Value)!=100||Convert.ToString(g.Rows[2].Tag)!="high-tag")throw new Exception("Falha na ordenacao crescente.");
+   }
    var t=new Token{Liquidity=50000,Volume=40000,Change=30,Top=0,Dev=0,BuyTax=0,SellTax=0,Honey=0,RecentRecipients=0,ChainSeen=DateTime.UtcNow};
    if(t.Score!=100||t.Coverage!=100)throw new Exception("Falha no score legado.");
    t.Seen=DateTime.UtcNow;t.SecuritySeen=DateTime.UtcNow;t.Price=1;t.Mint=0;t.Blacklist=0;t.CannotSell=0;t.Buys=10;t.Sells=0;t.VolumeGrowth=100;t.PeakBlockRecipients=0;
