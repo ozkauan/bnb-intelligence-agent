@@ -19,18 +19,21 @@ namespace BNBIntelligence {
   readonly HttpListener listener=new HttpListener();readonly int port,closed;
   public readonly List<FakePool> Pools=new List<FakePool>();public readonly HashSet<string> Down=new HashSet<string>(),Garbage=new HashSet<string>(),Limited=new HashSet<string>(),Broken=new HashSet<string>();
   public readonly Dictionary<string,int> Hits=new Dictionary<string,int>();
-  public string RetryAfter;public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0";public bool OwnerFields=true;public double AltTax=2;
+  public bool Refuse;public string RetryAfter;public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0";public bool OwnerFields=true;public double AltTax=2;
   static int FreePort(){var l=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p;}
   public FakeNet(){
    port=FreePort();do closed=FreePort();while(closed==port);listener.Prefixes.Add("http://localhost:"+port+"/");listener.Start();
-   PublicApi.Route=u=>new Uri("http://localhost:"+(Has(Down,u.Host)?closed:port)+"/"+u.Host+u.PathAndQuery);
+   PublicApi.Route=u=>new Uri("http://localhost:"+(Refuse&&Has(Down,u.Host)?closed:port)+"/"+u.Host+u.PathAndQuery);
    var t=new Thread(Loop);t.IsBackground=true;t.Start();
   }
   static bool Has(HashSet<string> set,string host){lock(set)return set.Contains("*")||set.Any(x=>host.Contains(x));}
   public int Count(string host){lock(Hits)return Hits.Where(x=>x.Key.Contains(host)).Sum(x=>x.Value);}
   void Loop(){while(listener.IsListening){HttpListenerContext c;try{c=listener.GetContext();}catch{return;}ThreadPool.QueueUserWorkItem(delegate{try{Answer(c);}catch{}});}}
   void Answer(HttpListenerContext c){
-   string path=c.Request.Url.AbsolutePath.TrimStart('/'),host=path.Split('/')[0];lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
+   string path=c.Request.Url.AbsolutePath.TrimStart('/'),host=path.Split('/')[0];
+   // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
+   if(Has(Down,host)){c.Response.Abort();return;}
+   c.Request.InputStream.CopyTo(Stream.Null);lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
    string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
@@ -81,7 +84,7 @@ namespace BNBIntelligence {
    net.SellTax=null;net.Down.Add("honeypot");manual(f=>{var e=Fails(f.Buy);Check(e!=null&&e.Contains("Impostos")&&f.book.Positions.Count==0,"imposto desconhecido bloqueia compra manual");});net.SellTax="0.01";net.Down.Clear();
    net.Down.Add("goplus");net.Down.Add("honeypot");manual(f=>{Check(Fails(f.Buy)!=null&&f.book.Positions.Count==0,"sem auditoria nao ha compra manual");});net.Down.Clear();
    // The scanner moves the token to another pool while the order waits for the network.
-   manual(f=>{var order=f.Buy();f.Merge(Quote(PoolB,5));var e=Fails(()=>order);Check(e!=null&&e.Contains("par escolhido")&&f.book.Positions.Count==0,"troca de pool durante a compra cancela a ordem");});
+   manual(f=>{f.selected.Seen=f.selected.Seen.AddSeconds(-2);var order=f.Buy();f.Merge(Quote(PoolB,5));var e=Fails(()=>order);Check(e!=null&&e.Contains("par escolhido")&&f.book.Positions.Count==0,"troca de pool durante a compra cancela a ordem: "+e);});
    manual(f=>{var order=f.Buy();f.Emergency();var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==0&&f.book.Cash==100,"F12 cancela compra manual em andamento");});
    Action<MainForm> pick=f=>{f.RenderBook();f.positions.ClearSelection();f.positions.Rows[0].Selected=true;};
    manual(f=>{f.Hold(Manual_);pick(f);var order=f.SellSelected(1);f.Emergency();var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==1,"F12 cancela venda manual em andamento");});
@@ -122,14 +125,14 @@ namespace BNBIntelligence {
    var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
    foreach(var mode in new[]{"offline","dex 503","dex resposta cortada","dex 429"}){
     string data=NewFolder();using(var f=Open(data)){
-     f.Hold(W);double cash=f.books[W].Cash;var set=mode=="offline"?net.Down:mode=="dex 503"?net.Broken:mode=="dex 429"?net.Limited:net.Garbage;set.Add(mode=="offline"?"*":"dexscreener");
+     f.Hold(W);double cash=f.books[W].Cash;var set=mode=="offline"?net.Down:mode=="dex 503"?net.Broken:mode=="dex 429"?net.Limited:net.Garbage;set.Add(mode=="offline"?"*":"dexscreener");net.Refuse=mode=="offline";
      pool.Price=.2;foreach(var t in f.tokens.Values.Concat(f.trackedQuotes.Values))t.Seen=DateTime.UtcNow.AddSeconds(-30);
      int before=net.Count("dexscreener");for(int i=0;i<4;i++)f.Pass();
      Check(f.books[W].Positions.Count==1&&f.books[W].Cash==cash&&!f.storageFault&&f.monitorFailures>=4,mode+": nenhuma venda inventada");
      f.InBook(W,()=>Check(f.RiskStop()!=null&&f.RiskStop().StartsWith("Risco desconhecido"),mode+": entradas bloqueadas sem preco"));Check(f.monitorState.Text.Contains("SEM PRECO"),mode+": posicao sem preco visivel");
      if(mode=="dex 429")Check(net.Count("dexscreener")-before==1,"429: nao insiste durante a pausa");
      string scan=Fails(f.Scan);Check(scan==null&&f.scanFailed&&!f.busy,mode+": ciclo falha sem travar");
-     set.Clear();PublicApi.ResetLimits();f.Pass();Check(f.books[W].Positions.Count==0&&f.LastSale(W).Thesis.Contains("Stop loss"),mode+": ao voltar, o stop dispara com preco real");
+     set.Clear();net.Refuse=false;PublicApi.ResetLimits();f.Pass();Check(f.books[W].Positions.Count==0&&f.LastSale(W).Thesis.Contains("Stop loss"),mode+": ao voltar, o stop dispara com preco real");
      Check(BookIssue(f.books[W],300)==null,mode+": carteira concilia");
     }Directory.Delete(data,true);pool.Price=1;
    }
@@ -254,10 +257,10 @@ namespace BNBIntelligence {
   }
 
   internal static int Resistance(bool longRun){
-   WebRequest.DefaultWebProxy=null;var clock=Stopwatch.StartNew();
+   WebRequest.DefaultWebProxy=null;ServicePointManager.DefaultConnectionLimit=32;/* every provider shares one local address here */var clock=Stopwatch.StartNew();
    using(var net=new FakeNet()){
     var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=1;i<=(longRun?10:2);i++)Soak(net,longRun?600:250,i);}}};
-    int failed=0;foreach(var s in steps){int before=passed;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+")");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint="0";net.OwnerFields=true;}}
+    int failed=0;foreach(var s in steps){int before=passed;double began=clock.Elapsed.TotalSeconds;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+", "+(clock.Elapsed.TotalSeconds-began).ToString("F0")+"s)");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint="0";net.OwnerFields=true;net.Refuse=false;}}
     Console.WriteLine(passed+" verificacoes, "+failed+" grupos com falha, "+clock.Elapsed.TotalSeconds.ToString("F0")+"s");return failed==0?0:1;
    }
   }
@@ -265,7 +268,10 @@ namespace BNBIntelligence {
  static class Resistencia {
   [STAThread]static int Main(string[] args){
    if(args.Length==2&&args[0]=="--gravar"){MainForm.Writer(args[1]);return 1;}
-   try{return MainForm.Resistance(args.Contains("--longo"));}catch(Exception e){Console.WriteLine(e);return 1;}
+   // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
+   int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
+   start.Tick+=delegate{start.Stop();try{code=MainForm.Resistance(args.Contains("--longo"));}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};
+   start.Start();Application.Run();return code;
   }
  }
 }
