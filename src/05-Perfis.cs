@@ -62,7 +62,12 @@ namespace BNBIntelligence {
    return null;
   }
   // Mandatory contract checks, the same for automatic and manual orders. An unknown answer blocks, like a bad one.
-  public static string ContractGate(Token t){
+  // KnownGate = what the sources already answered; it also picks which contracts are worth asking the RPC about.
+  public static string ContractGate(Token t){return KnownGate(t)??RpcWait(t);}
+  // No answer is neither approval nor proof against the contract: the entry waits and the scanner asks again.
+  public static string RpcWait(Token t){return t.Permission!=null&&t.Permission.Fresh(t)&&t.Permission.HasCode?null:"Aguardando confirmacao do contrato no RPC";}
+  public static string KnownGate(Token t){
+   if(t.Permission!=null&&t.Permission.Fresh(t)&&t.Permission.NoCode)return "Alerta critico: endereco sem contrato na BNB Chain";
    if(t.Blocked||t.Mint==1||t.Blacklist==1)return "Alerta critico contrato";
    if(!t.RecentSecurity)return string.IsNullOrEmpty(t.SecurityIssue)?"Aguardando auditoria GoPlus":"Falha de fonte GoPlus";
    if(!string.IsNullOrEmpty(t.OwnerRisks))return "Alerta critico contrato: "+t.OwnerRisks;
@@ -77,7 +82,7 @@ namespace BNBIntelligence {
   }
   // Contract checks plus the concentration limits chosen for the automatic strategies.
   public static string SecurityGate(Token t,double topLimit,double devLimit){
-   string contract=ContractGate(t);if(contract!=null)return contract;
+   string contract=KnownGate(t);if(contract!=null)return contract;
    if(!t.EffectiveTop.HasValue||!t.Dev.HasValue)return "Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.Dev.HasValue?"creator":"");
    if(t.EffectiveTop>topLimit||t.Dev>devLimit)return "Concentracao acima do limite";
    if(t.HolderVerified!=null&&t.HolderVerified.Fresh(t)){

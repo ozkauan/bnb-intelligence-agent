@@ -28,12 +28,25 @@ namespace BNBIntelligence {
     string issue=BookIssue(value,InitialCash(name));if(issue!=null)recoveries.Add("Carteira "+name+": "+issue+". Novas entradas ficam bloqueadas nesta carteira.");return value;
    }catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}
   }
-  // Books older than build 501 may have trades without contract or result. The cash they cannot explain is measured once and kept,
-  // so any later difference still shows up. Complete histories are never adjusted.
+  // Books older than build 501 may have trades without contract or result. The cash they cannot explain is accepted only once and stays on record.
+  // With complete trades after the incomplete ones the difference may be recent, so only the user can accept it; until then entries stay blocked.
+  readonly Dictionary<string,double> legacyPending=new Dictionary<string,double>(StringComparer.Ordinal);
   void MigrateLegacy(string name,Book b){
-   if(b.LegacyCash.HasValue||!b.History.Any(t=>Incomplete(t)&&string.IsNullOrEmpty(t.Engine)))return;double cash=InitialCash(name);foreach(var t in b.History)cash+=t.Side=="Compra virtual"?-t.Amount:t.Amount;
-   double gap=b.Cash-cash;if(double.IsNaN(gap)||double.IsInfinity(gap))return;b.LegacyCash=Math.Abs(gap)<.005?0:gap;
-   if(b.LegacyCash!=0)recoveries.Add("Carteira "+name+": historico antigo sem contrato ou resultado. Diferenca de "+USD(gap)+" no caixa registrada como anterior a build 501; operacoes completas continuam conferidas.");
+   int last=b.History.FindLastIndex(t=>Incomplete(t)&&string.IsNullOrEmpty(t.Engine));if(b.Legacy!=null||last<0)return;
+   double cash=InitialCash(name);foreach(var t in b.History)cash+=t.Side=="Compra virtual"?-t.Amount:t.Amount;
+   double gap=b.Cash-cash;if(double.IsNaN(gap)||double.IsInfinity(gap))return;
+   if(Math.Abs(gap)<.005)AcceptLegacy(name,b,0,"sem diferenca");
+   else if(last==b.History.Count-1){AcceptLegacy(name,b,gap,"automatico: nenhuma operacao depois do trecho incompleto");recoveries.Add("Carteira "+name+": diferenca antiga de "+USD(gap)+" no caixa registrada como anterior a build 501.");}
+   else legacyPending[name]=gap;
+  }
+  void AcceptLegacy(string name,Book b,double gap,string who){
+   int last=b.History.FindLastIndex(Incomplete);b.Legacy=new LegacyGap{Cash=gap,Time=DateTime.UtcNow,Incomplete=b.History.Count(Incomplete),Later=b.History.Count-1-last,Accepted=who};legacyPending.Remove(name);
+   DiagnosticsLog.Write("caixa_legado","carteira,diferenca,operacoes_incompletas,operacoes_posteriores,aceite",name,gap,b.Legacy.Incomplete,b.Legacy.Later,who);
+  }
+  void AskLegacy(){
+   foreach(var x in legacyPending.ToArray()){var b=books[x.Key];
+    if(MessageBox.Show("A carteira "+x.Key+" tem operacoes antigas, de antes da build 501, sem contrato ou resultado. O caixa difere do historico em "+USD(x.Value)+".\n\nHa operacoes completas depois delas, entao nao da para saber se a diferenca e antiga ou recente. Aceitar como antiga e registrar?\n\nSe responder Nao, novas compras ficam bloqueadas nesta carteira.","Diferenca de caixa",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)continue;
+    AcceptLegacy(x.Key,b,x.Value,"aceito pelo usuario");Log("Carteira "+x.Key+": diferenca de "+USD(x.Value)+" aceita como anterior a build 501.");var old=book;try{book=b;SaveBook();}finally{book=old;}}
   }
   // Startup recovery. The damaged file is kept next to the original and the newest readable copy takes its place.
   readonly List<string> recoveries=new List<string>();

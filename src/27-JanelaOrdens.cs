@@ -20,8 +20,8 @@ namespace BNBIntelligence {
   async Task ManualOrder(Func<Task> order){if(ordering)return;ordering=true;try{await order();}catch(Exception e){if(!closing){Log(e.Message);MessageBox.Show(e.Message,"BNB Agent");}}finally{ordering=false;}}
   // Null = the pair was not renewed by this call. The caller must refuse: an older stored quote is not a confirmation.
   async Task<Token> RefreshExact(string ca,string pair,string dex){
-   var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(new[]{ca}));if(closing)return null;TrackQuotes(batch.Rows,"Ordem manual");
-   var rows=batch.Rows.Where(x=>string.IsNullOrEmpty(pair)||ObservationResearch.SamePair(pair,dex,x)).ToArray();
+   var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(new[]{ca}));if(closing)return null;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Ordem manual");
+   var rows=answered.Where(x=>string.IsNullOrEmpty(pair)||ObservationResearch.SamePair(pair,dex,x)).ToArray();
    if(rows.Length==0&&!string.IsNullOrEmpty(pair)){var row=await Task.Run(()=>PublicApi.ExactRow(ca,pair,dex));if(closing||row==null)return null;rows=new[]{row};TrackQuotes(rows,"Ordem manual");}
    var t=rows.Where(ObservationResearch.MarketQuote).OrderByDescending(x=>x.Liquidity).FirstOrDefault();if(t==null)return null;
    Token current;if(!tokens.TryGetValue(ca,out current)||ObservationResearch.SamePair(current.Pair,current.Dex,t))Merge(t);return t;
@@ -37,7 +37,10 @@ namespace BNBIntelligence {
    if(string.IsNullOrWhiteSpace(thesis.Text))throw new Exception("Registre a tese antes da simulacao.");if(selected==null)throw new Exception("Selecione um token no Radar.");
    string broken=BookIssue(manual,InitialCash("Legado/manual"));if(broken!=null)throw new Exception("Carteira manual com divergencia: "+broken+". Compra nao simulada.");
    int stop=stops;string ca=selected.Address,pair=selected.Pair,dex=selected.Dex,why=thesis.Text;double size=(double)amount.Value;
-   if(PaperProfile.ContractGate(selected)!=null||selected.Permission==null||!selected.Permission.Fresh(selected)){await AuditManual(selected);if(closing)return;Unless(stop);}
+   if(PaperProfile.ContractGate(selected)!=null){await AuditManual(selected);if(closing)return;Unless(stop);}
+   // Same rule as the automatic wallets: no new purchase while the value of an open position is unknown.
+   foreach(var p in manual.Positions.Where(p=>!MarkValue(p).HasValue).ToArray()){await RefreshExact(p.Address,p.EntryPair,p.EntryDex);if(closing)return;Unless(stop);
+    if(!MarkValue(p).HasValue)throw new Exception("A posicao "+p.Symbol+" esta sem avaliacao"+(SuspectPool(p)==null?"":", com liquidez suspeita")+". O risco da carteira e desconhecido. Compra nao simulada.");}
    var renewed=await RefreshExact(ca,pair,dex);if(closing)return;Unless(stop);
    if(renewed==null)throw new Exception("A cotacao nao foi renovada agora: fonte fora, par ausente ou liquidez invalida. Nada foi simulado.");
    if(!object.ReferenceEquals(book,manual))throw new Exception("Carteira alterada durante a consulta. Nada foi simulado.");
@@ -46,12 +49,11 @@ namespace BNBIntelligence {
    if(t==null||!ObservationResearch.SamePair(pair,dex,t)||t.Seen<renewed.Seen)throw new Exception("O par escolhido mudou ou ficou sem cotacao durante a consulta. Nada foi simulado.");
    if(Suspect(ca))throw new Exception("Liquidez suspeita neste contrato. Compra nao simulada.");
    string gate=PaperProfile.ContractGate(t);if(gate!=null)throw new Exception(gate+". Compra nao simulada.");
-   if(t.Permission==null||!t.Permission.Fresh(t)||!t.Permission.HasCode)why+=" | contrato nao conferido no RPC";
    if(!BuyCore(t,size,why))throw new Exception("Cotacao antiga, saldo insuficiente, posicao ja aberta ou valor nao cobre custos.");RenderBook();
   }
   // Sale value is known only with liquidity and a sell tax, or when the sale is confirmed blocked (worth zero).
   static bool Priced(Token t){return t!=null&&(t.EffectiveHoney==1||t.CannotSell==1||t.Liquidity>0&&t.EffectiveSellTax.HasValue);}
-  void SellCore(Position p,Token t,double f,string why,bool automatic=false,bool drained=false){if(storageFault||!Timely(t,15)||!Priced(t)&&!drained||(!string.IsNullOrEmpty(p.EntryPair)&&!ObservationResearch.SamePair(p.EntryPair,p.EntryDex,t)))return;double received=drained||t.EffectiveHoney==1||t.CannotSell==1?0:NetSell(p,t,f),cost=p.Cost*f;book.Cash+=received;if(p.InitialCost<=0)p.InitialCost=p.Cost;p.Proceeds+=received;double total=p.Proceeds-p.InitialCost;
+  void SellCore(Position p,Token t,double f,string why,bool automatic=false,bool drained=false){if(storageFault||!drained&&(!Timely(t,15)||!Priced(t))||(!string.IsNullOrEmpty(p.EntryPair)&&!ObservationResearch.SamePair(p.EntryPair,p.EntryDex,t)))return;double received=drained||t.EffectiveHoney==1||t.CannotSell==1?0:NetSell(p,t,f),cost=p.Cost*f;book.Cash+=received;if(p.InitialCost<=0)p.InitialCost=p.Cost;p.Proceeds+=received;double total=p.Proceeds-p.InitialCost;
    string key=automatic&&f==1&&p.CalibrationKey!=null&&p.CalibrationKey.StartsWith(StrategyKey()+"|",StringComparison.Ordinal)?p.CalibrationKey:null;
    DiagnosticsLog.Write("position_events","carteira,evento,ca,par,dex,preco,fracao,custo,recebido,pnl,posicao_total,motivo,fonte,cotacao_utc",books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book)).Key,"Venda virtual",p.Address,t.Pair,t.Dex,t.Price,f,cost,received,received-cost,total,automatic?why:"Manual",t.Source,t.Seen);book.History.Add(new Trade{MinutesHeld=Math.Max(0,(DateTime.UtcNow-p.Created).TotalMinutes),Strategy=p.Strategy,EntryMC=p.EntryMC,EntryProfile=p.EntryProfile,Engine=p.Engine,Pair=t.Pair,QuoteSource=t.Source,OutcomePnl=f==1?(double?)total:null,CalibrationKey=key,OutcomeWin=key==null?(bool?)null:total>0,Side="Venda virtual",Address=p.Address,Symbol=p.Symbol,Amount=received,Pnl=received-cost,Thesis=why,Time=DateTime.Now});if(f==1)book.Positions.Remove(p);else{if(!automatic)p.CalibrationKey=null;p.Partial=true;p.Qty*=1-f;p.Cost*=1-f;}SaveBook();Log("SIMULACAO: venda "+p.Symbol+" "+USD(received));}
   async Task SellSelected(double f){

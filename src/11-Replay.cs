@@ -28,7 +28,7 @@ namespace BNBIntelligence {
   }
   void Step(MarketFrame frame){
    now=frame.Time;var local=now.ToLocalTime().Date;if(local!=day){day=local;dayPnl=0;streak=0;}
-   foreach(var q in frame.Rows)if(q.Price>0)Keep(q);
+   foreach(var q in frame.Rows)if(q.Price>0||q.Suspect||q.Blocked)Keep(q);
    Exits();Fill();Confirm();if(!frame.Tick)Watch(frame);MarkEquity();
   }
   bool Recent(MarketSample q,int seconds){return q!=null&&q.Seen<=now&&now-q.Seen<=TimeSpan.FromSeconds(seconds);}

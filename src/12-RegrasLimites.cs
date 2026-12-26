@@ -14,9 +14,10 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
+ public sealed class LegacyGap {public double Cash;public DateTime Time;public int Incomplete,Later;public string Accepted;}
  public class Book {
   public long Revision; // grows with every save; tells which copy is the newest
-  public double? LegacyCash; // cash not explained by trades recorded before build 501, measured once
+  public LegacyGap Legacy; // cash not explained by incomplete trades from before build 501, with who accepted it and when
   public double HighWater;public double Cash=100; public List<Position> Positions=new List<Position>(); public List<Trade> History=new List<Trade>(); public List<Observation> Observations=new List<Observation>(); public List<EquityPoint> Equity=new List<EquityPoint>(); }
   public sealed class SecondaryQuote {public double? Price,Liquidity;public DateTime Seen;public string Issue;}
  public static class WatchRules {

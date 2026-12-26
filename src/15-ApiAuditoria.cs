@@ -31,18 +31,20 @@ namespace BNBIntelligence {
   static ReadRequest Req(string method,params object[] args){return new ReadRequest{method=method,@params=args};}
   static ReadRequest Call(string ca,string data,string block){return Req("eth_call",new {to=ca,data=data},block);}
   const string RpcUrl="https://bsc-rpc.publicnode.com";
-  static object[] ReadBatch(List<ReadRequest> requests){return Limited(RpcUrl,"batch/read",()=>ReadBatchNow(requests));}
-  static object[] ReadBatchNow(List<ReadRequest> requests){
+  // Independent operators, in order. A total loss needs the same answer from two of them.
+  static readonly string[] Nodes={RpcUrl,"https://bsc-dataseed.bnbchain.org","https://bsc.nodereal.io"};
+  static object[] ReadBatch(List<ReadRequest> requests,string node=RpcUrl){return Limited(node,"batch/read",()=>ReadBatchNow(requests,node));}
+  static object[] ReadBatchNow(List<ReadRequest> requests,string node){string host=new Uri(node).Host;
    if(requests.Count<1||requests.Count>25)throw new Exception("Limite do lote RPC");
    for(int i=0;i<requests.Count;i++)requests[i].id=i+1;var sw=Stopwatch.StartNew();
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.ContentType]="application/json";w.Encoding=Encoding.UTF8;
-    string raw=w.UploadString(RpcUrl,"POST",Serializer().Serialize(requests));var j=Serializer().DeserializeObject(raw);
+    string raw=w.UploadString(node,"POST",Serializer().Serialize(requests));var j=Serializer().DeserializeObject(raw);
     var rows=A(j);if(rows.Count!=requests.Count)throw new Exception("RPC lote incompleto");var results=new object[requests.Count];var ids=new HashSet<int>();
     foreach(var row in rows){var id=I(row,"id");if(!id.HasValue||id<1||id>requests.Count||!ids.Add(id.Value))throw new Exception("ID RPC invalido");if(V(row,"error")==null)results[id.Value-1]=V(row,"result");}
-    DiagnosticsLog.Api("bsc-rpc.publicnode.com","batch/read/"+requests.Count,"",results.Any(x=>x==null)?"RPC parcial":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,results.All(x=>x==null));return results;}}
-   catch(Exception ex){DiagnosticsLog.Api("bsc-rpc.publicnode.com","batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);throw;}
+    DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",results.Any(x=>x==null)?"RPC parcial":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,results.All(x=>x==null));return results;}}
+   catch(Exception ex){DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);throw;}
   }
-  static string BscBlock(){var r=ReadBatch(new List<ReadRequest>{Req("eth_chainId"),Req("eth_blockNumber")});if(!string.Equals(r[0] as string,"0x38",StringComparison.OrdinalIgnoreCase))throw new Exception("Rede RPC nao confirmada BSC");var block=r[1] as string;if(block==null||!Regex.IsMatch(block,@"^0x[0-9a-fA-F]+$"))throw new Exception("Bloco RPC ND");return block;}
+  static string BscBlock(string node=RpcUrl){var r=ReadBatch(new List<ReadRequest>{Req("eth_chainId"),Req("eth_blockNumber")},node);if(!string.Equals(r[0] as string,"0x38",StringComparison.OrdinalIgnoreCase))throw new Exception("Rede RPC nao confirmada BSC");var block=r[1] as string;if(block==null||!Regex.IsMatch(block,@"^0x[0-9a-fA-F]+$"))throw new Exception("Bloco RPC ND");return block;}
   sealed class HolderCandidate {public string Address;public double Balance;public bool Contract;}
   public static Token VerifyHolders(Token t){
    var proof=new HolderProof{Address=t.Address,Pair=t.Pair,Dex=t.Dex,CreatorAddress=t.Creator,Seen=DateTime.UtcNow};t.HolderVerified=proof;t.HolderAltTop=null;t.HolderAltSeen=DateTime.UtcNow;
@@ -85,7 +87,7 @@ namespace BNBIntelligence {
    try{
     var b=BscBlock();p.Block=b;
     var req=new List<ReadRequest>{Req("eth_getCode",t.Address,b),Call(t.Address,"0x8da5cb5b",b),Call(t.Address,"0x5c975abb",b),Req("eth_getStorageAt",t.Address,"0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",b),Req("eth_getStorageAt",t.Address,"0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103",b)};
-    var v=ReadBatch(req);if(!MultiEvidence.CodeResult(v[0])||((string)v[0]).Length<=2)throw new Exception("Bytecode ausente");p.HasCode=true;p.Owner=MultiEvidence.WordAddress(v[1]);var paused=MultiEvidence.UInt256(v[2]);p.Paused=paused==0?(bool?)false:paused==1?(bool?)true:null;p.Implementation=MultiEvidence.WordAddress(v[3]);p.Admin=MultiEvidence.WordAddress(v[4]);p.Proxy=(IsAddress(p.Implementation)&&!MultiEvidence.BurnAddress(p.Implementation))||(IsAddress(p.Admin)&&!MultiEvidence.BurnAddress(p.Admin));
+    var v=ReadBatch(req);if(!MultiEvidence.CodeResult(v[0]))throw new Exception("Bytecode ND");p.NoCode=((string)v[0]).Length<=2;if(p.NoCode)throw new Exception("Endereco sem bytecode, confirmado no RPC");if(!MultiEvidence.UInt256(v[3]).HasValue||!MultiEvidence.UInt256(v[4]).HasValue)throw new Exception("Slots de proxy ND");p.HasCode=true;p.Owner=MultiEvidence.WordAddress(v[1]);var paused=MultiEvidence.UInt256(v[2]);p.Paused=paused==0?(bool?)false:paused==1?(bool?)true:null;p.Implementation=MultiEvidence.WordAddress(v[3]);p.Admin=MultiEvidence.WordAddress(v[4]);p.Proxy=(IsAddress(p.Implementation)&&!MultiEvidence.BurnAddress(p.Implementation))||(IsAddress(p.Admin)&&!MultiEvidence.BurnAddress(p.Admin));
     string code=((string)v[0]).ToLowerInvariant();p.Selectors=string.Join("|",new[]{"40c10f19","a0712d68","8da5cb5b","5c975abb"}.Where(x=>code.IndexOf("63"+x,StringComparison.Ordinal)>=0));
     p.Issue="Getters, slots e seletores indicativos; nao comprovam ausencia de mint/blacklist ou venda livre";
    }catch(Exception e){p.Issue=e.Message;}
@@ -136,6 +138,6 @@ namespace BNBIntelligence {
     ParseAlternative(t,Get("https://api.honeypot.is/v2/IsHoneypot?address="+t.Address+"&chainID=56&pair="+t.Pair));
    }catch(Exception e){t.AltIssue=e.Message;}return t;
   }
-  public static Token AuditAll(Token t){AuditSecurity(t);if(t.NeedsAlternative&&ObservationResearch.MarketQuote(t))AuditAlternative(t);if(PoolIdentity.Executable(t)){if(t.RecentSecurity&&PaperProfile.Missing(t).Length==0&&IsAddress(t.Creator))VerifyHolders(t);else AuditPermissions(t);var q=GeckoQuote(t);var state=WatchRules.Cross(t,q);t.ConfirmedPrice=new PriceProof{Address=t.Address,Pair=t.Pair,Dex=t.Dex,State=state,Seen=q.Seen,PrimarySeen=t.Seen,Primary=t.Price,Secondary=q.Price,PrimaryLiq=t.Liquidity,SecondaryLiq=q.Liquidity};}return AuditDeep(t);}
+  public static Token AuditAll(Token t){AuditSecurity(t);if(t.NeedsAlternative&&ObservationResearch.MarketQuote(t))AuditAlternative(t);if(PoolIdentity.Executable(t)){if(t.RecentSecurity&&PaperProfile.Missing(t).Length==0&&IsAddress(t.Creator))VerifyHolders(t);AuditPermissions(t);var q=GeckoQuote(t);var state=WatchRules.Cross(t,q);t.ConfirmedPrice=new PriceProof{Address=t.Address,Pair=t.Pair,Dex=t.Dex,State=state,Seen=q.Seen,PrimarySeen=t.Seen,Primary=t.Price,Secondary=q.Price,PrimaryLiq=t.Liquidity,SecondaryLiq=q.Liquidity};}return AuditDeep(t);}
  }
 }

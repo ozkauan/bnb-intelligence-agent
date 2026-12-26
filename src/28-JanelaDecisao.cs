@@ -38,9 +38,11 @@ namespace BNBIntelligence {
   string EntryProfile(Token t){return ActiveProfile(t).Name;}
   string MarketPrefilter(Token t){return (overrideMode??ChosenMode())==PortfolioRules.Shared?(limits.Best(t)!=null?null:"Nenhum perfil: "+(ProfileGate(ActiveProfile(t),t)??"limites")):ProfileGate(ActiveProfile(t),t);}
   bool AnyProfileMarket(Token t){return PaperProfile.All.Any(p=>(ChosenMode()==PortfolioRules.Shared||ChosenMode()==PortfolioRules.Lab||ChosenMode()==p.Name)&&ProfileGate(p,t)==null);}
+  // Every contract that passed the other sources is checked on chain, again before the 5 min proof expires; a failed attempt retries in 30s.
+  static bool NeedsRpc(Token t){var p=t.Permission;return p==null||!p.Fresh(t)||!p.HasCode&&!p.NoCode||DateTime.UtcNow-p.Seen>TimeSpan.FromMinutes(3);}
   string SecurityGate(Token t){return PaperProfile.SecurityGate(t,(double)agentTop.Value,(double)agentDev.Value);}
   string MarketReject(Token t){
-   string reason=MarketPrefilter(t)??SecurityGate(t)??ChartGate(t)??BscGate(t)??SetupGate(t)??MultiEvidence.QuoteGate(t);return reason;
+   string reason=MarketPrefilter(t)??SecurityGate(t)??PaperProfile.RpcWait(t)??ChartGate(t)??BscGate(t)??SetupGate(t)??MultiEvidence.QuoteGate(t);return reason;
   }
   string ChartGate(Token t){
    if(!t.FreshChart||t.CandleCount<12)return (t.ChartEvidence??"").Contains("limite local")?"Candles adiados pelo limite local":!string.IsNullOrEmpty(t.ChartEvidence)&&t.ChartEvidence.StartsWith("GeckoTerminal OHLCV ND")?"Falha de fonte GeckoTerminal / candles":"Aguardando candles suficientes";
