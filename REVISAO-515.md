@@ -28,7 +28,7 @@ As regras de entrada mudaram, então o motor passou de `V7.0` para `V7.2`. Os re
 
 ## Limites conhecidos
 
-- O replay não simula observação, fila nem saídas dinâmicas.
+- O replay não simula observação, fila nem saídas dinâmicas. (Resolvido na 516, veja `REVISAO-516.md`.)
 - Candles podem ter minutos sem negócio, então a "janela de 6 min" pode cobrir mais tempo.
 - O Top EOA do GoPlus exige 10 carteiras comuns em uma lista que costuma trazer muitos contratos. Quase sempre dá ND, e o token depende da segunda fonte.
 - LP bloqueado é exibido, mas não filtra entradas.
