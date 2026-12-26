@@ -43,7 +43,7 @@ Concluída quando:
 
 ## Etapa 2: inteligência on-chain
 
-- **Reservas do pool lidas na blockchain.** Fecha a lacuna da etapa 1 em que um par some da API.
+- **Reservas do pool lidas na blockchain.** A etapa 1 já usa essa leitura para confirmar pool vazio. Falta usá-la quando o par some da API, em pools sem contrato próprio, e com um segundo nó.
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
 - **Insiders:** carteiras ligadas ao criador antes do lançamento, transferências indiretas, participação conjunta na oferta e movimentações durante a posição.
 - **Snipers:** compradores dos primeiros segundos, percentual comprado, percentual que ainda seguram, pressão potencial de venda e comportamento automatizado recorrente.
