@@ -13,7 +13,7 @@ jobs:
   verificar:
     name: Compilar e testar
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +32,9 @@ jobs:
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
           & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte
           if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
+          # Mesmo codigo mais tests/, so para verificacao: nunca e publicado.
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:exe /platform:x64 /optimize+ /main:BNBIntelligence.Resistencia "/out:$env:RUNNER_TEMP\Testes.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte tests\*.cs
+          if($LASTEXITCODE -ne 0){throw 'Compilacao dos testes falhou'}
       - name: Auto-teste
         shell: powershell
         run: |
@@ -42,3 +45,11 @@ jobs:
           if(!$p.WaitForExit(20000)){$p.Kill();throw 'Timeout no teste'}
           if($p.ExitCode -ne 0){Get-Content $err|Write-Host;throw 'Teste falhou'}
           Write-Host 'Auto-teste OK'
+      - name: Testes de resistencia
+        shell: powershell
+        timeout-minutes: 8
+        run: |
+          # O dia de operacao e local: usa o fuso do Brasil.
+          tzutil /s "E. South America Standard Time"
+          & "$env:RUNNER_TEMP\Testes.exe"
+          if($LASTEXITCODE -ne 0){throw 'Testes de resistencia falharam'}
