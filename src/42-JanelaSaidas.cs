@@ -43,7 +43,7 @@ namespace BNBIntelligence {
   async Task RenewTax(Position p,Token known){
    string id=ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex);var clone=known==null?null:known.Copy();
    if(clone==null){clone=await Task.Run(()=>PublicApi.ExactRow(p.Address,p.EntryPair,p.EntryDex));if(closing)return;
-    if(clone!=null){TrackEmpty(new[]{clone});if(ObservationResearch.MarketQuote(clone))TrackQuotes(new[]{clone},"Recuperação de posição");else clone=null;}}
+    if(clone!=null){TrackQuotes(new[]{clone},"Recuperação de posição");if(!ObservationResearch.MarketQuote(clone))clone=null;}}
    if(clone==null){DiagnosticsLog.Write("exit_guard","ca,par,estado",p.Address,p.EntryPair,"Par sem preço confirmado");return;}
    clone.FallbackSellTax=null;
    var renewed=await Task.Run(()=>{PublicApi.AuditSecurity(clone);if(!(clone.RecentSecurity&&clone.SellTax.HasValue)&&PublicApi.HoneyReady(false)&&ObservationResearch.MarketQuote(clone))PublicApi.AuditAlternative(clone);return clone;});
@@ -57,6 +57,7 @@ namespace BNBIntelligence {
    var t=q.Copy();if(alt)t.CopyAlternative(proof);if(!main)return t;t.SecuritySeen=proof.SecuritySeen;t.Honey=proof.Honey;t.CannotSell=proof.CannotSell;t.Mint=proof.Mint;t.Blacklist=proof.Blacklist;t.SellTax=proof.SellTax;t.BuyTax=proof.BuyTax;return t;
   }
   Token PositionQuote(Position p){
+   if(SuspectPool(p)!=null)return null; // an older positive quote must not price a pool under investigation
    Token proof;exitProof.TryGetValue(ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex),out proof);
    var t=AttachExitProof(BasePositionQuote(p),proof);
    // Last confirmed sell tax, for open positions only. An unavailable auditor must not switch off stop loss.
@@ -68,26 +69,35 @@ namespace BNBIntelligence {
   public static string BookIssue(Book b,double initial){
    if(b==null||b.History==null||b.Positions==null)return "Livro incompleto";
    if(!(b.Cash>=0)||double.IsInfinity(b.Cash))return "Saldo invalido";
-   const double cent=.005;double cash=initial;
+   const double cent=.005;double cash=initial+(b.LegacyCash??0);
    foreach(var t in b.History){if(t==null||!(t.Amount>=0)||double.IsInfinity(t.Amount))return "Operacao invalida no historico";
-    if(t.Side=="Compra virtual")cash-=t.Amount;else if(t.Side=="Venda virtual")cash+=t.Amount;else return "Operacao desconhecida no historico";}
+    if(t.Side=="Compra virtual")cash-=t.Amount;else if(t.Side=="Venda virtual")cash+=t.Amount;else return "Operacao desconhecida no historico";
+    if(Incomplete(t)&&!string.IsNullOrEmpty(t.Engine))return "Operacao de "+t.Symbol+" sem contrato ou resultado";}
    if(!(Math.Abs(cash-b.Cash)<cent))return "Caixa difere do historico em "+USD(b.Cash-cash);
    if(!b.Positions.All(p=>p!=null&&p.Cost>0&&p.Qty>0&&!double.IsInfinity(p.Qty)))return "Posicao invalida";
    if(b.Positions.Select(p=>p.Address).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=b.Positions.Count)return "Posicao duplicada";
-   // The first builds did not record contract and PnL in every trade; then only cash can be checked.
-   if(b.History.Any(t=>string.IsNullOrEmpty(t.Address)||t.Side=="Venda virtual"&&!t.Pnl.HasValue))return null;
+   // Builds before 501 may have trades without contract or PnL. Only what depends on them is skipped; every other trade is checked.
+   var gaps=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);int blank=-1;
+   for(int i=0;i<b.History.Count;i++){var t=b.History[i];if(!Incomplete(t))continue;
+    if(!string.IsNullOrEmpty(t.Address))gaps["a|"+t.Address]=i;else if(!string.IsNullOrEmpty(t.Symbol))gaps["s|"+t.Symbol]=i;else blank=i;}
+   Func<string,string,int> unclear=(address,symbol)=>{int x,last=blank;if(gaps.TryGetValue("a|"+address,out x))last=Math.Max(last,x);if(gaps.TryGetValue("s|"+symbol,out x))last=Math.Max(last,x);return last;};
    var open=new Dictionary<string,double[]>(StringComparer.OrdinalIgnoreCase); // remaining cost, initial cost, proceeds
-   foreach(var t in b.History){double[] x;bool held=open.TryGetValue(t.Address,out x);
-    if(t.Side=="Compra virtual"){if(held)return "Compra repetida de "+t.Symbol+" com posicao aberta";open[t.Address]=new[]{t.Amount,t.Amount,0};continue;}
-    if(!held)return "Venda de "+t.Symbol+" sem compra";
+   var known=new HashSet<string>(StringComparer.OrdinalIgnoreCase); // contracts whose situation no longer depends on incomplete trades
+   for(int i=0;i<b.History.Count;i++){var t=b.History[i];if(string.IsNullOrEmpty(t.Address))continue;int gap=unclear(t.Address,t.Symbol);
+    if(i<=gap){open.Remove(t.Address);known.Remove(t.Address);continue;}
+    double[] x;bool held=open.TryGetValue(t.Address,out x);
+    if(t.Side=="Compra virtual"){if(held)return "Compra repetida de "+t.Symbol+" com posicao aberta";open[t.Address]=new[]{t.Amount,t.Amount,0};known.Add(t.Address);continue;}
+    if(!held){if(gap<0||known.Contains(t.Address))return "Venda de "+t.Symbol+" sem compra";if(t.OutcomePnl.HasValue)known.Add(t.Address);continue;}
     x[0]-=t.Amount-t.Pnl.Value;x[2]+=t.Amount;if(x[0]<-cent)return "Venda de "+t.Symbol+" maior que a posicao";
-    if(!t.OutcomePnl.HasValue)continue;
+    if(!t.OutcomePnl.HasValue){if(x[0]<=cent&&string.IsNullOrEmpty(t.Engine))open.Remove(t.Address);continue;}
     if(x[0]>cent)return "Venda total de "+t.Symbol+" deixou custo aberto";if(!(Math.Abs(t.OutcomePnl.Value-(x[2]-x[1]))<cent))return "Resultado de "+t.Symbol+" difere das vendas";open.Remove(t.Address);
    }
-   foreach(var p in b.Positions){double[] x;if(!open.TryGetValue(p.Address??"",out x))return "Posicao "+p.Symbol+" sem compra no historico";
-    if(!(Math.Abs(x[0]-p.Cost)<cent)||!(Math.Abs(x[2]-p.Proceeds)<cent))return "Posicao "+p.Symbol+" difere do historico";open.Remove(p.Address);}
+   foreach(var p in b.Positions){string address=p.Address??"";double[] x;
+    if(!open.TryGetValue(address,out x)){if(unclear(address,p.Symbol)>=0&&!known.Contains(address))continue;return "Posicao "+p.Symbol+" sem compra no historico";}
+    if(!(Math.Abs(x[0]-p.Cost)<cent)||!(Math.Abs(x[2]-p.Proceeds)<cent))return "Posicao "+p.Symbol+" difere do historico";open.Remove(address);}
    return open.Count>0?"Compra no historico sem posicao aberta":null;
   }
+  static bool Incomplete(Trade t){return string.IsNullOrEmpty(t.Address)||t.Side=="Venda virtual"&&!t.Pnl.HasValue;}
   // Manual orders wait for the network; each one compares this counter before writing anything.
   int stops;
   void Emergency(){

@@ -27,22 +27,43 @@ namespace BNBIntelligence {
   }
   void TrackQuotes(IEnumerable<Token> rows,string context="Cotacao"){
    var now=DateTime.UtcNow;foreach(var key in trackedQuotes.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())trackedQuotes.Remove(key);
+   TrackEmpty(rows);
    foreach(var t in rows){DiagnosticsLog.Quote(t,context);if(!ObservationResearch.MarketQuote(t))continue;var key=ObservationResearch.Key(t);Token old;if(!trackedQuotes.TryGetValue(key,out old)||old.Seen<=t.Seen)trackedQuotes[key]=t;}
   }
-  // The original pool reporting zero liquidity in 3 readings over 10s or more. Until build 516 such rows were discarded: the position
-  // stayed open forever and its total loss never reached the results. A missing pair or missing field is still unknown, not a loss.
-  sealed class EmptyPool {public DateTime First;public int Count;public Token Last;}
+  // A held pool reported with zero liquidity is suspect: from the first reading on it has no price, no sale and no new entries.
+  // Three zeros in a row over 10s only justify asking BNB Chain, because one provider may repeat the same wrong data.
+  // The total loss is recorded only while the pool's own balance, read on chain, confirms it. Without proof the value stays unknown.
+  sealed class EmptyPool {public DateTime First,Checked;public int Count;public Token Last;public PoolProof Proof;}
   readonly Dictionary<string,EmptyPool> emptyPools=new Dictionary<string,EmptyPool>(StringComparer.OrdinalIgnoreCase);
+  static bool Proven(EmptyPool x){return x.Proof!=null&&x.Proof.Empty==true&&DateTime.UtcNow-x.Proof.Seen<=TimeSpan.FromSeconds(60);}
   void TrackEmpty(IEnumerable<Token> rows){
    var held=new HashSet<string>(books.Values.SelectMany(b=>b.Positions).Select(p=>ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex)),StringComparer.OrdinalIgnoreCase);
    foreach(var key in emptyPools.Keys.Where(k=>!held.Contains(k)).ToArray())emptyPools.Remove(key);
-   foreach(var t in rows){string key=ObservationResearch.Key(t);if(!held.Contains(key)||!t.Liquidity.HasValue)continue;
-    if(t.Liquidity>0){emptyPools.Remove(key);continue;}
-    EmptyPool x;if(!emptyPools.TryGetValue(key,out x)||t.Seen-x.Last.Seen>TimeSpan.FromSeconds(60)){emptyPools[key]=new EmptyPool{First=t.Seen,Count=1,Last=t};continue;}
-    if(t.Seen>x.Last.Seen){x.Count++;x.Last=t;}
+   foreach(var t in rows){string key=ObservationResearch.Key(t);if(!held.Contains(key))continue;EmptyPool x;bool known=emptyPools.TryGetValue(key,out x);
+    if(known&&t.Seen<x.Last.Seen)continue;
+    if(!(t.Liquidity>=0)){if(known)x.Count=0;continue;} // unknown or invalid: breaks the sequence, clears nothing
+    if(t.Liquidity>0){if(known&&Proven(x))x.Count=0;else emptyPools.Remove(key);continue;}
+    if(!known){emptyPools[key]=new EmptyPool{First=t.Seen,Count=1,Last=t};continue;}
+    if(x.Count==0||t.Seen-x.Last.Seen>TimeSpan.FromSeconds(60)){x.First=t.Seen;x.Count=1;}else if(t.Seen>x.Last.Seen)x.Count++;
+    x.Last=t;
    }
   }
-  Token Drained(Position p){EmptyPool x;return !string.IsNullOrEmpty(p.EntryPair)&&emptyPools.TryGetValue(ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex),out x)&&x.Count>=3&&x.Last.Seen-x.First>=TimeSpan.FromSeconds(10)&&Timely(x.Last,15)?x.Last:null;}
+  // A suspect pool that did not come back in an answer, or whose answer failed.
+  void MissedPools(IEnumerable<Token> rows){var seen=new HashSet<string>(rows.Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);foreach(var x in emptyPools)if(!seen.Contains(x.Key))x.Value.Count=0;}
+  EmptyPool SuspectPool(Position p){EmptyPool x;return !string.IsNullOrEmpty(p.EntryPair)&&emptyPools.TryGetValue(ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex),out x)?x:null;}
+  bool Suspect(string address){return emptyPools.Values.Any(x=>string.Equals(x.Last.Address,address,StringComparison.OrdinalIgnoreCase));}
+  static bool Repeated(EmptyPool x){return x.Count>=3&&x.Last.Seen-x.First>=TimeSpan.FromSeconds(10);}
+  Token Drained(Position p){var x=SuspectPool(p);return x!=null&&Repeated(x)&&Proven(x)&&Timely(x.Last,15)?x.Last:null;}
+  bool confirming;
+  async Task ConfirmEmpty(){
+   if(confirming||closing||storageFault)return;var now=DateTime.UtcNow;
+   var x=emptyPools.Values.Where(e=>(Repeated(e)||e.Proof!=null)&&now-e.Checked>=TimeSpan.FromSeconds(20)).OrderBy(e=>e.Checked).FirstOrDefault();if(x==null)return;
+   confirming=true;x.Checked=now;var before=x.Proof;
+   try{x.Proof=await Task.Run(()=>PublicApi.PoolReserve(x.Last));if(!closing&&(before==null||before.Empty!=x.Proof.Empty))Log("Liquidez zerada em "+x.Last.Symbol+": "+PoolState(x));}
+   catch(Exception e){Log("Confirmacao de liquidez: "+e.Message);}finally{confirming=false;}
+  }
+  static string PoolState(EmptyPool x){return x.Proof==null?"aguardando confirmacao":x.Proof.Empty==true?"confirmada na BNB Chain":x.Proof.Empty==false?"fontes divergem, pool tem saldo na BNB Chain":"sem confirmacao ("+x.Proof.Issue+")";}
+  string SuspectText(){return emptyPools.Count==0?"":" | LIQUIDEZ SUSPEITA: "+string.Join(", ",emptyPools.Values.Take(5).Select(x=>x.Last.Symbol+" "+PoolState(x)));}
   Token BasePositionQuote(Position p){
    Token current;tokens.TryGetValue(p.Address,out current);
    if(string.IsNullOrEmpty(p.EntryPair))return current; // Legacy positions retain prior behavior; no invented provenance.
@@ -56,7 +77,7 @@ namespace BNBIntelligence {
    var qs=queues.ToArray();var ws=watches.ToArray();
    var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    if(ids.Length==0){if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
-   try{var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;TrackQuotes(batch.Rows,"Monitor");TrackEmpty(batch.Rows);
+   try{var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;TrackQuotes(batch.Rows,"Monitor");MissedPools(batch.Rows);
     var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
     foreach(var t in exact.Values){Token current;if(tokens.TryGetValue(t.Address,out current)&&ObservationResearch.SamePair(current.Pair,current.Dex,t))Merge(t);}
     lastMonitor=DateTime.UtcNow;monitorFailures=batch.Failed.Count>0?monitorFailures+1:0;Guard("Captura do replay",()=>CaptureTick(ids));
@@ -67,7 +88,7 @@ namespace BNBIntelligence {
      foreach(var item in ws)if(ProfileActive(item.Key))Guard("Observacao de "+item.Key,()=>InBook(item.Key,()=>{PendingPaper w;if(!watches.TryGetValue(item.Key,out w)||!object.ReferenceEquals(w,item.Value))return;ProcessWatch(item.Key,w,exact);SaveBook();}));
      if(qs.Length+ws.Length>0){RenderDecisionGroups();ApplyOpportunitySort(null,null);RenderFunnel();}
     }
-    monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced();RenderBook();
+    monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced()+SuspectText();RenderBook();
    }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
   }
   string Unpriced(){var names=books.Values.SelectMany(b=>b.Positions).Where(p=>!MarkValue(p).HasValue).Select(p=>p.Symbol).Distinct().Take(5).ToArray();return names.Length==0?"":" | SEM PRECO OU IMPOSTO: "+string.Join(", ",names);}

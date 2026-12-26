@@ -16,7 +16,7 @@ using System.Windows.Automation;
 namespace BNBIntelligence {
  public static partial class PublicApi {
   public static string Classify(string text){text=(text??"").ToLowerInvariant();if(Regex.IsMatch(text,@"\b(ai|agent|gpt|artificial)\b"))return "IA / tecnologia";if(Regex.IsMatch(text,"dog|cat|panda|frog|pepe|inu|shiba|monkey"))return "Animais / cultura";if(Regex.IsMatch(text,@"binance|\bcz\b|\bbnb\b"))return "Ecossistema BNB";if(Regex.IsMatch(text,"politic|trump|election|president"))return "Politica / noticias";if(Regex.IsMatch(text,"meme|community"))return "Comunidade / memes";return "Nao classificado";}
-  static Token Parse(object p){var b=V(p,"baseToken");var address=S(b,"address");if(S(p,"chainId")!="bsc"||!IsAddress(address))return null;var px=N(p,"priceUsd");if(!px.HasValue||px<=0)return null;var t=new Token{Address=address.ToLowerInvariant(),Pair=S(p,"pairAddress"),Symbol=S(b,"symbol"),Name=S(b,"name"),Dex=S(p,"dexId"),Price=px,MC=N(p,"marketCap"),Liquidity=N(V(p,"liquidity"),"usd"),Volume=N(V(p,"volume"),"m5"),Change=N(V(p,"priceChange"),"m5"),Buys=N(V(V(p,"txns"),"m5"),"buys"),Sells=N(V(V(p,"txns"),"m5"),"sells"),Source="DEX Screener (publico)",Seen=DateTime.UtcNow};var created=N(p,"pairCreatedAt");if(created.HasValue&&created.Value>0&&created.Value<253402300799000d)t.Age=Math.Max(0,(DateTime.UtcNow-new DateTime(1970,1,1).AddMilliseconds(created.Value)).TotalMinutes);t.Narrative=Classify(t.Name+" "+t.Symbol);return t;}
+  static Token Parse(object p){var b=V(p,"baseToken");var address=S(b,"address");if(S(p,"chainId")!="bsc"||!IsAddress(address))return null;var px=N(p,"priceUsd");if(!px.HasValue||px<=0)return null;var t=new Token{Address=address.ToLowerInvariant(),Pair=S(p,"pairAddress"),Symbol=S(b,"symbol"),Name=S(b,"name"),Dex=S(p,"dexId"),Price=px,MC=N(p,"marketCap"),Liquidity=N(V(p,"liquidity"),"usd"),Volume=N(V(p,"volume"),"m5"),Change=N(V(p,"priceChange"),"m5"),Buys=N(V(V(p,"txns"),"m5"),"buys"),Sells=N(V(V(p,"txns"),"m5"),"sells"),Source="DEX Screener (publico)",Seen=DateTime.UtcNow};if(t.Liquidity<0)t.Liquidity=null;var created=N(p,"pairCreatedAt");if(created.HasValue&&created.Value>0&&created.Value<253402300799000d)t.Age=Math.Max(0,(DateTime.UtcNow-new DateTime(1970,1,1).AddMilliseconds(created.Value)).TotalMinutes);t.Narrative=Classify(t.Name+" "+t.Symbol);return t;}
   static List<Token> Merge(IEnumerable<object> pairs){var by=new Dictionary<string,Token>();foreach(var p in pairs){var t=Parse(p);if(t==null)continue;Token old;if(!by.TryGetValue(t.Address,out old)||PoolRank(t)>PoolRank(old)||(PoolRank(t)==PoolRank(old)&&(t.Liquidity??0)>(old.Liquidity??0)))by[t.Address]=t;}return by.Values.ToList();}
   public static QuoteBatch FetchQuoteBatch(IEnumerable<string> watch){
    var batch=new QuoteBatch();var ids=watch.Where(IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -76,5 +76,26 @@ namespace BNBIntelligence {
    if(string.Equals(baseId,id,StringComparison.OrdinalIgnoreCase))q.Price=N(a,"base_token_price_usd");else if(string.Equals(quoteId,id,StringComparison.OrdinalIgnoreCase))q.Price=N(a,"quote_token_price_usd");else throw new Exception("CA secundario nao confirmado");
    q.Liquidity=N(a,"reserve_in_usd");q.Seen=stamp;
   }catch(Exception e){q.Issue=e.Message;}return q;}
+  // Tokens the pool pays with. Below these amounts (0.0005 BNB or 0.50 dollar, 18 decimals) nothing worth recording can be taken out.
+  // For any other quote token only the dust that a V2 pool always keeps counts as empty.
+  static double Dust(string quote){switch(quote.ToLowerInvariant()){
+   case "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c":return 5e14;
+   case "0x55d398326f99059ff775485246999027b3197955":case "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d":case "0xe9e7cea3dedca5984780bafc599bd69add087d56":
+   case "0xc5f0f7b66764f6ec8c8dff7ba683102295e16409":case "0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d":return 5e17;}return 1000;}
+  // What the exact pool holds of the token it pays with, read from BNB Chain. Empty = null when it cannot be proved.
+  public static PoolProof PoolReserve(Token t){
+   var p=new PoolProof{Seen=DateTime.UtcNow};
+   try{
+    if(!IsAddress(t.Pair))throw new Exception("pool sem contrato proprio");
+    p.Block=BscBlock();var v=ReadBatch(new List<ReadRequest>{Req("eth_getCode",t.Pair,p.Block),Call(t.Pair,"0x0dfe1681",p.Block),Call(t.Pair,"0xd21220a7",p.Block),Req("eth_getBlockByNumber",p.Block,false)});
+    var stamp=S(v[3],"timestamp");if(stamp==null||!Regex.IsMatch(stamp,@"^0x[0-9a-fA-F]{1,15}$")||Math.Abs((DateTime.UtcNow-new DateTime(1970,1,1).AddSeconds(Convert.ToInt64(stamp.Substring(2),16))).TotalMinutes)>5)throw new Exception("bloco RPC sem hora ou atrasado");
+    if(!MultiEvidence.CodeResult(v[0])||((string)v[0]).Length<=2)throw new Exception("contrato do pool ausente");
+    string a=MultiEvidence.WordAddress(v[1]),b=MultiEvidence.WordAddress(v[2]);bool first=string.Equals(a,t.Address,StringComparison.OrdinalIgnoreCase),second=string.Equals(b,t.Address,StringComparison.OrdinalIgnoreCase);
+    if(first==second||a==null||b==null)throw new Exception("tokens do pool nao conferem");p.Quote=first?b:a;
+    p.Reserve=MultiEvidence.UInt256(ReadBatch(new List<ReadRequest>{Call(p.Quote,"0x70a08231"+t.Pair.Substring(2).ToLowerInvariant().PadLeft(64,'0'),p.Block)})[0]);
+    if(!p.Reserve.HasValue)throw new Exception("reserva ND");p.Empty=p.Reserve<=Dust(p.Quote);
+   }catch(Exception e){p.Issue=e.Message;}
+   DiagnosticsLog.Write("pool_reserve","ca,par,bloco,token_pago,reserva_bruta,vazio,motivo",t.Address,t.Pair,p.Block,p.Quote,p.Reserve,p.Empty,p.Issue);return p;
+  }
  }
 }

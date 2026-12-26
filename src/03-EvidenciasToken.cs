@@ -32,6 +32,7 @@ namespace BNBIntelligence {
   public string Classification;
   public bool Fresh(Token t){return State=="Verificado"&&string.Equals(Address,t.Address,StringComparison.OrdinalIgnoreCase)&&string.Equals(CreatorAddress,t.Creator,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(Pair,Dex,t)&&Seen!=DateTime.MinValue&&DateTime.UtcNow-Seen<=TimeSpan.FromMinutes(5)&&Top>=0&&Top<=100;}
  }
+ public sealed class PoolProof {public bool? Empty;public double? Reserve;public string Quote,Block,Issue;public DateTime Seen;}
  public sealed class PermissionProof {
   public string Address,Block,Owner,Implementation,Admin,Issue,Selectors;public DateTime Seen;public bool? Paused;public bool HasCode,Proxy;
   public bool Fresh(Token t){return string.Equals(Address,t.Address,StringComparison.OrdinalIgnoreCase)&&Seen!=DateTime.MinValue&&DateTime.UtcNow-Seen<=TimeSpan.FromMinutes(5);}

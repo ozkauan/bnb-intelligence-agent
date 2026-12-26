@@ -42,9 +42,9 @@ namespace BNBIntelligence {
    }}finally{overrideMode=prev;}
    // Exits read the original pair and the renewed sell check, which may differ from the token's current row.
    foreach(var p in books.Values.SelectMany(b=>b.Positions).Where(p=>!string.IsNullOrEmpty(p.EntryPair))){
-    var empty=Drained(p);var t=empty??PositionQuote(p);if(!Fresh(t))continue;var x=Sample(t);if(empty!=null)x.Blocked=x.Alert=true;string key=ObservationResearch.Key(t);
+    var pool=SuspectPool(p);bool lost=Drained(p)!=null;var t=pool!=null?pool.Last:PositionQuote(p);if(pool==null&&!Fresh(t))continue;var x=Sample(t);if(lost)x.Blocked=x.Alert=true;else x.Suspect=pool!=null;string key=ObservationResearch.Key(t);
     var row=frame.Rows.FirstOrDefault(y=>ObservationResearch.Key(y.Address,y.Pair,y.Dex)==key);
-    if(row==null)frame.Rows.Add(x);else{row.Blocked|=x.Blocked;row.Alert|=x.Alert;row.SellTax=x.SellTax??row.SellTax;}
+    if(row==null)frame.Rows.Add(x);else{row.Blocked|=x.Blocked;row.Alert|=x.Alert;row.Suspect=x.Suspect;if(pool!=null&&x.Seen>row.Seen)row.Seen=x.Seen;row.SellTax=x.SellTax??row.SellTax;}
    }
    return frame;
   }

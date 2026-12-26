@@ -23,9 +23,17 @@ namespace BNBIntelligence {
    if(value.Observations==null)value.Observations=new List<Observation>();if(value.Equity==null)value.Equity=new List<EquityPoint>();value.Observations.RemoveAll(x=>x==null);value.Equity.RemoveAll(x=>x==null);LocalTimes(value);return value;
   }
   Book LoadBook(string name){
-   try{Directory.CreateDirectory(folder);var value=Recover(BookPath(name),"Carteira "+name,ParseBook);if(value==null)return new Book{Cash=InitialCash(name)};
-    string issue=name=="Legado/manual"?null:BookIssue(value,InitialCash(name));if(issue!=null)recoveries.Add("Carteira "+name+": "+issue+". Novas entradas ficam bloqueadas nesta carteira.");return value;
+   try{Directory.CreateDirectory(folder);var value=Recover(BookPath(name),"Carteira "+name,ParseBook,b=>b.Revision);if(value==null)return new Book{Cash=InitialCash(name)};
+    MigrateLegacy(name,value);
+    string issue=BookIssue(value,InitialCash(name));if(issue!=null)recoveries.Add("Carteira "+name+": "+issue+". Novas entradas ficam bloqueadas nesta carteira.");return value;
    }catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}
+  }
+  // Books older than build 501 may have trades without contract or result. The cash they cannot explain is measured once and kept,
+  // so any later difference still shows up. Complete histories are never adjusted.
+  void MigrateLegacy(string name,Book b){
+   if(b.LegacyCash.HasValue||!b.History.Any(t=>Incomplete(t)&&string.IsNullOrEmpty(t.Engine)))return;double cash=InitialCash(name);foreach(var t in b.History)cash+=t.Side=="Compra virtual"?-t.Amount:t.Amount;
+   double gap=b.Cash-cash;if(double.IsNaN(gap)||double.IsInfinity(gap))return;b.LegacyCash=Math.Abs(gap)<.005?0:gap;
+   if(b.LegacyCash!=0)recoveries.Add("Carteira "+name+": historico antigo sem contrato ou resultado. Diferenca de "+USD(gap)+" no caixa registrada como anterior a build 501; operacoes completas continuam conferidas.");
   }
   // Startup recovery. The damaged file is kept next to the original and the newest readable copy takes its place.
   readonly List<string> recoveries=new List<string>();
@@ -35,26 +43,38 @@ namespace BNBIntelligence {
    if(Directory.Exists(BackupFolder()))list.AddRange(Directory.GetFiles(BackupFolder(),Path.GetFileNameWithoutExtension(path)+"-????????.json").OrderByDescending(x=>x,StringComparer.Ordinal));return list;
   }
   static string ReadText(string path){for(int i=0;;i++)try{return File.ReadAllText(path);}catch(IOException){if(i==4)throw;System.Threading.Thread.Sleep(100);}}
-  T Recover<T>(string path,string label,Func<string,T> parse)where T:class{
+  // The newest readable copy wins: by saved revision when there is one, otherwise by file time. Null = never saved before.
+  T Recover<T>(string path,string label,Func<string,T> parse,Func<T,long> revision=null)where T:class{
    Exception damage=null;bool exists=File.Exists(path);
    // A file that cannot be opened is not a damaged file: ReadText throws and nothing is replaced.
    if(exists){string text=ReadText(path);try{return parse(text);}catch(Exception e){damage=e;}}
-   foreach(var copy in Copies(path)){
+   T best=null;string source=null;long newest=0;var copies=Copies(path).ToArray();
+   foreach(var copy in copies){
     T value;string text=ReadText(copy);try{value=parse(text);}catch{continue;}
-    var saved=File.GetLastWriteTime(copy);string kept="";if(exists){kept=path+".corrompido-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture);File.Move(path,kept);}
-    File.Copy(copy,path,false);recoveries.Add(label+": arquivo "+(exists?"danificado":"ausente")+", recuperado da copia de "+saved.ToString("dd/MM HH:mm")+". Operacoes feitas depois disso podem faltar."+(exists?" Original guardado em "+Path.GetFileName(kept)+".":""));
-    return value;
+    long rank=revision==null?0:revision(value);if(rank<=0)rank=File.GetLastWriteTimeUtc(copy).Ticks;
+    if(best==null||rank>newest){best=value;source=copy;newest=rank;}
    }
-   if(damage!=null)throw damage;return null;
+   if(best!=null){
+    var saved=File.GetLastWriteTime(source);string kept="";if(exists){kept=path+".corrompido-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture);File.Move(path,kept);}
+    File.Copy(source,path,false);recoveries.Add(label+": arquivo "+(exists?"danificado":"ausente")+", recuperado da copia de "+saved.ToString("dd/MM HH:mm")+". Operacoes feitas depois disso podem faltar."+(exists?" Original guardado em "+Path.GetFileName(kept)+".":""));
+    return best;
+   }
+   if(damage!=null)throw damage;
+   // Leftovers prove that data existed. Starting from zero here would erase it on the next save.
+   if(copies.Length>0||Directory.GetFiles(folder,Path.GetFileName(path)+".corrompido-*").Length>0)throw new Exception("arquivo ausente e nenhuma copia legivel. Nada foi recriado. Para comecar do zero de proposito, mova para outra pasta os arquivos "+Path.GetFileName(path)+".* e as copias em backups");
+   return null;
   }
   void ReportRecoveries(){foreach(var x in recoveries){Log("RECUPERACAO: "+x);DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Recuperacao","Arquivo",x);}}
   // One copy per day and wallet, last 7 days. A failure here never affects the wallet itself.
+  readonly Dictionary<string,DateTime> dailyRetry=new Dictionary<string,DateTime>(StringComparer.Ordinal);
   readonly Dictionary<string,string> dailyCopies=new Dictionary<string,string>(StringComparer.Ordinal);
   void DailyCopy(string name){
-   string path=BookPath(name),day=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture),done;if(dailyCopies.TryGetValue(name,out done)&&done==day)return;dailyCopies[name]=day;
-   try{Directory.CreateDirectory(BackupFolder());string stem=Path.GetFileNameWithoutExtension(path);File.Copy(path,Path.Combine(BackupFolder(),stem+"-"+day+".json"),true);
+   string path=BookPath(name),day=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture),done;if(dailyCopies.TryGetValue(name,out done)&&done==day)return;
+   DateTime retry;if(dailyRetry.TryGetValue(name,out retry)&&DateTime.UtcNow<retry)return;dailyRetry[name]=DateTime.UtcNow.AddMinutes(1);
+   try{Directory.CreateDirectory(BackupFolder());string stem=Path.GetFileNameWithoutExtension(path),target=Path.Combine(BackupFolder(),stem+"-"+day+".json"),tmp=target+".tmp";
+    File.Copy(path,tmp,true);if(File.Exists(target))File.Replace(tmp,target,null);else File.Move(tmp,target);dailyCopies[name]=day;
     foreach(var old in Directory.GetFiles(BackupFolder(),stem+"-????????.json").OrderByDescending(x=>x,StringComparer.Ordinal).Skip(7))File.Delete(old);
-   }catch(Exception e){Log("Copia diaria de "+name+" nao gravada: "+e.Message);}
+   }catch(Exception e){Log("Copia diaria de "+name+" nao gravada, nova tentativa em 1 min: "+e.Message);}
   }
   // JavaScriptSerializer returns UTC. Daily limits and the history grid use the local calendar day.
   static void LocalTimes(Book b){foreach(var h in b.History)if(h!=null)h.Time=h.Time.ToLocalTime();}
@@ -120,7 +140,7 @@ namespace BNBIntelligence {
     // Rows stay in the book until archived, so a failing archive costs space, not data, and never blocks positions.
     try{ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);}catch(Exception e){Log("Arquivo de observacoes de "+match.Key+": nova tentativa em 10 min. "+e.Message);Crash("Arquivo de observacoes",e);}
    }
-   Atomic(BookPath(match.Key),js.Serialize(book));DailyCopy(match.Key);
+   book.Revision=Math.Max(book.Revision+1,now.Ticks);Atomic(BookPath(match.Key),js.Serialize(book));DailyCopy(match.Key);
   }}catch(Exception e){StorageFailure(e);}}
   void SaveAll(){if(storageFault)return;var old=book;try{foreach(var b in books.Values){book=b;SaveBook();}}finally{book=old;}}
   string FramesPath(){return Path.Combine(folder,"replay-v70.ndjson");}

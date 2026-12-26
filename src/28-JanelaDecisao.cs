@@ -61,7 +61,7 @@ namespace BNBIntelligence {
    if(storageFault)return "Armazenamento bloqueado";
    string market=MarketReject(t);if(market!=null)return market;
    if(!Timely(t,45))return "Preço antigo para entrada";string halt=RiskStop();if(halt!=null)return halt;
-   if(PortfolioRules.Already(book,t.Address))return "Ja operado neste livro";
+   if(Suspect(t.Address))return "Liquidez suspeita";if(PortfolioRules.Already(book,t.Address))return "Ja operado neste livro";
    if(book.Positions.Count>=MaxPositions(BookName()))return "Limite de posicoes";
    if(book.Cash<(double)amount.Value)return "Saldo virtual insuficiente";
 

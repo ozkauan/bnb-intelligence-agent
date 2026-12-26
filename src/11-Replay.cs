@@ -42,7 +42,7 @@ namespace BNBIntelligence {
    List<MarketSample> pools;if(quotes.TryGetValue(address,out pools))foreach(var q in pools)if(Same(q,pair,dex))return q;return null;
   }
   static double? Tax(Position p,MarketSample q){return q.SellTax??p.LastSellTax;}
-  MarketSample Quote(Position p){var q=Find(p.Address,p.EntryPair,p.EntryDex);return Recent(q,15)&&(q.Blocked||q.Liquidity>0&&Tax(p,q).HasValue)?q:null;}
+  MarketSample Quote(Position p){var q=Find(p.Address,p.EntryPair,p.EntryDex);return Recent(q,15)&&!q.Suspect&&(q.Blocked||q.Liquidity>0&&Tax(p,q).HasValue)?q:null;}
   double Sell(Position p,MarketSample q,double fraction){return PaperMath.Sell(p.Qty*fraction*q.Price,cfg.Gas,cfg.Fee,cfg.Slip,Tax(p,q),q.Liquidity,q.Blocked);}
   double? Mark(Position p){var q=Quote(p);return q==null?(double?)null:Sell(p,q,1);}
   void Exits(){
@@ -68,7 +68,7 @@ namespace BNBIntelligence {
    return null;
   }
   string Reject(MarketSample q){
-   if(!q.Eligible.Contains(name))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
+   if(q.Suspect)return "Liquidez suspeita";if(!q.Eligible.Contains(name))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
    string risk=Risk();if(risk!=null)return risk;
    return traded.Contains(q.Address)?"Ja operado neste livro":positions.Count>=cfg.MaxPositions?"Limite de posicoes":cash<cfg.Amount?"Saldo virtual insuficiente":null;
   }

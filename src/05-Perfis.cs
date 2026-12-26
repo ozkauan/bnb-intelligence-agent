@@ -61,7 +61,8 @@ namespace BNBIntelligence {
    if(t.Opportunity<MinScore)return "Oportunidade abaixo de "+MinScore.ToString("F0");
    return null;
   }
-  public static string SecurityGate(Token t,double topLimit,double devLimit){
+  // Mandatory contract checks, the same for automatic and manual orders. An unknown answer blocks, like a bad one.
+  public static string ContractGate(Token t){
    if(t.Blocked||t.Mint==1||t.Blacklist==1)return "Alerta critico contrato";
    if(!t.RecentSecurity)return string.IsNullOrEmpty(t.SecurityIssue)?"Aguardando auditoria GoPlus":"Falha de fonte GoPlus";
    if(!string.IsNullOrEmpty(t.OwnerRisks))return "Alerta critico contrato: "+t.OwnerRisks;
@@ -72,6 +73,11 @@ namespace BNBIntelligence {
    if(t.EffectiveBuyTax>5||t.EffectiveSellTax>5||t.EffectiveBuyTax<0||t.EffectiveSellTax<0)return "Impostos acima de 5% ou invalidos";
    if(t.Permission!=null&&t.Permission.Fresh(t)&&t.Permission.Paused==true)return "Alerta critico: paused no RPC";
    if(t.Permission!=null&&t.Permission.Fresh(t)&&t.Permission.Proxy&&(t.SecurityFields??"").Contains("proxy=0"))return "Divergencia: proxy RPC / GoPlus";
+   return null;
+  }
+  // Contract checks plus the concentration limits chosen for the automatic strategies.
+  public static string SecurityGate(Token t,double topLimit,double devLimit){
+   string contract=ContractGate(t);if(contract!=null)return contract;
    if(!t.EffectiveTop.HasValue||!t.Dev.HasValue)return "Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.Dev.HasValue?"creator":"");
    if(t.EffectiveTop>topLimit||t.Dev>devLimit)return "Concentracao acima do limite";
    if(t.HolderVerified!=null&&t.HolderVerified.Fresh(t)){
@@ -80,14 +86,6 @@ namespace BNBIntelligence {
     if(t.HolderVerified.CreatorBalance.HasValue&&Math.Abs(t.Dev.Value-t.HolderVerified.CreatorBalance.Value)>2)return "Divergencia creator GoPlus/RPC";
    }
    if(t.HolderVerified!=null&&t.HolderVerified.State=="ND / divergencia"&&t.HolderVerified.Issue!=null&&t.HolderVerified.Issue.IndexOf("diverge",StringComparison.OrdinalIgnoreCase)>=0&&DateTime.UtcNow-t.HolderVerified.Seen<TimeSpan.FromMinutes(5))return "Divergencia de holders verificada";
-   return null;
-  }
-  // Manual orders skip strategy filters, never the contract checks. Null = the simulation may proceed.
-  public static string ManualGate(Token t){
-   if(t.Blocked||t.Mint==1||t.Blacklist==1)return "Alerta critico no contrato";
-   if(!string.IsNullOrEmpty(t.OwnerRisks))return "Poder critico do dono do contrato: "+t.OwnerRisks;
-   if(t.EffectiveHoney!=0)return "Honeypot nao verificado";
-   if(!(t.EffectiveBuyTax>=0)||!(t.EffectiveSellTax>=0)||t.EffectiveBuyTax>=100)return "Impostos nao verificados";
    return null;
   }
   public static string[] Missing(Token t){var fields=new List<string>();if(t.EffectiveHoney!=0)fields.Add("honeypot");if(t.CannotSell!=0)fields.Add("cannot_sell_all");if(t.Mint!=0)fields.Add("mint");if(t.Blacklist!=0)fields.Add("blacklist");return fields.ToArray();}
