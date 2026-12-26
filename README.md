@@ -40,10 +40,22 @@ $fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
   /out:BNB-Intelligence-App.exe `
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
   "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" `
-  Agent.cs
+  src\*.cs
 ```
 
 São as mesmas opções usadas na publicação. O `.exe` é ignorado pelo Git.
+
+### Organização do código
+
+O código fica em `src/`, dividido por responsabilidade. Os arquivos `Janela*` são partes da mesma classe `MainForm`, e os `Api*` são partes de `PublicApi`.
+
+O número no início do nome define a ordem em que a publicação junta os arquivos. Ao criar um arquivo, use o mesmo formato, com `using` no topo. Para gerar a versão junta localmente:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\juntar.ps1
+```
+
+O `Agent.cs` gerado é ignorado pelo Git. **Não edite esse arquivo**, porque ele é recriado a cada publicação.
 
 ## Executar
 
@@ -72,33 +84,37 @@ O autoteste cobre os cálculos da simulação, os bloqueios de segurança, a lei
 
 ## Como as versões são publicadas
 
-> **Atenção: merge na `main` pode ser uma publicação.** Um push na `main` que altere `Agent.cs`, `release-version.txt` ou `.github/workflows/publicar.yml` inicia o workflow [Publicar versao paper](.github/workflows/publicar.yml). Mudanças só neste README não publicam nada.
+> **Atenção: merge na `main` pode ser uma publicação.** Um push na `main` que altere `src/`, `juntar.ps1`, `release-version.txt` ou `.github/workflows/publicar.yml` inicia o workflow [Publicar versao paper](.github/workflows/publicar.yml). Mudanças só neste README não publicam nada.
 
 O workflow:
 
-1. Compila o `Agent.cs` no Windows e roda o autoteste, com limite de 20 segundos.
+1. Junta os arquivos de `src/` em um único `Agent.cs`, compila no Windows e roda o autoteste, com limite de 20 segundos.
 2. Assina o pacote com a chave RSA guardada no secret `BNB_RELEASE_SIGNING_KEY`.
 3. Grava o `update.json` na branch `updates`. O arquivo contém o **código-fonte** do `Agent.cs`, a versão, o hash SHA-256 e a assinatura.
 
-Para publicar, aumente o número em `release-version.txt` no mesmo pull request que altera o `Agent.cs`. Se o número não for maior que o publicado, o workflow falha e nada chega aos usuários.
+Para publicar, aumente o número em `release-version.txt` no mesmo pull request que altera o código. Se o número não for maior que o publicado, o workflow falha e nada chega aos usuários.
 
 Quem usa o atualizador recebe a versão nova na próxima vez que abrir o aplicativo. O atualizador confere a assinatura, o hash e o número da versão, compila o código na própria máquina e roda o autoteste antes de trocar o programa. Se algo falhar, mantém a versão atual.
 
-O pacote tem **um único arquivo de código, com até 2 MB**. Os atualizadores já instalados só aceitam esse formato.
+O pacote tem **um único arquivo de código, com até 2 MB**. Os atualizadores já instalados só aceitam esse formato, por isso o `juntar.ps1` faz parte da publicação.
 
 ## Atualizador
 
 [`downloads/BNB-AutoUpdater-Windows.zip`](downloads/BNB-AutoUpdater-Windows.zip) adiciona a atualização automática a uma instalação que já tenha `Agent.cs` e `iniciar.cmd`. Extraia na pasta do aplicativo e siga o `LEIA-PRIMEIRO.txt`. O ZIP também traz `Restaurar-versao.cmd`, que volta à versão anterior.
 
-A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use a que está na raiz deste repositório.
+A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos de `src/`.
 
 ## Arquivos do repositório
 
 | Caminho | Conteúdo |
 |---|---|
-| `Agent.cs` | Código do aplicativo e autoteste |
+| `src/` | Código do aplicativo e autoteste |
+| `juntar.ps1` | Junta `src/` em um único `Agent.cs` para a publicação |
+| `tests/` | Testes de falhas, compilados só na verificação de pull requests |
 | `release-version.txt` | Número da versão a publicar |
 | `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
+| `.github/workflows/verificar.yml` | Compilação e testes em cada pull request, sem publicar |
+| `ROADMAP.md`, `REVISAO-*.md` | Planejamento e notas de cada versão |
 | `downloads/` | Atualizador para Windows |
 
 Nunca envie ao repositório a chave de assinatura, o arquivo `.env` ou seu histórico de paper trading.

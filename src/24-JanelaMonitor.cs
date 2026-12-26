@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using System.Windows.Automation;
+
+namespace BNBIntelligence {
+ public partial class MainForm {
+  static string USD(double? n){return n.HasValue?n.Value.ToString("C2",CultureInfo.GetCultureInfo("en-US")):"—";}static string P(double? n){return n.HasValue?n.Value.ToString("F1",CultureInfo.InvariantCulture)+"%":"—";}static string Dec(double? n){return n.HasValue?n.Value.ToString("0.########",CultureInfo.InvariantCulture):"—";}
+  void Log(string text){if(logs!=null){if(logs.TextLength>500000){logs.Select(0,100000);logs.SelectedText="";logs.SelectionStart=logs.TextLength;}logs.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+text+Environment.NewLine);}}
+  void CopyCA(){if(selected!=null){Clipboard.SetText(selected.Address);Log("CA copiado; confira token e rede antes de usar.");}}
+  bool Fresh(Token t){return t!=null&&t.Price>0&&DateTime.UtcNow-t.Seen<TimeSpan.FromMinutes(2);}
+  void Merge(Token t){Token old;if(tokens.TryGetValue(t.Address,out old)){if(old.Seen>t.Seen)return;t.Migrated=old.Migrated;t.MigrationSeen=old.MigrationSeen;t.MigrationEvidence=old.MigrationEvidence;if(ObservationResearch.SamePair(old.Pair,old.Dex,t)){t.Bars=old.Bars;t.Links=old.Links;t.LinksAt=old.LinksAt;}t.ChartSeen=old.ChartSeen;t.ChartPair=old.ChartPair;t.Structure=old.Structure;t.ChartEvidence=old.ChartEvidence;t.FibRetracement=old.FibRetracement;t.VolumeRatio=old.VolumeRatio;t.Uniformity=old.Uniformity;t.Support=old.Support;t.Resistance=old.Resistance;t.CandleCount=old.CandleCount;t.MultiRecipientTx=old.MultiRecipientTx;t.CreatorOverlap=old.CreatorOverlap;t.TransferEvents=old.TransferEvents;t.PeakBlockShare=old.PeakBlockShare;t.RepeatedRecipientShare=old.RepeatedRecipientShare;t.CarryVolume(old);t.NarrativeScore=old.NarrativeScore;t.OwnerRisks=old.OwnerRisks;t.OwnerMissing=old.OwnerMissing;t.CopyAlternative(old);t.SecuritySeen=old.SecuritySeen;t.SecurityIssue=old.SecurityIssue;t.SecurityFields=old.SecurityFields;t.CopyHolderAlt(old);t.Permission=old.Permission;t.ConfirmedPrice=old.ConfirmedPrice;t.Creator=old.Creator;t.ChainSeen=string.Equals(t.Pair,old.Pair,StringComparison.OrdinalIgnoreCase)?old.ChainSeen:DateTime.MinValue;t.ChainEvidence=old.ChainEvidence;t.RecentRecipients=old.RecentRecipients;t.PeakBlockRecipients=old.PeakBlockRecipients;t.CreatorRecipients=old.CreatorRecipients;t.Top=old.Top;t.Bundle=old.Bundle;t.Insider=old.Insider;t.Dev=old.Dev;t.Holders=old.Holders;t.BuyTax=old.BuyTax;t.SellTax=old.SellTax;t.LP=old.LP;t.Honey=old.Honey;t.Mint=old.Mint;t.Blacklist=old.Blacklist;t.CannotSell=old.CannotSell;t.HolderRows=old.HolderRows;t.ManualSource=old.ManualSource;if(old.ManualSource!=null)t.Narrative=old.Narrative;}tokens[t.Address]=t;if(selected!=null&&selected.Address==t.Address)selected=t;}
+  void ApplyAudit(Token audited){DiagnosticsLog.Audit(audited,"Auditoria aplicada");Token current;if(tokens.TryGetValue(audited.Address,out current)&&current.Seen>audited.Seen){
+   audited.Price=current.Price;audited.MC=current.MC;audited.Liquidity=current.Liquidity;audited.Volume=current.Volume;audited.Change=current.Change;audited.Buys=current.Buys;audited.Sells=current.Sells;audited.Age=current.Age;audited.Seen=current.Seen;if(!string.Equals(audited.Pair,current.Pair,StringComparison.OrdinalIgnoreCase))audited.ChainSeen=DateTime.MinValue;audited.Pair=current.Pair;audited.Dex=current.Dex;audited.Source=current.Source;audited.VolumeGrowth=current.VolumeGrowth;audited.VolumeBase=current.VolumeBase;audited.VolumeBaseSeen=current.VolumeBaseSeen;audited.VolumeNext=current.VolumeNext;audited.VolumeNextSeen=current.VolumeNextSeen;audited.NarrativeScore=current.NarrativeScore;}
+   if(tokens.TryGetValue(audited.Address,out current)){if(current.HolderVerified!=null&&(audited.HolderVerified==null||current.HolderVerified.Seen>audited.HolderVerified.Seen))audited.CopyHolderAlt(current);audited.Permission=PermissionProof.Newest(audited.Permission,current.Permission);if(current.ConfirmedPrice!=null&&(audited.ConfirmedPrice==null||current.ConfirmedPrice.Seen>audited.ConfirmedPrice.Seen))audited.ConfirmedPrice=current.ConfirmedPrice;}
+   tokens[audited.Address]=audited;if(selected!=null&&selected.Address==audited.Address)selected=audited;
+  }
+  void TrackQuotes(IEnumerable<Token> rows,string context="Cotacao"){
+   var now=DateTime.UtcNow;foreach(var key in trackedQuotes.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())trackedQuotes.Remove(key);
+   TrackEmpty(rows);
+   foreach(var t in rows){DiagnosticsLog.Quote(t,context);if(!ObservationResearch.MarketQuote(t))continue;var key=ObservationResearch.Key(t);Token old;if(!trackedQuotes.TryGetValue(key,out old)||old.Seen<=t.Seen)trackedQuotes[key]=t;}
+  }
+  // A held pool reported with zero liquidity is suspect: from the first reading on it has no price, no sale and no new entries.
+  // Three zeros in a row over 10s only justify asking BNB Chain, because one provider may repeat the same wrong data.
+  // The total loss is recorded only while the pool's own balance, read on chain, confirms it. Without proof the value stays unknown.
+  sealed class EmptyPool {public DateTime First,Checked;public int Count;public Token Last;public PoolProof Proof;}
+  readonly Dictionary<string,EmptyPool> emptyPools=new Dictionary<string,EmptyPool>(StringComparer.OrdinalIgnoreCase);
+  static bool Proven(EmptyPool x){return x.Proof!=null&&x.Proof.Empty==true&&DateTime.UtcNow-x.Proof.Seen<=TimeSpan.FromSeconds(60);}
+  void TrackEmpty(IEnumerable<Token> rows){
+   var held=new HashSet<string>(books.Values.SelectMany(b=>b.Positions).Select(p=>ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex)),StringComparer.OrdinalIgnoreCase);
+   foreach(var key in emptyPools.Keys.Where(k=>!held.Contains(k)).ToArray())emptyPools.Remove(key);
+   foreach(var t in rows){string key=ObservationResearch.Key(t);if(!held.Contains(key))continue;EmptyPool x;bool known=emptyPools.TryGetValue(key,out x);
+    if(known&&t.Seen<x.Last.Seen)continue;
+    if(!(t.Liquidity>=0)){if(known)x.Count=0;continue;} // unknown or invalid: breaks the sequence, clears nothing
+    if(t.Liquidity>0){if(known&&Proven(x))x.Count=0;else emptyPools.Remove(key);continue;}
+    if(!known){emptyPools[key]=new EmptyPool{First=t.Seen,Count=1,Last=t};continue;}
+    if(x.Count==0||t.Seen-x.Last.Seen>TimeSpan.FromSeconds(60)){x.First=t.Seen;x.Count=1;}else if(t.Seen>x.Last.Seen)x.Count++;
+    x.Last=t;
+   }
+  }
+  // A suspect pool that did not come back in an answer, or whose answer failed.
+  void MissedPools(IEnumerable<Token> rows){var seen=new HashSet<string>(rows.Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);foreach(var x in emptyPools)if(!seen.Contains(x.Key))x.Value.Count=0;}
+  EmptyPool SuspectPool(Position p){EmptyPool x;return !string.IsNullOrEmpty(p.EntryPair)&&emptyPools.TryGetValue(ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex),out x)?x:null;}
+  bool Suspect(string address){return emptyPools.Values.Any(x=>string.Equals(x.Last.Address,address,StringComparison.OrdinalIgnoreCase));}
+  static bool Repeated(EmptyPool x){return x.Count>=3&&x.Last.Seen-x.First>=TimeSpan.FromSeconds(10);}
+  Token Drained(Position p){var x=SuspectPool(p);return x!=null&&Repeated(x)&&Proven(x)&&DateTime.UtcNow-x.Last.Seen<=TimeSpan.FromSeconds(15)?x.Last:null;}
+  bool confirming;
+  async Task ConfirmEmpty(){
+   if(confirming||closing||storageFault)return;var now=DateTime.UtcNow;
+   var x=emptyPools.Values.Where(e=>(Repeated(e)||e.Proof!=null)&&now-e.Checked>=TimeSpan.FromSeconds(20)).OrderBy(e=>e.Checked).FirstOrDefault();if(x==null)return;
+   confirming=true;x.Checked=now;var before=x.Proof;
+   try{x.Proof=await Task.Run(()=>PublicApi.PoolReserve(x.Last));if(!closing&&(before==null||before.Empty!=x.Proof.Empty))Log("Liquidez zerada em "+x.Last.Symbol+": "+PoolState(x));}
+   catch(Exception e){Log("Confirmacao de liquidez: "+e.Message);}finally{confirming=false;}
+  }
+  static string PoolState(EmptyPool x){return x.Proof==null?"aguardando confirmacao":x.Proof.Empty==true?(x.Proof.Residual?"saldo residual":"saldo zero")+" confirmado por dois nos da BNB Chain":x.Proof.Empty==false?"fontes divergem, pool tem saldo na BNB Chain":"sem confirmacao ("+x.Proof.Issue+")";}
+  string SuspectText(){return emptyPools.Count==0?"":" | LIQUIDEZ SUSPEITA: "+string.Join(", ",emptyPools.Values.Take(5).Select(x=>x.Last.Symbol+" "+PoolState(x)));}
+  Token BasePositionQuote(Position p){
+   Token current;tokens.TryGetValue(p.Address,out current);
+   if(string.IsNullOrEmpty(p.EntryPair))return current; // Legacy positions retain prior behavior; no invented provenance.
+   Token exact;trackedQuotes.TryGetValue(ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex),out exact);
+   if(ObservationResearch.SamePair(p.EntryPair,p.EntryDex,current)&&ObservationResearch.MarketQuote(current)&&(exact==null||current.Seen>=exact.Seen))return current;
+   if(exact==null||!Fresh(exact))return null;
+   var t=exact.Copy();if(current!=null){t.Honey=current.Honey;t.CannotSell=current.CannotSell;t.Mint=current.Mint;t.Blacklist=current.Blacklist;t.SellTax=current.SellTax;t.BuyTax=current.BuyTax;t.SecuritySeen=current.SecuritySeen;t.CopyAlternative(current);}return t;
+  }
+  bool ProfileActive(string name){return autoPaper.Checked&&!storageFault&&!closing&&ActiveBookNames().Contains(name);}
+  async Task Monitor(){
+   var qs=queues.ToArray();var ws=watches.ToArray();
+   var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+   if(ids.Length==0){if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
+   try{var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Monitor");MissedPools(answered);
+    var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
+    foreach(var t in exact.Values){Token current;if(tokens.TryGetValue(t.Address,out current)&&ObservationResearch.SamePair(current.Pair,current.Dex,t))Merge(t);}
+    lastMonitor=DateTime.UtcNow;monitorFailures=batch.Failed.Count>0?monitorFailures+1:0;Guard("Captura do replay",()=>CaptureTick(ids));
+    if(exitSwitch.Checked&&!storageFault){
+     var refreshed=new HashSet<string>(batch.Rows.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);
+     foreach(var n in books.Keys.ToArray())Guard("Saidas de "+n,()=>InBook(n,()=>{ManageExits(refreshed);RecordEquity();}));
+     foreach(var item in qs)if(ProfileActive(item.Key))Guard("Fila de "+item.Key,()=>InBook(item.Key,()=>{if(!object.ReferenceEquals(pending,item.Value))return;ProcessPending(item.Key,exact);SaveBook();}));
+     foreach(var item in ws)if(ProfileActive(item.Key))Guard("Observacao de "+item.Key,()=>InBook(item.Key,()=>{PendingPaper w;if(!watches.TryGetValue(item.Key,out w)||!object.ReferenceEquals(w,item.Value))return;ProcessWatch(item.Key,w,exact);SaveBook();}));
+     if(qs.Length+ws.Length>0){RenderDecisionGroups();ApplyOpportunitySort(null,null);RenderFunnel();}
+    }
+    monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced()+SuspectText();RenderBook();
+   }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
+  }
+  string Unpriced(){var names=books.Values.SelectMany(b=>b.Positions).Where(p=>!MarkValue(p).HasValue).Select(p=>p.Symbol).Distinct().Take(5).ToArray();return names.Length==0?"":" | SEM PRECO OU IMPOSTO: "+string.Join(", ",names);}
+  Token FreshExact(PendingPaper w,Dictionary<string,Token> exact){Token q,current;if(!exact.TryGetValue(ObservationResearch.Key(w.Address,w.Pair,w.Dex),out q)||!tokens.TryGetValue(w.Address,out current)||!ObservationResearch.SamePair(w.Pair,w.Dex,current)||q.Seen!=current.Seen||!string.Equals(w.Source,q.Source,StringComparison.Ordinal))return null;return current;}
+  void ProcessWatch(string name,PendingPaper w,Dictionary<string,Token> exact){
+   var t=FreshExact(w,exact);var now=DateTime.UtcNow;string state=WatchRules.Check(w,t,now);string failure=w.Config!=ReplayKey()?"Configuracao alterada":state=="Observacao expirada"?state:null;
+   if(failure==null&&state=="Confirmada"){failure=Reject(t);if(failure==null&&w.EntryProfile!=EntryProfile(t))failure="Perfil mudou durante observacao";if(failure==null&&Strategy(t)!=w.Strategy)failure="Setup mudou durante observacao";}
+   if(failure!=null){watches.Remove(name);RecordOrder(w,"Observacao cancelada: "+failure,"Observacao cancelada",t);if(t!=null)DecisionRow(t,failure);return;}
+   if(state!="Confirmada"||pending!=null)return;
+   watches.Remove(name);pending=MakePending(t,w.Strategy);pending.ParentId=w.Id;RecordOrder(pending,"Ordem virtual em fila independente","Ordem em fila");DecisionRow(t,"Ordem virtual em fila independente");
+  }
+  void ProcessPending(string name,Dictionary<string,Token> exact){
+   var w=pending;var now=DateTime.UtcNow;var t=FreshExact(w,exact);
+   string failure=w.Config!=ReplayKey()?"Configuracao alterada":now-w.Time>TimeSpan.FromSeconds(45)?"Expirou: latencia 45s":null;
+   if(failure==null&&(t==null||t.Seen<=w.Time||now-t.Seen>TimeSpan.FromSeconds(20)))return;
+   if(failure==null){string why=Reject(t);failure=PaperMath.FillFailure(w.Time,now,t.Seen,w.Price,t.Price,(double)slip.Value,why==null&&Strategy(t)==w.Strategy,book.Positions.Any(p=>p.Address==w.Address));if(why!=null)failure=(failure??"Setup invalidado")+" | "+why;else if(w.EntryProfile!=EntryProfile(t))failure="Perfil mudou durante fila";}
+   pending=null;
+   if(failure==null&&BuyCore(t,(double)amount.Value,"Auto paper V7.3 | "+name+" | perfil "+w.EntryProfile+" | "+w.Strategy+" | confirmacao e fill independente; LP aproximado",Cohort(t),w.Strategy)){RecordOrder(w,"COMPRA VIRTUAL","Executada",t);DecisionRow(t,"COMPRA VIRTUAL");}
+   else{failure=failure??"Simulacao rejeitada";RecordOrder(w,failure,"Ordem perdida",t);if(t!=null)DecisionRow(t,failure);}
+  }
+  void PruneAttempts(Dictionary<string,DateTime> attempts,DateTime now){foreach(var key in attempts.Where(x=>now-x.Value>TimeSpan.FromMinutes(30)).Select(x=>x.Key).ToArray())attempts.Remove(key);}
+  static bool CanAttempt(Dictionary<string,DateTime> attempts,string ca,DateTime now,int seconds){DateTime last;return !attempts.TryGetValue(ca,out last)||now-last>=TimeSpan.FromSeconds(seconds);}
+  Token CurrentExact(Token snapshot){Token t;return tokens.TryGetValue(snapshot.Address,out t)&&ObservationResearch.SamePair(snapshot.Pair,snapshot.Dex,t)?t:null;}
+  void ApplyResearch(Token research){
+   var t=CurrentExact(research);if(t==null)return;
+   if(research.ChartSeen>=t.ChartSeen){t.Bars=research.Bars;t.ChartSeen=research.ChartSeen;t.ChartPair=research.ChartPair;t.ChartEvidence=research.ChartEvidence;t.Structure=research.Structure;t.FibRetracement=research.FibRetracement;t.VolumeRatio=research.VolumeRatio;t.Uniformity=research.Uniformity;t.Support=research.Support;t.Resistance=research.Resistance;t.CandleCount=research.CandleCount;}
+   if(research.MigrationSeen>=t.MigrationSeen){t.MigrationSeen=research.MigrationSeen;t.MigrationEvidence=research.MigrationEvidence;t.Migrated=research.Migrated;}
+   if(research.ChainSeen>=t.ChainSeen&&MultiEvidence.AddressEquals(research.Creator,t.Creator)){t.Links=research.Links;t.LinksAt=research.LinksAt;t.ChainSeen=research.ChainSeen;t.ChainEvidence=research.ChainEvidence;t.RecentRecipients=research.RecentRecipients;t.PeakBlockRecipients=research.PeakBlockRecipients;t.CreatorRecipients=research.CreatorRecipients;t.MultiRecipientTx=research.MultiRecipientTx;t.TransferEvents=research.TransferEvents;t.PeakBlockShare=research.PeakBlockShare;t.RepeatedRecipientShare=research.RepeatedRecipientShare;t.CreatorOverlap=research.CreatorOverlap;}
+   DiagnosticsLog.Audit(t,"Pesquisa paralela");Log("Pesquisa "+t.Symbol+" | grafico "+(t.ChartEvidence??"ND")+" | cadeia "+(t.ChainEvidence??"ND"));
+  }
+  static string EvidenceKey(Token t){return ObservationResearch.Key(t);}
+  bool HolderCandidateReady(Token t){return t.RecentSecurity&&PaperProfile.Missing(t).Length==0&&t.EffectiveBuyTax>=0&&t.EffectiveBuyTax<=5&&t.EffectiveSellTax>=0&&t.EffectiveSellTax<=5&&t.Dev>=0&&t.Dev<=(double)agentDev.Value&&PublicApi.IsAddress(t.Creator);}
+ }
+}
