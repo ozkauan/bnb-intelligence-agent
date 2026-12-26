@@ -50,9 +50,9 @@ Concluída quando:
 
 Concluída quando:
 
-- [ ] `Agent.cs` dividido em módulos, reunidos em um só arquivo antes de publicar
-- [ ] Programa gerado igual ao da 518, sem mudança de comportamento nem de coorte
-- [ ] Todos os testes da 518 passando sobre o código reunido
+- [x] `Agent.cs` dividido em módulos, reunidos em um só arquivo antes de publicar
+- [x] Programa gerado igual ao da 518 (só o número da build muda), sem mudança de comportamento nem de coorte
+- [x] Todos os testes da 518 passando sobre o código reunido
 
 ## Build 520: quarentena de liquidez
 
