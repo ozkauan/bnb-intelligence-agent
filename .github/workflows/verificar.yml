@@ -22,8 +22,15 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
+          # Com o codigo dividido em src/, juntar.ps1 gera o Agent.cs unico.
+          $fonte='Agent.cs'
+          if(Test-Path .\juntar.ps1){
+            $fonte="$env:RUNNER_TEMP\Agent.cs"
+            .\juntar.ps1 -Saida $fonte
+            if(!(Test-Path $fonte)){throw 'juntar.ps1 nao gerou Agent.cs'}
+          }
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" Agent.cs
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte
           if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
       - name: Auto-teste
         shell: powershell
