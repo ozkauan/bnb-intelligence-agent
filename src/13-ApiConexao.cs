@@ -25,7 +25,27 @@ namespace BNBIntelligence {
   static int? BinaryFlag(object o,string k){var v=S(o,k);return v=="0"?(int?)0:v=="1"?(int?)1:null;}
   static int? I(object o,string k){double? x=N(o,k);return x.HasValue&&x.Value>=int.MinValue&&x.Value<=int.MaxValue?(int?)x.Value:null;}
   static List<object> A(object o){var a=o as System.Collections.IEnumerable;return a==null||o is string||o is Dictionary<string,object>?new List<object>():a.Cast<object>().ToList();}
-  class TimedClient:WebClient{protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(uri);r.Timeout=uri.Host=="api.honeypot.is"?6500:12000;var h=r as HttpWebRequest;if(h!=null){h.ReadWriteTimeout=r.Timeout;h.AllowAutoRedirect=false;}return r;}}
+  // Set only by tests/, which send every request to a local server that fails on purpose. Always null in the published program.
+  internal static Func<Uri,Uri> Route;
+  class TimedClient:WebClient{protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(Route==null?uri:Route(uri));r.Timeout=uri.Host=="api.honeypot.is"?6500:12000;var h=r as HttpWebRequest;if(h!=null){h.ReadWriteTimeout=r.Timeout;h.AllowAutoRedirect=false;}return r;}}
+  static double? RetryAfter(WebException ex){
+   var response=ex.Response as HttpWebResponse;if(response==null||(int)response.StatusCode!=429)return null;
+   double wait;var raw=response.Headers["Retry-After"];if(double.TryParse(raw,NumberStyles.Float,Inv,out wait))return double.IsNaN(wait)||double.IsInfinity(wait)?0:wait;
+   DateTime retry;return DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-DateTime.UtcNow).TotalSeconds:0;
+  }
+  // GeckoTerminal and Honeypot.is have their own budgets. Everyone else shares one pause per provider quota.
+  static readonly Dictionary<string,LimitPause> Limits=new Dictionary<string,LimitPause>();
+  static LimitPause Limit(string url){
+   var u=new Uri(url);if(u.Host=="api.geckoterminal.com"||u.Host=="api.honeypot.is")return null;
+   string key=u.Host+(u.AbsolutePath.StartsWith("/token-profiles",StringComparison.Ordinal)||u.AbsolutePath.StartsWith("/token-boosts",StringComparison.Ordinal)?"|listas":"");
+   lock(Limits){LimitPause x;if(!Limits.TryGetValue(key,out x))Limits[key]=x=new LimitPause();return x;}
+  }
+  internal static void ResetLimits(){lock(Limits)Limits.Clear();holderPause.Finish(DateTime.UtcNow,true);auditPause.Finish(DateTime.UtcNow,true);}
+  static T Limited<T>(string url,string endpoint,Func<T> call){
+   var pause=Limit(url);if(pause==null)return call();
+   if(!pause.Ready(DateTime.UtcNow)){DiagnosticsLog.Api(new Uri(url).Host,endpoint,"","Pausa 429 / sem HTTP",0,0,false);throw new Exception(new Uri(url).Host+": pausa apos limite de consultas");}
+   try{var value=call();pause.Ok();return value;}catch(WebException ex){var wait=RetryAfter(ex);if(wait.HasValue)pause.Hit(DateTime.UtcNow,wait.Value);throw;}
+  }
   static readonly ApiPause holderPause=new ApiPause(),auditPause=new ApiPause();
   public static bool HoneyReady(bool holders){return (holders?holderPause:auditPause).Ready(DateTime.UtcNow);}
   static object HoneyGet(string url){
@@ -51,10 +71,11 @@ namespace BNBIntelligence {
     try{var value=Download(url);stamp=DateTime.UtcNow;
      var fetched=stamp;foreach(var key in GeckoCache.Where(x=>fetched-x.Value.Seen>TimeSpan.FromMinutes(3)).Select(x=>x.Key).ToArray())GeckoCache.Remove(key);
      if(value!=null&&GeckoCache.Count<256)GeckoCache[url]=new GeckoCacheValue{Value=value,Seen=stamp};return value;
-    }catch(WebException ex){var response=ex.Response as HttpWebResponse;if(response!=null&&(int)response.StatusCode==429){double wait;var raw=response.Headers["Retry-After"];if(!double.TryParse(raw,NumberStyles.Float,Inv,out wait)){DateTime retry;wait=DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-DateTime.UtcNow).TotalSeconds:60;}if(double.IsNaN(wait)||double.IsInfinity(wait))wait=60;GeckoBudget.Throttle(DateTime.UtcNow,wait);}throw;}
+    }catch(WebException ex){var wait=RetryAfter(ex);if(wait.HasValue)GeckoBudget.Throttle(DateTime.UtcNow,wait.Value);throw;}
    }
   }
-  static object Download(string url){
+  static object Download(string url){return Limited(url,DiagnosticsLog.Endpoint(url),()=>DownloadNow(url));}
+  static object DownloadNow(string url){
    var sw=Stopwatch.StartNew();var uri=new Uri(url);string endpoint=DiagnosticsLog.Endpoint(url),ids=DiagnosticsLog.Ids(url);
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;string raw=w.DownloadString(url);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api(uri.Host,endpoint,ids,DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}

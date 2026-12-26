@@ -17,7 +17,9 @@ namespace BNBIntelligence {
  public partial class MainForm {
   void ManageExits(HashSet<string> refreshed=null){
    if(storageFault||!exitSwitch.Checked)return;
-   foreach(var p in book.Positions.ToArray()){Token t=PositionQuote(p);if(!Timely(t,15)||((t.EffectiveHoney!=1&&t.CannotSell!=1)&&(!t.Liquidity.HasValue||t.Liquidity<=0||!t.EffectiveSellTax.HasValue)))continue;
+   foreach(var p in book.Positions.ToArray()){
+    Token empty=Drained(p);if(empty!=null){SellCore(p,empty,1,"Saida virtual: liquidez zerada no par original",true,true);continue;}
+    Token t=PositionQuote(p);if(!Timely(t,15)||!Priced(t))continue;
     if(!t.FallbackSellTax.HasValue&&t.EffectiveSellTax.HasValue&&p.LastSellTax!=t.EffectiveSellTax){p.LastSellTax=t.EffectiveSellTax;SaveBook();}
     double ch=(NetSell(p,t,1)/p.Cost-1)*100;double whole=ExitRules.Whole(p,NetSell(p,t,1));
     string why=ExitRules.Close(p,ch,whole,t.Liquidity,t.Blocked||t.Mint==1||t.Blacklist==1,(DateTime.UtcNow-p.Created).TotalMinutes,(double)autoTP.Value,(double)autoSL.Value,(double)trailGap.Value,dynamicExit.Checked);
@@ -57,7 +59,7 @@ namespace BNBIntelligence {
    book.Observations.Add(new Observation{Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Dex=t.Dex,Source=t.Source,Engine=ObservationResearch.CurrentEngine,Kind="Observacao",Category=ObservationResearch.Category(reason),Time=DateTime.UtcNow,DecisionTime=DateTime.UtcNow,QuoteSeen=t.Seen,Reason=reason,Strategy=strategy??"Sem setup",Price=t.Price.Value,Opportunity=t.Opportunity,Risk=t.Risk,Narrative=t.NarrativeScore,Liquidity=t.Liquidity,Volume=t.Volume,MarketCap=t.MC,PoolAge=t.Age,PoolKind=PoolIdentity.Kind(t),SecurityDetail=t.SecurityFields});
   }
   void RecordEquity(){
-   if(book==null)return;double eq=book.Cash;foreach(var p in book.Positions){Token t=PositionQuote(p);if(!Timely(t,15)||((t.EffectiveHoney!=1&&t.CannotSell!=1)&&(!(t.Liquidity>0)||!t.EffectiveSellTax.HasValue)))return;eq+=NetSell(p,t,1);}
+   if(book==null)return;double eq=book.Cash;foreach(var p in book.Positions){Token t=PositionQuote(p);if(!Timely(t,15)||!Priced(t))return;eq+=NetSell(p,t,1);}
    if(book.Equity.Count>0&&DateTime.UtcNow-book.Equity.Last().Time<TimeSpan.FromSeconds(7))return;
    book.HighWater=Math.Max(book.HighWater,eq);book.Equity.Add(new EquityPoint{Time=DateTime.UtcNow,Value=eq});if(book.Equity.Count>10000)book.Equity.RemoveRange(0,book.Equity.Count-10000);
   }

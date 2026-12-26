@@ -28,14 +28,18 @@ namespace BNBIntelligence {
   public DateTime HolderAltSeen;public double? HolderAltTop;public void CopyHolderAlt(Token t){HolderAltSeen=t.HolderAltSeen;HolderAltTop=t.HolderAltTop;HolderAltIssue=t.HolderAltIssue;HolderVerified=t.HolderVerified;}
   public int? RecentRecipients, PeakBlockRecipients, CreatorRecipients;
   public DateTime ChainSeen;
-  public double? VolumeGrowth,VolumeBase,FallbackSellTax;public DateTime VolumeBaseSeen;public string OwnerRisks;
-  // Growth compares samples at least 25s apart. The 5s monitor would otherwise compare a cached volume with itself and reset it to zero.
+  public double? VolumeGrowth,VolumeBase,FallbackSellTax;public DateTime VolumeBaseSeen;public string OwnerRisks,OwnerMissing;
+  // Growth always uses the current volume against a sample 25s to 5min old. Two samples are kept so that the base is renewed without
+  // reusing a previous result: until build 516 a reading up to 25s old was carried over, hiding a collapse in volume.
+  public double? VolumeNext;public DateTime VolumeNextSeen;
   public void CarryVolume(Token old){
-   VolumeGrowth=null;VolumeBase=null;VolumeBaseSeen=DateTime.MinValue;if(!string.Equals(Pair,old.Pair,StringComparison.OrdinalIgnoreCase))return;
-   bool roll=old.VolumeBaseSeen==DateTime.MinValue||old.Seen-old.VolumeBaseSeen>=TimeSpan.FromSeconds(25);
-   VolumeBase=roll?old.Volume:old.VolumeBase;VolumeBaseSeen=roll?old.Seen:old.VolumeBaseSeen;var elapsed=Seen-VolumeBaseSeen;
-   if(elapsed>TimeSpan.FromMinutes(5))return;
-   VolumeGrowth=elapsed<TimeSpan.FromSeconds(25)?old.VolumeGrowth:VolumeBase>0&&Volume.HasValue?(double?)((Volume.Value/VolumeBase.Value-1)*100):null;
+   VolumeGrowth=VolumeBase=VolumeNext=null;VolumeBaseSeen=VolumeNextSeen=DateTime.MinValue;if(!string.Equals(Pair,old.Pair,StringComparison.OrdinalIgnoreCase))return;
+   VolumeBase=old.VolumeBase;VolumeBaseSeen=old.VolumeBaseSeen;VolumeNext=old.VolumeNext;VolumeNextSeen=old.VolumeNextSeen;
+   if(VolumeNextSeen==DateTime.MinValue){VolumeNext=old.Volume;VolumeNextSeen=old.Seen;}
+   if(Seen-VolumeNextSeen>=TimeSpan.FromSeconds(25)){VolumeBase=VolumeNext;VolumeBaseSeen=VolumeNextSeen;VolumeNext=old.Volume;VolumeNextSeen=old.Seen;}
+   if(!Volume.HasValue)return;
+   if(VolumeBaseSeen==DateTime.MinValue){VolumeGrowth=old.VolumeGrowth;return;}
+   if(Seen-VolumeBaseSeen<=TimeSpan.FromMinutes(5)&&VolumeBase>0)VolumeGrowth=(Volume.Value/VolumeBase.Value-1)*100;
   }
   public double? NarrativeScore;
   public bool? Migrated;

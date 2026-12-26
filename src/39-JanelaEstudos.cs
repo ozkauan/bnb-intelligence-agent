@@ -19,7 +19,7 @@ namespace BNBIntelligence {
   Dictionary<string,double?> previousDepth=new Dictionary<string,double?>();
   HashSet<string> watchList=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   void LoadStudies(){
-   try{if(File.Exists(studyFile)){var loaded=js.Deserialize<List<StudyPoint>>(File.ReadAllText(studyFile));if(loaded==null||loaded.Any(x=>x==null||!PublicApi.IsAddress(x.CA)||x.Wallets==null||x.Tags==null||x.Px<=0))throw new Exception();studies=loaded;}
+   try{var saved=Recover(studyFile,"Pesquisa Pro",text=>{var loaded=js.Deserialize<List<StudyPoint>>(text);if(loaded==null||loaded.Any(x=>x==null||!PublicApi.IsAddress(x.CA)||x.Wallets==null||x.Tags==null||x.Px<=0))throw new Exception("Estudos invalidos");return loaded;});if(saved!=null)studies=saved;
     if(File.Exists(Path.Combine(folder,"watch7.txt")))watchList=new HashSet<string>(File.ReadAllLines(Path.Combine(folder,"watch7.txt")).Where(PublicApi.IsAddress),StringComparer.OrdinalIgnoreCase);
    }catch{studiesFault=true;Log("Pesquisa Pro indisponível. Arquivos locais preservados.");}
   }
@@ -77,7 +77,7 @@ namespace BNBIntelligence {
    foreach(var key in ActiveBookNames()){
     var wallet=books[key];var a=wallet.History.Where(v=>v.Engine==ObservationResearch.CurrentEngine&&v.OutcomePnl.HasValue).OrderBy(v=>v.Time).ToArray();
     int cut=a.Length*7/10;
-    b.AppendLine("Conciliação de caixa "+(Balanced(wallet,key==PortfolioRules.Shared?300:100)?"OK":"DIVERGENTE")+"  •  "+key+"   "+a.Length+" / 300 • dias com fechamento "+a.Select(v=>v.Time.Date).Distinct().Count()+" / 30 • drawdown da série salva (inclui legado) "+(wallet.Equity.Count<2?"ND":P(PaperMath.Drawdown(wallet.Equity.Select(q=>q.Value)))));
+    b.AppendLine("Conciliação da carteira "+(BookIssue(wallet,InitialCash(key))??"OK")+"  •  "+key+"   "+a.Length+" / 300 • dias com fechamento "+a.Select(v=>v.Time.Date).Distinct().Count()+" / 30 • drawdown da série salva (inclui legado) "+(wallet.Equity.Count<2?"ND":P(PaperMath.Drawdown(wallet.Equity.Select(q=>q.Value)))));
     b.AppendLine("Inicial 70%   "+StatsLine(a.Take(cut).Select(v=>v.OutcomePnl.Value))+"\nFinal 30%     "+StatsLine(a.Skip(cut).Select(v=>v.OutcomePnl.Value)));
     var profitable=a.Where(x=>x.OutcomePnl>0&&x.MinutesHeld.HasValue).ToArray();
     if(profitable.Length>0)b.AppendLine("Tempo médio até fechar com lucro (min) "+profitable.Average(x=>x.MinutesHeld.Value).ToString("F1"));

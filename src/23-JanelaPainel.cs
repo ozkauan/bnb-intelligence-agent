@@ -37,7 +37,7 @@ namespace BNBIntelligence {
    strip.Controls.Add(MetricCard("PNL REALIZADO",out kPnl,Green),4,0);
    return strip;
   }
-  double? MarkValue(Position p){var t=PositionQuote(p);return Timely(t,15)&&((t.EffectiveHoney==1||t.CannotSell==1)||((t.Liquidity??0)>0&&t.EffectiveSellTax.HasValue))?(double?)NetSell(p,t,1):null;}
+  double? MarkValue(Position p){var t=PositionQuote(p);return Timely(t,15)&&Priced(t)?(double?)NetSell(p,t,1):null;}
   void UpdateMetrics(){if(kCount==null||book==null)return;kCount.Text=tokens.Values.Count(t=>Fresh(t)).ToString();kAudit.Text=tokens.Values.Count(t=>t.RecentSecurity&&Fresh(t)).ToString();
    var names=ActiveBookNames();var active=names.Select(n=>books[n]).ToArray();var pos=active.SelectMany(b=>b.Positions).ToArray();
    kPositions.Text=PortfolioRules.Unique(active)+" / "+pos.Length;kCash.Text=USD(active.Sum(b=>b.Cash));double pnl=active.Sum(b=>b.History.Sum(x=>x.Pnl??0));kPnl.Text=(pnl>0?"+":"")+USD(pnl);kPnl.ForeColor=pnl<0?Red:Green;

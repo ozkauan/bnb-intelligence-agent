@@ -31,6 +31,13 @@ namespace BNBIntelligence {
   public bool Reserve(DateTime now){lock(this){if(!Ready(now))return false;if(Failures>=2)probing=true;return true;}}
   public void Finish(DateTime now,bool ok){lock(this){probing=false;if(ok){Failures=0;Until=DateTime.MinValue;return;}Failures++;if(Failures>=2)Until=now.AddSeconds(Math.Min(300,30*Math.Pow(2,Math.Min(4,Failures-2))));}}
  }
+ // Pause after HTTP 429. Honors Retry-After; without it the wait doubles from 10s to 2min.
+ public sealed class LimitPause {
+  public DateTime Until;public int Hits;
+  public bool Ready(DateTime now){lock(this)return now>=Until;}
+  public void Hit(DateTime now,double retry){lock(this){if(now>=Until)Hits++;var until=now.AddSeconds(retry>0?Math.Min(retry,900):Math.Min(120,10*Math.Pow(2,Math.Min(4,Hits-1))));if(until>Until)Until=until;}}
+  public void Ok(){lock(this){if(DateTime.UtcNow>=Until)Hits=0;}}
+ }
  public static class StudyRules {
   public static bool Up(Token t){return t.FreshChart&&(t.Structure=="Alta HH/HL"||t.Structure=="Rompimento alta");}
   public static string Variant(Token t){

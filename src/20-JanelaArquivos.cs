@@ -16,14 +16,72 @@ using System.Windows.Automation;
 namespace BNBIntelligence {
  public partial class MainForm {
   string BookPath(string name){return Path.Combine(folder,name==PortfolioRules.Shared?"paper-v59-shared.json":PaperProfile.Find(name)!=null?"paper-v55-profile-"+Array.IndexOf(ProfileNames,name)+".json":name=="Legado/manual"?"paper.json":"paper-v5-"+Array.IndexOf(StrategyNames,name)+".json");}
-  Book LoadBook(string name){try{Directory.CreateDirectory(folder);string path=BookPath(name);if(!File.Exists(path))return new Book{Cash=name==PortfolioRules.Shared?300:100};var value=js.Deserialize<Book>(File.ReadAllText(path));if(value==null||value.Positions==null||value.History==null||value.Cash<0||double.IsNaN(value.Cash))throw new Exception("Livro invalido");if(value.Observations==null)value.Observations=new List<Observation>();if(value.Equity==null)value.Equity=new List<EquityPoint>();LocalTimes(value);return value;}catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}}
+  static double InitialCash(string name){return name==PortfolioRules.Shared?300:100;}
+  Book ParseBook(string text){
+   var value=js.Deserialize<Book>(text);
+   if(value==null||value.Positions==null||value.History==null||!(value.Cash>=0)||double.IsInfinity(value.Cash)||value.History.Any(x=>x==null)||value.Positions.Any(p=>p==null||!(p.Cost>0)||!(p.Qty>0)||double.IsInfinity(p.Cost)||double.IsInfinity(p.Qty)))throw new Exception("Livro invalido");
+   if(value.Observations==null)value.Observations=new List<Observation>();if(value.Equity==null)value.Equity=new List<EquityPoint>();value.Observations.RemoveAll(x=>x==null);value.Equity.RemoveAll(x=>x==null);LocalTimes(value);return value;
+  }
+  Book LoadBook(string name){
+   try{Directory.CreateDirectory(folder);var value=Recover(BookPath(name),"Carteira "+name,ParseBook);if(value==null)return new Book{Cash=InitialCash(name)};
+    string issue=name=="Legado/manual"?null:BookIssue(value,InitialCash(name));if(issue!=null)recoveries.Add("Carteira "+name+": "+issue+". Novas entradas ficam bloqueadas nesta carteira.");return value;
+   }catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}
+  }
+  // Startup recovery. The damaged file is kept next to the original and the newest readable copy takes its place.
+  readonly List<string> recoveries=new List<string>();
+  string BackupFolder(){return Path.Combine(folder,"backups");}
+  IEnumerable<string> Copies(string path){
+   var list=new List<string>();if(File.Exists(path+".bak"))list.Add(path+".bak");
+   if(Directory.Exists(BackupFolder()))list.AddRange(Directory.GetFiles(BackupFolder(),Path.GetFileNameWithoutExtension(path)+"-????????.json").OrderByDescending(x=>x,StringComparer.Ordinal));return list;
+  }
+  static string ReadText(string path){for(int i=0;;i++)try{return File.ReadAllText(path);}catch(IOException){if(i==4)throw;System.Threading.Thread.Sleep(100);}}
+  T Recover<T>(string path,string label,Func<string,T> parse)where T:class{
+   Exception damage=null;bool exists=File.Exists(path);
+   // A file that cannot be opened is not a damaged file: ReadText throws and nothing is replaced.
+   if(exists){string text=ReadText(path);try{return parse(text);}catch(Exception e){damage=e;}}
+   foreach(var copy in Copies(path)){
+    T value;string text=ReadText(copy);try{value=parse(text);}catch{continue;}
+    var saved=File.GetLastWriteTime(copy);string kept="";if(exists){kept=path+".corrompido-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture);File.Move(path,kept);}
+    File.Copy(copy,path,false);recoveries.Add(label+": arquivo "+(exists?"danificado":"ausente")+", recuperado da copia de "+saved.ToString("dd/MM HH:mm")+". Operacoes feitas depois disso podem faltar."+(exists?" Original guardado em "+Path.GetFileName(kept)+".":""));
+    return value;
+   }
+   if(damage!=null)throw damage;return null;
+  }
+  void ReportRecoveries(){foreach(var x in recoveries){Log("RECUPERACAO: "+x);DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Recuperacao","Arquivo",x);}}
+  // One copy per day and wallet, last 7 days. A failure here never affects the wallet itself.
+  readonly Dictionary<string,string> dailyCopies=new Dictionary<string,string>(StringComparer.Ordinal);
+  void DailyCopy(string name){
+   string path=BookPath(name),day=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture),done;if(dailyCopies.TryGetValue(name,out done)&&done==day)return;dailyCopies[name]=day;
+   try{Directory.CreateDirectory(BackupFolder());string stem=Path.GetFileNameWithoutExtension(path);File.Copy(path,Path.Combine(BackupFolder(),stem+"-"+day+".json"),true);
+    foreach(var old in Directory.GetFiles(BackupFolder(),stem+"-????????.json").OrderByDescending(x=>x,StringComparer.Ordinal).Skip(7))File.Delete(old);
+   }catch(Exception e){Log("Copia diaria de "+name+" nao gravada: "+e.Message);}
+  }
   // JavaScriptSerializer returns UTC. Daily limits and the history grid use the local calendar day.
   static void LocalTimes(Book b){foreach(var h in b.History)if(h!=null)h.Time=h.Time.ToLocalTime();}
-  void Atomic(string path,string content){Directory.CreateDirectory(folder);string tmp=path+".tmp";File.WriteAllText(tmp,content);if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
-  void StorageFailure(Exception e){storageFault=true;storageIssue="Persistencia falhou: "+e.Message;if(autoPaper!=null)autoPaper.Checked=false;Log(storageIssue);}
+  // Flushed to disk before replacing; the previous version stays in .bak. Antivirus and indexers lock files briefly, hence the retries.
+  void Atomic(string path,string content){
+   Directory.CreateDirectory(folder);string tmp=path+".tmp";
+   for(int i=0;;i++)try{
+    using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){var bytes=new UTF8Encoding(false).GetBytes(content);f.Write(bytes,0,bytes.Length);f.Flush(true);}
+    if(!File.Exists(path))File.Move(tmp,path);else File.Replace(tmp,path,i<3?path+".bak":null);return;
+   }catch(Exception e){if(i==4||!(e is IOException||e is UnauthorizedAccessException))throw;System.Threading.Thread.Sleep(40*(i+1));}
+  }
+  bool storageRetry;DateTime storageNext;
+  void StorageFailure(Exception e){if(!storageFault)storageRetry=true;storageFault=true;storageNext=DateTime.UtcNow.AddSeconds(20);storageIssue="Persistencia falhou: "+e.Message;if(autoPaper!=null)autoPaper.Checked=false;Log(storageIssue+(storageRetry?" Nova tentativa em 20s.":""));DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Armazenamento",e.GetType().Name,"");}
+  // A write failure (full or locked disk) is retried from memory, so exits resume without restarting. A file that failed to load is never overwritten.
+  void RetryStorage(){
+   if(!storageFault||!storageRetry||closing||DateTime.UtcNow<storageNext)return;
+   storageFault=false;SaveAll();if(storageFault)return;
+   storageRetry=false;storageIssue=null;Log("Armazenamento recuperado. Saidas retomadas; compras continuam pausadas ate voce reiniciar o Auto Paper.");UpdateAgent();
+  }
+  void Guard(string what,Action action){try{action();}catch(Exception e){Log(what+": falha isolada, demais carteiras seguem. "+e.Message);Crash(what,e);}}
+  // Type and method names only: messages may contain local paths and this log is exported.
+  internal static void Crash(string origin,Exception e){
+   DiagnosticsLog.Write("falhas","origem,tipo,detalhe",origin,e.GetType().Name,new StackTrace(e,false).ToString());DiagnosticsLog.Flush();
+  }
   string ArchivePath(string name){return name==PortfolioRules.Shared?Path.Combine(folder,"observacoes-v59","carteira-unica"):PaperProfile.Find(name)!=null?Path.Combine(folder,"observacoes-v55","perfil-"+Array.IndexOf(ProfileNames,name)):Path.Combine(folder,"observacoes-v54",name=="Legado/manual"?"manual":"estrategia-"+Array.IndexOf(StrategyNames,name));}
   string LimitsPath(){return Path.Combine(folder,"profile-limits-v59.json");}
-  void LoadProfileLimits(){try{if(File.Exists(LimitsPath())){var v=js.Deserialize<ProfileSettings>(File.ReadAllText(LimitsPath()));if(v==null||!v.Valid())throw new Exception("Limites invalidos");limits=v;}}catch(Exception e){storageFault=true;storageIssue="Limites por perfil ilegíveis; arquivo preservado: "+e.Message;}}
+  void LoadProfileLimits(){try{var v=Recover(LimitsPath(),"Limites por perfil",x=>{var y=js.Deserialize<ProfileSettings>(x);if(y==null||!y.Valid())throw new Exception("Limites invalidos");return y;});if(v!=null)limits=v;}catch(Exception e){storageFault=true;storageIssue="Limites por perfil ilegíveis; arquivo preservado: "+e.Message;}}
   int MaxPositions(string name){return name==PortfolioRules.Shared?limits.SharedMax:limits.Profiles.ContainsKey(name??"")?limits.Profiles[name].MaxPositions:(int)autoMax.Value;}
   string ChosenMode(){return strategyMode==null?PortfolioRules.Lab:Convert.ToString(strategyMode.SelectedItem);}
   string[] ActiveBookNames(){return PortfolioRules.Active(ChosenMode());}
@@ -32,9 +90,9 @@ namespace BNBIntelligence {
   Dictionary<string,int> durations=StrategyNames.ToDictionary(k=>k,k=>120);
   string DurationPath(){return Path.Combine(folder,"prazos-v60.json");}
   int DurationFor(string setup){int m;return setup!=null&&durations.TryGetValue(setup,out m)?StudyRules.Duration(m):120;}
-  void LoadDurations(){try{if(!File.Exists(DurationPath()))return;var d=js.Deserialize<Dictionary<string,int>>(File.ReadAllText(DurationPath()));
-   if(d==null||StrategyNames.Any(k=>!d.ContainsKey(k)||StudyRules.Duration(d[k])!=d[k]))throw new Exception("Valores fora do intervalo");
-   durations=d;}catch(Exception e){storageFault=true;storageIssue="Prazos ilegíveis, arquivo preservado. "+e.Message;}}
+  void LoadDurations(){try{var d=Recover(DurationPath(),"Prazos por setup",x=>{var y=js.Deserialize<Dictionary<string,int>>(x);
+   if(y==null||StrategyNames.Any(k=>!y.ContainsKey(k)||StudyRules.Duration(y[k])!=y[k]))throw new Exception("Valores fora do intervalo");return y;});
+   if(d!=null)durations=d;}catch(Exception e){storageFault=true;storageIssue="Prazos ilegíveis, arquivo preservado. "+e.Message;}}
   void EditDurations(){
    using(var dlg=new Form{Text="Prazos por setup • paper",ClientSize=new Size(450,305),BackColor=Bg,ForeColor=TextColor,Font=Font,StartPosition=FormStartPosition.CenterParent,AutoScaleMode=AutoScaleMode.Dpi}){
     var inputs=new Dictionary<string,NumericUpDown>();int y=54;
@@ -58,16 +116,33 @@ namespace BNBIntelligence {
   }
   void SaveBook(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){
    var now=DateTime.UtcNow;DateTime last;if(!archiveAttempts.TryGetValue(match.Key,out last)||now-last>=TimeSpan.FromMinutes(10)){
-    ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);archiveAttempts[match.Key]=now;
+    archiveAttempts[match.Key]=now;
+    // Rows stay in the book until archived, so a failing archive costs space, not data, and never blocks positions.
+    try{ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);}catch(Exception e){Log("Arquivo de observacoes de "+match.Key+": nova tentativa em 10 min. "+e.Message);Crash("Arquivo de observacoes",e);}
    }
-   Atomic(BookPath(match.Key),js.Serialize(book));
+   Atomic(BookPath(match.Key),js.Serialize(book));DailyCopy(match.Key);
   }}catch(Exception e){StorageFailure(e);}}
   void SaveAll(){if(storageFault)return;var old=book;try{foreach(var b in books.Values){book=b;SaveBook();}}finally{book=old;}}
   string FramesPath(){return Path.Combine(folder,"replay-v70.ndjson");}
-  void LoadFrames(){try{if(File.Exists(FramesPath())){foreach(var line in File.ReadLines(FramesPath())){if(string.IsNullOrWhiteSpace(line))continue;var frame=js.Deserialize<MarketFrame>(line);if(frame==null||frame.Rows==null)throw new Exception("Captura invalida");frames.Add(frame);framesOnDisk++;if(framesOnDisk%1000==0)TrimFrames(frames);}TrimFrames(frames);}}catch(Exception e){storageFault=true;storageIssue="Historico de replay ilegivel, arquivo preservado: "+e.Message;}}
-  void SaveFrame(MarketFrame frame){if(storageFault)return;try{Directory.CreateDirectory(folder);File.AppendAllText(FramesPath(),js.Serialize(frame)+Environment.NewLine,new UTF8Encoding(false));framesOnDisk++;
-   if(framesOnDisk>frames.Count+2500){string path=FramesPath(),tmp=path+".tmp";using(var writer=new StreamWriter(tmp,false,new UTF8Encoding(false)))foreach(var x in frames)writer.WriteLine(js.Serialize(x));File.Replace(tmp,path,null);framesOnDisk=frames.Count;}
-  }catch(Exception e){StorageFailure(e);}}
+  // The replay file is research data. Its failures show up on the replay tab and never block positions.
+  string replayIssue;bool replayBreak;DateTime replayRetry;
+  void LoadFrames(){
+   try{
+    if(!File.Exists(FramesPath()))return;int bad=0;
+    foreach(var line in File.ReadLines(FramesPath())){if(string.IsNullOrWhiteSpace(line))continue;MarketFrame frame=null;try{frame=js.Deserialize<MarketFrame>(line);}catch(ArgumentException){}catch(InvalidOperationException){}catch(FormatException){}
+     if(frame==null||frame.Rows==null||frame.Rows.Any(x=>x==null||string.IsNullOrEmpty(x.Address)||x.Eligible==null)){bad++;continue;}frames.Add(frame);framesOnDisk++;if(framesOnDisk%1000==0)TrimFrames(frames);}
+    TrimFrames(frames);if(bad==0)return;
+    string kept=FramesPath()+".corrompido";if(File.Exists(kept))File.Delete(kept);File.Move(FramesPath(),kept);RewriteFrames();recoveries.Add("Replay: "+bad+" captura(s) ilegivel(is) ignorada(s). Original guardado em "+Path.GetFileName(kept)+".");
+   }catch(Exception e){ReplayFailure(e);}
+  }
+  void RewriteFrames(){string path=FramesPath(),tmp=path+".tmp";using(var writer=new StreamWriter(tmp,false,new UTF8Encoding(false)))foreach(var x in frames)writer.WriteLine(js.Serialize(x));if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);framesOnDisk=frames.Count;}
+  void ReplayFailure(Exception e){replayIssue="Arquivo do replay indisponivel: "+e.Message;replayBreak=true;replayRetry=DateTime.UtcNow.AddMinutes(1);Log(replayIssue+" Posicoes nao afetadas.");Crash("Replay",e);}
+  void SaveFrame(MarketFrame frame){
+   if(DateTime.UtcNow<replayRetry)return;
+   try{Directory.CreateDirectory(folder);File.AppendAllText(FramesPath(),(replayBreak?Environment.NewLine:"")+js.Serialize(frame)+Environment.NewLine,new UTF8Encoding(false));framesOnDisk++;replayBreak=false;replayIssue=null;
+    if(framesOnDisk>frames.Count+2500)RewriteFrames();
+   }catch(Exception e){ReplayFailure(e);}
+  }
   void InBook(string name,Action action){Book old=book;string mode=overrideMode;PendingPaper oldPending=pending;try{book=books[name];overrideMode=name;PendingPaper p;pending=queues.TryGetValue(name,out p)?p:null;action();if(pending!=null&&!storageFault&&autoPaper.Checked)queues[name]=pending;else queues.Remove(name);}finally{book=old;overrideMode=mode;pending=oldPending;}}
   bool Held(string address){return books.Values.Any(b=>b.Positions.Any(p=>p.Address==address));}
  }

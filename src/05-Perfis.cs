@@ -67,6 +67,7 @@ namespace BNBIntelligence {
    if(!string.IsNullOrEmpty(t.OwnerRisks))return "Alerta critico contrato: "+t.OwnerRisks;
    var absent=Missing(t);
    if(absent.Length>0)return "Permissoes nao verificadas: "+string.Join(", ",absent);
+   if(!string.IsNullOrEmpty(t.OwnerMissing))return "Permissoes nao verificadas: "+t.OwnerMissing;
    if(!t.EffectiveBuyTax.HasValue||!t.EffectiveSellTax.HasValue)return "Impostos nao verificados";
    if(t.EffectiveBuyTax>5||t.EffectiveSellTax>5||t.EffectiveBuyTax<0||t.EffectiveSellTax<0)return "Impostos acima de 5% ou invalidos";
    if(t.Permission!=null&&t.Permission.Fresh(t)&&t.Permission.Paused==true)return "Alerta critico: paused no RPC";
@@ -79,6 +80,14 @@ namespace BNBIntelligence {
     if(t.HolderVerified.CreatorBalance.HasValue&&Math.Abs(t.Dev.Value-t.HolderVerified.CreatorBalance.Value)>2)return "Divergencia creator GoPlus/RPC";
    }
    if(t.HolderVerified!=null&&t.HolderVerified.State=="ND / divergencia"&&t.HolderVerified.Issue!=null&&t.HolderVerified.Issue.IndexOf("diverge",StringComparison.OrdinalIgnoreCase)>=0&&DateTime.UtcNow-t.HolderVerified.Seen<TimeSpan.FromMinutes(5))return "Divergencia de holders verificada";
+   return null;
+  }
+  // Manual orders skip strategy filters, never the contract checks. Null = the simulation may proceed.
+  public static string ManualGate(Token t){
+   if(t.Blocked||t.Mint==1||t.Blacklist==1)return "Alerta critico no contrato";
+   if(!string.IsNullOrEmpty(t.OwnerRisks))return "Poder critico do dono do contrato: "+t.OwnerRisks;
+   if(t.EffectiveHoney!=0)return "Honeypot nao verificado";
+   if(!(t.EffectiveBuyTax>=0)||!(t.EffectiveSellTax>=0)||t.EffectiveBuyTax>=100)return "Impostos nao verificados";
    return null;
   }
   public static string[] Missing(Token t){var fields=new List<string>();if(t.EffectiveHoney!=0)fields.Add("honeypot");if(t.CannotSell!=0)fields.Add("cannot_sell_all");if(t.Mint!=0)fields.Add("mint");if(t.Blacklist!=0)fields.Add("blacklist");return fields.ToArray();}

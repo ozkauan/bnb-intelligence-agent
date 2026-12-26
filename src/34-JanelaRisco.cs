@@ -26,9 +26,9 @@ namespace BNBIntelligence {
   void RestoreDesk(){
    try{
     var fields=Inputs();
-    if(File.Exists(SettingsFile())){
-     var d=js.Deserialize<DeskSettings>(File.ReadAllText(SettingsFile()));
-     if(d==null||d.Values==null||d.Values.Length!=fields.Length||!strategyMode.Items.Contains(d.Mode)||fields.Where((x,i)=>d.Values[i]<x.Minimum||d.Values[i]>x.Maximum||decimal.Round(d.Values[i],x.DecimalPlaces)!=d.Values[i]).Any())throw new Exception("Parâmetros inválidos");
+    var d=Recover(SettingsFile(),"Preferencias",text=>{var x=js.Deserialize<DeskSettings>(text);
+     if(x==null||x.Values==null||x.Values.Length!=fields.Length||!strategyMode.Items.Contains(x.Mode)||fields.Where((f,i)=>x.Values[i]<f.Minimum||x.Values[i]>f.Maximum||decimal.Round(x.Values[i],f.DecimalPlaces)!=x.Values[i]).Any())throw new Exception("Parâmetros inválidos");return x;});
+    if(d!=null){
      for(int i=0;i<fields.Length;i++)fields[i].Value=d.Values[i];
      strategyMode.SelectedItem=d.Mode;dynamicExit.Checked=d.Dynamic;researchOnly.Checked=d.Audit;autoScan.Checked=d.Scan;exitSwitch.Checked=d.Exits;
     }
@@ -46,7 +46,7 @@ namespace BNBIntelligence {
   double OpenLoss(){return book.Positions.Sum(p=>Math.Min(0,(MarkValue(p)??0)-p.Cost));}
   string RiskStop(){
    double value=book.Cash,cost=0;foreach(var p in book.Positions){var mark=MarkValue(p);if(!mark.HasValue)return "Risco desconhecido • posição sem cotação recente";value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
-   if(!Balanced(book,BookName()==PortfolioRules.Shared?300:100))return "Divergência no livro virtual • conferir histórico";if(DailyHalt())return "Limite diário ou sequência de perdas";
+   string issue=BookIssue(book,InitialCash(BookName()));if(issue!=null)return "Divergência no livro virtual • "+issue;if(DailyHalt())return "Limite diário ou sequência de perdas";
    if(cost+(double)amount.Value>(double)exposure.Value)return "Limite de exposição por carteira";
    double peak=Math.Max(book.HighWater,book.Cash+book.Positions.Sum(p=>p.Cost));
    if(peak>0&&(1-value/peak)*100>=(double)ddLimit.Value)return "Drawdown máximo";

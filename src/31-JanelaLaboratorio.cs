@@ -29,7 +29,7 @@ namespace BNBIntelligence {
     researchSummary.Text="Janela ativa: "+samples+" registros | 30m comparaveis: "+good+" ("+unique+" cotacoes unicas) | ordens perdidas: "+miss+" | rejeitadas +30%*: "+runners+" | "+followState+" | CSV inclui arquivos completos";
    }
    if(regimeLabel!=null){var active=tokens.Values.Where(t=>Fresh(t)&&t.Change.HasValue).ToArray();regimeLabel.Text=active.Length<5?"Amplitude do scanner: ND":"Amplitude local: "+P(100.0*active.Count(t=>t.Change>0)/active.Length)+" subindo em 5min (n="+active.Length+"); nao indica ciclo macro";}
-   if(replayState!=null)replayState.Text="Capturas locais (max. 3000 ciclos + 20000 leituras do monitor): "+frames.Count+" | "+(frames.Count==0?"sem historico":frames.First().Time.ToLocalTime().ToString("g")+" a "+frames.Last().Time.ToLocalTime().ToString("g"));
+   if(replayState!=null)replayState.Text="Capturas locais (max. 3000 ciclos + 20000 leituras do monitor): "+frames.Count+" | "+(frames.Count==0?"sem historico":frames.First().Time.ToLocalTime().ToString("g")+" a "+frames.Last().Time.ToLocalTime().ToString("g"))+(replayIssue==null?"":" | "+replayIssue);
   }
   MarketSample Sample(Token t){
    return new MarketSample{Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Dex=t.Dex,Seen=t.Seen,Price=t.Price.Value,Liquidity=t.Liquidity??0,Volume=t.Volume,Buys=t.Buys,Sells=t.Sells,Opportunity=t.Opportunity,BuyTax=t.EffectiveBuyTax,SellTax=t.EffectiveSellTax,Blocked=t.EffectiveHoney==1||t.CannotSell==1,Alert=t.Blocked||t.Mint==1||t.Blacklist==1};
@@ -42,7 +42,7 @@ namespace BNBIntelligence {
    }}finally{overrideMode=prev;}
    // Exits read the original pair and the renewed sell check, which may differ from the token's current row.
    foreach(var p in books.Values.SelectMany(b=>b.Positions).Where(p=>!string.IsNullOrEmpty(p.EntryPair))){
-    var t=PositionQuote(p);if(!Fresh(t))continue;var x=Sample(t);string key=ObservationResearch.Key(t);
+    var empty=Drained(p);var t=empty??PositionQuote(p);if(!Fresh(t))continue;var x=Sample(t);if(empty!=null)x.Blocked=x.Alert=true;string key=ObservationResearch.Key(t);
     var row=frame.Rows.FirstOrDefault(y=>ObservationResearch.Key(y.Address,y.Pair,y.Dex)==key);
     if(row==null)frame.Rows.Add(x);else{row.Blocked|=x.Blocked;row.Alert|=x.Alert;row.SellTax=x.SellTax??row.SellTax;}
    }

@@ -15,7 +15,7 @@ using System.Windows.Automation;
 
 namespace BNBIntelligence {
  public partial class MainForm:Form {
-  const string BuildLabel="V7.2  |  BUILD 517";
+  const string BuildLabel="V7.3  |  BUILD 519";
   readonly Color Bg=Color.FromArgb(9,11,15), PanelColor=Color.FromArgb(17,20,27), TextColor=Color.FromArgb(238,244,252), Muted=Color.FromArgb(158,169,188), Gold=Color.FromArgb(255,209,84), Green=Color.FromArgb(70,234,180);
   readonly Color BorderColor=Color.FromArgb(39,44,55), SidebarColor=Color.FromArgb(13,16,22), Red=Color.FromArgb(255,133,144), Blue=Color.FromArgb(126,185,255);
   readonly Timer pulseTimer=new Timer();readonly ToolTip hints=new ToolTip{AutoPopDelay=12000,InitialDelay=350,ReshowDelay=150};
@@ -55,11 +55,19 @@ namespace BNBIntelligence {
     window.tabs.SelectedTab=window.studio;window.RefreshStudio();window.hints.Dispose();
    }
   }
-  MainForm(bool testOnly){
-   ClientSize=new Size(1366,830);Font=new Font("Segoe UI",10);book=new Book();books["Legado/manual"]=book;
+  // Tests never touch the user's folder. With a folder, the window opens the saved files exactly like the real program, without timers or network.
+  MainForm(bool testOnly,string data=null){
+   folder=data??Path.Combine(Path.GetTempPath(),"bnb-teste-"+Guid.NewGuid().ToString("N"));ClientSize=new Size(1366,830);Font=new Font("Segoe UI",10);
+   if(data!=null){OpenData();Build();RestoreDesk();LoadStudies();return;}
+   book=new Book();books["Legado/manual"]=book;
    foreach(var k in StrategyNames.Concat(ProfileNames).Concat(new[]{PortfolioRules.Shared}))books[k]=new Book{Cash=k==PortfolioRules.Shared?300:100};
    Build();
   }
-  public MainForm(){Text="BNB Intelligence | "+BuildLabel+" • Windows";Width=1380;Height=870;MinimumSize=new Size(1080,700);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=TextColor;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;book=LoadBook("Legado/manual");books["Legado/manual"]=book;foreach(var name in StrategyNames.Concat(ProfileNames).Concat(new[]{PortfolioRules.Shared}))books[name]=LoadBook(name);foreach(var kv in books)kv.Value.HighWater=Math.Max(kv.Value.HighWater,kv.Value.Equity.Select(z=>z.Value).DefaultIfEmpty(kv.Key==PortfolioRules.Shared?300:100).Max());LoadProfileLimits();LoadDurations();LoadFrames();DiagnosticsLog.Init(Path.Combine(folder,"diagnosticos-v57"));LoadShadows();Build();RestoreDesk();LoadStudies();CaptureConfiguration();healthTimer.Interval=30000;healthTimer.Tick+=delegate{HealthHeartbeat("Heartbeat");};healthTimer.Start();HealthHeartbeat("Inicio");timer.Interval=30000;timer.Tick+=async delegate{if(autoScan.Checked&&!busy)await Scan();};timer.Start();monitorTimer.Interval=5000;monitorTimer.Tick+=async delegate{if((autoPaper.Checked||exitSwitch.Checked)&&!monitoring&&!closing){await Monitor();await RenewExits();}};monitorTimer.Start();followTimer.Interval=15000;followTimer.Tick+=async delegate{if(autoScan.Checked||autoPaper.Checked)await FollowObservations();};followTimer.Start();pulseTimer.Interval=120;pulseTimer.Tick+=delegate{UpdateLiveUi();};pulseTimer.Start();Shown+=async delegate{if(storageFault)MessageBox.Show(storageIssue,"Armazenamento: simulacao bloqueada");if(autoScan.Checked)await Scan();};FormClosing+=delegate{closing=true;healthTimer.Stop();HealthHeartbeat("Encerramento");SaveShadows();timer.Stop();monitorTimer.Stop();followTimer.Stop();pulseTimer.Stop();pulseTimer.Dispose();followTimer.Dispose();hints.Dispose();CancelQueues("Ordem cancelada: terminal fechado");SaveAll();DiagnosticsLog.Close();};}
+  void OpenData(){
+   book=LoadBook("Legado/manual");books["Legado/manual"]=book;
+   foreach(var name in StrategyNames.Concat(ProfileNames).Concat(new[]{PortfolioRules.Shared}))books[name]=LoadBook(name);
+   foreach(var kv in books)kv.Value.HighWater=Math.Max(kv.Value.HighWater,kv.Value.Equity.Select(z=>z.Value).DefaultIfEmpty(kv.Key==PortfolioRules.Shared?300:100).Max());LoadProfileLimits();LoadDurations();LoadFrames();LoadShadows();
+  }
+  public MainForm(){Text="BNB Intelligence | "+BuildLabel+" • Windows";Width=1380;Height=870;MinimumSize=new Size(1080,700);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=TextColor;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;DiagnosticsLog.Init(Path.Combine(folder,"diagnosticos-v57"));OpenData();Build();RestoreDesk();LoadStudies();ReportRecoveries();CaptureConfiguration();healthTimer.Interval=30000;healthTimer.Tick+=delegate{HealthHeartbeat("Heartbeat");};healthTimer.Start();HealthHeartbeat("Inicio");timer.Interval=30000;timer.Tick+=async delegate{if(autoScan.Checked&&!busy)await Scan();};timer.Start();monitorTimer.Interval=5000;monitorTimer.Tick+=async delegate{RetryStorage();if((autoPaper.Checked||exitSwitch.Checked)&&!monitoring&&!closing){await Monitor();await RenewExits();}};monitorTimer.Start();followTimer.Interval=15000;followTimer.Tick+=async delegate{if(autoScan.Checked||autoPaper.Checked)await FollowObservations();};followTimer.Start();pulseTimer.Interval=120;pulseTimer.Tick+=delegate{UpdateLiveUi();};pulseTimer.Start();Shown+=async delegate{if(storageFault)MessageBox.Show(storageIssue,"Armazenamento: simulacao bloqueada");else if(recoveries.Count>0)MessageBox.Show(string.Join("\n\n",recoveries),"Dados recuperados");if(autoScan.Checked)await Scan();};FormClosing+=delegate{closing=true;healthTimer.Stop();HealthHeartbeat("Encerramento");SaveShadows();timer.Stop();monitorTimer.Stop();followTimer.Stop();pulseTimer.Stop();pulseTimer.Dispose();followTimer.Dispose();hints.Dispose();CancelQueues("Ordem cancelada: terminal fechado");SaveAll();DiagnosticsLog.Close();};}
  }
 }

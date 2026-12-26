@@ -110,8 +110,11 @@ A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos d
 |---|---|
 | `src/` | Código do aplicativo e autoteste |
 | `juntar.ps1` | Junta `src/` em um único `Agent.cs` para a publicação |
+| `tests/` | Testes de falhas, compilados só na verificação de pull requests |
 | `release-version.txt` | Número da versão a publicar |
 | `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
+| `.github/workflows/verificar.yml` | Compilação e testes em cada pull request, sem publicar |
+| `ROADMAP.md`, `REVISAO-*.md` | Planejamento e notas de cada versão |
 | `downloads/` | Atualizador para Windows |
 
 Nunca envie ao repositório a chave de assinatura, o arquivo `.env` ou seu histórico de paper trading.

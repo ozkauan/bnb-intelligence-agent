@@ -30,10 +30,12 @@ namespace BNBIntelligence {
    foreach(var ca in ids.Where(ca=>!returned.Contains(ca)))DiagnosticsLog.Write("api_semantic","fonte,ca,par,motivo","DEX Screener",ca,"",batch.Failed.Contains(ca)?"Falha de lote":"CA sem pares de base validos");
    return batch;
   }
-  public static Token ExactPool(string ca,string pair,string dex){
+  public static Token ExactPool(string ca,string pair,string dex){var t=ExactRow(ca,pair,dex);return ObservationResearch.MarketQuote(t)?t:null;}
+  // Same pair, but also returned when its liquidity is reported as zero. Null = no answer, which is not evidence of anything.
+  public static Token ExactRow(string ca,string pair,string dex){
    if(!IsAddress(ca)||!IsAddress(pair)||string.IsNullOrEmpty(dex))return null;
    try{var rows=A(V(Get("https://api.dexscreener.com/latest/dex/pairs/bsc/"+pair),"pairs"));
-    return rows.Select(Parse).Where(t=>t!=null&&string.Equals(ca,t.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(pair,dex,t)&&ObservationResearch.MarketQuote(t)).OrderByDescending(t=>t.Seen).FirstOrDefault();
+    return rows.Select(Parse).Where(t=>t!=null&&string.Equals(ca,t.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(pair,dex,t)).OrderByDescending(t=>t.Seen).FirstOrDefault();
    }catch{return null;}
   }
   public static List<Token> RefreshPositions(IEnumerable<string> watch){

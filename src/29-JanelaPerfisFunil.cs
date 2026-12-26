@@ -42,7 +42,7 @@ namespace BNBIntelligence {
    string chosen=Convert.ToString(strategyMode.SelectedItem);
    if(autoPaper==null||!autoPaper.Checked||storageFault){if(!storageFault)SaveAll();foreach(var name in ActiveBookNames())ViewBook(name,()=>{foreach(var t in tokens.Values){string reason=storageFault?"Armazenamento bloqueado":researchOnly.Checked&&autoScan.Checked?"Pesquisa: "+(MarketReject(t)??"Setup observado, sem ordem"):"Agente pausado";DecisionRow(t,reason);if(researchOnly.Checked&&autoScan.Checked&&!storageFault)CaptureDecision(t,name,reason);}});}
    else{
-    foreach(var name in books.Keys.ToArray())InBook(name,()=>{ManageExits();if(ActiveBookNames().Contains(name))RunEntries(name);else{PendingPaper stoppedWatch;if(watches.TryGetValue(name,out stoppedWatch)){RecordOrder(stoppedWatch,"Observacao cancelada: perfil desativado","Observacao cancelada");watches.Remove(name);}if(pending!=null)RecordOrder(pending,"Ordem cancelada: perfil desativado","Ordem perdida");pending=null;}RecordEquity();SaveBook();});
+    foreach(var name in books.Keys.ToArray())Guard("Ciclo de "+name,()=>InBook(name,()=>{ManageExits();if(ActiveBookNames().Contains(name))RunEntries(name);else{PendingPaper stoppedWatch;if(watches.TryGetValue(name,out stoppedWatch)){RecordOrder(stoppedWatch,"Observacao cancelada: perfil desativado","Observacao cancelada");watches.Remove(name);}if(pending!=null)RecordOrder(pending,"Ordem cancelada: perfil desativado","Ordem perdida");pending=null;}RecordEquity();SaveBook();}));
    }
    RenderDecisionGroups();ApplyOpportunitySort(address,null);RenderFunnel();SaveShadows();if(tabs.SelectedTab==diagnosticsPage)RenderDiagnostics();
   }
