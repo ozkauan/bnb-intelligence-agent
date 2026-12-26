@@ -1,0 +1,37 @@
+# Compila e roda o auto-teste em cada pull request. Nunca publica:
+# sem segredos, token somente leitura e nenhum passo de assinatura ou push.
+# Mantenha a compilacao igual a de publicar.yml.
+name: Verificar pull request
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: bnb-verificar-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  verificar:
+    name: Compilar e testar
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" Agent.cs
+          if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
+      - name: Auto-teste
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $err="$env:RUNNER_TEMP\self-test.err"
+          $p=Start-Process "$env:RUNNER_TEMP\Candidate.exe" -ArgumentList '--self-test-quiet' -PassThru -RedirectStandardError $err
+          $null=$p.Handle # sem isto o PowerShell 5.1 pode perder o ExitCode
+          if(!$p.WaitForExit(20000)){$p.Kill();throw 'Timeout no teste'}
+          if($p.ExitCode -ne 0){Get-Content $err|Write-Host;throw 'Teste falhou'}
+          Write-Host 'Auto-teste OK'
