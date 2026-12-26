@@ -2,7 +2,7 @@ name: Publicar versao paper
 on:
   push:
     branches: [main]
-    paths: [Agent.cs, release-version.txt, .github/workflows/publicar.yml]
+    paths: ['src/**', juntar.ps1, release-version.txt, .github/workflows/publicar.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,8 +18,10 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
+          # Os atualizadores instalados so aceitam um arquivo: compila, testa e assina a versao junta.
+          .\juntar.ps1 -Saida "$env:RUNNER_TEMP\Agent.cs"
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" Agent.cs
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" "$env:RUNNER_TEMP\Agent.cs"
           if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
           $p=Start-Process "$env:RUNNER_TEMP\Candidate.exe" -ArgumentList '--self-test-quiet' -PassThru
           if(!$p.WaitForExit(20000)){$p.Kill();throw 'Timeout no teste'}
@@ -33,9 +35,9 @@ jobs:
           if(!$env:SIGN_KEY){throw 'Secret BNB_RELEASE_SIGNING_KEY ausente'}
           $version=(Get-Content release-version.txt -Raw).Trim()
           if($version -cnotmatch '^[1-9][0-9]{0,8}$' -or [long]$version -le 500){throw 'Versao invalida'}
-          $payload=[IO.File]::ReadAllBytes((Join-Path (Get-Location) 'Agent.cs'))
+          $payload=[IO.File]::ReadAllBytes("$env:RUNNER_TEMP\Agent.cs")
           if($payload.Length -gt 2097152){throw 'Codigo maior que 2MB'}
-          $hash=(Get-FileHash Agent.cs -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hash=(Get-FileHash "$env:RUNNER_TEMP\Agent.cs" -Algorithm SHA256).Hash.ToLowerInvariant()
           $utf8=New-Object Text.UTF8Encoding($false)
           $manifest=$utf8.GetBytes((@{format=1;product='BNB-Intelligence-Agent';mode='paper-only';version=[long]$version;sha256=$hash;size=$payload.Length}|ConvertTo-Json -Compress))
           $rsa=New-Object Security.Cryptography.RSACryptoServiceProvider
