@@ -37,7 +37,7 @@ Concluída quando:
 
 - [x] Os nove defeitos do plano corrigidos e cobertos por teste
 - [x] Os onze cenários de falha do plano cobertos por teste
-- [ ] Testes passando no Windows pelo GitHub Actions
+- [x] Testes passando no Windows pelo GitHub Actions
 - [ ] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, sem falha crítica nem carteira inconsistente
 

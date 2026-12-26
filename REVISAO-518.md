@@ -53,7 +53,7 @@ Cenários do plano: internet fora, GoPlus fora, DEX Screener fora, RPC fora, HTT
 | Encerramentos forçados durante gravação (longa) | 30, com as 900 operações confirmadas preservadas |
 | Falhas aleatórias (longa) | 6.000 passos, 493 reinícios, nenhuma divergência de saldo |
 
-O resultado no Windows é o da verificação deste PR no GitHub.
+No Windows (GitHub Actions), a compilação, o auto-teste e a versão curta passaram: 9.210 verificações em 123s. A primeira rodada no Windows falhou por causas do próprio teste (servidor falso e janela sem laço de mensagens); só `tests/` mudou depois dela. A versão longa rodou apenas no Linux, antes desse ajuste nos testes.
 
 Para rodar no Windows, veja os comandos em `.github/workflows/verificar.yml`. `Testes.exe --longo` faz a versão demorada.
 
