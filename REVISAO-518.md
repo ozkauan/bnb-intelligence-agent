@@ -47,7 +47,7 @@ Conferi cada ponto no código. **Todos se confirmaram** e foram corrigidos.
 |---|---|
 | **BookIssue** desligava a conferência inteira por uma operação antiga incompleta | Só fica de fora o que depende da operação incompleta. As demais são conferidas uma a uma. Operação das builds atuais sem contrato ou resultado é erro, não "antiga" |
 | **Legado/manual** não era conferida | É conferida ao abrir, e a compra manual exige que ela feche |
-| **Drained** registrava perda com três leituras da mesma fonte | Na primeira leitura zerada, a posição fica com valor desconhecido e as entradas relacionadas são bloqueadas. Três zeros seguidos só autorizam consultar a BNB Chain. A perda exige saldo vazio no próprio pool, lido há no máximo 60s |
+| **Drained** registrava perda com três leituras da mesma fonte | Na primeira leitura zerada, a posição fica com valor desconhecido e as entradas relacionadas são bloqueadas. Três zeros seguidos só autorizam consultar a BNB Chain. A perda exige saldo vazio no próprio pool, lido na BNB Chain (regra final na terceira rodada) |
 | Dado ausente não reiniciava a contagem, e liquidez negativa contava como zero | Ausência, par que não veio na resposta e falha da fonte reiniciam a contagem. Liquidez negativa vira dado ausente |
 | Cotação positiva antiga valia durante a investigação | Deixa de valer na primeira leitura zerada |
 | Replay | Grava a suspeita e segue a mesma regra: não vende nem avalia até a confirmação |
@@ -59,12 +59,31 @@ Conferi cada ponto no código. **Todos se confirmaram** e foram corrigidos.
 
 ### Decisões que merecem atenção
 
-- **Pool vazio** significa menos de 0,0005 BNB ou US$ 0,50 do token com que o pool paga. Para outros tokens, só o resíduo mínimo que um pool sempre guarda. O valor é registrado como zero, então a perda pode ficar maior que a real em até esse limite.
-- **Pools sem contrato próprio** (identificados por 32 bytes) não podem ser confirmados assim. A posição fica com valor desconhecido.
 - **Uma posição em suspeita sem confirmação trava novas compras na mesma carteira**, porque o risco total fica desconhecido. A tela mostra "LIQUIDEZ SUSPEITA" e o motivo.
 - **Concentração de holders** continua sendo filtro só do modo automático, por ser um limite escolhido na estratégia.
-- **Caixa anterior à build 501:** todas as builds publicadas, desde a 501, gravam contrato e resultado. Se uma carteira tiver operações mais antigas e incompletas, a diferença de caixa é medida uma única vez e avisada. Qualquer diferença posterior aparece.
 - Carteira ilegível e sem cópias bloqueia a simulação inteira, não só ela, até ser resolvida.
+
+## Terceira rodada: segunda revisão do ChatGPT
+
+Conferi cada recomendação no código. Todas procedem. A quarentena foi separada para a build 520, como a própria revisão permite.
+
+| Ponto | O que mudou |
+|---|---|
+| **Saldo residual** usava 1.000 unidades brutas para qualquer token | Removido. BNB (0,0005) e stablecoins (0,50) usam as casas decimais lidas do contrato. Para outro token, só o saldo exatamente zero prova pool vazio; qualquer saldo fica desconhecido |
+| **Três respostas diferentes** | "Saldo zero", "saldo residual" e desconhecido aparecem separados na tela e no motivo da venda |
+| **Bloco de até 5 min** era aceito | O bloco pode ter no máximo 60s, e a validade da confirmação conta a partir da hora do bloco |
+| **Preço zerado ou ausente** escapava da investigação | Liquidez zero abre a investigação mesmo sem preço. Essa resposta nunca vira cotação |
+| **Um só nó** confirmava a perda | São necessários dois nós de operadores diferentes, com um terceiro de reserva. Se divergirem ou só um responder, o valor continua desconhecido |
+| **Ticker repetido** no histórico antigo | Operação incompleta antiga só afeta operações sem rótulo de versão (até a build 504). As demais são sempre conferidas por contrato |
+| **Diferença de caixa** podia ser absorvida | Só é aceita sozinha se não houver nenhuma operação depois do trecho incompleto. Nos outros casos, o programa pergunta, e as compras ficam bloqueadas até a resposta. Valor, data, quantidade de operações e quem aceitou ficam salvos na carteira e no diagnóstico |
+| **ContractGate e RPC** | Endereço sem código e divergência de proxy bloqueiam. RPC sem resposta faz a entrada esperar, na compra automática e na manual |
+| **Compra manual** com outra posição sem avaliação | O programa tenta renovar a posição. Se não conseguir, recusa a compra, como nas carteiras automáticas |
+
+### Outro problema encontrado
+
+O agente só consultava o RPC de contratos que **já tinham sido reprovados** por falta de permissões. Um contrato aprovado podia ser comprado sem que proxy, pausa e código fossem conferidos na BNB Chain. Agora todo contrato aprovado pelas outras fontes é conferido, até três por ciclo, com prioridade para os que estão em observação ou na fila. A confirmação vale 5 minutos e é renovada após 3. Uma falha é repetida após 30s, sem apagar uma confirmação ainda válida.
+
+**Efeito esperado:** as entradas automáticas podem demorar um pouco mais ou diminuir, principalmente se o RPC público estiver lento. Faz parte da coorte V7.3.
 
 ## Testes
 
@@ -72,29 +91,33 @@ Conferi cada ponto no código. **Todos se confirmaram** e foram corrigidos.
 
 Cenários do plano: internet fora, GoPlus fora, DEX Screener fora, RPC fora, HTTP 429, encerramento inesperado, reinício com posições, virada do dia, perda de quase toda a liquidez, imposto subindo durante a posição e dois pools para o mesmo contrato.
 
-Resultados do código depois da segunda rodada:
+Resultados do código depois da terceira rodada:
 
 | Rodada | Resultado |
 |---|---|
-| Windows (GitHub Actions): compilação, auto-teste e versão curta | Passou, 9.313 verificações em 138s |
-| Linux (mono): auto-teste e versão curta | Passou, 9.313 verificações |
-| Linux: versão longa | Passou, 108.818 verificações em 11min33s |
-| Encerramentos forçados durante gravação (longa) | 30, com as 834 operações confirmadas preservadas |
+| Windows (GitHub Actions): compilação, auto-teste e versão curta | Passou, 9.360 verificações em 120s |
+| Linux (mono): auto-teste e versão curta | Passou, 9.360 verificações |
+| Linux: versão longa | Passou, 108.865 verificações em 11min37s |
+| Encerramentos forçados durante gravação (longa) | 30, com as 912 operações confirmadas preservadas |
 | Falhas aleatórias (longa) | 6.000 passos, 485 reinícios, nenhuma divergência de saldo |
+
+Dos dez testes pedidos na segunda revisão, sete estão nesta versão. Os três que dependem da quarentena (reinício, volta da liquidez e limite diário) estão no ROADMAP como critério da build 520.
 
 Para rodar no Windows, veja os comandos em `.github/workflows/verificar.yml`. `Testes.exe --longo` faz a versão demorada.
 
 ## O que não foi verificado
 
 - **72 horas seguidas de uso real.** O teste longo simula operações e reinícios em ritmo acelerado; não substitui o relógio.
-- **APIs reais.** O ambiente em que isto foi desenvolvido não acessa DEX Screener, GoPlus, Honeypot.is nem RPC.
+- **APIs reais.** O ambiente em que isto foi desenvolvido não acessa DEX Screener, GoPlus, Honeypot.is nem os nós da BNB Chain. Falta confirmar, em uso, que os nós aceitam consultas em lote.
 - **Rentabilidade.** Nada aqui mostra que o agente tem vantagem estatística.
 
 ## Limites que continuam
 
 - Se o par some das respostas, em vez de aparecer com liquidez zero, a posição fica aberta com aviso. A leitura do pool na BNB Chain só é usada depois de leituras zeradas.
 - O replay só conhece a suspeita de liquidez dos tokens que o agente tinha em carteira. Se o replay escolher outro token, vale só o que foi capturado.
-- A confirmação usa um único nó público da BNB Chain.
+- A perda total depende de dois nós públicos da BNB Chain. O bloqueio de entradas por contrato usa só um.
+- Se o relógio do computador estiver errado em mais de 60s, a perda não é confirmada e o motivo aparece na tela.
+- Uma posição suspeita sem confirmação bloqueia novas compras na carteira por tempo indeterminado, até a quarentena da build 520.
 - O último imposto conhecido não vence. Ele aparece identificado como tal.
 - Compactar as capturas do replay ocorre na thread da tela e pode travar a janela por instantes com arquivos grandes.
 - Os registros de diagnóstico param ao chegar a 1 GiB.
@@ -103,9 +126,8 @@ Para rodar no Windows, veja os comandos em `.github/workflows/verificar.yml`. `T
 - Permissões e impostos vêm de terceiros (GoPlus e Honeypot.is). São evidência indireta, não prova do que o contrato fará.
 - O teste do PR só impede o merge se a `main` tiver uma regra de proteção que o exija.
 
-## Pontos para a nova revisão do ChatGPT
+## Pontos para conferência final
 
-1. `Dust` e `PoolReserve`: os limites de pool vazio são razoáveis?
-2. `BookIssue`: o trecho antigo incompleto ainda pode esconder alguma inconsistência nova?
-3. `ContractGate`: falta algum bloqueio obrigatório?
-4. Uma posição suspeita e nunca confirmada deve travar a carteira por tempo indeterminado, como agora, ou ter um prazo e um estado próprio nas estatísticas?
+1. `KnownGate`, `RpcWait` e `AuditCandidates`: a nova espera pelo RPC cria algum caso em que uma entrada boa nunca seria liberada?
+2. `MigrateLegacy` e `AskLegacy`: a pergunta ao usuário é clara o bastante?
+3. O desenho da quarentena no ROADMAP cobre o fluxo sugerido?

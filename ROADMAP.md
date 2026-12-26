@@ -6,17 +6,22 @@ Atualizado em 26/12/2026.
 
 ## Etapas
 
-Os números do plano original colidiram com PRs já abertos. Cada etapa recebe o próximo número livre quando começar.
+Ordem sugerida na segunda revisão do ChatGPT. Os números são os previstos: se uma correção urgente usar um deles, os seguintes andam.
 
-| Ordem | Etapa | No plano | Build | Situação |
-|---|---|---|---|---|
-| 1 | Estabilidade, correções e testes | 516 | 518 | Neste PR: [REVISAO-518.md](REVISAO-518.md) |
-| 2 | Inteligência on-chain | 517 | a definir | Não iniciada |
-| 3 | Backtesting fiel e estatística | 519 | a definir | Replay adiantado no PR 4 |
-| 4 | Narrativas, social e smart money | 518 | a definir | Não iniciada |
-| 5 | Pontuação integrada e interface | 520 | a definir | Não iniciada |
+| Build | Etapa | No plano original | Situação |
+|---|---|---|---|
+| 518 | Estabilidade, correções e testes | 516 | Neste PR: [REVISAO-518.md](REVISAO-518.md) |
+| 519 | Divisão e organização do código | Requisito geral | PR 5 aberto |
+| 520 | Quarentena de liquidez e gestão de posições | Novo | Desenho abaixo |
+| 521 | Bundles, insiders, snipers, desenvolvedor e liquidez | 517 | Não iniciada |
+| 522 | Smart money | 518 | Não iniciada |
+| 523 | Narrativas e inteligência social | 518 | Não iniciada |
+| 524 | Backtesting, estatística e validação das estratégias | 519 | Replay adiantado no PR 4 |
+| Depois da 524 | Pontuação integrada e interface | 520 | Não iniciada |
 
-A ordem segue a prioridade do plano: estabilidade, on-chain e backtesting primeiro. Narrativas e pontuação dependem de poder medir se ajudam.
+O teste de 72h começa assim que a 518 for publicada e corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem.
+
+Como a validação estatística vem na 524, os sinais das builds 521 a 523 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
 
 ## Regras para toda versão
 
@@ -31,7 +36,7 @@ A ordem segue a prioridade do plano: estabilidade, on-chain e backtesting primei
 - `Agent.cs` é dividido aos poucos em módulos testáveis (PR 5). O atualizador instalado aceita um só arquivo, então os módulos são reunidos antes de publicar.
 - Uma branch e um PR por versão, com testes passando, documentação de limites e revisão. Nada vai direto para a `main`: o merge publica para os usuários.
 
-## Etapa 1: estabilidade
+## Build 518: estabilidade
 
 Concluída quando:
 
@@ -41,9 +46,50 @@ Concluída quando:
 - [ ] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, sem falha crítica nem carteira inconsistente
 
-## Etapa 2: inteligência on-chain
+## Build 519: divisão do código
 
-- **Reservas do pool lidas na blockchain.** A etapa 1 já usa essa leitura para confirmar pool vazio. Falta usá-la quando o par some da API, em pools sem contrato próprio, e com um segundo nó.
+Concluída quando:
+
+- [ ] `Agent.cs` dividido em módulos, reunidos em um só arquivo antes de publicar
+- [ ] Programa gerado igual ao da 518, sem mudança de comportamento nem de coorte
+- [ ] Todos os testes da 518 passando sobre o código reunido
+
+## Build 520: quarentena de liquidez
+
+Na 518, uma posição com liquidez suspeita e sem confirmação bloqueia novas compras na mesma carteira por tempo indeterminado. É seguro, mas uma posição de US$ 5 pode parar a coleta de resultados por dias. A quarentena ficou para esta versão porque muda o arquivo das carteiras, os limites de risco, o replay e as estatísticas ao mesmo tempo.
+
+| Tempo sem confirmação | Comportamento |
+|---|---|
+| Até 5 min | Bloqueia novas compras e investiga |
+| 5 a 30 min | Continua bloqueado e consulta também fontes alternativas |
+| Após 30 min | Quarentena: outras compras voltam se todos os limites de risco passarem no pior cenário |
+| Após 24h | Pendência prolongada, sinalizada na tela |
+| Quando houver confirmação | Registra o resultado definitivo, ou volta ao normal se a liquidez voltar |
+
+Os prazos são iniciais e experimentais.
+
+- **Dinheiro:** o valor investido continua indisponível. Exposição, drawdown e perda diária contam a posição como perda integral.
+- **Contrato:** continua monitorado e bloqueado para novas compras em todas as carteiras.
+- **Estatísticas:** não conta como venda, vitória nem derrota até a confirmação. Aparece em separado, para que as pendências não melhorem os resultados.
+- **Persistência:** início da suspeita, última leitura e motivo ficam salvos na carteira e sobrevivem ao reinício.
+- **Tela:** patrimônio confirmado, patrimônio conservador, capital em quarentena, posições pendentes e tempo de investigação.
+- **Mesma regra** nas carteiras automáticas, na manual e no replay.
+- **Coorte nova**, porque muda quando o agente pode comprar.
+
+Concluída quando estes testes passarem:
+
+- [ ] Reinício durante a investigação e durante a quarentena preserva estado e tempo
+- [ ] Liquidez que volta depois da quarentena libera a posição sem registrar perda
+- [ ] Quarentena que ultrapassa o limite diário no pior cenário mantém as compras bloqueadas
+- [ ] Outras compras voltam após 30 min só dentro de todos os limites
+- [ ] Compra manual e automática seguem a mesma regra
+- [ ] Replay e agente chegam às mesmas decisões com a mesma sequência
+- [ ] Carteiras da 518 abrem sem perda de dados
+- [ ] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
+
+## Build 521: inteligência on-chain
+
+- **Reservas do pool lidas na blockchain.** A 518 usa essa leitura, em dois nós, para confirmar pool vazio. Falta usá-la quando o par some da API e em pools sem contrato próprio.
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
 - **Insiders:** carteiras ligadas ao criador antes do lançamento, transferências indiretas, participação conjunta na oferta e movimentações durante a posição.
 - **Snipers:** compradores dos primeiros segundos, percentual comprado, percentual que ainda seguram, pressão potencial de venda e comportamento automatizado recorrente.
@@ -56,9 +102,32 @@ Concluída quando:
 - [ ] Sem dado suficiente, mostra "desconhecido" e nunca reduz o risco
 - [ ] Resultado conferido à mão contra um explorador em pelo menos 30 tokens, com acertos e erros documentados
 - [ ] Reinício não repete consultas já feitas, e o limite do RPC não atrasa a gestão de posições
-- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da etapa 3 e coorte nova
+- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 524 e coorte nova
 
-## Etapa 3: backtesting fiel e estatística
+## Build 522: smart money
+
+- **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
+- **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
+
+Concluída quando:
+
+- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
+- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
+
+## Build 523: narrativas e inteligência social
+
+- **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
+- **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
+- **Estágio:** Emergente, Acelerando, Consolidada, Saturada ou Decadente.
+
+Concluída quando:
+
+- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
+- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] O agente funciona normalmente sem nenhuma fonte social
+
+## Build 524: backtesting, estatística e validação
 
 O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites de risco, dia local e último imposto conhecido. Falta:
 
@@ -83,22 +152,7 @@ Concluída quando:
 - [ ] Amostra pequena aparece como "insuficiente", não como resultado
 - [ ] Relatório de validação feito com dados reais e as quatro regras acima
 
-## Etapa 4: narrativas, social e smart money
-
-- **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
-- **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
-- **Estágio:** Emergente, Acelerando, Consolidada, Saturada ou Decadente.
-- **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
-- **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
-
-Concluída quando:
-
-- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] O agente funciona normalmente sem nenhuma fonte social
-- [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
-- [ ] Cada sinal é comparado com um grupo sem o sinal, nos dados de validação
-
-## Etapa 5: pontuação integrada e interface
+## Depois da 524: pontuação integrada e interface
 
 Pesos iniciais, experimentais:
 
@@ -120,19 +174,19 @@ Concluída quando:
 
 ## Fontes de dados e custo
 
-Consultado em 26/12/2026. Confirmar antes de iniciar cada etapa.
+Consultado em 26/12/2026. Confirmar antes de iniciar cada versão.
 
 | Fonte | Uso | Custo e limite |
 |---|---|---|
 | [DEX Screener](https://docs.dexscreener.com/api/reference) | Preço, liquidez, volume | Gratuita. 60 por minuto nas rotas de perfis e tendências; o limite das demais precisa ser conferido na página |
 | [GeckoTerminal sem chave](https://docs.coingecko.com/docs/keyless-public-api.md) | Pools e histórico de preço | Gratuita, cerca de 5 chamadas por minuto. O próprio serviço não a recomenda para consulta contínua |
 | GoPlus e Honeypot.is | Segurança e impostos | Já usadas sem chave. Limites atuais não conferidos |
-| RPC público da BNB Chain | Reservas, eventos e contratos | Gratuito. O [intervalo aceito em `eth_getLogs` varia por provedor](https://onfinality.io/en/learn/bsc-eth-getlogs-range-limits-large-scans) e precisa ser medido |
+| RPC público da BNB Chain | Reservas, eventos e contratos | Gratuito. Os [nós oficiais](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/) aceitam 10 mil consultas a cada 5 minutos, sem `eth_getLogs`. O [intervalo aceito em `eth_getLogs` varia por provedor](https://onfinality.io/en/learn/bsc-eth-getlogs-range-limits-large-scans) e precisa ser medido |
 | [BSCTrace via MegaNode](https://www.bnbchain.org/en/blog/migration-guide-bscscan-api-to-bsctrace-api-via-meganode) | Transferências por carteira | Tem plano gratuito e exige chave. Limites a conferir |
 | [Etherscan V2](https://docs.etherscan.io/supported-chains) | Histórico de carteiras | **Paga para a BNB Chain** |
 | [X](https://docs.x.com/x-api/getting-started/pricing) | Menções | **Paga por uso:** US$ 0,005 por post lido, ou US$ 5 a cada mil |
 | Reddit | Menções | Acesso restrito. Segundo [um fornecedor concorrente](https://data365.co/blog/reddit-api-pricing), não aceita pedidos novos desde 31/10/2026; confirmar com o Reddit |
-| Telegram | Avisos da etapa 5 | Condições a conferir |
+| Telegram | Avisos da etapa de interface | Condições a conferir |
 
 **Depende de serviço pago:** menções no X. **Pode depender:** histórico longo de carteiras (smart money em 90 dias e criador com muitos tokens), se o plano gratuito do MegaNode não bastar. **Sem caminho gratuito confirmado hoje:** Reddit.
 
