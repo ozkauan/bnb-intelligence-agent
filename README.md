@@ -1,2 +1,104 @@
-# bnb-intelligence-agent
-BNB Intelligence Agent
+# BNB Intelligence Agent
+
+Aplicativo Windows que procura meme tokens na BNB Smart Chain, reúne sinais de mercado e de segurança sobre eles e testa estratégias em uma carteira virtual.
+
+> **Toda negociação é simulada (paper trading).** O programa não conecta carteira, não pede chave privada ou seed phrase e não assina nem envia transações. Compras, vendas, saldo e resultado existem apenas em arquivos no seu computador. Resultado simulado não é evidência de lucro real, e nada aqui é recomendação de investimento.
+
+## O que o aplicativo faz
+
+- **Radar:** consulta fontes públicas a cada 30 segundos e lista tokens com preço, liquidez, volume, oportunidade e risco.
+- **Auditoria:** verifica honeypot, impostos, permissões do contrato e concentração de holders. Quando falta um dado, mostra `ND` em vez de supor que está tudo certo.
+- **Paper trading:** simula entradas e saídas descontando gas, taxa, desvio de preço, impostos do token e impacto na liquidez. O modo automático começa sempre desligado.
+- **Limites de risco:** perda diária, sequência de perdas, exposição e drawdown bloqueiam novas entradas virtuais.
+- **Laboratório e replay:** acompanha tokens observados e reaplica regras simplificadas sobre cotações gravadas.
+- **Diagnóstico:** mostra a saúde das fontes e exporta CSV e um ZIP com logs e histórico.
+
+Os setups são Migrated Four.meme, New Pool, Momentum e Narrativa. Os perfis são Conservador, Moderado e Agressivo, com a opção de uma carteira única. Valores e limites iniciais podem ser alterados na tela e são hipóteses de teste.
+
+### Fontes de dados
+
+DEX Screener, GeckoTerminal, GoPlus, Honeypot.is, um nó RPC público da BNB Smart Chain (somente leitura) e o RSS do Cointelegraph. Nenhuma delas exige chave.
+
+Duas integrações são opcionais:
+
+- **X:** só funciona com a variável de ambiente `BNB_X_BEARER`, usando a sua própria API. O X pode cobrar pelas consultas.
+- **Axiom Pulse:** leitura experimental dos endereços visíveis em uma aba aberta no Brave.
+
+### Onde ficam os dados
+
+Em `%LOCALAPPDATA%\BNBIntelligenceAgentV2`: carteiras virtuais, observações, preferências, capturas do replay e logs. Atualizar o programa não apaga essa pasta. Faça uma cópia dela antes de testar mudanças no código, porque uma versão compilada por você usa a mesma pasta.
+
+## Compilar
+
+Você precisa de Windows x64 com .NET Framework 4.5 ou mais recente. Não é preciso instalar Visual Studio nem pacotes: o compilador `csc.exe` já vem com o .NET Framework. Ele só aceita **C# 5**, então recursos mais novos da linguagem não compilam.
+
+No PowerShell, na raiz do repositório:
+
+```powershell
+$fx = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+& "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ `
+  /out:BNB-Intelligence-App.exe `
+  /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
+  "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" `
+  Agent.cs
+```
+
+São as mesmas opções usadas na publicação. O `.exe` é ignorado pelo Git.
+
+## Executar
+
+```powershell
+.\BNB-Intelligence-App.exe
+```
+
+Só uma janela pode ficar aberta por vez. Para começar a simular, confira o valor de entrada na aba do agente e inicie o Auto Paper.
+
+## Autoteste
+
+Para ver o resultado em uma janela:
+
+```powershell
+.\BNB-Intelligence-App.exe --self-test
+```
+
+Para usar em scripts, sem janela de resultado. O código de saída é `0` se passou e `1` se falhou:
+
+```powershell
+$p = Start-Process .\BNB-Intelligence-App.exe -ArgumentList '--self-test-quiet' -Wait -PassThru
+$p.ExitCode
+```
+
+O autoteste cobre os cálculos da simulação, os bloqueios de segurança, a leitura de respostas das fontes, a gravação dos dados e a montagem da tela. Ele não prova que as fontes externas estão no ar nem que uma estratégia funciona.
+
+## Como as versões são publicadas
+
+> **Atenção: merge na `main` pode ser uma publicação.** Um push na `main` que altere `Agent.cs`, `release-version.txt` ou `.github/workflows/publicar.yml` inicia o workflow [Publicar versao paper](.github/workflows/publicar.yml). Mudanças só neste README não publicam nada.
+
+O workflow:
+
+1. Compila o `Agent.cs` no Windows e roda o autoteste, com limite de 20 segundos.
+2. Assina o pacote com a chave RSA guardada no secret `BNB_RELEASE_SIGNING_KEY`.
+3. Grava o `update.json` na branch `updates`. O arquivo contém o **código-fonte** do `Agent.cs`, a versão, o hash SHA-256 e a assinatura.
+
+Para publicar, aumente o número em `release-version.txt` no mesmo pull request que altera o `Agent.cs`. Se o número não for maior que o publicado, o workflow falha e nada chega aos usuários.
+
+Quem usa o atualizador recebe a versão nova na próxima vez que abrir o aplicativo. O atualizador confere a assinatura, o hash e o número da versão, compila o código na própria máquina e roda o autoteste antes de trocar o programa. Se algo falhar, mantém a versão atual.
+
+O pacote tem **um único arquivo de código, com até 2 MB**. Os atualizadores já instalados só aceitam esse formato.
+
+## Atualizador
+
+[`downloads/BNB-AutoUpdater-Windows.zip`](downloads/BNB-AutoUpdater-Windows.zip) adiciona a atualização automática a uma instalação que já tenha `Agent.cs` e `iniciar.cmd`. Extraia na pasta do aplicativo e siga o `LEIA-PRIMEIRO.txt`. O ZIP também traz `Restaurar-versao.cmd`, que volta à versão anterior.
+
+A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use a que está na raiz deste repositório.
+
+## Arquivos do repositório
+
+| Caminho | Conteúdo |
+|---|---|
+| `Agent.cs` | Código do aplicativo e autoteste |
+| `release-version.txt` | Número da versão a publicar |
+| `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
+| `downloads/` | Atualizador para Windows |
+
+Nunca envie ao repositório a chave de assinatura, o arquivo `.env` ou seu histórico de paper trading.
