@@ -7,7 +7,7 @@ namespace BNBIntelligence {
  // One position rebuilt from the trades of a wallet: every purchase, every partial sale and the final sale.
  // Amounts are the money that left and came back to the virtual cash, so costs are always inside the result.
  public sealed class LedgerPosition {
-  public string Key,Address,Symbol,Pair,Strategy,Profile,Engine,ExitReason;public DateTime Opened,Closed;public double? EntryMC;
+  public string Key,Address,Symbol,Pair,Narrative,Strategy,Profile,Engine,ExitReason;public DateTime Opened,Closed;public double? EntryMC;
   public readonly List<Trade> Trades=new List<Trade>();public Position Live;public double Bought,Sold,Partial;public int Buys,Sells,UnknownSales;public double? Registered;
   // NoEntry = the purchase is not in the history. Unfinished = it is neither open in the wallet nor closed in the history.
   public bool NoEntry,Unfinished;public string Issue;
@@ -42,7 +42,8 @@ namespace BNBIntelligence {
    var all=new List<LedgerPosition>();var open=new Dictionary<string,LedgerPosition>(StringComparer.OrdinalIgnoreCase);
    foreach(var t in b.History){
     // Trades from before build 501 may have no contract. They are matched by ticker, apart from the others.
-    string id=string.IsNullOrEmpty(t.Address)?"ticker:"+t.Symbol:t.Address;LedgerPosition p;open.TryGetValue(id,out p);
+    // Since build 522 each position has its own number.
+    string id=!string.IsNullOrEmpty(t.PositionId)?t.PositionId:string.IsNullOrEmpty(t.Address)?"ticker:"+t.Symbol:t.Address;LedgerPosition p;open.TryGetValue(id,out p);
     if(t.Side==Purchase){if(p==null){p=Start(t,false);all.Add(p);open[id]=p;}p.Trades.Add(t);p.Buys++;p.Bought+=t.Amount;continue;}
     if(t.Side!=Sale)continue;
     if(p==null){p=Start(t,true);all.Add(p);open[id]=p;}
@@ -50,13 +51,13 @@ namespace BNBIntelligence {
     if(t.OutcomePnl.HasValue){p.Registered=t.OutcomePnl;open.Remove(id);if(!p.NoEntry&&Math.Abs(p.Sold-p.Bought-t.OutcomePnl.Value)>Cent)p.Issue="O resultado registrado difere das operações em "+Fmt.Signed(t.OutcomePnl-(p.Sold-p.Bought))+".";}
    }
    foreach(var x in open){
-    x.Value.Live=b.Positions.FirstOrDefault(p=>string.Equals(p.Address,x.Key,StringComparison.OrdinalIgnoreCase)||string.IsNullOrEmpty(p.Address)&&"ticker:"+p.Symbol==x.Key);
+    x.Value.Live=b.Positions.FirstOrDefault(p=>p.PositionId!=null?p.PositionId==x.Key:string.Equals(p.Address,x.Key,StringComparison.OrdinalIgnoreCase)||string.IsNullOrEmpty(p.Address)&&"ticker:"+p.Symbol==x.Key);
     if(x.Value.Live==null){x.Value.Unfinished=true;x.Value.Issue="O encerramento não foi registrado, então o resultado é desconhecido.";}
    }
    foreach(var p in all.Where(p=>p.NoEntry&&p.Issue==null))p.Issue="A compra não está no histórico: retorno e duração são desconhecidos.";
    return all;
   }
-  static LedgerPosition Start(Trade t,bool noEntry){var at=t.Time.ToUniversalTime();return new LedgerPosition{Key=(t.Address??t.Symbol)+"|"+at.Ticks,Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Strategy=t.Strategy,Profile=t.EntryProfile,Engine=t.Engine,EntryMC=t.EntryMC,Opened=at,Closed=DateTime.MinValue,NoEntry=noEntry};}
+  static LedgerPosition Start(Trade t,bool noEntry){var at=t.Time.ToUniversalTime();return new LedgerPosition{Key=(t.Address??t.Symbol)+"|"+at.Ticks,Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Narrative=t.EntryNarrative,Strategy=t.Strategy,Profile=t.EntryProfile,Engine=t.Engine,EntryMC=t.EntryMC,Opened=at,Closed=DateTime.MinValue,NoEntry=noEntry};}
  }
 
  // Numbers of a set of positions and trades. Everything is net of the simulated costs.

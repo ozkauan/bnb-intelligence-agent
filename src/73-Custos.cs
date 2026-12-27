@@ -35,17 +35,15 @@ namespace BNBIntelligence {
   PendingPaper filling; // the queued order being executed now, only to record how the execution went
   static double? SourceGap(Token t){var q=t.ConfirmedPrice;return q!=null&&q.Recent(t)&&q.Primary>0&&q.Secondary>0?(double?)((q.Primary.Value/q.Secondary.Value-1)*100):null;}
   void RecordEntry(Position p,Trade x,Token t,double a){
-   p.EntryCosts=CostSheet.Buy(a,(double)gas.Value,(double)fee.Value,(double)slip.Value,t.EffectiveBuyTax,t.Liquidity);x.Costs=p.EntryCosts.Copy();x.FillPrice=t.Price;x.QuoteAgeMs=(DateTime.UtcNow-t.Seen).TotalMilliseconds;x.SourceGapPct=SourceGap(t);
+   p.EntryCosts=CostSheet.Buy(a,(double)gas.Value,(double)fee.Value,(double)slip.Value,t.EffectiveBuyTax,t.Liquidity);x.Costs=p.EntryCosts.Copy();x.FillPrice=t.Price;x.QuoteAgeMs=(DateTime.UtcNow-t.Seen).TotalMilliseconds;x.PhotoAgeMs=t.FirstSeen==DateTime.MinValue?(double?)null:(DateTime.UtcNow-t.FirstSeen).TotalMilliseconds;x.SourceGapPct=SourceGap(t);
    var w=filling;if(w!=null&&w.Address==t.Address){x.PlannedPrice=w.Price;x.DelayMs=(DateTime.UtcNow-w.Time).TotalMilliseconds;}LogCosts("Compra",p,x);
   }
   void RecordExit(Position p,Trade x,Token t,double f,bool drained){
    var c=CostSheet.Sell(drained?0:p.Qty*f*(t.Price??0),(double)gas.Value,(double)fee.Value,(double)slip.Value,t.EffectiveSellTax,t.Liquidity,t.EffectiveHoney==1||t.CannotSell==1);
-   x.Costs=c;x.FillPrice=t.Price;x.PlannedPrice=p.EntryPrice;x.QuoteAgeMs=(DateTime.UtcNow-t.Seen).TotalMilliseconds;x.SourceGapPct=SourceGap(t);x.BestNet=p.BestNet;x.WorstNet=p.WorstNet;x.BestGross=p.BestGross;
+   x.Costs=c;x.FillPrice=t.Price;x.PlannedPrice=p.EntryPrice;x.QuoteAgeMs=(DateTime.UtcNow-t.Seen).TotalMilliseconds;x.PhotoAgeMs=t.FirstSeen==DateTime.MinValue?(double?)null:(DateTime.UtcNow-t.FirstSeen).TotalMilliseconds;x.SourceGapPct=SourceGap(t);x.BestNet=p.BestNet;x.WorstNet=p.WorstNet;x.BestGross=p.BestGross;
    if(p.EntryCosts!=null){if(p.ExitCosts==null)p.ExitCosts=new CostSheet();p.ExitCosts.Add(c);if(f==1){x.EntryCosts=p.EntryCosts.Copy();x.ExitCosts=p.ExitCosts.Copy();}}LogCosts("Venda",p,x);
   }
   void LogCosts(string side,Position p,Trade x){var c=x.Costs;DiagnosticsLog.Write("custos","carteira,evento,ca,par,token,valor_bruto,gas,taxa_dex,imposto,desvio,impacto,venda_bloqueada,custo_total,valor_liquido,preco,preco_planejado,espera_ms,idade_cotacao_ms,divergencia_fontes_pct,melhor_liquido_pct,pior_liquido_pct,melhor_bruto_pct",BookName(),side,p.Address,p.EntryPair,p.Symbol,c.Gross,c.Gas,c.Fee,c.Tax,c.Slip,c.Impact,c.Blocked,c.Total(),c.Net,x.FillPrice,x.PlannedPrice,x.DelayMs,x.QuoteAgeMs,x.SourceGapPct,x.BestNet,x.WorstNet,x.BestGross);}
-  // Best and worst result seen by the monitor, every 5 seconds. What happened between two readings is not known.
-  static void Observe(Position p,double net,double? gross){if(!p.BestNet.HasValue||net>p.BestNet)p.BestNet=net;if(!p.WorstNet.HasValue||net<p.WorstNet)p.WorstNet=net;if(gross.HasValue&&(!p.BestGross.HasValue||gross>p.BestGross))p.BestGross=gross;}
 
   internal TradeCosts CostsBefore(Token t){
    double a=(double)amount.Value,g=(double)gas.Value,f=(double)fee.Value,s=(double)slip.Value;var r=new TradeCosts{Title=t.Symbol,Moment="Antes da simulação",Amount=a,Filled=t.Price,QuoteAgeMs=(DateTime.UtcNow-t.Seen).TotalMilliseconds,SourceGap=SourceGap(t)};

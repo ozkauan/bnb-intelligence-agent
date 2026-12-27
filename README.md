@@ -18,6 +18,8 @@ _Tela do Pulse. Todos os tokens e valores da imagem são fictícios._
 - **Laboratório e replay:** acompanha tokens observados e reaplica regras simplificadas sobre cotações gravadas.
 - **Funil e origem dos dados:** mostra em que regra cada token parou, de onde veio cada dado e quando duas fontes discordam.
 - **Custos:** separa gas, taxas, impostos, desvio e impacto antes, durante e depois de cada operação.
+- **Viabilidade:** calcula quanto o token precisa subir para empatar e para ganhar 5%, 10%, 20% e 30% depois dos custos.
+- **Fichas:** cada operação encerrada ganha um registro com motivos, custos, melhor e pior momento e o que aconteceu depois da venda, separando fatos de hipóteses.
 - **Diagnóstico:** mostra a saúde das fontes, registra a estabilidade hora a hora e exporta um ZIP conferido, sem credenciais.
 
 Os setups são Migrated Four.meme, New Pool, Momentum e Narrativa. Os perfis são Conservador, Moderado e Agressivo, com a opção de uma carteira única. Valores e limites iniciais podem ser alterados na tela e são hipóteses de teste.
