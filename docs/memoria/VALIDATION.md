@@ -33,6 +33,21 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
+### Como o PR 23 decide (regra 1, `00d8482`)
+
+- **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
+- Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.
+
+| O que mudou | Resultado |
+|---|---|
+| Motor ou parâmetros | Coorte nova |
+| Código de decisão | Coorte nova, salvo prova registrada em `Proofs` com a evidência |
+| Só a contagem da validação | Mesma coorte, e o tempo válido recomeça |
+| Só estudos ou telas | Mesma coorte, e a contagem continua. Estudos mudados não se comparam com os anteriores |
+| Falta registro da versão anterior | Coorte nova |
+
+**Ao juntar branches,** os hashes mudam. Rode `Testes.exe --contrato`, grave os valores do código juntado e refaça as provas, porque cada uma vale só para dois hashes exatos. Todo arquivo novo em `src/` precisa de uma parte.
+
 ## Como provar que uma versão é compatível
 
 1. Compare os arquivos alterados. Mudança em regra, cálculo ou cotação exige análise, mesmo que pareça pequena. O mapa está em [ARCHITECTURE](ARCHITECTURE.md#mapa-do-código).
