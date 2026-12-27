@@ -25,6 +25,7 @@ Todos esperam a revisão do ChatGPT e a autorização do Kauan.
 | [19](https://github.com/ozkauan/bnb-intelligence-agent/pull/19) | Laboratório de risco, com Monte Carlo | PR 16 | Experimental, suíte passou |
 | [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Tokens concorrentes e imitadores | PR 15 | Experimental, suíte passou |
 | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Qualidade das rejeições no Shadow | PR 15 | Experimental, com correções pedidas na última revisão |
+| [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Esta memória e as propostas do roadmap | PR 15 | Só documentos |
 
 Os PRs 16 a 19 **nunca foram testados juntos**. Uma simulação de merge entre eles mostrou conflitos em `src/66-JanelaLaboratorio.cs`, `tests/Interface.cs` e `tests/Resistencia.cs`.
 
