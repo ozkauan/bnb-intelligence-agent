@@ -1,6 +1,6 @@
 # Build 523: inteligência social e narrativas
 
-Documento de entrega para revisão independente. Base: `main` na build 521 (`1256e5a`). Continua somente paper trading.
+Documento de entrega para revisão independente. Base: build 522 corrigida, PR 13 (`2dfd13a`). Continua somente paper trading.
 
 **Mesclar este PR na `main` pode publicar para os usuários.** Ele fica aberto até o Kauan autorizar. O número da build e o `release-version.txt` não foram alterados aqui: precisam ser definidos antes de publicar, depois da 522.
 
