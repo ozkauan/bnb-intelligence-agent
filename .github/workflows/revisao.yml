@@ -1,0 +1,25 @@
+# Provas da revisao do PR 25, so neste branch. Nunca publica: token somente leitura.
+name: Provas da revisao
+on:
+  push:
+    branches: [claude/project-thread-k2c2mp]
+permissions:
+  contents: read
+jobs:
+  provas:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $fonte="$env:RUNNER_TEMP\Agent.cs"
+          .\juntar.ps1 -Saida $fonte
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /nowarn:108,649 /codepage:65001 /langversion:5 /target:exe /platform:x64 /optimize+ /main:BNBIntelligence.Revisao "/out:$env:RUNNER_TEMP\Provas.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte (Get-ChildItem tests\*.cs | % FullName) revisao\Revisao.cs
+          if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
+          tzutil /s "E. South America Standard Time"
+          & "$env:RUNNER_TEMP\Provas.exe" revisao\midia
