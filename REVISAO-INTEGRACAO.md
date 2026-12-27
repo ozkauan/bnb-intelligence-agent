@@ -169,7 +169,7 @@ Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e 
 
 | Medida | Resultado |
 |---|---|
-| Suíte completa no Windows, commit `98faac7` | @@WIN@@ |
+| Suíte completa no Windows, commit `98faac7` | Em execução |
 | Suíte completa no Linux | 294.232 verificações, 97 grupos, nenhuma falha |
 | Testes novos | 8 grupos: quarentena, estudos sociais, respostas das fontes, atraso da tela e quatro das operações |
 | Decisões do motor, antes e depois das correções | 84.076 linhas idênticas |
@@ -181,6 +181,10 @@ Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e 
 O teste longo compra em três carteiras e confere as nove a cada passo, com posições abertas, vendas parciais e falhas das fontes. Depois de cada reinício, o disco tem de ser igual à memória. A suíte também encerra o programa à força 30 vezes. Quarentena, fichas e diagnósticos têm testes próprios de reinício, e o laboratório é testado para não misturar sessões. O replay é conferido na abertura de carteiras da 521, em que o arquivo mantém todo o conteúdo anterior.
 
 **Falha no caminho:** a primeira rodada no Windows, em `3ab1879`, não compilou. Um `using` novo deixava `Timer` ambíguo no arquivo único. Os testes locais compilavam os arquivos separados e não viram o problema. Agora também compilo o arquivo único antes de enviar.
+
+A segunda rodada, em `98faac7`, teve uma falha entre 97 grupos: um teste novo dos estudos sociais pede 30 contratos em uma consulta, e o servidor simulado do Windows recusa endereços com um trecho acima de 260 caracteres. O defeito era do servidor de teste, não do programa, e nenhuma verificação foi retirada.
+
+**Limite conhecido do PR 15:** na aba Estratégias do laboratório, operações sem cotação saem da amostra e aparecem só na contagem "Sem cotação". A aba pode tratar como completa uma amostra que não é. Afeta apenas a sugestão do laboratório, nunca o motor. A correção está no PR 16.
 
 **O que ainda não foi provado:** fontes reais, J7 real, uso prolongado, a pasta real do Kauan e resultado financeiro. A ordem entre cotações de endereços diferentes continua sendo uma inferência, porque o DEX Screener não informa a hora do preço.
 
