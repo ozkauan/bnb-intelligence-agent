@@ -45,11 +45,13 @@ namespace BNBIntelligence {
 
  public sealed class CardEditor:Dialog {
   public readonly CardView View=new CardView();public readonly CardStyle Style;readonly CardData data;readonly Func<Bitmap> tokenPicture;readonly Action<CardStyle> keep;readonly Timer clock=new Timer{Interval=125};readonly FlowLayoutPanel options;readonly Panel side;
-  readonly ActionButton[] formats=new ActionButton[3];readonly ActionButton png,mp4,copy,choose,clear;readonly Label state,file;readonly List<IDisposable> sources=new List<IDisposable>();PlacePad places;ColorRow colors;string video;int waits,loading;volatile bool running,cancel;bool closeAfter;
+  readonly ActionButton[] formats=new ActionButton[3];readonly ActionButton png,mp4,copy,choose,clear;readonly Label state,file,length;readonly Control stillLength,soundSwitch;readonly CheckBox mute=new CheckBox();readonly List<IDisposable> sources=new List<IDisposable>();PlacePad places;ColorRow colors;string video;int waits,loading;volatile bool running,cancel;bool closeAfter;
   public bool Busy{get{return running;}}
   public string Video{get{return video;}}
   public string Message{get{return state.Text;}}
-  public CardEditor(CardData d,CardStyle style,Func<Bitmap> token,Action<CardStyle> save):base("Compartilhar resultado",1080,650){
+  public string Length{get{return length.Text;}}
+  public bool Mute{get{return mute.Checked;}set{mute.Checked=value;}}
+  public CardEditor(CardData d,CardStyle style,Func<Bitmap> token,Action<CardStyle> save):base(d.General!=null?"Compartilhar PnL geral":"Compartilhar resultado",1080,650){
    data=d;Style=style.Clean();tokenPicture=token;keep=save;View.Data=d;View.Style=Style;View.Moved=()=>places.Invalidate();
    options=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=Theme.Panel,Padding=Theme.Pad(16,8,16,12)};side=new Panel{Dock=DockStyle.Right,Width=Theme.S(394),AutoScroll=true,BackColor=Theme.Panel};side.Controls.Add(options);Theme.DarkScroll(side);
    Head("Formato");var row=Row();for(int i=0;i<3;i++){int n=i;formats[i]=new ActionButton(CardStyle.Formats[i],()=>{Style.Format=CardStyle.Formats[n];Marks();Changed();});row.Controls.Add(formats[i]);}
@@ -57,17 +59,23 @@ namespace BNBIntelligence {
    row=Row();row.Controls.Add(Pick(CardStyle.Places,Style.Focus,"Parte visível",190,v=>Style.Focus=v));row.Controls.Add(Number(Style.Dim,0,90,"% escuro",v=>Style.Dim=v));
    Head("Aparência");row=Row();row.Controls.Add(Pick(CardStyle.Looks,Style.Look,"Tema",190,v=>{Style.Use(v);colors.Invalidate();}));row.Controls.Add(Number(Style.Panel,0,100,"% bloco",v=>Style.Panel=v));colors=new ColorRow(Style,PickColor){Margin=Theme.Pad(0,4,0,4)};options.Controls.Add(colors);
    Head("Posição do bloco");row=Row();places=new PlacePad(Style,()=>{places.Invalidate();Changed();});row.Controls.Add(places);var hint=Text("Ou arraste o bloco na imagem.");hint.Margin=Theme.Pad(8,22,0,0);row.Controls.Add(hint);
-   Head("Conteúdo");options.Controls.Add(Switch("Ocultar valores em dinheiro",Style.HideMoney,v=>Style.HideMoney=v));row=Row();row.Controls.Add(Switch("Token",Style.ShowToken,v=>Style.ShowToken=v));row.Controls.Add(Switch("Comprado",Style.ShowBought,v=>Style.ShowBought=v));row.Controls.Add(Switch("Vendido",Style.ShowSold,v=>Style.ShowSold=v));
-   row=Row();row.Controls.Add(Switch("Transações",Style.ShowTrades,v=>Style.ShowTrades=v));row.Controls.Add(Switch("Duração",Style.ShowDuration,v=>Style.ShowDuration=v));row=Row();row.Controls.Add(Switch("Estratégia",Style.ShowStrategy,v=>Style.ShowStrategy=v));row.Controls.Add(Switch("Datas",Style.ShowDates,v=>Style.ShowDates=v));
-   Head("Vídeo");options.Controls.Add(Pick(new[]{"5 segundos","10 segundos","15 segundos"},Style.Seconds+" segundos","Duração",210,v=>Style.Seconds=int.Parse(v.Split(' ')[0])));
-   options.Controls.Add(Text("O MP4 sai sem som. Um vídeo de fundo mais curto se repete."));options.Controls.Add(Text("Os números vêm do registro da operação e não podem ser editados. A marca PAPER MODE é permanente."));
+   Head("Conteúdo");options.Controls.Add(Switch("Ocultar valores em dinheiro",Style.HideMoney,v=>Style.HideMoney=v));bool one=d.General==null;if(one){row=Row();row.Controls.Add(Switch("Token",Style.ShowToken,v=>Style.ShowToken=v));row.Controls.Add(Switch("Comprado",Style.ShowBought,v=>Style.ShowBought=v));row.Controls.Add(Switch("Vendido",Style.ShowSold,v=>Style.ShowSold=v));}
+   row=Row();row.Controls.Add(Switch(one?"Transações":"Operações",Style.ShowTrades,v=>Style.ShowTrades=v));if(one)row.Controls.Add(Switch("Duração",Style.ShowDuration,v=>Style.ShowDuration=v));row=Row();row.Controls.Add(Switch(one?"Estratégia":"Motor e estratégia",Style.ShowStrategy,v=>Style.ShowStrategy=v));row.Controls.Add(Switch("Datas",Style.ShowDates,v=>Style.ShowDates=v));
+   Head("Vídeo");stillLength=Pick(new[]{"5 segundos","10 segundos","15 segundos"},Style.Seconds+" segundos","Duração",210,v=>Style.Seconds=int.Parse(v.Split(' ')[0]));options.Controls.Add(stillLength);length=Text("");options.Controls.Add(length);soundSwitch=new Toggle("Silenciar",mute);sources.Add(mute);options.Controls.Add(soundSwitch);VideoFields(0,false,null);
+  options.Controls.Add(Text("Os números vêm do registro da operação e não podem ser editados. A marca PAPER MODE é permanente."));
    var bar=new Panel{Dock=DockStyle.Bottom,Height=Theme.S(54),BackColor=Theme.BgAlt};state=Text("");state.AutoSize=false;state.AutoEllipsis=true;state.TextAlign=ContentAlignment.MiddleLeft;state.MaximumSize=Size.Empty;state.Margin=new Padding(0);
    copy=new ActionButton("Copiar imagem",Copy,Tone.Quiet,"copy");png=new ActionButton("Salvar PNG",()=>Save(false),Tone.Primary,"download");mp4=new ActionButton("Exportar MP4",()=>{if(running){cancel=true;return;}Save(true);},Tone.Quiet,"play");bar.Controls.AddRange(new Control[]{state,copy,mp4,png});
    Action place=()=>{int x=bar.ClientSize.Width-Theme.S(16);foreach(var b in new[]{png,mp4,copy}){x-=b.Width;b.Location=new Point(x,Theme.S(12));x-=Theme.S(8);}state.SetBounds(Theme.S(16),0,Math.Max(0,x-Theme.S(16)),bar.Height);};bar.Resize+=delegate{place();};
    Controls.Add(View);Controls.Add(side);Controls.Add(bar);place();Marks();clock.Tick+=delegate{Tick();};clock.Start();Tick();
    Notice();
   }
-  void Notice(){if(data.Net.HasValue)Tell("",Theme.Text2);else Tell(data.Open?"Sem preço confirmado agora: o resultado sai como ND.":"O histórico não tem o resultado desta posição.",Theme.Amber);}
+  // Over a video the length is its own, with fractions, and the sound is its own unless silenced.
+  void VideoFields(double seconds,bool sound,string fault){
+   bool film=video!=null;stillLength.Visible=!film;length.Visible=film;soundSwitch.Visible=film&&(sound||fault!=null);if(!film)return;
+   length.Text="Duração automática: "+Seconds(seconds)+". "+(fault!=null?fault:sound?"O MP4 sai com o áudio original.":"Este vídeo não tem áudio.");
+  }
+  public static string Seconds(double seconds){return seconds>0?seconds.ToString("0.0##",System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))+" s":"a do vídeo";}
+  void Notice(){if(data.General!=null){Tell(data.Net.HasValue?"Dados congelados no momento do clique.":"Há valor sem confirmação: o total sai como ND.",data.Net.HasValue?Theme.Text2:Theme.Amber);return;}if(data.Net.HasValue)Tell("",Theme.Text2);else Tell(data.Open?"Sem preço confirmado agora: o resultado sai como ND.":"O histórico não tem o resultado desta posição.",Theme.Amber);}
   protected override void OnLoad(EventArgs e){base.OnLoad(e);if(!string.IsNullOrEmpty(Style.Background))Open(Style.Background);}
   void Head(string text){options.Controls.Add(new Label{Text=text,AutoSize=true,Font=Theme.Ui(12,true),ForeColor=Theme.Text3,Margin=Theme.Pad(0,8,0,3)});}
   FlowLayoutPanel Row(){var p=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=false,Margin=new Padding(0),BackColor=Theme.Panel};options.Controls.Add(p);return p;}
@@ -88,12 +96,12 @@ namespace BNBIntelligence {
   public void Open(string path){
    int turn=++loading;Tell("Abrindo "+Path.GetFileName(path)+"…",Theme.Text2);
    System.Threading.ThreadPool.QueueUserWorkItem(delegate{
-    Bitmap picture=null;var clip=new Bitmap[0];string fault=null;try{if(!File.Exists(path))throw new FileNotFoundException("O arquivo de fundo não existe mais.");double length;if(CardArt.IsVideo(path))clip=CardArt.Sample(path,5,8,640,out length);else picture=CardArt.Load(path);}catch(Exception e){fault=e.Message;}
-    Post(()=>{if(turn!=loading||IsDisposed){Drop(picture,clip);return;}if(fault!=null){Style.Background=null;SetBackground(null,null,clip);Tell(fault,Theme.Red);return;}Style.Background=path;SetBackground(path,picture,clip);Notice();},()=>Drop(picture,clip));
+    Bitmap picture=null;var clip=new Bitmap[0];string fault=null,soundFault=null;double seconds=0;bool sound=false;try{if(!File.Exists(path))throw new FileNotFoundException("O arquivo de fundo não existe mais.");if(CardArt.IsVideo(path)){clip=CardArt.Sample(path,5,8,640,out seconds);try{sound=CardArt.HasSound(path);}catch(Exception e){soundFault=e.Message;}}else picture=CardArt.Load(path);}catch(Exception e){fault=e.Message;}
+    Post(()=>{if(turn!=loading||IsDisposed){Drop(picture,clip);return;}if(fault!=null){Style.Background=null;SetBackground(null,null,clip);Tell(fault,Theme.Red);return;}Style.Background=path;SetBackground(path,picture,clip);VideoFields(seconds,sound,soundFault);Notice();},()=>Drop(picture,clip));
    });
   }
   static void Drop(Bitmap picture,Bitmap[] clip){if(picture!=null)picture.Dispose();foreach(var b in clip)b.Dispose();}
-  void SetBackground(string path,Bitmap picture,Bitmap[] clip){var oldPicture=View.Picture as Bitmap;var oldClip=View.Clip;View.Picture=picture;View.Clip=clip;View.Frame=0;video=clip.Length>0?path:null;Drop(oldPicture,oldClip);file.Text=path==null?"Sem arquivo: cores do tema.":Path.GetFileName(path);loading++;Changed();}
+  void SetBackground(string path,Bitmap picture,Bitmap[] clip){var oldPicture=View.Picture as Bitmap;var oldClip=View.Clip;View.Picture=picture;View.Clip=clip;View.Frame=0;video=clip.Length>0?path:null;if(video==null)VideoFields(0,false,null);Drop(oldPicture,oldClip);file.Text=path==null?"Sem arquivo: cores do tema.":Path.GetFileName(path);loading++;Changed();}
   void Post(Action act,Action lost=null){try{if(IsHandleCreated&&!IsDisposed){BeginInvoke(act);return;}}catch(InvalidOperationException){}if(lost!=null)lost();}
   void Copy(){using(var b=CardArt.Draw(data,Style,View.Clip.Length>0?View.Clip[0]:View.Picture,View.Token))Clipboard.SetImage(b);Tell("Imagem copiada.",Theme.Green);}
   void Save(bool film){
@@ -104,9 +112,9 @@ namespace BNBIntelligence {
   Image Still(){return View.Clip.Length>0?View.Clip[View.Frame%View.Clip.Length]:View.Picture;}
   // The export works on copies, so the screen stays free. Cancel, failure and closing leave no partial file.
   public void Film(string path,Action done){
-   if(running)return;running=true;cancel=false;side.Enabled=png.Enabled=copy.Enabled=false;mp4.Set("Cancelar",Tone.Danger,"x");Tell("Exportando 0%",Theme.Text2);var style=Style.Copy();string source=video;Bitmap picture=View.Picture==null?null:new Bitmap(View.Picture),token=View.Token==null?null:new Bitmap(View.Token);int shown=0;
+   if(running)return;running=true;cancel=false;side.Enabled=png.Enabled=copy.Enabled=false;mp4.Set("Cancelar",Tone.Danger,"x");Tell("Exportando 0%",Theme.Text2);var style=Style.Copy();string source=video;bool silent=mute.Checked;Bitmap picture=View.Picture==null?null:new Bitmap(View.Picture),token=View.Token==null?null:new Bitmap(View.Token);int shown=0;
    System.Threading.ThreadPool.QueueUserWorkItem(delegate{
-    string fault=null;bool stopped=false;try{CardArt.SaveVideo(path,data,style,source,picture,token,p=>{int now=(int)(p*100);if(now!=shown){shown=now;Post(()=>{if(running)Tell("Exportando "+now+"%",Theme.Text2);});}return !cancel;});}catch(OperationCanceledException){stopped=true;}catch(Exception e){fault=e.Message;}
+    string fault=null;bool stopped=false;try{CardArt.SaveVideo(path,data,style,source,picture,token,p=>{int now=(int)(p*100);if(now!=shown){shown=now;Post(()=>{if(running)Tell("Exportando "+now+"%",Theme.Text2);});}return !cancel;},silent);}catch(OperationCanceledException){stopped=true;}catch(Exception e){fault=e.Message;}
     if(picture!=null)picture.Dispose();if(token!=null)token.Dispose();
     Post(()=>{running=false;side.Enabled=png.Enabled=copy.Enabled=true;mp4.Set("Exportar MP4",Tone.Quiet,"play");if(stopped)Tell("Exportação cancelada. Nenhum arquivo foi gravado.",Theme.Amber);else if(fault!=null)Tell(fault,Theme.Red);else Tell("Salvo: "+Path.GetFileName(path),Theme.Green);if(done!=null)done();if(closeAfter)Close();},()=>running=false);
    });

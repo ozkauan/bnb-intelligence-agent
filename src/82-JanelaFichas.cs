@@ -17,7 +17,7 @@ namespace BNBIntelligence {
   }
   List<TradeSheet> sheetRows=new List<TradeSheet>();
   void RenderSheets(){
-   if(sheetList==null||!Showing("Portfólio")||portfolioPages==null||portfolioPages.Index!=6)return;sheetRows=SheetsOf(BookName()).OrderByDescending(s=>s.Closed.ToUniversalTime()).Take(500).ToList();
+   if(sheetList==null||!Showing("Portfólio")||portfolioPages==null||portfolioPages.Index!=5)return;sheetRows=SheetsOf(BookName()).OrderByDescending(s=>s.Closed.ToUniversalTime()).Take(500).ToList();
    sheetFilling=true;sheetList.Sync(sheetRows.Select(s=>{var c=MainCause(s);return new GridRow(s.Id,s.Closed.ToLocalTime().ToString("dd/MM HH:mm"),s.Symbol,Fmt.Change(s.NetPct),Fmt.Change(s.BestGross),s.BestGrossMin.HasValue?Fmt.Age(s.BestGrossMin):Fmt.None,c==null?"Nenhum":c.Name).Key(0,s.Closed.Ticks).Tint(2,Sign(s.NetPct)).Tint(3,Sign(s.BestGross)).Tint(5,c==null?Theme.Text3:c.Nature==Basis.Fact?Theme.Red:Theme.Amber).Tip(5,c==null?null:c.Text);}).ToArray());
    if(sheetRows.Count==0)sheetPick=null;else if(!sheetRows.Any(s=>s.Id==sheetPick))sheetPick=sheetRows[0].Id;sheetList.Mark(sheetPick);sheetFilling=false;ShowSheet();
    int waiting=sheetRows.Count(s=>!s.Complete),old=sheetRows.Count(s=>s.Rebuilt);
