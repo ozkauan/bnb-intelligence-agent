@@ -44,7 +44,7 @@ namespace BNBIntelligence {
   public int Bought{get{return Trace.Trades.Count;}} public int Offered{get{return Trace.Offered.Count;}}
   // Part of the captures with an open position in which some position had no price. The agent stops buying then, and so does this.
   public double Blind{get{return Trace.Held==0?0:(double)Trace.Unvalued/Trace.Held;}}
-  public string Issue{get{return Bought==0?"Nenhuma compra":Result.Open>0||!Result.Complete?"Termina com posição aberta":Blind>LabReport.MaxMissing?"Posição sem preço em "+Math.Round(Blind*100)+"% das capturas":Result.Missing>0?"Saída com lacuna: "+Result.Missing:null;}}
+  public string Issue{get{return Bought==0?"Sem compra":Result.Open>0||!Result.Complete?"Termina com posição aberta":Blind>LabReport.MaxMissing?"Posição sem preço em "+Math.Round(Blind*100)+"% das capturas":Result.Missing>0?"Saída com lacuna: "+Result.Missing:null;}}
   static string Name(string rule){switch(rule){case "Limite diario ou sequencia de perdas":return Daily;case "Limite de exposicao":return Limit;case "Drawdown maximo":return Fall;case "Limite de posicoes":return Places;case "Saldo virtual insuficiente":return Money;case "Posicao sem cotacao recente":return Quote;case "Liquidez suspeita":return Pool;default:return Names.Human(rule).ToLowerInvariant();}}
   // Tokens never bought that each rule refused. A token may have met more than one rule.
   public KeyValuePair<string,int>[] Barred{get{var got=new HashSet<string>(Trace.Trades.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);return Trace.Refused.Select(x=>new KeyValuePair<string,int>(Name(x.Key),x.Value.Count(a=>!got.Contains(a)))).Where(x=>x.Value>0).OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();}}

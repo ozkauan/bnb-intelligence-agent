@@ -8,9 +8,49 @@ Item 7 do pedido de 27/12/2026. PR independente, sobre a integração 522 + 523 
 |---|---|---|
 | Os custos das duas operações foram calculados certo? | Confirmado | As cinco ordens batem com `custos.csv` até a nona casa |
 | Existe dupla contagem? | Refutado no cálculo | Bruto menos os custos é igual ao líquido em cada ordem. Cada ordem paga gás uma vez, e a venda parcial paga a sua |
-| As premissas são otimistas ou pessimistas? | Depende do item | O gás é pessimista. A taxa é pessimista para troca direta e otimista para um terminal de 1%. Ver a tabela abaixo |
+| As premissas são otimistas ou pessimistas? | Inconclusivo no gás, depende do item no resto | O gás parece pessimista, mas falta validar. A taxa é pessimista para troca direta e otimista para um terminal de 1% |
 | Uma entrada maior melhora o resultado? | Inconclusivo | Dilui o gás. Com duas operações, não dá para concluir nada sobre lucro |
 | US$ 25 e US$ 50 cabem hoje? | Refutado | O limite de exposição é US$ 15 e barra as duas |
+
+## Segunda revisão (ChatGPT, commit f379108)
+
+Os três pontos foram reproduzidos no commit revisado antes da correção, com dados fictícios.
+
+| Ponto | Situação | Evidência em f379108 | Correção | Teste |
+|---|---|---|---|---|
+| 1. A ordem usava a saída futura | **Confirmado** | Duas compras no mesmo instante e capital para uma. Trocar só as saídas mudou a escolhida, de +3 para −1 | Vale a maior nota no momento da compra, depois a hora do sinal, a linha da captura e o contrato. É o critério do agente. Saída e resultado não entram | `tamanho ordem das entradas` |
+| 2. A carteira não seguia as regras do agente | **Confirmado** | Quatro situações com número de compras diferente do Replay, na tabela abaixo | Nova modalidade **Agente**, que é o próprio Replay com outro valor de entrada. A conta antiga ficou como **Estimativa** | `tamanho regras do agente`, `tamanho igual ao motor` |
+| 3. Casos sem cotação sumiam | **Confirmado** | 100 oportunidades, 35 sem cotação: a tela dizia “Comparável”, com 0 sem dados | Todas as oportunidades entram no denominador, com o motivo. O mesmo caso agora mostra “Cobertura insuficiente: 65% de 80%” | `tamanho cobertura` |
+| 3b. Arquivos perdidos | **Confirmado** | Arquivo ilegível só era citado na aba Estratégias. Arquivo apagado não era notado | Lista dos arquivos gravados. Arquivo ilegível, ausente ou captura do Replay danificada impede “Comparável” | `tamanho arquivos perdidos` |
+
+O ponto 3 também existia na aba **Estratégias**, com a mesma causa: as operações sem cotação não contavam como sem desfecho. Foi corrigido junto. O PR 15 sozinho ainda tem esse comportamento.
+
+### Regras da carteira
+
+| Regra | Estimativa | Agente, no laboratório |
+|---|---|---|
+| Perda não realizada | Ignorada | Conta na perda diária e no drawdown |
+| Exposição | Custo da entrada | Maior valor entre custo restante e saída estimada |
+| Posição sem cotação válida | Ignorada | Bloqueia compras. A tela mostra a parte das capturas sem preço |
+| Venda parcial | Capital preso até o fim | Libera caixa e exposição na hora |
+| Drawdown | Só no encerramento | Medido em cada captura, com posições abertas |
+| Limite diário e perdas seguidas | Por dia local, ao encerrar | Por dia local, com realizado e aberto |
+| Sobreposição | Todas as entradas prontas | Uma observação e uma ordem por vez, como no agente |
+| Quarentena | Ignorada | Bloqueia até 30 minutos; depois vale zero nos limites |
+| Reinício | Ignorado | A carteira e os limites continuam. **A pausa não é reproduzida**, ver limites |
+
+Situações em que f379108 divergia do Replay: perda aberta (2 compras contra 1), venda parcial (1 contra 2), posição valorizada (2 contra 1) e drawdown aberto (2 contra 1).
+
+### Laboratório, Replay e motor com as mesmas entradas
+
+O teste `tamanho igual ao motor` move o motor real, com um servidor local de preços fictícios, e entrega as mesmas capturas ao Replay. Foram 8 sequências de 70 passos, com entradas de US$ 5, 10, 15 e 25, cotação ausente, liquidez zerada, vendas parciais e limites apertados.
+
+- **560 passos com as mesmas posições, quantidades, caixa e motivo de bloqueio.** Foram 27 compras, 20 encerramentos e 8 vendas parciais.
+- Os quatro bloqueios apareceram: exposição em 232 passos, limite diário ou sequência em 162, posição sem cotação em 59 e drawdown em 2.
+- A carteira da aba de tamanhos termina igual à do motor em todas as sequências. Seis operações com a mesma entrada e saída na simulação isolada deram o mesmo resultado.
+- Depois de reiniciar, o motor volta com o mesmo bloqueio e com as compras pausadas.
+
+A carteira por tamanho só existe para a origem **Oportunidades das capturas**. Operações encerradas e rejeitadas do Shadow não são a sequência completa que a carteira viu, e a tela diz isso.
 
 ## Auditoria das duas operações
 
@@ -33,9 +73,23 @@ Sessão 20261227-032143-9ab32790. A é a GMC e B é a 量子狗. Imposto verific
 
 ## Premissas
 
+Os custos do agente são **premissas configuradas**. Nenhum foi medido em uma transação real, porque o programa não envia transações. A tela agora diz isso.
+
+| Custo | Entra na simulação | Natureza do número |
+|---|---|---|
+| Pool (taxa da DEX) | Sim, dentro dos 0,8% | Premissa. A tabela oficial da DEX existe, mas o pool usado pode ter outra faixa |
+| Terminal | Não é separado dos 0,8% | Hipótese. Só existe para quem opera por um terminal |
+| Gás da troca | Sim, US$ 0,06 por ordem | Premissa. **US$ 0,005 é só uma hipótese de sensibilidade**, até haver comparação com transações equivalentes da mesma época |
+| Imposto do token | Sim | Leitura de GoPlus ou simulação do Honeypot.is, não uma cobrança observada |
+| Autorização do token | Não | Hipótese: uma transação a mais por token antes da primeira venda |
+| Transação revertida | Não | Hipótese: paga gás e não executa. A frequência é desconhecida |
+| Execução adversa | Só pelo desvio fixo de 1% | Premissa. Ataque de ordem intercalada não é medido |
+| Impacto | Sim | Cálculo para pool V2 a partir da liquidez informada |
+
+
 | Item | Configurado | Referência encontrada | Avaliação |
 |---|---|---|---|
-| Gás | US$ 0,06 por ordem | Preço padrão da rede de [0,05 gwei](https://cryptorank.io/news/feed/78c10-bnb-chain-officially-adopts-an-ultra-low-gas-fee-standard-of-0-05-gwei). Com 200 mil unidades de gás por troca (estimativa) e BNB perto de [US$ 447](https://blockchain.news/news/20261221-price-prediction-price-bnb-44750-sits-below-the-20-day), cerca de US$ 0,005 | Pessimista. Cobre prioridade e falhas, que não são simuladas à parte |
+| Gás | US$ 0,06 por ordem | Hipótese, não medição. Preço padrão da rede de [0,05 gwei](https://cryptorank.io/news/feed/78c10-bnb-chain-officially-adopts-an-ultra-low-gas-fee-standard-of-0-05-gwei). Com 200 mil unidades de gás por troca (estimativa) e BNB perto de [US$ 447](https://blockchain.news/news/20261221-price-prediction-price-bnb-44750-sits-below-the-20-day), cerca de US$ 0,005 | Parece pessimista. Falta validar com transações reais equivalentes |
 | Taxa | 0,8% por lado | [0,25% na PancakeSwap V2; de 0,01% a 1% na V3](https://docs.pancake.xyz/trade/pancake-exchange/trade). Um terminal como o GMGN cobra [1%](https://cryptopotato.com/gmgn-review/) | Pessimista em troca direta. Otimista em terminal, que soma perto de 1,25% com o pool |
 | Desvio | 1% por lado, sempre contra | Não medido | Conservador em mercado calmo. Pode ser otimista em queda rápida |
 | Impacto | Metade da liquidez em cada lado | Vale para pool V2. Em pool concentrado depende da faixa de preço, que o DEX Screener não informa | Incerto em pools V3 |
@@ -49,8 +103,8 @@ As mesmas ordens com outras premissas, entrada de US$ 5:
 | Premissa | A | B | Soma |
 |---|---:|---:|---:|
 | Configurada (gás 0,06; taxa 0,8%) | +1,5344 | −1,0178 | +0,5166 |
-| Troca direta (gás 0,005; taxa 0,25%) | +1,7947 | −0,8715 | +0,9232 |
-| Terminal (gás 0,005; taxa 1,25%) | +1,6575 | −0,9549 | +0,7027 |
+| Hipótese de troca direta (gás 0,005; taxa 0,25%) | +1,7947 | −0,8715 | +0,9232 |
+| Hipótese de terminal (gás 0,005; taxa 1,25%) | +1,6575 | −0,9549 | +0,7027 |
 | Gás em dobro | +1,3330 | −1,1273 | +0,2056 |
 | Desvio em dobro | +1,4001 | −1,0994 | +0,3007 |
 | Gás e desvio em dobro | +1,2003 | −1,2079 | −0,0076 |
@@ -94,9 +148,10 @@ Pool da GMC no momento da compra:
 | PNL bruto e líquido | Média por operação. Bruto é o líquido mais todos os custos |
 | Break-even | Mediana da alta necessária no momento da compra |
 | Custos fixos e variáveis, impacto | Recalculados para cada valor, com a liquidez e o imposto de cada ordem |
-| Exposição, drawdown e operações possíveis | Carteira simulada em ordem de tempo, com os limites atuais e com os limites em dólares multiplicados pela mesma proporção |
+| Exposição, drawdown e operações possíveis | Duas modalidades: **Agente**, com as regras do motor, e **Estimativa**. Cada uma com os limites atuais e com os limites em dólares multiplicados pela mesma proporção |
 | Sensibilidade | Gás, desvio e os dois em dobro, com as mesmas ordens. A dica da célula e o CSV trazem também a simulação refeita, porque um custo maior antecipa o stop |
-| Dados insuficientes e amostra | Só entram operações com resultado conhecido em todos os valores. Abaixo de 60, a tela avisa amostra insuficiente |
+| Cobertura | Total de oportunidades, comparáveis, sem compra, sem cotação, incompletas, porcentagem e motivos, na tela e no CSV. O mínimo é 80%, o mesmo critério da aba Estratégias |
+| Dados insuficientes e amostra | Só entram operações com resultado conhecido em todos os valores. A tela avisa abaixo de 60 operações ou de 10 horas distintas |
 
 A tela descreve e não recomenda um valor. Nada é aplicado.
 
@@ -107,12 +162,21 @@ A tela descreve e não recomenda um valor. Nada é aplicado.
 | `tamanho custos das duas operacoes` | As cinco ordens do diagnóstico, componente por componente, para sempre. Endereços e nomes fictícios |
 | `tamanho simulacao` | Mesmo motor do laboratório em cada valor, custos que fecham, pool raso, stop que muda, dados ausentes fora da conta |
 | `tamanho limites da carteira` | Exposição, saldo, posições, perda diária, perdas seguidas e drawdown |
+| `tamanho ordem das entradas` | Saídas e resultados trocados, mesma escolha, igual à do Replay. Inclui 200 sorteios |
+| `tamanho regras do agente` | Cada regra em que a estimativa e o agente divergem |
+| `tamanho igual ao motor` | Motor real, Replay e laboratório, passo a passo |
+| `tamanho cobertura` | 100 oportunidades com 35 sem cotação, o limite exato de 20% e os motivos |
+| `tamanho arquivos perdidos` | Arquivo cortado, apagado, limpo de propósito e Replay danificado |
 | `tamanho tela` | Não muda parâmetros, carteiras, ordens nem o valor de entrada |
 
 ## Limites
 
 - **Sem amostra real.** O ZIP não traz as capturas do Replay, então a tela nova só foi testada com dados fictícios. Os números reais acima são de duas operações.
-- A carteira simulada segura o dinheiro e a exposição até a última venda. No agente, a venda parcial libera uma parte antes.
-- O drawdown é medido no encerramento das operações. A maior perda com a posição aberta aparece em “Pior momento”.
+- **Reinício:** o agente volta com as compras pausadas até alguém ligar. As capturas não registram a pausa, então a modalidade Agente pode comprar em um período em que o agente real estava parado. Também não registram a observação e a ordem canceladas no reinício.
+- **Cotações de outros tamanhos:** o monitor de 5 segundos só acompanha o que o agente tinha ou observava. Uma compra que só existiria com outro valor tem cotações mais espaçadas, e a tela mostra a parte sem preço.
+- **Filtro de custo:** a captura guarda a resposta dos filtros para o valor em uso. Para os outros valores a regra de custo é refeita, mas um token que só passaria com uma entrada maior não aparece.
+- **Arquivo de capturas:** acompanha cada token por 165 minutos. A lista de arquivos começa a valer nesta versão. Se a pasta inteira for apagada, não há como notar a falta, além das horas sem captura.
+- Uma lacuna porque o computador estava desligado aparece em horas, mas não reprova a amostra, porque não se distingue de falta de atividade.
+- O teste contra o motor usa um relógio acelerado e um servidor local. Não é uma execução de horas com fontes reais.
 - Uma ordem maior poderia mudar o comportamento de outros participantes. Isso não é simulado.
 - Usar um valor acima de US$ 15 exigiria mudar o limite de exposição, que é uma decisão do Kauan.
