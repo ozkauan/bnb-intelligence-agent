@@ -49,7 +49,7 @@ namespace BNBIntelligence {
    if(requests.Count<1||requests.Count>25)throw new Exception("Limite do lote RPC");
    for(int i=0;i<requests.Count;i++)requests[i].id=i+1;var sw=Stopwatch.StartNew();
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.ContentType]="application/json";w.Encoding=Encoding.UTF8;
-    string raw=w.UploadString(node,"POST",Serializer().Serialize(requests));var j=Serializer().DeserializeObject(raw);
+    var asked=DateTime.UtcNow;string raw=w.UploadString(node,"POST",Serializer().Serialize(requests));Clock(w,host,asked);var j=Serializer().DeserializeObject(raw);
     var rows=A(j);if(rows.Count!=requests.Count)throw new Exception("RPC lote incompleto");var results=new object[requests.Count];var ids=new HashSet<int>();RpcException refused=null;int refusals=0;
     foreach(var row in rows){var id=I(row,"id");if(!id.HasValue||id<1||id>requests.Count||!ids.Add(id.Value))throw new Exception("ID RPC invalido");if(V(row,"error")==null)results[id.Value-1]=V(row,"result");else if(!optional.Contains(id.Value-1)){var issue=RpcException.Of(I(V(row,"error"),"code"),S(V(row,"error"),"message"));refusals++;if(refused==null||issue.Behind)refused=issue;}}
     // One refused position is a partial answer. When the node refused all that was required, the whole request failed.
@@ -121,7 +121,7 @@ namespace BNBIntelligence {
   static object RpcNow(string method,object[] args){
    var sw=Stopwatch.StartNew();
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.ContentType]="application/json";w.Encoding=Encoding.UTF8;
-    string raw=w.UploadString(RpcUrl,"POST",Serializer().Serialize(new {jsonrpc="2.0",id=1,method=method,@params=args}));var j=Serializer().DeserializeObject(raw);
+    var asked=DateTime.UtcNow;string raw=w.UploadString(RpcUrl,"POST",Serializer().Serialize(new {jsonrpc="2.0",id=1,method=method,@params=args}));Clock(w,new Uri(RpcUrl).Host,asked);var j=Serializer().DeserializeObject(raw);
     if(V(j,"error")!=null||V(j,"result")==null){var issue=RpcException.Of(I(V(j,"error"),"code"),S(V(j,"error"),"message"));RpcIssue(new Uri(RpcUrl).Host,method,issue);throw issue;}
     var value=V(j,"result");bool empty=value is System.Collections.IList&&A(value).Count==0;DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",empty?method=="eth_getLogs"?"RPC OK / sem eventos":"RPC OK / vazio":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}}
