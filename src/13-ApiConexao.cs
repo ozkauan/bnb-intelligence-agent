@@ -24,6 +24,8 @@ namespace BNBIntelligence {
  }
  public static partial class PublicApi {
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
+  // .NET allows two requests at a time to each server. Two slow studies could hold the quote of an open position until they ended. It does not add requests.
+  public const int Connections=8;
   static JavaScriptSerializer Serializer(){return new JavaScriptSerializer {MaxJsonLength=16000000,RecursionLimit=50};}
   public static bool IsAddress(string s){return s!=null&&Regex.IsMatch(s,@"^0x[0-9a-fA-F]{40}$");}
   static Dictionary<string,object> D(object x){return x as Dictionary<string,object>??new Dictionary<string,object>();}
@@ -39,7 +41,7 @@ namespace BNBIntelligence {
   static double? RetryAfter(WebException ex){
    var response=ex.Response as HttpWebResponse;if(response==null||(int)response.StatusCode!=429)return null;
    double wait;var raw=response.Headers["Retry-After"];if(double.TryParse(raw,NumberStyles.Float,Inv,out wait))return double.IsNaN(wait)||double.IsInfinity(wait)?0:wait;
-   DateTime retry;return DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-DateTime.UtcNow).TotalSeconds:0;
+   DateTime retry;return DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-WorldClock.Now).TotalSeconds:0;
   }
   // GeckoTerminal and Honeypot.is have their own budgets. Everyone else shares one pause per provider quota.
   static readonly Dictionary<string,LimitPause> Limits=new Dictionary<string,LimitPause>();
@@ -95,9 +97,10 @@ namespace BNBIntelligence {
   // The address and the cache age of the last answer read by this thread. The rows are built right after the download, in the same thread.
   [ThreadStatic] static string answerRoute;[ThreadStatic] static double? answerAge;[ThreadStatic] static DateTime answerAsked;
   static double? HeaderAge(WebClient w){double age;var h=w.ResponseHeaders;return h!=null&&double.TryParse(h["Age"],NumberStyles.None,Inv,out age)?(double?)age:null;}
+  static void Clock(WebClient w,string host,DateTime asked){var h=w.ResponseHeaders;if(h!=null)WorldClock.Observe(host,h["Date"],HeaderAge(w),DateTime.UtcNow-asked);}
   static object DownloadNow(string url){
    var sw=Stopwatch.StartNew();var uri=new Uri(url);string endpoint=DiagnosticsLog.Endpoint(url),ids=DiagnosticsLog.Ids(url);
-   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
+   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);Clock(w,uri.Host,asked);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api(uri.Host,endpoint,ids,DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}
   }
  }

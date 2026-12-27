@@ -36,7 +36,7 @@ namespace BNBIntelligence {
    else if(scan&&lastSuccessfulCycle==DateTime.MinValue||stale&&scan)set("Aguardando dados","clock",Theme.Amber,stale?"Os dados do último ciclo estão antigos.":"Aguardando a primeira resposta do scanner.");
    else if(paper&&active>0&&riskStops.Count>=active)set("Entradas bloqueadas","ban",Theme.Amber,"Limite de risco atingido. Saídas continuam ativas.");
    else if(paper&&(queues.Count>0||watches.Count>0))set("Observando","eye",Theme.Cyan,"Confirmando "+(watches.Count+queues.Count)+(watches.Count+queues.Count==1?" candidato":" candidatos")+" antes da compra simulada.");
-   else if(paper)set("Rodando","play",Theme.Green,scan?"Auto Paper ativo. Scanner a cada 30 s e monitor a cada 5 s.":"Auto Paper ativo com o scanner pausado.");
+   else if(paper)set("Rodando","play",Theme.Green,WorldClock.Notice()!=null?WorldClock.Notice():scan?"Auto Paper ativo. Scanner a cada 30 s e monitor a cada 5 s.":"Auto Paper ativo com o scanner pausado.");
    else set("Observando","eye",Theme.BlueText,researchOnly.Checked?"Pesquisa ativa com o Auto Paper desligado. Nada é comprado.":"Scanner ativo com o Auto Paper desligado.");
    return s;
   }
