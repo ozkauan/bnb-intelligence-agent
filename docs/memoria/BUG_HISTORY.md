@@ -11,7 +11,8 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
 | Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
-| Quatro pontos do PR 18: lacuna na confirmação, extremo negativo, possível dado futuro na reconstrução e cobertura parcial | PR 18 | Em verificação na frente D |
+| Só duas conexões simultâneas por servidor, porque `DefaultConnectionLimit` não é definido. Uma consulta lenta pode atrasar a leitura das posições | 521 e 524 | Confirmado no PR 21. Correção sugerida para o PR 15 |
+| Relógio do computador errado em mais de 60 s: a prova de pool vazio é recusada. Relógio atrasado também descarta as velas mais novas | 521 e 524 | Confirmado no código (`NodeReserve` e leitura de velas). Hoje a saída é acertar o relógio do Windows, fora de uma validação em andamento |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
@@ -34,6 +35,17 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 | Resumo dizia "0 falhas" de RPC | Erro do nó classificado como resposta vazia | `524` |
 
 Relatórios: [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), [522](../../REVISAO-522.md) e [523](../../REVISAO-523.md).
+
+## Corrigidos no PR 18, regras R2
+
+Achados pela revisão do ChatGPT no laboratório de rejeições. Nenhuma compra ou venda dependia deles.
+
+| Defeito | Causa raiz | Teste |
+|---|---|---|
+| Alvo confirmado depois de uma lacuna | A sequência só recomeçava se o preço caísse abaixo do alvo | `rejeicoes auditoria do PR 18` |
+| Queda extrema contada como alta anterior ao esvaziamento | Alta e queda usavam o mesmo horário | `rejeicoes auditoria do PR 18` |
+| A leitura de registros antigos podia usar decisão posterior ao estudo. Sem ocorrência nos dados vistos | A busca aceitava 5 s depois do início ou a primeira decisão | `rejeicoes sem informacao futura` |
+| Cobertura parcial aparecia como rejeição correta | Não havia categoria própria | `rejeicoes auditoria do PR 18` |
 
 ## Corrigidos na 521
 

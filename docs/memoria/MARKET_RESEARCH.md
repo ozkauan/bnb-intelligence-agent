@@ -8,11 +8,11 @@ Atualizado em 27/12/2026. São contagens de **uma única madrugada** da 521, com
 |---|---|---|
 | Nomes repetidos são comuns | 358 nomes se repetem. O maior caso tinha 48 contratos | PR 17 |
 | Ser o primeiro não protege | 62 de 74 primeiros conhecidos perderam mais de 90% da liquidez | PR 17 |
-| O destino mais comum do rejeitado foi o pool esvaziado | 114 de 160 com estudo completo, mediana de 7 minutos | PR 18 |
+| O destino mais comum do rejeitado foi o pool esvaziado | 115 de 161 com estudo completo, mediana de 7,3 minutos | PR 18 |
 | Metade dos contratos ainda estava na curva da Four.meme | 978 de 1.929 | PR 18 |
 | Falta de dado de segurança é a regra em token novo | "Permissões não verificadas" foi o motivo final em 225 contratos | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md) |
 
-A classificação das rejeições dos PRs 17 e 18 é exploratória. A do PR 18 está em correção e **não deve ser citada como taxa de acerto**.
+A classificação das rejeições dos PRs 17 e 18 é exploratória. A do PR 18 usa as regras R2 e **não deve ser citada como taxa de acerto**.
 
 ## Custos
 
