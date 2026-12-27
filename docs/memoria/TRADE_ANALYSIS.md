@@ -21,7 +21,7 @@ Com os mesmos dados, a 524 não faria as compras de GMC e Quantum Dog **naqueles
 2. **O stop líquido chega antes.** Os custos consomem parte dele logo na compra.
 3. **O tamanho da entrada muda a saída,** porque muda o peso do gas no resultado líquido.
 4. **Alta depois da venda é hipótese,** não erro da saída. Precisa de muitos casos, inclusive os que pioram.
-5. **Esperar uma cotação certa tem custo.** O stop da 524 pode agir até cerca de 30 s depois.
+5. **Esperar uma cotação certa tem custo.** Na simulação, a espera da 524 soma cerca de 6 s. O maior atraso vem da própria fonte (PR 24).
 
 ## Como auditar uma operação
 

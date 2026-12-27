@@ -7,12 +7,12 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 | Defeito ou limite | Onde afeta | Situação |
 |---|---|---|
 | Compra e venda com cotação repetida ou antiga | 521 publicada | Corrigido na 524, ainda não publicada |
-| Stop pode esperar até cerca de 30 s por uma cotação de ordem certa | 524 | Escolha conhecida. Proteção em estudo na frente B |
+| Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
 | Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
-| Só duas conexões simultâneas por servidor, porque `DefaultConnectionLimit` não é definido. Uma consulta lenta pode atrasar a leitura das posições | 521 e 524 | Confirmado no PR 21. Correção sugerida para o PR 15 |
-| Relógio do computador errado em mais de 60 s: a prova de pool vazio é recusada. Relógio atrasado também descarta as velas mais novas | 521 e 524 | Confirmado no código (`NodeReserve` e leitura de velas). Hoje a saída é acertar o relógio do Windows, fora de uma validação em andamento |
+| Só duas conexões simultâneas por servidor, porque `DefaultConnectionLimit` não é definido. Uma consulta lenta pode atrasar a leitura das posições | 521 e 524 | Confirmado no PR 21. Corrigido no PR 15 (`7452ec4`): oito conexões |
+| Relógio do computador errado em mais de 60 s: a prova de pool vazio é recusada. Relógio atrasado também descarta as velas mais novas | 521 e 524 | Confirmado. Corrigido no PR 15 (`7452ec4`): blocos e velas são comparados com a hora dos servidores. Na 521, acerte o relógio do Windows fora de uma validação em andamento |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 

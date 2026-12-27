@@ -28,7 +28,7 @@ Tomadas pelo Kauan. Só ele muda.
 | T2 | Código em `src/`, reunido em um arquivo só ao publicar | O atualizador aceita um único arquivo | PR 5, build 519 |
 | T3 | `csc` repetido nos dois workflows | Mexer em `publicar.yml` inicia uma publicação | PR 2 |
 | T4 | A cotação tem intervalo de origem, nunca uma hora inventada | O DEX Screener não informa a hora do preço | [REVISAO-522](../../REVISAO-522.md), seção 1 |
-| T5 | Cotação de ordem incerta espera até outra leitura decidir, em geral até 30 s | Um preço antigo já causou uma venda errada. O custo é um stop mais lento | [REVISAO-OPERACOES-521](../../REVISAO-OPERACOES-521.md) |
+| T5 | Cotação de ordem incerta espera até outra leitura decidir. Nos registros, metade esperou até 15 s e 95% até 29 s, com máximo de 56 s | Um preço antigo já causou uma venda errada. O custo é um stop mais lento | [REVISAO-OPERACOES-521](../../REVISAO-OPERACOES-521.md) |
 | T6 | Perda total só com pool vazio lido em dois nós da BNB Chain | Uma fonte pode repetir dado errado | [REVISAO-518](../../REVISAO-518.md) |
 | T7 | Posição em quarentena vale zero nos limites | Pior caso, sem esconder a pendência | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 3 |
 | T8 | O Shadow nunca alimenta compras nem saídas | Ele mede, e seus preços não seguem a regra do motor | Build 521 |

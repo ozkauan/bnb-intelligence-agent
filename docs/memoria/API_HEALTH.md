@@ -31,7 +31,8 @@ Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](.
 
 ## Comportamentos que enganam
 
-- **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes.
+- **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes. O conteúdo novo já nasce cerca de 11 s atrás da cadeia, medido em um só pool por 11 minutos (PR 24).
+- **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.
 - **GoPlus sem campos de segurança** costuma ser token novo demais. O bloqueio é intencional.
 - **`eth_getLogs` com erro −32602** é, muito provavelmente, nó atrasado em relação ao bloco pedido. A 524 tenta de novo até 3 vezes e grava a mensagem. A 521 não grava.

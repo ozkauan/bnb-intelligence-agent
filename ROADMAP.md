@@ -295,6 +295,8 @@ Registradas a pedido do Kauan em 27/12/2026. **São propostas: nada foi contrata
 
 **Ordem sugerida:** P1 e P10, que não custam nada. Depois P2 a P6 na build 525, começando por holders e criador. P8 quando o Kauan autorizar uma conta. P7, P9, P11, P12 e P13 só depois de existir amostra que justifique.
 
+**Depois da 524, vinda dos estudos:** ligar o estudo ao vivo das saídas ([PR 24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24)), que só mede e vem desligado. Com dados reais, decidir se a venda deve usar a leitura do pool na BNB Chain. Isso mudaria o motor e exigiria versão e autorização próprias. É grátis e usa 12 consultas por minuto por posição em um nó público.
+
 Uma proposta sai desta lista quando ganha número de build, critérios de conclusão e autorização.
 
 ## Fontes de dados e custo

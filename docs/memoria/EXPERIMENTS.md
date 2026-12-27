@@ -12,7 +12,7 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | H4 | Os sete critérios econômicos evitam perdas | Aguarda a 524 publicada, versão E1 | 30 operações em cada grupo |
 | H5 | Outro stop, alvo ou trailing é melhor | Aguarda a 524 publicada | 60 operações no desenvolvimento e 30 na validação |
 | H6 | Manter uma parcela depois da parcial melhora o resultado | Inconclusiva, fica 50% e 50% (PR 22) | 60 operações no desenvolvimento e 30 na validação. Ajudou nas duas vencedoras da 521 e piorou, na média, as rejeitadas do Shadow que chegaram ao alvo |
-| H7 | Prioridade de consulta reduz o atraso do stop | Em estudo na frente B | Comparação com a 524 original |
+| H7 | Ler o pool na BNB Chain a cada passada reduz o atraso da venda | Confirmada **só na simulação** (PR 24): mediana de 25,9 s para 3,4 s em uma queda de 50% em 10 s. Consultar a cadeia só quando a cotação é incerta ajuda pouco | Medição ao vivo. Não se sabe quantas quedas curtas voltam, e a leitura contínua vende mais nelas. Quedas de 1 a 3 s não são evitadas |
 | H8 | Narrativa social antecipa alta | Sem dados | Fonte social ligada e 30 resultados com controle |
 | H9 | O primeiro contrato de um nome é mais seguro | **Refutada como proteção** | A maioria dos primeiros também perdeu a liquidez |
 | H10 | O mais antigo ou de maior market cap dura mais | Inconclusiva | 30 disputas em dias diferentes. Havia 10 |
@@ -30,6 +30,7 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | Laboratório › Risco | Monte Carlo, limites e atrasos | | 19 |
 | Narrativas › Concorrentes e Disputas | Contratos com o mesmo nome | R1 | 17 |
 | Laboratório › Oportunidades rejeitadas | Qualidade das rejeições | R2 | 18 |
+| Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
