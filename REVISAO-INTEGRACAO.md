@@ -144,7 +144,15 @@ Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e 
 - **Concorrentes (PR 17):** 358 nomes se repetem em 1.929 contratos. Ser o primeiro não protege: 62 de 74 primeiros conhecidos perderam mais de 90% da liquidez. A alta de 708% do 量子狗 como oportunidade executável é inconclusiva.
 - **Rejeições (PR 18):** em 623 contratos, 464 rejeições foram corretas, 101 eram risco de segurança e nenhuma era uma oportunidade comprovadamente executável. O PR também corrige defeitos do Shadow que continuam no PR 15: contrato comprado que vira estudo de rejeição, lote sem resposta contado como par ausente e perdas quase totais fora das medianas.
 
-**O que falta:** os PRs 16, 17 e 18 foram testados cada um sobre o PR 15, mas **nunca os três juntos**. Eles estão sendo atualizados com as correções desta rodada, e o resultado do Windows de cada um aparece no próprio PR.
+**O que falta:** os PRs 16, 17 e 18 foram testados cada um sobre o PR 15, mas **nunca os três juntos**. O PR 16 já traz as correções de uma segunda revisão própria.
+
+| PR | Commit, já com o código `df42f7b` | Windows |
+|---|---|---|
+| 16 | `fe73bae` | 296.588 verificações, nenhuma falha |
+| 17 | `4cb9616` | 294.656 verificações, nenhuma falha |
+| 18 | `e4d5bab` | 294.399 verificações, nenhuma falha |
+
+Nos três, segundo as partes, as decisões do motor são idênticas às do PR 15.
 
 ## 8. Trocar a 521 pela 524 antes das 72 horas
 
