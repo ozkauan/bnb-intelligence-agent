@@ -66,7 +66,7 @@ namespace BNBIntelligence {
   }
   static void WinTrails(){
    // Calm market: the distance is the smallest, 8% of the peak. The agent would wait for 12 points.
-   var c=Flat(1.59,45).Concat(new[]{1.59*.93,1.59*.915,1.5}).ToArray();var v=Manage("volatilidade",Road(20,c));Check(v.Base.Why=="Trailing por volatilidade"&&v.Log.Last().Price==1.59*.915,"mercado calmo: 8%: "+v.Base.Why+" "+v.Log.Last().Price);
+   var c=Flat(1.59,46).Concat(new[]{1.59*.93,1.59*.915,1.5}).ToArray();var v=Manage("volatilidade",Road(20,c));Check(v.Base.Why=="Trailing por volatilidade"&&v.Log.Last().Price==1.59*.915,"mercado calmo: 8%: "+v.Base.State+" "+(v.Base.Exit-v.Base.Entry)+" "+string.Join(" ",v.Log.Select(x=>x.Price+"@"+(x.At-v.Base.Entry)))+v.Base.Why+" "+v.Log.Last().Price);
    var wild=Enumerable.Range(0,40).Select(i=>(1+.02*i)*(i/3%2==0?1:.88)).Concat(new[]{1.8*.75,1.8*.75,1.8*.75,.9,.9}).ToArray();var w=Manage("volatilidade",Road(20,wild));var a=Manage("atual",Road(20,wild));Check(w.Base.Exit>a.Base.Exit&&w.Log.Last().Price<1.8*.75,"mercado agitado: espera mais que a atual: "+a.Base.Exit+" "+w.Base.Exit);
    // Without enough minutes the trailing of the agent is used, and nothing is invented.
    var few=Manage("volatilidade",Road(20,1.6,2,1.8,1.7));Check(few.Base.Why=="Trailing stop"&&few.Base.Net==Manage("atual",Road(20,1.6,2,1.8,1.7)).Base.Net,"menos de cinco minutos: trailing do agente");
@@ -129,7 +129,7 @@ namespace BNBIntelligence {
    var gone=WinReport.Of(Fair(170,(c,d)=>Rocket(d).Take(c%2==0?4:11).ToArray()),null);Check(gone.Rows[2].Unknown>40&&gone.Rows[0].Unknown==0&&gone.Judge.State(2).StartsWith("Amostra",StringComparison.Ordinal)&&gone.Rows[2].FloorNet/(gone.Rows[2].Ops+gone.Rows[2].Unknown)<gone.Rows[2].Stats.DiffMean,"sumico conta como sem desfecho, com o pior caso ao lado: "+gone.Judge.State(2));
    var from=Fair(170,(c,d)=>Rocket(d));Check(from.Cases.All(c=>Math.Abs(c.Base[0].Net-WinRun.Of(c,Way("atual"),from.Settings,LabRun.Of(c,Same524,from.Settings,null,true)).Base.Net)<1e-9),"a referencia e a da aba Estrategias");Check(WinReport.Of(from,null,()=>true)==null,"cancelamento");from.Settings.Dynamic=false;Check(WinReport.Of(from,null).Issue.Contains("desligada"),"sem parcial nao ha estudo");
   }
-  static void FillWins(MainForm f){var r=Fair_(170,(c,d)=>c%3==0?new[]{.9,.7,.6,.6}:c%3==1?Rocket(d):Rug(d));var shift=TimeSpan.FromSeconds(Math.Floor((DateTime.UtcNow-r.Last().Time).TotalSeconds));string key=f.ReplayKey();foreach(var x in r){x.Key=key;x.Time+=shift;foreach(var q in x.Rows)q.Seen+=shift;}f.frames.Clear();f.frames.AddRange(r);}
+  static void FillWins(MainForm f){Func<double[],Random,double[]> on=(p,d)=>{double x=p[p.Length-1];return p.Concat(Enumerable.Range(0,280).Select(i=>x*=1+(d.NextDouble()-.5)*.04)).ToArray();};var r=Fair_(170,(c,d)=>on(c%3==0?new[]{.9,.7,.6,.6}:c%3==1?Rocket(d):Rug(d),d));var shift=TimeSpan.FromSeconds(Math.Floor((DateTime.UtcNow-r.Last().Time).TotalSeconds));string key=f.ReplayKey();foreach(var x in r){x.Key=key;x.Time+=shift;foreach(var q in x.Rows)q.Seen+=shift;}f.frames.Clear();f.frames.AddRange(r);}
   static void WinScreen(){
    string data=NewFolder();using(var f=Open(data)){
     f.Show();f.Go("Laboratório",9);Check(f.winPlans.Visible&&f.winPlans.RowCount==0&&f.winAdvice.Text.Contains("aba Estratégias"),"antes do estudo: "+f.winAdvice.Text);FillWins(f);f.labBook.SelectedItem="Moderado";string key=f.ReplayKey(),state=State(f);int orders=f.queues.Count;f.RunWinners();Check(f.winBusy&&f.labBusy,"em segundo plano");WaitLab(f);
