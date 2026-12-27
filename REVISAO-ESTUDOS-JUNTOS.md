@@ -12,7 +12,7 @@ Um defeito apareceu fora deles, no código comum: **a 521 aceita só duas conex�
 |---|---|---|
 | Os estudos mudam compras ou vendas | **Refutado** | Mesmo roteiro de compra, venda parcial e venda final, com e sem os estudos seguindo o próprio contrato comprado: operações e caixa idênticos |
 | Os estudos mudam as decisões do motor | **Refutado** | 84.076 linhas idênticas às do PR 15 |
-| O sorteio de Monte Carlo prende o monitor | **Refutado** | O stop saiu durante o teste. A leitura mais lenta levou 32 ms no Windows |
+| O sorteio de Monte Carlo prende o monitor | **Refutado** | O stop saiu durante o teste. A leitura mais lenta levou 43 ms no Windows |
 | Fonte fora do ar vira falso pool vazio | **Refutado** | Com todas as vagas cheias e a fonte cortada, nada foi marcado como queda |
 | Um arquivo perdido afeta os outros estudos | **Refutado** | Cada arquivo foi estragado sozinho. O agente e o outro estudo seguiram |
 | A pasta da versão anterior abre | **Confirmado** | Sem os arquivos novos, carteiras e estudos antigos voltam iguais |
@@ -22,10 +22,10 @@ Um defeito apareceu fora deles, no código comum: **a 521 aceita só duas conex�
 
 | PR | Commit | Depende de | Conflito |
 |---|---|---|---|
-| 15 | `a4c3482` | main | |
-| 16, custos e tamanho | `1dbcc83` | 15 | Nenhum |
-| 19, risco e Monte Carlo | `cd114ac` | **16** | Nenhum. Contém o 16 inteiro |
-| 17, concorrentes | `1244321` | 15 | Só no registro dos testes |
+| 15 | `3b1645f` | main | |
+| 16, custos e tamanho | `450d5a3` | 15 | Nenhum |
+| 19, risco e Monte Carlo | `b28f9ec` | **16** | Nenhum. Contém o 16 inteiro |
+| 17, concorrentes | `3c5fdae` | 15 | Só no registro dos testes |
 | 18, rejeições | `8e8a5bf` | 15 | Uma linha em `src/66-JanelaLaboratorio.cs`: o 16 e o 19 criam abas, e o 18 muda a tela da aba de rejeições. As duas mudanças convivem |
 
 Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo único fica com 1,31 MB, abaixo do limite de 2 MB dos atualizadores instalados.
@@ -33,10 +33,10 @@ Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo �
 ## 3. Conexões com a DEX Screener
 
 - **Causa raiz:** a 521 nunca define `ServicePointManager.DefaultConnectionLimit`. O padrão do .NET é [2 por servidor](https://learn.microsoft.com/dotnet/api/system.net.servicepointmanager.defaultpersistentconnectionlimit). Scanner, monitor, acompanhamento e estudos usam o mesmo servidor.
-- **Evidência:** com três consultas de 2,5 s em andamento, a leitura da posição esperou 2,1 s com 2 conexões e 1 ms com 8, no Windows. Nos registros da 521, 201 de 11.847 consultas ocorreram com três ou mais abertas.
+- **Evidência:** com três consultas de 1,5 s em andamento, a leitura da posição esperou 1,2 s com 2 conexões e 2 ms com 8, no Windows (teste do PR 15). O teste desta frente mostra o mesmo. Nos registros da 521, 201 de 11.847 consultas ocorreram com três ou mais abertas.
 - **Impacto:** o monitor pode ler a posição mais tarde. O pior caso teórico é o tempo limite de uma consulta, 12 s. Não há prova de que isso tenha mudado o resultado de uma operação.
 - **Correção:** 8 conexões por servidor no início do programa, no PR 15 (`7452ec4`). Não aumenta o número de consultas.
-- **Teste:** `estudos juntos fonte lenta`.
+- **Teste:** `estudos juntos fonte lenta`. Na penúltima rodada do Windows ele passou sem mostrar o atraso, porque o servidor estava ocupado e as consultas lentas ainda não tinham começado. Agora ele espera que elas comecem e falha se o atraso não aparecer com 2 conexões.
 - **Por que passou despercebido:** os testes usam 32 conexões, e o .NET não aplica o limite a endereços locais.
 
 ## 4. Consumo
@@ -47,10 +47,10 @@ Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo �
 | Com todas as vagas dos estudos cheias | 5 consultas por rodada. Os estudos novos somam no máximo cerca de 8 por minuto: 4 do acompanhamento leve e 4 dos concorrentes |
 | Outras fontes | Nenhuma consulta a mais. O laboratório de custos e o de risco usam só capturas do computador |
 | Memória com tudo cheio | 12 MB gerenciados; 30 KB a mais depois da rodada |
-| Análise e gravação dos concorrentes, no máximo de contratos | 266 ms e 242 ms, na thread da janela |
-| Gravação do acompanhamento leve | 36 ms |
-| Monte Carlo, 1.000 períodos com 404 operações | 1,3 s, fora da janela |
-| 47 telas abertas 6 vezes | 6 KB a mais, nenhum objeto gráfico a mais |
+| Análise e gravação dos concorrentes, no máximo de contratos | 288 ms e 252 ms, na thread da janela |
+| Gravação do acompanhamento leve | 37 ms |
+| Monte Carlo, 1.000 períodos com 404 operações | 1,4 s, fora da janela |
+| 47 telas abertas 6 vezes | 5 KB a mais, nenhum objeto gráfico a mais |
 
 O pico somado fica perto de 45 consultas por minuto. Uma resposta 429 em qualquer consulta pausa todas as que usam a mesma cota, inclusive a das posições. Essa regra já existia.
 
@@ -66,7 +66,8 @@ O pico somado fica perto de 45 consultas por minuto. Uma resposta 429 em qualque
 |---|---|
 | Windows, primeira junção | 297.944 verificações, nenhuma falha |
 | Linux, com o código final dos PRs 15 e 18 | 298.037 verificações, nenhuma falha, decisões idênticas |
-| Windows, junção final | Em execução |
+| Windows, código final dos cinco PRs (`06b417a`) | 298.062 verificações, nenhuma falha ([execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52148152331)) |
+| Windows, com o teste da fonte lenta corrigido | Resultado no PR 21 |
 | Testes novos | 5 grupos em `tests/IntegracaoEstudos.cs` |
 
 ## 7. Limitações
