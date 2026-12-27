@@ -7,7 +7,7 @@ namespace BNBIntelligence {
  public enum CaseStage {Blocked,Searching,Quarantined,Prolonged}
  // An open position whose pool may have lost its liquidity. It is saved with the wallet, so the time keeps counting after a restart.
  public sealed class LiquidityCase {
-  public DateTime Since,LastReading;public DateTime? Quarantined,OtherSeen;public string Reason,Reading,OtherIssue;public double? OtherLiquidity;public bool Absent,Flagged;
+  public DateTime Since,LastReading;public DateTime? Quarantined,OtherSeen;public string Reason,Reading,OtherIssue;public string Stuck;public double? OtherLiquidity;public bool Absent,Flagged;
  }
  // The same times for the automatic wallets, the manual one and the replay.
  public static class QuarantineRules {
@@ -29,22 +29,33 @@ namespace BNBIntelligence {
   // Worth of a position for the risk limits. Null = unknown, and no purchase can be made. A quarantined position is worth nothing until proven otherwise.
   double? RiskValue(Position p){return MarkValue(p)??(Isolated(p)?(double?)0:null);}
 
-  void RestoreCases(){foreach(var p in PoolPositions().Where(p=>p.Suspicion!=null)){var seen=p.Suspicion.LastReading.ToUniversalTime();emptyPools[PoolKey(p)]=new EmptyPool{First=seen,Last=PoolStub(p,seen),Absent=p.Suspicion.Absent};}}
+  void RestoreCases(){foreach(var p in PoolPositions().Where(p=>p.Suspicion!=null)){var seen=p.Suspicion.LastReading.ToUniversalTime();emptyPools[PoolKey(p)]=new EmptyPool{First=seen,Last=PoolStub(p,seen),Absent=p.Suspicion.Absent,Stuck=p.Suspicion.Stuck};}}
 
-  // A positive reading ends the suspicion at once in the first 30 minutes. A quarantined position needs three different observations over 10 seconds and the
-  // balance of the pool read on BNB Chain in the last minute: the wallet already bought other tokens counting it as lost.
+  // Three different things, never confused here:
+  //  new content  = price, liquidity, volume or trades that this return had not shown yet. The pool is being used.
+  //  same content = the source answered again. It says nothing new, however long ago the first copy came: the source may be stopped or serving a cache.
+  //  chain proof  = the balance of the pool read on BNB Chain, which does not depend on the source.
+  // In the first 30 minutes one current reading ends the suspicion. A quarantined position needs three observations over 10 seconds and the balance of the pool
+  // read in the last minute, because the wallet already bought other tokens counting it as lost. Each observation after the first is new content or, in a pool
+  // without trades, the same content 30 seconds later with another chain proof, read in another block after the previous observation.
   void PoolBack(string key,EmptyPool x,Token t){
    if(Proven(x)){x.Count=x.BackCount=0;return;}
-   // The same content known before the alarm, coming from another address of the source, may be an old copy. It proves nothing.
+   string print=QuoteLedger.Print(t);
+   // A stopped source proves nothing at any stage. Its content is remembered, also across a restart, until it changes.
+   if(t.Frozen)x.Stuck=print;if(x.Stuck==print)return;
+   // An answer that a cache kept since before the last alarm, or the same content known before it and coming from another address, may be an old copy.
+   if(t.CacheAge>0&&t.Seen.AddSeconds(-t.CacheAge.Value)<=x.Last.Seen)return;
    if(t.Route!=x.Last.Route&&t.FirstSeen<=x.Last.Seen&&t.Seen-x.Last.Seen<=TimeSpan.FromSeconds(60))return;
    if(!InQuarantine(key)){emptyPools.Remove(key);return;}
-   if(t.Frozen)return;
-   // The source repeats one answer for up to 30 seconds. Copies keep the sequence alive, but only another content, or the same one after that time, is another observation.
-   x.Count=0;string print=QuoteLedger.Print(t);
-   if(x.BackCount==0||t.Seen-x.BackLast>TimeSpan.FromSeconds(60)){x.Back=x.BackKept=t.Seen;x.BackCount=1;x.BackPrint=print;}
-   else if(t.Seen>x.BackLast&&(print!=x.BackPrint||t.Seen-x.BackKept>TimeSpan.FromSeconds(QuarantineRules.RepeatSeconds))){x.BackCount++;x.BackKept=t.Seen;x.BackPrint=print;}
+   x.Count=0;bool funded=x.Proof!=null&&(x.Proof.Empty==false||x.Proof.Funded);
+   if(x.BackCount==0||t.Seen-x.BackLast>TimeSpan.FromSeconds(60)){x.Back=x.BackKept=t.Seen;x.BackCount=1;x.BackPrints.Clear();x.BackPrints.Add(print);x.BackBlock=null;}
+   else if(t.Seen>x.BackLast){
+    bool idle=!(t.Volume>0)&&!(t.Buys+t.Sells>0)&&t.Seen-x.BackKept>TimeSpan.FromSeconds(QuarantineRules.RepeatSeconds)&&funded&&x.Proof.Seen>x.BackKept&&!string.IsNullOrEmpty(x.Proof.Block)&&x.Proof.Block!=x.BackBlock;
+    if(x.BackPrints.Add(print)||idle){x.BackCount++;x.BackKept=t.Seen;if(funded)x.BackBlock=x.Proof.Block;}
+   }
    if(t.Seen>x.BackLast)x.BackLast=t.Seen;
-   if(x.BackCount>=3&&x.BackLast-x.Back>=TimeSpan.FromSeconds(10)&&x.Proof!=null&&x.Proof.Seen>=x.Back.AddSeconds(-10)&&t.Seen-x.Proof.Seen<=TimeSpan.FromSeconds(60)&&(x.Proof.Empty==false||x.Proof.Funded))emptyPools.Remove(key);
+   // The 10 seconds are between observations: a copy received later does not stretch them.
+   if(x.BackCount>=3&&x.BackKept-x.Back>=TimeSpan.FromSeconds(10)&&funded&&x.Proof.Seen>=x.Back.AddSeconds(-10)&&t.Seen-x.Proof.Seen<=TimeSpan.FromSeconds(60))emptyPools.Remove(key);
   }
 
   // answered = contracts the source was asked about and answered. Only then a missing pool means something.
@@ -69,8 +80,8 @@ namespace BNBIntelligence {
     Event(p.Symbol,p.Address,"Liquidez de volta","shield-check",Theme.Green,Names.Label(wallet)+", depois de "+Fmt.Span(TimeSpan.FromMinutes(minutes)));return true;
    }
    bool changed=false;if(c==null){c=p.Suspicion=new LiquidityCase{Since=x.First<now?x.First:now};changed=true;}
-   c.Absent=x.Absent;c.Reason=x.Absent?AbsentPool:ZeroPool;var reading=x.BackCount>0&&x.BackLast>x.Last.Seen?x.BackLast:x.Last.Seen;bool stale=reading-c.LastReading.ToUniversalTime()>TimeSpan.FromMinutes(1);if(reading>c.LastReading.ToUniversalTime()||changed)c.LastReading=reading;c.Reading=PoolState(x);
-   if(changed){LogCase(wallet,p,c,"Suspeita aberta",now);Event(p.Symbol,p.Address,"Liquidez suspeita","triangle-alert",Theme.Amber,Names.Label(wallet)+", "+c.Reason);}
+   bool opened=changed;if(c.Stuck!=x.Stuck){c.Stuck=x.Stuck;changed=true;}c.Absent=x.Absent;c.Reason=x.Absent?AbsentPool:ZeroPool;var reading=x.BackCount>0&&x.BackLast>x.Last.Seen?x.BackLast:x.Last.Seen;bool stale=reading-c.LastReading.ToUniversalTime()>TimeSpan.FromMinutes(1);if(reading>c.LastReading.ToUniversalTime()||opened)c.LastReading=reading;c.Reading=PoolState(x);
+   if(opened){LogCase(wallet,p,c,"Suspeita aberta",now);Event(p.Symbol,p.Address,"Liquidez suspeita","triangle-alert",Theme.Amber,Names.Label(wallet)+", "+c.Reason);}
    var stage=QuarantineRules.Stage(c.Since.ToUniversalTime(),now);
    if(!c.Quarantined.HasValue&&QuarantineRules.Isolated(c.Since.ToUniversalTime(),c.LastReading.ToUniversalTime(),now)){c.Quarantined=now;changed=true;LogCase(wallet,p,c,"Entrou em quarentena",now);Notify(p.Symbol+" entrou em quarentena em "+Names.Label(wallet)+". A posição conta como perda total nos limites de risco até haver confirmação.","triangle-alert",Theme.Amber);}
    if(stage==CaseStage.Prolonged&&!c.Flagged){c.Flagged=changed=true;LogCase(wallet,p,c,"Pendencia prolongada",now);Notify(p.Symbol+" está há mais de 24 h sem confirmação da liquidez em "+Names.Label(wallet)+".","triangle-alert",Theme.Red);}

@@ -107,7 +107,7 @@ namespace BNBIntelligence {
    storageFault=false;SaveAll();if(storageFault)return;
    storageRetry=false;storageIssue=null;Log("Armazenamento recuperado. Saidas retomadas; compras continuam pausadas ate voce reiniciar o Auto Paper.");UpdateAgent();
   }
-  void Guard(string what,Action action){try{action();}catch(Exception e){Log(what+": falha isolada, demais carteiras seguem. "+e.Message);Crash(what,e);}}
+  void Guard(string what,Action action){try{using(ui.Step(what))action();}catch(Exception e){Log(what+": falha isolada, demais carteiras seguem. "+e.Message);Crash(what,e);}}
   // Type and method names only: messages may contain local paths and this log is exported.
   internal static void Crash(string origin,Exception e){
    lock(Failures)Failures.Add(origin+", "+e.GetType().Name);DiagnosticsLog.Write("falhas","origem,tipo,detalhe",origin,e.GetType().Name,new StackTrace(e,false).ToString());DiagnosticsLog.Flush();
@@ -146,11 +146,12 @@ namespace BNBIntelligence {
     f.Controls.Add(panel);var foot=Strip(save,B("Cancelar",delegate{f.Close();}));foot.Dock=DockStyle.Bottom;foot.BackColor=Theme.BgAlt;foot.Padding=Theme.Pad(14,10,14,8);f.Controls.Add(foot);f.ShowDialog(this);
    }
   }
-  void SaveBook(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){
-   var now=DateTime.UtcNow;DateTime last;if(!archiveAttempts.TryGetValue(match.Key,out last)||now-last>=TimeSpan.FromMinutes(10)){
+  void SaveBook(){using(ui.Step("Gravacao das carteiras"))SaveBookNow();}
+  void SaveBookNow(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){
+   var now=DateTime.UtcNow;DateTime last;if(!exporting&&(!archiveAttempts.TryGetValue(match.Key,out last)||now-last>=TimeSpan.FromMinutes(10))){ // an export reads these files outside the window thread, so nothing moves meanwhile
     archiveAttempts[match.Key]=now;
     // Rows stay in the book until archived, so a failing archive costs space, not data, and never blocks positions.
-    try{ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);}catch(Exception e){Log("Arquivo de observacoes de "+match.Key+": nova tentativa em 10 min. "+e.Message);Crash("Arquivo de observacoes",e);}
+    try{using(ui.Step("Arquivo de observacoes"))ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);}catch(Exception e){Log("Arquivo de observacoes de "+match.Key+": nova tentativa em 10 min. "+e.Message);Crash("Arquivo de observacoes",e);}
    }
    book.Revision=Math.Max(book.Revision+1,now.Ticks);Atomic(BookPath(match.Key),js.Serialize(book));DailyCopy(match.Key);
   }}catch(Exception e){StorageFailure(e);}}

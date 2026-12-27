@@ -14,6 +14,14 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
+ // What the node said when it refused a request. The text of the provider is kept without addresses, because the code alone does not tell the cause.
+ public sealed class RpcException:Exception {
+  public readonly int? Code;public readonly string Text;
+  public RpcException(int? code,string text):base("RPC recusou a consulta"+(code.HasValue?" ("+code.Value.ToString(CultureInfo.InvariantCulture)+")":"")+(string.IsNullOrEmpty(text)?"":": "+text)){Code=code;Text=text;}
+  // Asking the same thing again can solve it: the node does not have the block yet. -32602 is what the public address of BSC answers in that case for a range of blocks.
+  public bool Behind{get{return Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase);}}
+  public static RpcException Of(int? code,string text){text=Regex.Replace(text??"","0x[0-9a-fA-F]{16,}","{id}");text=Regex.Replace(text,@"\s+"," ").Trim();return new RpcException(code,text.Length>160?text.Substring(0,160):text);}
+ }
  public static partial class PublicApi {
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
   static JavaScriptSerializer Serializer(){return new JavaScriptSerializer {MaxJsonLength=16000000,RecursionLimit=50};}

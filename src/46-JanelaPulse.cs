@@ -47,7 +47,8 @@ namespace BNBIntelligence {
   // First selection only: the best executable token, as in earlier builds. Later refreshes never move the selection.
   void KeepSelection(){Token t;if(selected!=null){if(tokens.TryGetValue(selected.Address,out t))selected=t;return;}selected=tokens.Values.Where(PoolIdentity.Executable).OrderByDescending(x=>x.Opportunity).FirstOrDefault();}
   void RenderGrid(){if(header==null)return;UpdateNarratives();KeepSelection();RenderTokens();UpdateMetrics();}
-  void RenderTokens(){if(header==null)return;BuildViews();if(TokenPages.Contains(page))RenderPage();}
+  void RenderTokens(){using(ui.Step("Lista de tokens"))RenderTokensNow();}
+  void RenderTokensNow(){if(header==null)return;BuildViews();if(TokenPages.Contains(page))RenderPage();}
   void RenderDecisionGroups(){
    RenderTokens();int left=6;foreach(var v in views.Values){
     AgentState old;bool had=knownStates.TryGetValue(v.Key,out old);knownStates[v.Key]=v.State;if(!had&&v.State!=AgentState.Eligible||had&&old==v.State||left==0)continue;
