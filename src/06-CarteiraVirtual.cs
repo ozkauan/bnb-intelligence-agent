@@ -32,6 +32,7 @@ namespace BNBIntelligence {
   public string Address,Symbol,Reason,Strategy,Pair,Dex,Source,Engine,Kind,Category,State30,State120,Last30Issue,Last120Issue,PoolKind,SecurityDetail,Cross30,Cross120;
   public double? CrossPrice30,CrossPrice120,DecisionPrice;public DateTime CrossSeen30,CrossSeen120,DecisionQuoteSeen;
   public DateTime Time,QuoteSeen,Evaluated30,Evaluated120,DecisionTime;public double Price,Opportunity;public double? Risk,Narrative,Return30,Return120,Liquidity,Volume,MarketCap,PoolAge;public bool Miss30,Miss120;
+  public Observation Copy(){return (Observation)MemberwiseClone();}
  }
  public class PendingPaper {public string Address,Strategy,Symbol,Pair,Dex,Source,Config,PoolKind,SecurityDetail,Id,ParentId,EntryProfile; public double? MarketCap,PoolAge;public double? Buys,Sells;public double Price,Opportunity;public double? Risk,Narrative,Liquidity,Volume;public DateTime Time,QuoteSeen;public int Repeats;public double? WatchPrice;}
  public sealed class QuoteBatch{

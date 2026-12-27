@@ -33,7 +33,7 @@ namespace BNBIntelligence {
   // A held pool reported with zero liquidity is suspect: from the first reading on it has no price, no sale and no new entries.
   // Three zeros in a row over 10s only justify asking BNB Chain, because one provider may repeat the same wrong data.
   // The total loss is recorded only while the pool's own balance, read on chain, confirms it. Without proof the value stays unknown.
-  sealed class EmptyPool {public DateTime First,Checked;public int Count,BackCount;public Token Last;public PoolProof Proof;public bool Absent;public DateTime Back,BackLast,BackKept;public string BackPrint;}
+  sealed class EmptyPool {public DateTime First,Checked;public int Count,BackCount;public Token Last;public PoolProof Proof;public bool Absent;public DateTime Back,BackLast,BackKept;public readonly HashSet<string> BackPrints=new HashSet<string>(StringComparer.Ordinal);public string BackBlock,Stuck;}
   readonly Dictionary<string,EmptyPool> emptyPools=new Dictionary<string,EmptyPool>(StringComparer.OrdinalIgnoreCase);
   static bool Proven(EmptyPool x){return x.Proof!=null&&x.Proof.Empty==true&&DateTime.UtcNow-x.Proof.Seen<=TimeSpan.FromSeconds(60);}
   void TrackEmpty(IEnumerable<Token> rows){

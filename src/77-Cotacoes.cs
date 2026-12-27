@@ -13,7 +13,8 @@ namespace BNBIntelligence {
  // price is only known as an interval: after the last different content of the same address, and before the first time this content arrived.
  // Two requests to the same address may overlap, so a content only counts as later than another one when it was asked after that one arrived.
  // The ledger compares the intervals. It never invents an origin time. When nothing is known about either quote, the one asked later wins, as before, so that
- // a stop is not delayed. When there is a sign that the new one may be older, the quote in use stays for up to 15 seconds, until a reading decides.
+ // a stop is not delayed. When there is a sign that the new one may be older, the quote in use stays while
+ // the source keeps confirming it, and for 15 seconds after that. The next different answer of either address decides, which in practice takes up to about 30 seconds.
  public sealed class QuoteLedger {
   public const int HoldSeconds=15,MemorySeconds=180;
   sealed class Shot {public string Print;public DateTime After,First,Last;}

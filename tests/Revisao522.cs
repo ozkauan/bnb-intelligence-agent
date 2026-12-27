@@ -70,8 +70,8 @@ namespace BNBIntelligence {
    with((f,p)=>{f.Pass();later(f);pool.Buys++;f.Pass();f.Ask();pool.Liquidity=null;f.Pass();pool.Liquidity=50000;pool.Buys++;f.Pass();Check(p.Suspicion!=null,"resposta sem liquidez no meio recomeca a contagem");});
    with((f,p)=>{f.Pass();later(f);pool.Buys++;f.Pass();f.Ask();net.Down.Add("dexscreener");f.Pass();net.Down.Clear();PublicApi.ResetLimits();pool.Buys++;f.Pass();Check(p.Suspicion!=null,"queda da conexao no meio recomeca a contagem");});
    with((f,p)=>{f.Pass();later(f);pool.Buys++;f.Pass();f.Ask();foreach(var x in f.emptyPools.Values){x.Back=x.Back.AddSeconds(-100);x.Proof.Seen=x.Proof.Seen.AddSeconds(-70);}pool.Buys++;f.Pass();Check(p.Suspicion!=null,"prova da BNB Chain com mais de 60 s nao libera");f.Ask();pool.Buys++;f.Pass();Check(p.Suspicion==null,"prova renovada libera");});
-   // A quiet pool never changes its content. After the repetition time of the source each answer is another observation.
-   with((f,p)=>{f.Pass();for(int i=0;i<2;i++){foreach(var x in f.emptyPools.Values){x.Back=x.Back.AddSeconds(-31);x.BackKept=x.BackKept.AddSeconds(-31);x.BackLast=x.BackLast.AddSeconds(-31);}f.Ask();Check(p.Suspicion!=null,"pool parado: ainda faltam observacoes");f.Pass();}Check(p.Suspicion==null,"pool parado tambem sai da quarentena, mais devagar");});
+   // A quiet pool never changes its content. Each copy only counts with another reading of BNB Chain, made in another block after the last observation.
+   with((f,p)=>{pool.Volume=0;pool.Buys=pool.Sells=0;f.Pass();for(int i=0;i<2;i++){foreach(var x in f.emptyPools.Values){x.Back=x.Back.AddSeconds(-31);x.BackKept=x.BackKept.AddSeconds(-31);x.BackLast=x.BackLast.AddSeconds(-31);}net.Block++;f.Ask();Check(p.Suspicion!=null,"pool parado: ainda faltam observacoes");f.Pass();}Check(p.Suspicion==null,"pool parado tambem sai da quarentena, mais devagar");pool.Volume=20000;pool.Sells=10;});
    net.ResetChain();net.Pools.Clear();
   }
 

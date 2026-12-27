@@ -39,14 +39,21 @@ namespace BNBIntelligence {
   // Independent operators, in order. A total loss needs the same answer from two of them.
   static readonly string[] Nodes={RpcUrl,"https://bsc-dataseed.bnbchain.org","https://bsc.nodereal.io"};
   // optional = positions that many honest contracts do not have, such as owner() and paused(). Their silence is an answer, not a defect.
-  static object[] ReadBatch(List<ReadRequest> requests,string node=RpcUrl,params int[] optional){return Limited(node,"batch/read",()=>ReadBatchNow(requests,node,optional));}
+  // The public address is a group of nodes. The number of the newest block may come from one of them and the next question reach another that is still some
+  // blocks behind, which refuses a block that it does not know yet. Waiting a little and asking exactly the same thing again solves it. The range is never changed.
+  const int BehindTries=3;internal static int BehindWait=700;
+  static T Behind<T>(Func<T> ask){for(int i=1;;i++)try{return ask();}catch(RpcException e){if(i>=BehindTries||!e.Behind)throw;System.Threading.Thread.Sleep(BehindWait);}}
+  static void RpcIssue(string host,string method,RpcException e){DiagnosticsLog.Write("rpc_issues","fonte,metodo,codigo,mensagem,aceita_nova_tentativa",host,method,e.Code,e.Text,e.Behind);}
+  static object[] ReadBatch(List<ReadRequest> requests,string node=RpcUrl,params int[] optional){return Behind(()=>Limited(node,"batch/read",()=>ReadBatchNow(requests,node,optional)));}
   static object[] ReadBatchNow(List<ReadRequest> requests,string node,int[] optional){string host=new Uri(node).Host;
    if(requests.Count<1||requests.Count>25)throw new Exception("Limite do lote RPC");
    for(int i=0;i<requests.Count;i++)requests[i].id=i+1;var sw=Stopwatch.StartNew();
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.ContentType]="application/json";w.Encoding=Encoding.UTF8;
     string raw=w.UploadString(node,"POST",Serializer().Serialize(requests));var j=Serializer().DeserializeObject(raw);
-    var rows=A(j);if(rows.Count!=requests.Count)throw new Exception("RPC lote incompleto");var results=new object[requests.Count];var ids=new HashSet<int>();
-    foreach(var row in rows){var id=I(row,"id");if(!id.HasValue||id<1||id>requests.Count||!ids.Add(id.Value))throw new Exception("ID RPC invalido");if(V(row,"error")==null)results[id.Value-1]=V(row,"result");}
+    var rows=A(j);if(rows.Count!=requests.Count)throw new Exception("RPC lote incompleto");var results=new object[requests.Count];var ids=new HashSet<int>();RpcException refused=null;int refusals=0;
+    foreach(var row in rows){var id=I(row,"id");if(!id.HasValue||id<1||id>requests.Count||!ids.Add(id.Value))throw new Exception("ID RPC invalido");if(V(row,"error")==null)results[id.Value-1]=V(row,"result");else if(!optional.Contains(id.Value-1)){var issue=RpcException.Of(I(V(row,"error"),"code"),S(V(row,"error"),"message"));refusals++;if(refused==null||issue.Behind)refused=issue;}}
+    // One refused position is a partial answer. When the node refused all that was required, the whole request failed.
+    if(refused!=null)RpcIssue(host,"batch/read/"+requests.Count,refused);if(refused!=null&&refusals==requests.Count-optional.Length)throw refused;
     DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",results.Where((x,i)=>x==null&&!optional.Contains(i)).Any()?"RPC parcial":results.Any(x=>x==null)?"RPC OK / campo opcional ausente":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,results.All(x=>x==null));return results;}}
    catch(Exception ex){DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);throw;}
   }
@@ -110,12 +117,12 @@ namespace BNBIntelligence {
    DiagnosticsLog.Write("permissions_rpc","ca,bloco,bytecode,owner,paused,proxy_indicio,implementation,admin,seletores_indicios,resultado",t.Address,p.Block,p.HasCode,p.Owner,p.Paused,p.Proxy,p.Implementation,p.Admin,p.Selectors,p.Issue);return t;
   }
 
-  static object Rpc(string method,object[] args){return Limited(RpcUrl,method,()=>RpcNow(method,args));}
+  static object Rpc(string method,object[] args){return Behind(()=>Limited(RpcUrl,method,()=>RpcNow(method,args)));}
   static object RpcNow(string method,object[] args){
    var sw=Stopwatch.StartNew();
    try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.ContentType]="application/json";w.Encoding=Encoding.UTF8;
     string raw=w.UploadString(RpcUrl,"POST",Serializer().Serialize(new {jsonrpc="2.0",id=1,method=method,@params=args}));var j=Serializer().DeserializeObject(raw);
-    if(V(j,"error")!=null||V(j,"result")==null){DiagnosticsLog.Write("rpc_issues","metodo,codigo",method,I(V(j,"error"),"code"));throw new Exception("RPC indisponivel ou limitado");}
+    if(V(j,"error")!=null||V(j,"result")==null){var issue=RpcException.Of(I(V(j,"error"),"code"),S(V(j,"error"),"message"));RpcIssue(new Uri(RpcUrl).Host,method,issue);throw issue;}
     var value=V(j,"result");bool empty=value is System.Collections.IList&&A(value).Count==0;DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",empty?method=="eth_getLogs"?"RPC OK / sem eventos":"RPC OK / vazio":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}}
   static string Topic(string a){return "0x"+a.Substring(2).ToLowerInvariant().PadLeft(64,'0');}

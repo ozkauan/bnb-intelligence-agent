@@ -61,7 +61,7 @@ namespace BNBIntelligence {
   public static StabilityHour Slice(IEnumerable<StabilityHour> hours,StabilityHour mark,DateTime from){
    var key=new DateTime(from.Year,from.Month,from.Day,from.Hour,0,0,DateTimeKind.Utc);var part=hours.Where(h=>h.Hour.ToUniversalTime()>=key).ToArray();var t=StabilityHour.Merge(part);if(mark==null||!part.Any(h=>h.Hour.ToUniversalTime()==mark.Hour.ToUniversalTime()))return t;
    t.UpSeconds-=mark.UpSeconds;t.ValidSeconds-=mark.ValidSeconds;t.LostSeconds-=mark.LostSeconds;t.CpuSum-=mark.CpuSum;t.RamSum-=mark.RamSum;t.Beats-=mark.Beats;t.CpuBeats-=mark.CpuBeats;t.Interruptions-=mark.Interruptions;t.Restarts-=mark.Restarts;t.Cycles-=mark.Cycles;t.Delayed-=mark.Delayed;t.Failed-=mark.Failed;t.Missed-=mark.Missed;t.Audits-=mark.Audits;t.AuditFailures-=mark.AuditFailures;t.Configs-=mark.Configs;t.ConfigFailures-=mark.ConfigFailures;t.Evaluated-=mark.Evaluated;t.LogsDropped-=mark.LogsDropped;
-   Less(t.Classes,mark.Classes);Less(t.Gates,mark.Gates);Less(t.Reasons,mark.Reasons);Less(t.Errors,mark.Errors);Less(t.Stops,mark.Stops);foreach(var x in mark.Sources){int[] v;if(t.Sources.TryGetValue(x.Key,out v))for(int i=0;i<4;i++)v[i]-=x.Value[i];}return t;
+   Less(t.Classes,mark.Classes);Less(t.Gates,mark.Gates);Less(t.Reasons,mark.Reasons);Less(t.Errors,mark.Errors);Less(t.Stops,mark.Stops);Less(t.Kinds,mark.Kinds);foreach(var x in mark.Sources){int[] v;if(t.Sources.TryGetValue(x.Key,out v))for(int i=0;i<4;i++)v[i]-=x.Value[i];}return t;
   }
   static void Less(Dictionary<string,int> all,Dictionary<string,int> old){foreach(var x in old){int v;if(!all.TryGetValue(x.Key,out v))continue;if(v<=x.Value)all.Remove(x.Key);else all[x.Key]=v-x.Value;}}
   // Reports that are due now. Several schedules that end together make one file. A long time closed makes one report, not many.
@@ -122,7 +122,8 @@ namespace BNBIntelligence {
   bool Rested(string kind,DateTime now){DateTime t;return !auto.Last.TryGetValue(kind,out t)||now-t.ToUniversalTime()>=Grouping;}
   bool ClosedSince(DateTime from){foreach(var b in books.Values)for(int i=b.History.Count-1;i>=0&&b.History[i].Time.ToUniversalTime()>=from;i--)if(b.History[i].OutcomePnl.HasValue)return true;return false;}
   // Called by the heartbeat. One file may answer several reasons.
-  void AutoStep(DateTime now){
+  void AutoStep(DateTime now){using(ui.Step("Relatorio automatico"))AutoStepNow(now);}
+  void AutoStepNow(DateTime now){
    if(closing||autoWriting)return;try{
     if(auto==null){LoadAuto(now);SaveAuto();}WatchFaults(now);if(now<autoRetry)return;Reconcile(now);var s=auto.Settings;var why=new List<string>();var keys=new List<string>();int window=0;
     foreach(int h in ReportMath.Due(s,auto.Last,now)){why.Add("a cada "+h+" horas");keys.Add(h.ToString());window=h;}
