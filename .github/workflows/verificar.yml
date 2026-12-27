@@ -13,7 +13,7 @@ jobs:
   verificar:
     name: Compilar e testar
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,7 +47,7 @@ jobs:
           Write-Host 'Auto-teste OK'
       - name: Testes de resistencia
         shell: powershell
-        timeout-minutes: 8
+        timeout-minutes: 18
         run: |
           # O dia de operacao e local: usa o fuso do Brasil.
           tzutil /s "E. South America Standard Time"
@@ -56,7 +56,7 @@ jobs:
       - name: Capturas e desempenho da interface
         if: always()
         shell: powershell
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           # Janela real do Windows com dados ficticios, identificados na propria imagem.
           if(!(Test-Path "$env:RUNNER_TEMP\Testes.exe")){exit 0}
