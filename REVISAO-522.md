@@ -45,7 +45,7 @@ A observação só confirma, e a ordem só executa, com uma cotação que ainda 
 | Após 24 h | Sinalizada como pendência prolongada |
 
 - O tempo sozinho não isola: é preciso ter uma leitura da fonte há menos de 5 minutos. Depois de um reinício ou queda da internet, a carteira espera.
-- Para sair da quarentena são necessárias três **observações diferentes** em pelo menos 10 segundos **e** saldo no pool lido na BNB Chain há menos de 60 segundos. Cópias da mesma resposta contam como uma. Em um pool parado, a mesma resposta só conta de novo depois de 30 segundos.
+- Para sair da quarentena são necessárias três **observações diferentes** em pelo menos 10 segundos **e** saldo no pool lido na BNB Chain há menos de 60 segundos. Cópias da mesma resposta não contam, e conteúdo congelado não prova nada. Em um pool sem negociações, a mesma resposta conta depois de 30 segundos, se houver outra prova da BNB Chain em outro bloco. Regra completa em [REVISAO-INTEGRACAO.md](REVISAO-INTEGRACAO.md), seção 3.
 - A GeckoTerminal só informa. Ela não libera nem encerra uma posição.
 - Isolar não é vender: não conta como ganho, perda ou operação encerrada.
 - O estado fica salvo com a posição. Carteiras da 521 abrem sem conversão.
