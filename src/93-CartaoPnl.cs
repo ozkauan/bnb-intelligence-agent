@@ -207,8 +207,9 @@ namespace BNBIntelligence {
      Report(progress,reader.Seconds>0?now/(reader.Seconds*1e7):0);at=now;first=false;
      using(var g=Graphics.FromImage(held)){g.InterpolationMode=InterpolationMode.Bilinear;Backdrop(g,c,s,picture);g.DrawImageUnscaled(content,0,0);PaperMark(g,c);}
     }
-    // The last frame stays until the end of the picture or of the sound, whichever is later: nothing is cut.
-    sound(long.MaxValue);if(audio!=null)end=Math.Max(end,writer.SoundSamples*10000000L/audio.Rate);
+    // The last frame stays until the end of the picture or of the sound, whichever is later: nothing is cut. The few milliseconds that the sound of a
+    // video normally has past its picture (the padding of the codec) do not add a frame; all the sound is written all the same.
+    sound(long.MaxValue);if(audio!=null){long heardEnd=writer.SoundSamples*10000000L/audio.Rate;if(heardEnd>end+Math.Max(step,500000))end=heardEnd;}
     writer.Add(held,at,Math.Max(1,end-at));writer.Finish();
    }
   }
