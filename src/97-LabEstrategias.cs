@@ -56,7 +56,8 @@ namespace BNBIntelligence {
  // The same operation for every variant: one token of one wallet, and all its quotes in the captures.
  public sealed class LabCase {
   public string Address,Symbol,Pair,Dex,Book;public DateTime Signal;public DateTime? Early;public bool Forced,Free;public double? Recorded;public LabOutcome[] Base,Worse;
-  public readonly List<LabQuote> Path=new List<LabQuote>();public int Minutes;public DateTime Until;public bool Ended;public int Part;
+  // Tail = up to two hours after the end of the operation. Only for looking at what came later; no simulation reads it.
+  public readonly List<LabQuote> Path=new List<LabQuote>(),Tail=new List<LabQuote>();public int Minutes;public DateTime Until;public bool Ended;public int Part;
  }
  // Held: another pool of the same token was under suspicion, which also stops a purchase in the live agent.
  public struct LabQuote {public DateTime Now;public bool Tick,Held;public int Row;public MarketSample Q;}
@@ -297,7 +298,7 @@ namespace BNBIntelligence {
  public sealed class LabReport {
   public const int MinDevelop=60,MinValidate=30,MinGroups=10,MinChanged=10;public const double MaxMissing=.2;
   public string Book,Source,Key,Issue,Verdict,Advice;public List<LabVariant> Variants;public List<LabCase> Cases=new List<LabCase>();public LabStats[] Develop,Validate;public DateTime From,Cut,To;public int Chosen,Border,Looks,NoQuote,Stories,BadFiles;
-  public double? RecordedGap;public int RecordedPairs;public LabSizes Sizes;
+  public double? RecordedGap;public int RecordedPairs;public LabSizes Sizes;public ReplaySettings Settings;
   // Every opportunity of the source, also the ones without a usable quote. An opportunity that cannot be compared stays in the count, by reason.
   public int Total,Absent,OtherEngine,Holes;public bool FramesLost;public TimeSpan HoleTime;public readonly Dictionary<string,int> Excluded=new Dictionary<string,int>();readonly int[] lost=new int[2];
   void Exclude(string why,DateTime signal){int n;Excluded.TryGetValue(why,out n);Excluded[why]=n+1;NoQuote++;lost[signal<Cut?0:1]++;}
@@ -316,7 +317,7 @@ namespace BNBIntelligence {
   static void Keep(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){if(!q.Suspect&&!pools.ContainsKey(q.Address))return;Dictionary<string,bool> all;if(!pools.TryGetValue(q.Address,out all))pools[q.Address]=all=new Dictionary<string,bool>(1);all[(q.Pair+"|"+q.Dex).ToLowerInvariant()]=q.Suspect;}
   static bool Held(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){Dictionary<string,bool> all;return pools.TryGetValue(q.Address,out all)&&all.Values.Any(v=>v);}
   public static LabReport Run(Input x,Func<bool> stop=null){
-   var r=new LabReport{Book=x.Book,Source=x.Source,Key=x.Key,Variants=LabVariant.For(x.Settings)};var live=x.Frames.Where(f=>f.Schema==ReplayEngine.Schema&&f.Key==x.Key);
+   var r=new LabReport{Book=x.Book,Source=x.Source,Key=x.Key,Variants=LabVariant.For(x.Settings),Settings=x.Settings};var live=x.Frames.Where(f=>f.Schema==ReplayEngine.Schema&&f.Key==x.Key);
    if(x.Archive!=null)live=LabArchive.Load(x.Archive,x.Key,x.Frames.Select(f=>f.Time).DefaultIfEmpty(DateTime.MaxValue).Min(),out r.BadFiles).Concat(live);r.FramesLost=x.FramesLost;if(x.Archive!=null)r.Absent=LabArchive.Absent(x.Archive,x.Key);var frames=live.OrderBy(f=>f.Time).ToArray();int full=frames.Count(f=>!f.Tick);
    if(full<20){r.Issue="Faltam capturas: "+full+" de 20 ciclos com os parâmetros atuais.";return r;}
    r.From=frames[0].Time;r.To=frames[frames.Length-1].Time;r.Cut=frames[Math.Min(frames.Length-1,MainForm.SplitAt(frames,.7))].Time;
@@ -335,6 +336,7 @@ namespace BNBIntelligence {
     c.Dex=near.Q.Dex;c.Minutes=near.Q.MaxMinutes;c.Until=c.Signal.AddMinutes((c.Forced?5:LabRun.Attempts+5)+StudyRules.Duration(c.Minutes));var begin=c.Forced?c.Signal.AddSeconds(-12):c.Signal;
     if(c.Forced&&!c.Free){var before=all.Where(q=>q.Now>=c.Signal.AddMinutes(-3)&&q.Now<c.Signal&&q.Q.Eligible.Contains(x.Book)).Select(q=>(DateTime?)q.Now).FirstOrDefault();c.Early=before;if(before.HasValue)begin=before.Value;}
     c.Path.AddRange(all.Where(q=>q.Now>=begin&&q.Now<=c.Until&&string.Equals(q.Q.Dex,c.Dex,StringComparison.OrdinalIgnoreCase)));c.Ended=r.To>c.Until;
+    c.Tail.AddRange(all.Where(q=>q.Now>c.Until&&q.Now<=c.Until.AddMinutes(122)&&string.Equals(q.Q.Dex,c.Dex,StringComparison.OrdinalIgnoreCase)));
     // An operation that crosses the cut, or that the captures did not follow to the end, enters no period. This depends on the clock, never on the result.
     c.Part=!c.Ended||c.Signal<r.Cut&&c.Until>=r.Cut?-1:c.Signal<r.Cut?0:1;if(c.Part<0)r.Border++;
     c.Base=r.Variants.Select(v=>LabRun.Of(c,v,x.Settings,stories)).ToArray();c.Worse=r.Variants.Select(v=>LabRun.Of(c,v,worse,stories)).ToArray();
@@ -361,6 +363,11 @@ namespace BNBIntelligence {
    if(few2!=null){Verdict="Validação insuficiente";Advice="“"+name+"” foi a melhor no desenvolvimento, mas a validação não basta. "+few2+". Não mude a estratégia com isto.";return;}
    if(s2.Diff>0&&s2.P<limit&&s2.WorseDiff>0){Verdict="Candidata a nova coleta";Advice="“"+name+"” também foi melhor na validação e com custos piores. Sugestão: testar em uma coleta nova antes de decidir."+(s2.Mean<=0?" Mesmo assim, ela ainda perde dinheiro depois dos custos.":"")+" Nada foi alterado.";return;}
    Verdict="Não confirmada";Advice="“"+name+"” foi a melhor no desenvolvimento, mas a vantagem não se confirmou "+(s2.Diff>0&&s2.P<limit?"com custos piores":"na validação")+". A original continua como referência.";
+  }
+  // The same opportunities, periods and rules of choice, with other results. The mark separates the validations already seen by each study.
+  public LabReport Again(string mark,List<LabVariant> variants,IEnumerable<LabCase> played,LabLook[] looks){
+   var r=new LabReport{Book=Book,Source=Source,Key=Key+"|"+mark,Variants=variants,Settings=Settings,From=From,Cut=Cut,To=To,Border=Border,NoQuote=NoQuote,Total=Total,BadFiles=BadFiles,Absent=Absent,FramesLost=FramesLost,OtherEngine=OtherEngine};r.Cases.AddRange(played);lost.CopyTo(r.lost,0);
+   var early=r.Cases.Where(c=>c.Part==0).ToArray();var late=r.Cases.Where(c=>c.Part==1).ToArray();r.Develop=Enumerable.Range(0,variants.Count).Select(v=>LabStats.Of(early,v,lost[0])).ToArray();r.Validate=new LabStats[variants.Count];r.Validate[0]=LabStats.Of(late,0,lost[1]);r.Judge(late,looks??new LabLook[0]);return r;
   }
   public string Mark{get{return Book+"|"+Source+"|"+Key;}}
   public LabLook Look(){return new LabLook{When=DateTime.UtcNow,From=From,Cut=Cut,To=To,Key=Mark,Chosen=Variants[Chosen].Id,Cases=Cases.Count,Diff=Validate[Chosen].DiffMean,P=Validate[Chosen].P,Verdict=Verdict};}
