@@ -60,7 +60,7 @@ namespace BNBIntelligence {
    }DiagnosticsLog.Close();Directory.Delete(data,true);
   }
 
-  static ServiceState Good521(DateTime now){return new ServiceState{Scanner=true,Exits=true,Records=true,Collection=now,ExitCheck=now};}
+  static ServiceState Good521(DateTime now){return new ServiceState{Scanner=true,Exits=true,Records=true,Collection=now,MonitorPass=now};}
   static void Run521(StabilityLog s,DateTime from,double hours,Func<DateTime,ServiceState> state=null){int n=(int)Math.Round(hours*120);for(int i=0;i<=n;i++){var now=from.AddSeconds(30*i);if(i>0&&i%2==0)s.Add(now,h=>h.Cycles++);s.Beat(now,(state??Good521)(now));}}
   static void StabilityRuns521(){
    var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};var t0=new DateTime(2026,1,5,10,17,30,DateTimeKind.Utc);Func<StabilityLog,string,StabilityLog> reopen=(old,number)=>new StabilityLog(number){Data=js.Deserialize<StabilityData>(js.Serialize(old.Data))};
@@ -74,15 +74,15 @@ namespace BNBIntelligence {
    Run521(b,t0.AddHours(80).AddSeconds(30),72);Check(b.Complete&&b.Data.Runs.Any(x=>x.Build=="A"),"B conclui com o proprio tempo");var again=reopen(b,"B");again.Beat(t0.AddHours(160),Good521(t0.AddHours(160)));Check(again.Complete&&again.Current.Length==TimeSpan.Zero,"reiniciar B guarda a validacao ja concluida");
    // The program open without the expected services never validates.
    Func<string,Action<ServiceState>,StabilityLog> bad=(why,change)=>{var s=new StabilityLog("C");Run521(s,t0,73,now=>{var x=Good521(now);change(x);return x;});Check(!s.Complete&&s.Official==null&&s.Best.TotalHours>=73&&s.Verdict.Contains(why),why+": "+s.Verdict);return s;};
-   bad("scanner desligado",x=>x.Scanner=false);bad("monitor de saídas desligado",x=>x.Exits=false);bad("registros omitidos",x=>x.Records=false);bad("scanner sem resposta útil",x=>x.Collection=t0.AddHours(-1));bad("monitor de saídas sem resposta",x=>x.ExitCheck=DateTime.MinValue);
+   bad("scanner desligado",x=>x.Scanner=false);bad("monitor de saídas desligado",x=>x.Exits=false);bad("registros omitidos",x=>x.Records=false);bad("scanner sem resposta útil",x=>x.Collection=t0.AddHours(-1));bad("monitor de saídas sem funcionar",x=>x.MonitorPass=t0.AddHours(-1));bad("primeira passagem do monitor",x=>x.MonitorPass=DateTime.MinValue);
    var c=new StabilityLog("C");Run521(c,t0,10);DateTime t1=t0.AddHours(10);for(int i=1;i<=30;i++){var x=Good521(t1.AddSeconds(30*i));x.Collection=t1;c.Beat(t1.AddSeconds(30*i),x);if(i==10)Check(c.Current!=null,"falha curta de coleta e tolerada");}Check(c.Current==null&&c.Data.Stops.Single().Reason.Contains("sem resposta útil")&&c.Official.Length<TimeSpan.FromHours(10.1),"falha persistente encerra o trecho");Run521(c,t1.AddMinutes(20),1);Check(c.Current!=null&&c.Official.Length>c.Current.Length&&c.Data.Hours.Sum(h=>h.Stops.Values.Sum())==1,"a coleta de volta abre outro trecho");
    // One lost line is enough to end the stretch.
    var lost=Good521(t1.AddMinutes(81));lost.Records=false;c.Beat(t1.AddMinutes(80).AddSeconds(30),lost);Check(c.Current==null&&c.Waiting=="registros omitidos","perda de registro encerra o trecho");
-   foreach(int gap in new[]{89,90,91}){var g=new StabilityLog("D");Run521(g,t0,1);var next=t0.AddHours(1).AddSeconds(gap);g.Beat(next,Good521(next));bool broke=gap>90;Check(g.Data.Hours.Sum(h=>h.Interruptions)==(broke?1:0)&&(g.Current.Length==TimeSpan.Zero)==broke&&(g.Streak==TimeSpan.Zero)==broke,"lacuna de "+gap+" s");if(broke)Check(g.Data.Stops.Single().Reason.Contains("91 s"),"motivo mostra a lacuna");}
+   foreach(int gap in new[]{89,90,91}){var g=new StabilityLog("D");Run521(g,t0,1);var next=t0.AddHours(1).AddSeconds(gap);g.Beat(next,Good521(next));bool broke=gap>90;Check(g.Data.Hours.Sum(h=>h.Interruptions)==(broke?1:0)&&(g.Current.Length==TimeSpan.Zero)==broke&&(g.Streak==TimeSpan.Zero)==broke,"lacuna de "+gap+" s");if(broke)Check(g.Data.Stops.Single().Text.Contains("91 s"),"motivo mostra a lacuna");}
    var row=b.Values(b.Data.Hours[0],new Trade[0]);Check(row.Length==StabilityLog.Header.Split(',').Length,"colunas do relatorio por hora");
    // The same on the screen, with the program itself giving the state of the services.
    string data=NewFolder();using(var f=Open(data)){f.stability.Data=js.Deserialize<StabilityData>(js.Serialize(a.Data));f.Go("Diagnósticos",4);f.autoScan.Checked=false;f.HealthHeartbeat("teste");f.RenderStability();Check(!f.stability.Complete&&f.stability.Waiting=="scanner desligado"&&f.stabilityNote.Text.Contains("pendente")&&f.stabilityNote.Text.Contains("build A"),"tela separa recorde e validacao: "+f.stabilityNote.Text);
-    f.autoScan.Checked=true;f.exitSwitch.Checked=true;f.collected=f.exitsChecked=DateTime.UtcNow;f.droppedSeen=DiagnosticsLog.Dropped;f.HealthHeartbeat("teste");Check(f.stability.Current!=null||f.stability.Waiting=="registros omitidos"&&DiagnosticsLog.Stopped,"servicos funcionando iniciam a validacao: "+f.stability.Waiting);f.closing=true;}Directory.Delete(data,true);
+    f.autoScan.Checked=true;f.exitSwitch.Checked=true;f.services.Collection=f.services.MonitorPass=DateTime.UtcNow;f.droppedSeen=DiagnosticsLog.Dropped;f.HealthHeartbeat("teste");Check(f.stability.Current!=null||f.stability.Waiting=="registros omitidos"&&DiagnosticsLog.Stopped,"servicos funcionando iniciam a validacao: "+f.stability.Waiting);f.closing=true;}Directory.Delete(data,true);
   }
 
   static void Origin521(){

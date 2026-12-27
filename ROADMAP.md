@@ -68,7 +68,7 @@ Concluída quando:
 - [x] Custos detalhados iguais às contas do motor
 - [x] Diagnóstico completo, conferido antes da exportação
 - [x] Decisões idênticas às da 520 com as mesmas entradas
-- [x] Pontos da primeira revisão do PR 8 corrigidos e cobertos por teste
+- [x] Pontos das duas revisões do PR 8 corrigidos e cobertos por teste
 - [ ] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, comprovadas pelo relatório de estabilidade
 

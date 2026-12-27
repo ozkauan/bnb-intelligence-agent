@@ -25,11 +25,11 @@ namespace BNBIntelligence {
   void WireEngine(){
    foreach(var v in new[]{amount,fee,gas,slip})v.ValueChanged+=delegate{ShowQuote();RenderBook();};
    amount.ValueChanged+=delegate{bool on=autoPaper.Checked;autoPaper.Checked=false;CancelQueues("Valor da entrada alterado");CaptureConfiguration();if(on)Notify("Entrada alterada. O Auto Paper foi pausado: confira e inicie de novo.","pause",Theme.Amber);};
-   exitSwitch.CheckedChanged+=delegate{if(!exitSwitch.Checked)autoPaper.Checked=false;UpdateAgent();};
+   exitSwitch.CheckedChanged+=delegate{ServiceSwitched(exitSwitch,"monitor de saídas",ServiceState.ExitsOff);if(!exitSwitch.Checked)autoPaper.Checked=false;UpdateAgent();};
    strategyMode.SelectedIndexChanged+=delegate{autoPaper.Checked=false;CancelQueues("Modo de carteira alterado");var active=ActiveBookNames();if(active.Length>0)portfolioView.SelectedItem=active[0];UpdateMetrics();CaptureConfiguration();RenderFunnel();};
    portfolioView.SelectedIndexChanged+=delegate{var name=Convert.ToString(portfolioView.SelectedItem);if(books.ContainsKey(name)){book=books[name];RenderBook();ShowDetail();}};
    autoPaper.CheckedChanged+=delegate{if(!autoPaper.Checked){CancelQueues("Ordem cancelada: auto paper pausado");if(!storageFault)SaveAll();}else{emergency=false;exitSwitch.Checked=true;}if(autoPaper.Checked&&storageFault){autoPaper.Checked=false;return;}UpdateAgent();};
-   autoScan.CheckedChanged+=delegate{if(autoScan.Checked)emergency=false;UpdateAgent();};researchOnly.CheckedChanged+=delegate{UpdateAgent();};
+   autoScan.CheckedChanged+=delegate{ServiceSwitched(autoScan,"scanner",ServiceState.ScannerOff);if(autoScan.Checked)emergency=false;UpdateAgent();};researchOnly.CheckedChanged+=delegate{UpdateAgent();};
    researchView.SelectedIndexChanged+=delegate{RenderResearch();};foreach(var c in new[]{poolFilter,migrationFilter})c.SelectedIndexChanged+=delegate{RenderRadar();};minL.ValueChanged+=delegate{RenderRadar();};
   }
 

@@ -6,7 +6,7 @@ Documento de entrega para revisão independente. Base: build 520 (`20729a8`). Co
 
 O motor continua `V7.3`: nenhuma regra, limite, ordem de verificação ou fórmula de resultado mudou. O diagnóstico original foi lido, mas não está no repositório, que é público. Aqui aparecem só contagens e conclusões.
 
-O texto abaixo já inclui a segunda rodada, feita depois da revisão independente do PR 8. O que mudou nela está na **seção 4**.
+O texto abaixo já inclui a segunda rodada, feita depois da revisão independente do PR 8. O que mudou nela está na **seção 4**. A terceira rodada, sobre a validação operacional, está na **seção 5**.
 
 ## 1. Pontos da auditoria do ChatGPT
 
@@ -105,7 +105,7 @@ Tentativas, contratos únicos sem vaga, repetições, herdados, iniciados na ses
 
 **Diagnósticos › Estabilidade** separa três coisas: recorde histórico de tempo aberto, com a build que o fez; tempo aberto da sessão; e **validação operacional da build atual**. Uma build nunca herda a validação de outra.
 
-A validação exige 72 h seguidas com scanner e monitor de saídas ligados e respondendo, e registros gravados sem omissão. Compra ou venda não é exigida. Encerram o trecho: intervalo maior que 90 segundos, reinício, serviço desligado, registro omitido, ou 5 minutos sem resposta útil. Início, fim, totais e motivo da parada são do próprio trecho, não da hora cheia, e saem na tela, no relatório e em `estabilidade_validacoes.csv`.
+A validação exige 72 h seguidas com os serviços funcionando. Compra ou venda não é exigida. Os prazos estão na seção 5. Início, fim, totais e motivo da parada são do próprio trecho, não da hora cheia, e saem na tela, no relatório e em `estabilidade_validacoes.csv`.
 
 **Problema encontrado fora da lista:** uma sessão de 67 minutos gerou cerca de 14 MB de registros. Nesse ritmo, 72 h chegariam perto do limite de 1 GB, a partir do qual os registros param. Arquivos já fechados agora são compactados, com conferência do conteúdo antes de apagar o original, e a tela mostra a projeção de espaço.
 
@@ -139,13 +139,71 @@ Os seis pontos foram confirmados no código antes de corrigir. Nenhuma regra de 
 
 **Limite da limpeza:** ela reconhece nomes de campos e formatos conhecidos. Um segredo sem nome e sem formato, escrito solto em um texto, não pode ser reconhecido.
 
-## 5. Testes
+## 5. Terceira rodada: validação operacional
+
+Os dois defeitos foram confirmados no commit `33bca2a`:
+
+- `exitsChecked` avançava sempre que nenhum lote falhava. Uma resposta HTTP 200 vazia, ou só com outro pool, contava como monitor em dia.
+- A hora da última resposta era substituída sem olhar o intervalo. Uma volta depois de 301 segundos, antes do registro seguinte, apagava a falha. Desligar e religar entre dois registros também não aparecia.
+
+**Três medidas separadas no monitor de saídas**
+
+| Medida | Avança quando |
+|---|---|
+| Serviço | O monitor termina uma passagem, mesmo sem rede |
+| Transporte | Todas as consultas da passagem foram respondidas |
+| Avaliação de cada posição | As regras de saída tiveram preço recente do par original e imposto conhecido |
+
+A avaliação é guardada por carteira, contrato, pool e DEX. Vale a hora da cotação usada, então reler a mesma cotação não renova o prazo.
+
+| Situação da posição | Conta como avaliação? |
+|---|---|
+| Avaliada | Sim |
+| Sem cotação do par original | Não |
+| Sem imposto de venda conhecido | Não |
+| Liquidez suspeita, primeiras leituras zeradas | Não |
+| Liquidez em investigação, leituras repetidas ou fontes divergentes | Não |
+| Perda confirmada na BNB Chain | Sim, é uma conclusão: a posição é encerrada pela regra que já existia |
+
+**Prazos, usados só na validação**
+
+| Condição | Interrompe |
+|---|---|
+| Scanner sem resposta útil | Mais de 300 s |
+| Posição aberta sem avaliação válida | Mais de 60 s |
+| Monitor sem terminar uma passagem, com ou sem posições | Mais de 60 s |
+| Programa sem registro | Mais de 90 s |
+| Registro omitido, armazenamento bloqueado, scanner ou monitor desligado | Na hora |
+
+O prazo de 60 s para o monitor sem posições é uma escolha minha para definir "enquanto estiver funcionando". Uma resposta do scanner é útil quando traz ao menos um token com preço e liquidez.
+
+**Registro:** cada resposta é comparada com a anterior antes de substituí-la. Desligar um serviço registra a interrupção no mesmo instante. Os demais limites são conferidos uma vez por segundo, e o arquivo é salvo a cada interrupção.
+
+**Tela, CSV e relatório** leem a mesma lista. O ZIP ganhou `estabilidade_interrupcoes.csv` e `estabilidade_posicoes.csv`. O contador de fechamentos e silêncios do programa passou a se chamar "Quedas", para não ser confundido com as interrupções da validação.
+
+**Efeito esperado:** uma posição com liquidez suspeita sem confirmação impede a validação enquanto durar. A quarentena da próxima build é o lugar para tratar isso.
+
+**Testes** (`tests/Validacao521.cs`)
+
+| Cenário | Grupo |
+|---|---|
+| Scanner de volta após 299, 300 e 301 s; monitor e posição após 59, 60 e 61 s; programa após 89, 90 e 91 s | `521 prazos da validacao`, com relógio simulado |
+| HTTP 200 vazio, par original ausente, outro pool do mesmo contrato, duas posições com uma cotação | `521 monitor por posicao`, com o programa e o servidor simulado |
+| Suspeita, investigação, fontes divergentes e perda confirmada | `521 monitor por posicao` |
+| Queda e volta da conexão antes e depois do limite | `521 monitor por posicao` |
+| Desligar e religar entre registros; tela, CSV e relatório iguais | `521 monitor por posicao` |
+
+Seis defeitos foram recolocados de propósito, um por vez, entre eles os dois apontados na revisão. Os testes acusaram os seis.
+
+No motor entraram só duas chamadas de registro em `ManageExits`, que anotam a hora da avaliação. Nenhuma condição, ordem ou valor mudou, e as 84.076 linhas de decisão continuam idênticas às da 520.
+
+## 6. Testes
 
 Executados em Linux com Mono e no Windows da verificação automática, com servidor de API simulado.
 
 | Teste | Resultado |
 |---|---|
-| Suíte completa no Linux, 26 grupos | 283.949 verificações, nenhuma falha |
+| Suíte completa no Linux, 28 grupos | 284.112 verificações, nenhuma falha |
 | Suíte completa no Windows | O resultado de cada commit aparece nas verificações do [PR 8](https://github.com/ozkauan/bnb-intelligence-agent/pull/8) |
 | Auto-teste do programa | Passou |
 | Decisões 520 x 521, no Linux | 84.076 linhas idênticas |
@@ -153,7 +211,7 @@ Executados em Linux com Mono e no Windows da verificação automática, com serv
 
 **Comparação de decisões** (`tests/Decisoes.cs`): o mesmo arquivo foi compilado com o código das duas versões e recebeu as mesmas entradas, com semente fixa. São 12.000 tokens em 4 carteiras, com 75 respostas diferentes e 344 aprovações, 20.000 cálculos de compra e venda, e 400 rodadas de operação que geraram 1.954 registros. Para repetir: `Testes.exe --decisoes saida.txt` em cada versão e comparar os arquivos.
 
-**Regressão** (`tests/Build521.cs` e `tests/Revisao521.cs`), além dos cenários que já existiam em `tests/Resistencia.cs`:
+**Regressão** (`tests/Build521.cs`, `tests/Revisao521.cs` e `tests/Validacao521.cs`), além dos cenários que já existiam em `tests/Resistencia.cs`:
 
 | Cenário pedido | Onde está |
 |---|---|
@@ -169,7 +227,7 @@ Executados em Linux com Mono e no Windows da verificação automática, com serv
 
 Na primeira rodada, os testes novos acharam três erros na própria 521, já corrigidos: a limpeza de credenciais alterava um texto já limpo, o indicador de contrato dizia "sem alerta" com percentual de criador inválido, e o menu superior encostava na busca em 1366×768 (visto nas capturas).
 
-## 6. Desempenho
+## 7. Desempenho
 
 Duas versões medidas ao mesmo tempo, na mesma máquina Linux de 4 núcleos e sem placa de vídeo. Mediana em milissegundos, tokens fictícios.
 
@@ -189,7 +247,7 @@ No Windows da verificação automática, com 500 tokens, a primeira rodada da 52
 
 Não foi medido no Ryzen 7 5700X com RTX 3060 Ti.
 
-## 7. Limites que continuam
+## 8. Limites que continuam
 
 - As 72 horas **não foram executadas**. Só o registro delas foi testado, com relógio simulado. As horas acumuladas em builds anteriores não valem para a 521.
 - Disco cheio e erro de disco foram simulados com cota pequena e falha provocada, não com um disco real cheio.
@@ -199,15 +257,15 @@ Não foi medido no Ryzen 7 5700X com RTX 3060 Ti.
 - Os indicadores descrevem a informação disponível. Nenhum deles prevê resultado.
 - O histórico anterior à 521 não ganha custos detalhados nem origem dos dados.
 
-## 8. Arquivos
+## 9. Arquivos
 
-**Novos:** `src/70-Evidencias.cs` (origem e indicadores), `71-Funil.cs`, `72-SaudeFontes.cs`, `73-Custos.cs`, `74-Integridade.cs`, `75-Estabilidade.cs`, `76-JanelaExplicacoes.cs` (telas), `tests/Build521.cs`, `tests/Revisao521.cs`, `tests/Decisoes.cs`.
+**Novos:** `src/70-Evidencias.cs` (origem e indicadores), `71-Funil.cs`, `72-SaudeFontes.cs`, `73-Custos.cs`, `74-Integridade.cs`, `75-Estabilidade.cs`, `76-JanelaExplicacoes.cs` (telas), `tests/Build521.cs`, `tests/Revisao521.cs`, `tests/Validacao521.cs`, `tests/Decisoes.cs`.
 
 **Alterados:** em `src`, 01, 04, 06, 13, 15, 19, 20, 22 a 27, 30, 33, 46 a 49, 53, 55, 57, 58, 63, 64, 66 e 67. Também `tests/Interface.cs`, `tests/Resistencia.cs`, `release-version.txt`, `ROADMAP.md`, `README.md` e `UI-REDESIGN.md`.
 
 Nos arquivos das carteiras só entraram campos novos e opcionais. As carteiras da 520 abrem na 521.
 
-## 9. Telas
+## 10. Telas
 
 Dados fictícios de demonstração, usados só nos testes.
 
@@ -219,9 +277,9 @@ Dados fictícios de demonstração, usados só nos testes.
 | ![Fontes](docs/interface/09-diagnosticos.png) | ![Estabilidade](docs/interface/35-estabilidade.png) |
 | ![Agente](docs/interface/05-agente.png) | ![Oportunidades rejeitadas](docs/interface/17-rejeitadas.png) |
 
-## 10. Onde a revisão ajuda mais
+## 11. Onde a revisão ajuda mais
 
 1. `src/71-Funil.cs` repete a ordem do motor para explicar os bloqueios. Um teste compara as duas em 9.000 tokens, mas uma regra nova no motor precisa entrar nos dois lugares.
 2. `src/74-Integridade.cs`: formatos de credencial que ficaram de fora.
-3. `src/75-Estabilidade.cs`: os 5 minutos sem resposta útil que encerram a validação. O prazo é uma escolha minha, não uma medida.
+3. `src/75-Estabilidade.cs`: o prazo de 60 s para o monitor sem posições, e a decisão de não contar liquidez suspeita como avaliação.
 4. A lista da seção 3: quais itens entram na próxima build.

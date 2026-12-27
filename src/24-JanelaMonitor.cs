@@ -76,11 +76,11 @@ namespace BNBIntelligence {
   async Task Monitor(){
    var qs=queues.ToArray();var ws=watches.ToArray();
    var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-   if(ids.Length==0){exitsChecked=DateTime.UtcNow;if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
+   if(ids.Length==0){MonitorPassed(false);if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
    try{var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Monitor");MissedPools(answered);
     var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
     foreach(var t in exact.Values){Token current;if(tokens.TryGetValue(t.Address,out current)&&ObservationResearch.SamePair(current.Pair,current.Dex,t))Merge(t);}
-    lastMonitor=DateTime.UtcNow;monitorFailures=batch.Failed.Count>0?monitorFailures+1:0;if(monitorFailures==0)exitsChecked=lastMonitor;Guard("Captura do replay",()=>CaptureTick(ids));
+    lastMonitor=DateTime.UtcNow;monitorFailures=batch.Failed.Count>0?monitorFailures+1:0;Guard("Captura do replay",()=>CaptureTick(ids));
     if(exitSwitch.Checked&&!storageFault){
      var refreshed=new HashSet<string>(batch.Rows.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);
      foreach(var n in books.Keys.ToArray())Guard("Saidas de "+n,()=>InBook(n,()=>{ManageExits(refreshed);RecordEquity();}));
@@ -88,6 +88,7 @@ namespace BNBIntelligence {
      foreach(var item in ws)if(ProfileActive(item.Key))Guard("Observacao de "+item.Key,()=>InBook(item.Key,()=>{PendingPaper w;if(!watches.TryGetValue(item.Key,out w)||!object.ReferenceEquals(w,item.Value))return;ProcessWatch(item.Key,w,exact);SaveBook();}));
      if(qs.Length+ws.Length>0){RenderDecisionGroups();RenderFunnel();}
     }
+    MonitorPassed(batch.Failed.Count==0);
     monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced()+SuspectText();RenderBook();RenderTokens();RenderAgent();
    }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
   }

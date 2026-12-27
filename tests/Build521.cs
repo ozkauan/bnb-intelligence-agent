@@ -12,7 +12,7 @@ using System.Web.Script.Serialization;
 namespace BNBIntelligence {
  public partial class MainForm {
   static bool Same(double a,double b,double tolerance=1e-9){return Math.Abs(a-b)<=tolerance*Math.Max(1,Math.Max(Math.Abs(a),Math.Abs(b)));}
-  static Dictionary<string,Action> Build521(FakeNet net){return new Dictionary<string,Action>{{"521 dados contraditorios",()=>Evidence521(net)},{"521 funil",Funnel521},{"521 holders",()=>Holders521(net)},{"521 fontes",()=>Sources521(net)},{"521 custos",Costs521},{"521 configuracao",Config521},{"521 compactacao",Archive521},{"521 estabilidade",()=>Stability521(net)},{"521 carteiras e shadow",()=>Wallets521(net)},{"521 tabelas",Tables521},{"521 exportacao limpa",Export521},{"521 cota e falha dos registros",Quota521},{"521 origem das evidencias",Origin521},{"521 classe e primeira regra",Rule521}};}
+  static Dictionary<string,Action> Build521(FakeNet net){return new Dictionary<string,Action>{{"521 dados contraditorios",()=>Evidence521(net)},{"521 funil",Funnel521},{"521 holders",()=>Holders521(net)},{"521 fontes",()=>Sources521(net)},{"521 custos",Costs521},{"521 configuracao",Config521},{"521 compactacao",Archive521},{"521 estabilidade",()=>Stability521(net)},{"521 carteiras e shadow",()=>Wallets521(net)},{"521 tabelas",Tables521},{"521 exportacao limpa",Export521},{"521 cota e falha dos registros",Quota521},{"521 origem das evidencias",Origin521},{"521 classe e primeira regra",Rule521},{"521 prazos da validacao",Limits521},{"521 monitor por posicao",()=>Monitor521(net)}};}
 
   static void Evidence521(FakeNet net){
    // The case of the audit: 100% of the supply with the creator, one holder, a pool being traded, and the chain saying 0%.
