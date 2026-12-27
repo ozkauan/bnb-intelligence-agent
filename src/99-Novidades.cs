@@ -38,7 +38,7 @@ namespace BNBIntelligence {
  }
 
  // Where the reading of one file stopped. Bytes ends at a line break; Length is the size on disk, larger when the last line was cut.
- public sealed class LogCut {public string Name,Sha="",Last="";public long Bytes,Length;public int Lines;}
+ public sealed class FileMark {public string Name,Sha="",Last="";public long Bytes,Length;public int Lines;}
 
  public sealed class ApiPeriod {public int Asked,Useful,Bad,Cached;public double? P50,P95;}
  // What one period of one session looked like. Only counts, so that the next export can compare without reading the old files again.
@@ -54,7 +54,7 @@ namespace BNBIntelligence {
  }
  // The state after an export. The next one continues from here.
  public sealed class DeltaPoint {
-  public int Version=1,Seq;public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<LogCut> Files=new List<LogCut>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
+  public int Version=1,Seq;public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<FileMark> Files=new List<FileMark>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
   public bool Whole(){return Seq>0&&!string.IsNullOrEmpty(Id)&&Files!=null&&Files.All(f=>f!=null&&f.Name!=null&&f.Bytes>=0)&&Stats!=null&&Stats.All(s=>s!=null&&s.Rows!=null&&s.Funnel!=null&&s.Reasons!=null&&s.Coverage!=null&&s.Api!=null)&&Memory!=null&&Memory.Lots!=null&&Memory.Faults!=null&&Memory.Config!=null;}
  }
  public sealed class DeltaState {public int Version=1;public List<DeltaPoint> Points=new List<DeltaPoint>();public const int Keep=10;public bool Whole(){return Points!=null&&Points.All(p=>p!=null&&p.Whole());}}
@@ -62,6 +62,7 @@ namespace BNBIntelligence {
  public sealed class DeltaInput {
   public LogFileRef[] Files=new LogFileRef[0];public DeltaPoint Base;public DateTime At;public string Session,Build,Engine,Kind="novidades";public int Seq;
   public string Snapshot; // folder with operacoes.csv and estabilidade_posicoes.csv of the same moment, or null
+  public string[] Held; // open positions of the wallets at the cut, "wallet|contract". Null = only the monitoring file of the snapshot is known
   public string RawTo; // folder that receives the new lines, or null
  }
  // One line of the manifest: which part of which file is new, and what was proven about it.
@@ -92,13 +93,13 @@ namespace BNBIntelligence {
 
   // ---- Files
   DeltaResult Read(){
-   var files=LogFileRef.Order(input.Files);var old=(input.Base==null?new List<LogCut>():input.Base.Files).ToDictionary(f=>f.Name,StringComparer.Ordinal);
+   var files=LogFileRef.Order(input.Files);var old=(input.Base==null?new List<FileMark>():input.Base.Files).ToDictionary(f=>f.Name,StringComparer.Ordinal);
    var point=result.Point=new DeltaPoint{Seq=input.Seq,Kind=input.Kind,At=Stamp(input.At),Session=input.Session,Build=input.Build,Previous=input.Base==null?"":input.Base.Id,Memory=memory};
    foreach(var f in files){
-    f.Measure();LogCut before;old.TryGetValue(f.Name,out before);
+    f.Measure();FileMark before;old.TryGetValue(f.Name,out before);
     if(before!=null&&before.Length==f.Length){point.Files.Add(before);result.Unchanged.Add(f.Name);continue;}
     // Without a previous cut, the earlier sessions are only marked: the first export of news covers the current session.
-    if(input.Base==null&&f.Session!=input.Session){point.Files.Add(new LogCut{Name=f.Name,Bytes=f.Length,Length=f.Length});result.Files.Add(new ManifestFile{arquivo=f.Name,estado="marcado, sem leitura",byte_inicial=f.Length,byte_final=f.Length});continue;}
+    if(input.Base==null&&f.Session!=input.Session){point.Files.Add(new FileMark{Name=f.Name,Bytes=f.Length,Length=f.Length});result.Files.Add(new ManifestFile{arquivo=f.Name,estado="marcado, sem leitura",byte_inicial=f.Length,byte_final=f.Length});continue;}
     try{point.Files.Add(One(f,before));}
     catch(IOException e){Unread(point,f,before,e);}catch(UnauthorizedAccessException e){Unread(point,f,before,e);}catch(InvalidDataException e){Unread(point,f,before,e);}
    }
@@ -108,11 +109,11 @@ namespace BNBIntelligence {
    result.NewRows=result.Files.Sum(f=>f.linhas_novas);result.NewFaults=faults.Values.Count(f=>f.New);result.Trades=fills.Count;Write();return result;
   }
   // The old cut stays, so the next export tries the same bytes again.
-  void Unread(DeltaPoint point,LogFileRef f,LogCut before,Exception e){if(before!=null)point.Files.Add(before);result.Files.Add(new ManifestFile{arquivo=f.Name,estado="não lido ("+e.GetType().Name+")",byte_inicial=before==null?0:before.Bytes,byte_final=before==null?0:before.Bytes});result.Problems.Add(f.Name+": não pôde ser lido ("+e.GetType().Name+"). As linhas novas ficam para a próxima exportação");}
+  void Unread(DeltaPoint point,LogFileRef f,FileMark before,Exception e){if(before!=null)point.Files.Add(before);result.Files.Add(new ManifestFile{arquivo=f.Name,estado="não lido ("+e.GetType().Name+")",byte_inicial=before==null?0:before.Bytes,byte_final=before==null?0:before.Bytes});result.Problems.Add(f.Name+": não pôde ser lido ("+e.GetType().Name+"). As linhas novas ficam para a próxima exportação");}
   static string Identity(DeltaPoint p){return Hash(Encoding.UTF8.GetBytes(p.Previous+"\n"+string.Join("\n",p.Files.OrderBy(f=>f.Name,StringComparer.Ordinal).Select(f=>f.Name+"|"+f.Bytes+"|"+f.Sha)))).Substring(0,16);}
   static string Hex(byte[] b){return string.Concat(b.Select(x=>x.ToString("x2",Inv)));}
   static string Hash(byte[] b){using(var h=SHA256.Create())return Hex(h.ComputeHash(b));}
-  LogCut One(LogFileRef f,LogCut before){
+  FileMark One(LogFileRef f,FileMark before){
    byte[] all;using(var s=f.Open())all=Take(s,f.Length);if(all.Length<f.Length)throw new IOException("arquivo menor do que no corte");
    long from=before==null?0:before.Bytes;string state=before==null?"novo":"cresceu",skip="";
    if(before!=null){
@@ -134,7 +135,7 @@ namespace BNBIntelligence {
    m.linha_final=line;m.sha256_ate_o_corte=Hash(all,0,end);result.Files.Add(m);
    if(m.linhas_malformadas>0)result.Problems.Add(f.Name+": "+m.linhas_malformadas+" linhas com formato inesperado, fora das contas");if(m.horarios_invertidos>0)result.Problems.Add(f.Name+": "+m.horarios_invertidos+" linhas com horário anterior ao da linha de cima");if(m.bytes_sem_fim_de_linha>0)result.Problems.Add(f.Name+": última linha incompleta, com "+m.bytes_sem_fim_de_linha+" bytes. Ela não foi contada e será lida se for completada");
    if(input.RawTo!=null&&end>start){string to=Path.Combine(input.RawTo,f.Name.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(to));using(var o=File.Create(to)){o.Write(all,0,head);o.Write(all,start,end-start);}}
-   return new LogCut{Name=f.Name,Bytes=end,Length=f.Length,Lines=line,Sha=m.sha256_ate_o_corte,Last=last};
+   return new FileMark{Name=f.Name,Bytes=end,Length=f.Length,Lines=line,Sha=m.sha256_ate_o_corte,Last=last};
   }
   static byte[] Take(Stream s,long length){var b=new byte[length];int n=0;while(n<b.Length){int r=s.Read(b,n,b.Length-n);if(r<=0)break;n+=r;}if(n<b.Length)Array.Resize(ref b,n);return b;}
   static string Hash(byte[] b,int from,int count){using(var h=SHA256.Create())return Hex(h.ComputeHash(b,from,count));}
@@ -180,6 +181,7 @@ namespace BNBIntelligence {
     case "rpc_issues":Seen("recusa do nó RPC",r["metodo"]+" "+r["codigo"],r);break;
     case "atrasos_tela":Seen("tela parada por mais de 1 s",Before(r["etapas"],' '),r);break;
     case "lacunas":Seen("registros interrompidos",r["causa"],r);result.Problems.Add("Registros interrompidos de "+Clock(r["inicio_utc"])+" a "+Clock(r["fim_utc"])+" UTC, "+r["registros_omitidos"]+" linhas não gravadas ("+r["causa"]+")");break;
+    case "relogio":if(r["corrigido"]=="True")Seen("relógio do computador","fora da hora dos servidores; os horários deste resumo são os do computador",r);break;
     case "validacao":if(r["evento"]=="Interrupção")Seen("validação interrompida",r["motivo"],r);break;
     case "quarentena":if(r["evento"].StartsWith("Entr",StringComparison.OrdinalIgnoreCase))Seen("posição em quarentena",r["motivo"],r);break;
    }
@@ -255,20 +257,21 @@ namespace BNBIntelligence {
   void Snapshot(){
    if(input.Snapshot==null)return;string trades=Path.Combine(input.Snapshot,"operacoes.csv"),open=Path.Combine(input.Snapshot,"estabilidade_posicoes.csv");
    if(File.Exists(trades)&&work.Count>0){
-    string from=input.Base==null?work.Values.Min(w=>w.S.First):input.Base.Files.Count==0?"":input.Base.Files.Max(f=>f.Last);if(string.IsNullOrEmpty(from))from=work.Values.Min(w=>w.S.First);
-    Func<string,string> ms=t=>t.Length>=23?t.Substring(0,23):t;Func<string,string,string,string,string> key=(wallet,ca,side,t)=>wallet+"|"+ca.ToLowerInvariant()+"|"+side+"|"+ms(t);
-    var book=Table(trades).Where(t=>Get(t,"lado")=="Compra virtual"||Get(t,"lado")=="Venda virtual").Where(t=>string.CompareOrdinal(ms(Get(t,"data_utc")),ms(from))>0&&string.CompareOrdinal(ms(Get(t,"data_utc")),ms(newest))<=0).Select(t=>key(Get(t,"carteira"),Get(t,"ca"),Get(t,"lado").Substring(0,6),Get(t,"data_utc"))).ToList();
-    var logs=fills.Where(f=>string.CompareOrdinal(ms(f.When),ms(from))>0).Select(f=>key(f.Wallet,f.Ca,f.Buy?"Compra":"Venda ",f.When)).ToList();
-    int only=Less(book,logs),extra=Less(logs,book);if(only>0)result.Problems.Add(only+" operações da carteira no período não estão em position_events");if(extra>0)result.Problems.Add(extra+" operações de position_events não estão na carteira (operacoes.csv)");if(only+extra==0)confirmed=fills.Count;
+    // The order and its log line read the clock one after the other, so the same event has two times. They are paired by the nearest time, never by an equal one.
+    // The time of a cut has whole seconds, and every order up to it was already in the previous package.
+    DateTime from=input.Base==null?Time(work.Values.Min(w=>w.S.First)):Time(input.Base.At).AddSeconds(1),to=Time(newest);
+    Func<string,string,string,string> key=(wallet,ca,side)=>wallet+"|"+ca.ToLowerInvariant()+"|"+side;
+    var book=Table(trades).Where(t=>Get(t,"lado")=="Compra virtual"||Get(t,"lado")=="Venda virtual").Select(t=>new{Key=key(Get(t,"carteira"),Get(t,"ca"),Get(t,"lado").Substring(0,6)),At=Time(Get(t,"data_utc"))}).OrderBy(t=>t.At).ToList();int extra=0;
+    foreach(var f in fills.OrderBy(f=>f.When,StringComparer.Ordinal)){string k=key(f.Wallet,f.Ca,f.Buy?"Compra":"Venda ");var at=Time(f.When);var near=book.Where(t=>t.Key==k&&Math.Abs((t.At-at).TotalSeconds)<=Apart).OrderBy(t=>Math.Abs((t.At-at).Ticks)).FirstOrDefault();if(near==null)extra++;else book.Remove(near);}
+    int only=book.Count(t=>t.At>from&&t.At<=to);if(only>0)result.Problems.Add(only+" operações da carteira no período não estão em position_events");if(extra>0)result.Problems.Add(extra+" operações de position_events não estão na carteira (operacoes.csv)");if(only+extra==0)confirmed=fills.Count;
    }
-   if(File.Exists(open)){
-    Func<string,string,string> key=(w,ca)=>w+"|"+ca.ToLowerInvariant();var held=Table(open).Select(p=>key(Get(p,"carteira"),Get(p,"ca"))).Distinct().ToArray();var logged=memory.Lots.Select(l=>key(l.Wallet,l.Ca)).Distinct().ToArray();
+   if(input.Held!=null||File.Exists(open)){
+    Func<string,string,string> key=(w,ca)=>w+"|"+ca.ToLowerInvariant();var held=input.Held??Table(open).Select(p=>key(Get(p,"carteira"),Get(p,"ca"))).Distinct().ToArray();var logged=memory.Lots.Select(l=>key(l.Wallet,l.Ca)).Distinct().ToArray();
     foreach(var x in held.Except(logged).OrderBy(x=>x,StringComparer.Ordinal))result.Problems.Add("Posição aberta na carteira sem compra nos registros lidos: "+Pretty(x));foreach(var x in logged.Except(held).OrderBy(x=>x,StringComparer.Ordinal))result.Problems.Add("Posição aberta nos registros e ausente da carteira: "+Pretty(x));
    }
   }
-  int? confirmed;
+  const int Apart=30;int? confirmed;
   string Pretty(string key){int i=key.IndexOf('|');return Symbol(key.Substring(i+1),null)+" em "+Label(key.Substring(0,i));}
-  static int Less(List<string> a,List<string> b){var c=b.GroupBy(x=>x).ToDictionary(g=>g.Key,g=>g.Count());int n=0;foreach(var x in a){int v;if(c.TryGetValue(x,out v)&&v>0)c[x]=v-1;else n++;}return n;}
 
   // ---- Text
   static string Stamp(DateTime t){return t.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss'Z'",Inv);}

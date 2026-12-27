@@ -102,9 +102,14 @@ namespace BNBIntelligence {
   public static bool Flush(){lock(Sync)return FlushLocked()&&fault==Fault.None;}
   public static void Close(){lock(Sync){FlushLocked();foreach(var w in Writers.Values)try{w.Dispose();}catch{}Writers.Clear();}}
   // Files are read outside the lock, up to the size they had at the start: the program keeps recording during an export.
-  public static void Snapshot(string dest){
-   string from;var sizes=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);lock(Sync){FlushLocked();from=root;foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)sizes[Path.GetFullPath(f.Name)]=f.Length;}}
-   Directory.CreateDirectory(dest);if(from!=null&&Directory.Exists(from))LogArchive.Copy(from,dest,sizes);
+  // The size of each file of the current session at one moment. What is recorded later, in these files or in new parts, stays out of the copy.
+  public static LogCut Cut(){lock(Sync){
+   FlushLocked();var c=new LogCut{Root=root};if(root==null)return c;c.Folder=Path.GetFullPath(Path.Combine(root,session));
+   if(Directory.Exists(c.Folder))foreach(var f in Directory.GetFiles(c.Folder,"*",SearchOption.AllDirectories))c.Sizes[Path.GetFullPath(f)]=new FileInfo(f).Length;
+   foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)c.Sizes[Path.GetFullPath(f.Name)]=f.Length;}return c;
+  }}
+  public static void Snapshot(string dest,LogCut cut=null){
+   cut=cut??Cut();Directory.CreateDirectory(dest);if(cut.Root!=null&&Directory.Exists(cut.Root))LogArchive.Copy(cut.Root,dest,cut);
   }
   // The name and the size of every log at one instant, without copying anything. Between two calls the logs only grow.
   internal static LogFileRef[] Frozen(){lock(Sync){FlushLocked();if(root==null||!Directory.Exists(root))return new LogFileRef[0];var list=LogFileRef.In(root);foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f==null)continue;string at=Path.GetFullPath(f.Name);foreach(var x in list)if(string.Equals(Path.GetFullPath(x.Path),at,StringComparison.OrdinalIgnoreCase))x.Length=f.Length;}return list;}}

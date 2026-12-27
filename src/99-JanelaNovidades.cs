@@ -27,10 +27,12 @@ namespace BNBIntelligence {
   }
   DeltaPoint NewsBase(){int back=newsFrom==null||newsFrom.SelectedIndex<0?0:newsFrom.SelectedIndex;return news.Points.Count==0?null:news.Points[Math.Max(0,news.Points.Count-1-back)];}
   int NewsNumber(){return news.Points.Count==0?1:news.Points.Max(p=>p.Seq)+1;}
-  DeltaInput NewsInput(LogFileRef[] files,string snapshot,string raw,DeltaPoint from,string kind,DateTime at){return new DeltaInput{Files=files,Base=from,At=at,Session=DiagnosticsLog.Session,Build=BuildNumber,Engine=ObservationResearch.CurrentEngine,Kind=kind,Seq=NewsNumber(),Snapshot=snapshot,RawTo=raw};}
+  // Called on the screen thread in the same step as the cut. The monitoring file is not enough here: it only knows a position after its first evaluation.
+  string[] HeldNow(){return books.SelectMany(b=>b.Value.Positions.Select(p=>b.Key+"|"+p.Address.ToLowerInvariant())).Distinct().ToArray();}
+  DeltaInput NewsInput(LogFileRef[] files,string[] held,string snapshot,string raw,DeltaPoint from,string kind,DateTime at){return new DeltaInput{Files=files,Base=from,At=at,Session=DiagnosticsLog.Session,Build=BuildNumber,Engine=ObservationResearch.CurrentEngine,Kind=kind,Seq=NewsNumber(),Snapshot=snapshot,Held=held,RawTo=raw};}
   static void WriteNews(DeltaResult r,string stage){File.WriteAllText(Path.Combine(stage,"RESUMO.txt"),Secrets.Clean(r.Text),new UTF8Encoding(true));File.WriteAllText(Path.Combine(stage,"resumo.json"),r.Json,new UTF8Encoding(false));File.WriteAllText(Path.Combine(stage,"manifesto.json"),r.Manifest,new UTF8Encoding(false));}
   // The complete package also carries the summary and moves the point. If this part fails, the package goes out without it, as before.
-  DeltaInput FullNews(string stage,DateTime at){try{LoadNews();return NewsInput(null,stage,null,news.Points.LastOrDefault(),"completo",at);}catch(Exception e){NewsFault(e);return null;}}
+  DeltaInput FullNews(string stage,string[] held,DateTime at){try{LoadNews();return NewsInput(null,held,stage,null,news.Points.LastOrDefault(),"completo",at);}catch(Exception e){NewsFault(e);return null;}}
   static DeltaResult RunFullNews(DeltaInput i,string stage){i.Files=LogFileRef.In(Path.Combine(stage,"sessoes"));var r=DeltaReader.Run(i);WriteNews(r,stage);return r;}
   void NewsFault(Exception e){newsIssue="O resumo das novidades não foi gerado ("+e.GetType().Name+"). O ponto de corte não mudou.";Log("Novidades: "+e.Message);}
   void KeepPoint(DeltaResult r){
@@ -53,7 +55,7 @@ namespace BNBIntelligence {
   }
   // The wallets, the open positions and the size of every log are taken in one step of the screen thread, so no trade falls between them.
   DeltaInput CutNews(string stage,string raw,string kind){
-   using(ui.Step("Novidades: corte")){DiagnosticsLog.Flush();var at=DateTime.UtcNow;var files=DiagnosticsLog.Frozen();WriteAllTrades(Path.Combine(stage,"operacoes.csv"),true);File.WriteAllText(Path.Combine(stage,"estabilidade_posicoes.csv"),services.Csv(at),new UTF8Encoding(true));return NewsInput(files,stage,raw,NewsBase(),kind,at);}
+   using(ui.Step("Novidades: corte")){DiagnosticsLog.Flush();var at=DateTime.UtcNow;var files=DiagnosticsLog.Frozen();WriteAllTrades(Path.Combine(stage,"operacoes.csv"),true);File.WriteAllText(Path.Combine(stage,"estabilidade_posicoes.csv"),services.Csv(at),new UTF8Encoding(true));return NewsInput(files,HeldNow(),stage,raw,NewsBase(),kind,at);}
   }
   internal async Task ExportNewsTo(string path){
    if(exporting)return;NewsBusy(true);string tmpRoot=Path.Combine(Path.GetTempPath(),"bnb-diagnostic-"+Guid.NewGuid().ToString("N")),stage=Path.Combine(tmpRoot,"snapshot"),tempZip=path+".tmp-"+Guid.NewGuid().ToString("N")+".zip";

@@ -63,6 +63,8 @@ Os dois ficam. O automático não foi alterado.
 | Primeiro pacote mais novidades é igual ao segundo | **Confirmada** | 242 arquivos reconstruídos, 242 idênticos byte a byte, conferidos por um programa separado em Python |
 | O contexto necessário cai | **Confirmada nesse caso** | ZIP de 46 MB vira 2,3 MB, e o resumo tem cerca de 7,5 mil caracteres |
 | Os números do resumo estão certos | **Confirmada nesse caso** | Operações, resultado, custos, recusas do RPC e maior atraso da tela iguais aos do diagnóstico completo |
+| A ordem e a linha dela no registro têm o mesmo horário, ao milésimo | **Refutada** | Defeito da primeira versão deste PR, achado pelo teste com ordens durante a exportação. O registro é escrito um instante antes de a ordem receber a hora. Às vezes o resumo acusava uma divergência que não existia. Agora cada linha é ligada à ordem mais próxima, uma a uma |
+| O arquivo de acompanhamento diz quais posições estão abertas | **Refutada** | Ele só conhece a posição depois da primeira avaliação. Uma compra logo antes da exportação aparecia como ausente da carteira. Agora a lista sai da própria carteira, no mesmo passo do corte |
 | Linha idêntica prova gravação repetida | **Refutada** | `api_health` tem linhas idênticas legítimas, de consultas iguais feitas no mesmo instante. Elas contam e ficam anotadas |
 | Queda na taxa de estudos do Shadow indica defeito | **Refutada** | A primeira versão marcava isso. Os estudos duram duas horas e começam em ondas. Agora a taxa só é marcada com 4 horas ativas nos dois lados |
 
@@ -77,6 +79,8 @@ Os dois ficam. O automático não foi alterado.
 
 Dez defeitos foram plantados no código, um por vez. Os testes pegaram os dez.
 
+Depois da junção com o commit `7452ec4` do PR 15 (exportação em um só instante), o teste `524 exportacao durante operacoes` também confere o resumo do pacote completo. Ele achou os dois defeitos da tabela acima e pegou um décimo primeiro defeito plantado, o corte dos registros tirado depois das carteiras.
+
 As decisões do motor foram comparadas com as do PR 15: 84.076 linhas idênticas.
 
 Resultado no Windows: ver o fim deste arquivo.
@@ -88,7 +92,7 @@ Resultado no Windows: ver o fim deste arquivo.
 - Arquivo que não mudou de tamanho não é relido. Uma troca de conteúdo com o mesmo tamanho não seria percebida.
 - `observacoes.csv`, `estudos.json` e `shadow_state.csv` são refeitos pelo programa a cada exportação e ficam só no completo.
 - Uma posição aberta antes do primeiro corte lido aparece como problema de integridade, porque a compra não está nos registros lidos.
-- No diagnóstico completo, a cópia das operações é feita depois da cópia dos registros. Uma operação nesse intervalo fica fora da conferência e a posição aberta pode aparecer como divergente. A Frente A trata essa consistência no PR 15. No pacote de novidades os dois são tirados no mesmo passo.
+- Os horários do resumo são os do computador. Se o relógio dele estiver errado e o programa souber disso, o resumo avisa, mas não converte os horários.
 - Se o programa for encerrado entre salvar o ZIP e gravar o corte, o período sai de novo no pacote seguinte, com o mesmo número e outro identificador.
 - O resumo contém contratos públicos, operações simuladas e resultados. Nada é enviado, mas quem cola o texto em uma IA está compartilhando isso.
 - Nomes de tokens são escritos por estranhos. Eles saem cortados e limpos, e o cabeçalho avisa que nunca são instruções. Isso reduz o risco, não o elimina.
