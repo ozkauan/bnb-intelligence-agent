@@ -40,7 +40,10 @@ namespace BNBIntelligence {
   public ReportSection(){}public ReportSection(string title,params string[] columns){Title=title;Columns=columns;}
   public ReportSection Row(params object[] cells){Rows.Add(cells.Select(c=>Convert.ToString(c,CultureInfo.InvariantCulture)??"").ToArray());return this;}public ReportSection Note(string text){Notes.Add(text);return this;}
  }
+ // What the control needs to go on from this report, kept inside the report itself. If the control is lost or late, the report restores it.
+ public sealed class ReportCut {public StabilityHour Hour;public List<string> Keys=new List<string>();public string Validation,Extra;}
  public sealed class AutoReport {
+  public ReportCut Cut;
   public int Schema=1;public ReportLine Line;public List<ReportSection> Sections=new List<ReportSection>();
   public string Text(){
    var b=new StringBuilder("DIAGNÓSTICO INCREMENTAL Nº "+Line.Seq+"\r\n");b.Append("Motivo: "+Line.Reason+"\r\nPeríodo: "+Local(Line.From)+" a "+Local(Line.To)+" (horário deste computador), "+Fmt.Span(Line.To-Line.From)+"\r\nBuild "+Line.Build+", motor "+Line.Engine+". PAPER MODE: resultados simulados, sem dinheiro real.\r\nContém só o que aconteceu depois do relatório anterior. A seção de comparação soma os relatórios do período maior.\r\n");
@@ -83,7 +86,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   // ---- Automatic reports. They read what the program already counts, on the screen thread, and write files on another one.
   // A fault here waits five minutes and tries again; it never reaches the wallets, the engine nor the validation.
-  ReportState auto;DateTime autoRetry;bool autoWriting,autoBroken;string autoIssue;readonly HashSet<string> faultsSeen=new HashSet<string>();readonly List<string> faultsWaiting=new List<string>();DateTime stopsSeen;int crashesSeen=-1;
+  ReportState auto;DateTime autoRetry;bool autoWriting,autoBroken,autoCheck,autoLost;string autoIssue;readonly HashSet<string> faultsSeen=new HashSet<string>();readonly List<string> faultsWaiting=new List<string>();DateTime stopsSeen;int crashesSeen=-1;
   string AutoPath(){return Path.Combine(folder,"diagnosticos-auto-v1.json");}
   internal string AutoFolder(){return Path.Combine(folder,"diagnosticos-auto");}
   // Whole seconds: the files keep milliseconds, and a trade must fall in the same report before and after a restart.
@@ -91,10 +94,22 @@ namespace BNBIntelligence {
   void LoadAuto(DateTime now){
    if(auto!=null)return;try{if(File.Exists(AutoPath()))auto=Recover(AutoPath(),"Diagnósticos automáticos",x=>{var s=js.Deserialize<ReportState>(x);if(s==null||!s.Whole())throw new Exception("estado invalido");return s;});}
    catch(Exception e){autoBroken=true;autoIssue="O controle dos relatórios está ilegível e foi preservado. Os relatórios recomeçam agora, sem gravar por cima.";Log("Diagnósticos automáticos: "+e.Message);}
-   if(auto==null){auto=new ReportState{Mark=Second(now),Hour=ReportMath.Copy(stability.At(now))};foreach(int h in ReportSettings.Hours)auto.Last[h.ToString()]=auto.Mark;}auto.Settings.Clean();stopsSeen=now;
-   // The number never goes back, or a new report could take the name of an older one.
-   try{if(Directory.Exists(AutoFolder()))foreach(var f in Directory.GetFiles(AutoFolder(),"diagnostico-*.json")){int n;if(int.TryParse(Path.GetFileName(f).Substring(12,6),out n)&&n>auto.Seq&&autoBroken)auto.Seq=n;}}catch(Exception){}
+   if(auto==null){autoLost=true;auto=new ReportState{Mark=Second(now),Hour=ReportMath.Copy(stability.At(now))};foreach(int h in ReportSettings.Hours)auto.Last[h.ToString()]=auto.Mark;}auto.Settings.Clean();stopsSeen=now;
+   autoCheck=true;try{Reconcile(now);}catch(Exception e){autoIssue="A pasta dos relatórios não pôde ser conferida ("+e.GetType().Name+"). Nenhum relatório novo é gravado antes disso.";Log("Diagnósticos automáticos: "+e.Message);}
   }
+  // The folder is the proof of what was reported. A report that the control does not know, because the control is missing, late or was not saved, is
+  // adopted: the number and the period go on from it. Runs at the start and again after any failure, always before a new report.
+  void Reconcile(DateTime now){
+   if(!autoCheck)return;var found=ReportFiles.After(AutoFolder(),auto.Seq,x=>js.Deserialize<AutoReport>(x));
+   foreach(var f in found.Where(f=>f.Report!=null)){
+    if(!f.HasText)ReportFiles.Complete(AutoFolder(),f.Stem,TextOf(f.Report));
+    var line=f.Report.Line;line.File=f.Stem;auto.Index.Add(line);if(auto.Index.Count>600)auto.Index.RemoveAt(0);auto.Seq=f.Number;
+    var to=line.To.ToUniversalTime();if(to>now)to=Second(now);var cut=f.Report.Cut??new ReportCut();if(autoLost||to>=auto.Mark.ToUniversalTime()){auto.Mark=to;auto.Hour=cut.Hour;}
+    foreach(var k in cut.Keys??new List<string>())auto.Last[k]=to;if(cut.Validation!=null&&!auto.Validations.Contains(cut.Validation))auto.Validations.Add(cut.Validation);
+   }
+   if(found.Highest>auto.Seq)auto.Seq=found.Highest;autoCheck=autoLost=false;if(found.Any(f=>f.Report!=null)){Log("Diagnósticos automáticos: controle retomado a partir do relatório "+auto.Seq+".");SaveAuto();}
+  }
+  static string TextOf(AutoReport r){return Secrets.Clean(r.Text()+(r.Cut==null||r.Cut.Extra==null?"":"\r\n"+r.Cut.Extra));}
   void SaveAuto(){if(autoBroken||auto==null)return;Atomic(AutoPath(),js.Serialize(auto));}
   // What stopped the program from working as expected. Switching a service off or closing the program is a choice, not a fault.
   void WatchFaults(DateTime now){
@@ -109,7 +124,7 @@ namespace BNBIntelligence {
   // Called by the heartbeat. One file may answer several reasons.
   void AutoStep(DateTime now){
    if(closing||autoWriting)return;try{
-    if(auto==null){LoadAuto(now);SaveAuto();}WatchFaults(now);if(now<autoRetry)return;var s=auto.Settings;var why=new List<string>();var keys=new List<string>();int window=0;
+    if(auto==null){LoadAuto(now);SaveAuto();}WatchFaults(now);if(now<autoRetry)return;Reconcile(now);var s=auto.Settings;var why=new List<string>();var keys=new List<string>();int window=0;
     foreach(int h in ReportMath.Due(s,auto.Last,now)){why.Add("a cada "+h+" horas");keys.Add(h.ToString());window=h;}
     string valid=null;var run=stability.Current;if(s.AtValidation&&run!=null&&run.Complete){valid=run.Build+"|"+Second(run.Start).Ticks;if(auto.Validations.Contains(valid))valid=null;else{why.Add("validação de 72 horas concluída");window=72;}}
     var mark=auto.Mark.ToUniversalTime();if(s.AfterClose&&Rested("encerramento",now)&&ClosedSince(mark)){why.Add("operação encerrada");keys.Add("encerramento");}
@@ -117,13 +132,13 @@ namespace BNBIntelligence {
     if(why.Count>0)MakeReport(now,string.Join(", ",why),keys,window,valid);
    }catch(Exception e){AutoFault(e);}
   }
-  void AutoFault(Exception e){autoRetry=DateTime.UtcNow.AddMinutes(5);autoIssue="O último relatório não foi gravado ("+e.GetType().Name+"). Nova tentativa às "+autoRetry.ToLocalTime().ToString("HH:mm")+". Nada foi perdido: o próximo cobre o mesmo período.";Log("Diagnóstico automático adiado: "+e.Message);}
-  void ReportNow(){if(autoWriting){Notify("Um relatório já está sendo gravado.","info",Theme.Cyan,false);return;}try{var now=DateTime.UtcNow;LoadAuto(now);MakeReport(now,"pedido na tela",new List<string>(),24,null);}catch(Exception e){AutoFault(e);RenderAuto();}}
+  void AutoFault(Exception e){autoCheck=true;autoRetry=DateTime.UtcNow.AddMinutes(5);autoIssue="O último relatório não foi gravado ("+e.GetType().Name+"). Nova tentativa às "+autoRetry.ToLocalTime().ToString("HH:mm")+". Nada foi perdido: o próximo cobre o mesmo período.";Log("Diagnóstico automático adiado: "+e.Message);}
+  void ReportNow(){if(autoWriting){Notify("Um relatório já está sendo gravado.","info",Theme.Cyan,false);return;}try{var now=DateTime.UtcNow;LoadAuto(now);Reconcile(now);MakeReport(now,"pedido na tela",new List<string>(),24,null);}catch(Exception e){AutoFault(e);RenderAuto();}}
   async void MakeReport(DateTime now,string why,List<string> keys,int window,string valid){
    autoWriting=true;var to=Second(now);
    try{
-    var hour=ReportMath.Copy(stability.At(to));var report=Collect(to,why,window);string extra=valid==null?null:stability.Report(AllTrades());int faults=faultsWaiting.Count;string dir=AutoFolder(),stem="diagnostico-"+report.Line.Seq.ToString("000000")+"-"+to.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);report.Line.File=stem;var settings=auto.Settings;string text=Secrets.Clean(report.Text()+(extra==null?"":"\r\n"+extra)),json=Secrets.Clean(js.Serialize(report));
-    var write=Task.Run(()=>{long n=ReportFiles.Write(dir,stem,text,json);ReportFiles.Trim(dir,settings.KeepDays,settings.KeepMb,to);return n;});autoWork=write;report.Line.Bytes=await write;
+    var hour=ReportMath.Copy(stability.At(to));var report=Collect(to,why,window);string extra=valid==null?null:stability.Report(AllTrades());int faults=faultsWaiting.Count;string dir=AutoFolder(),stem="diagnostico-"+report.Line.Seq.ToString("000000")+"-"+to.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);report.Line.File=stem;var settings=auto.Settings;report.Cut=new ReportCut{Hour=hour,Keys=keys,Validation=valid,Extra=extra};string text=TextOf(report),json=Secrets.Clean(js.Serialize(report));
+    var write=Task.Run(()=>{long n=ReportFiles.Write(dir,stem,text,json,x=>new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Deserialize<AutoReport>(x));ReportFiles.Trim(dir,settings.KeepDays,settings.KeepMb,to);return n;});autoWork=write;report.Line.Bytes=await write;
     // Only now the period counts as reported. A failure before this point makes the next report cover it again, under the same number.
     auto.Seq=report.Line.Seq;auto.Mark=to;auto.Hour=hour;auto.Index.Add(report.Line);if(auto.Index.Count>600)auto.Index.RemoveAt(0);foreach(var k in keys)auto.Last[k]=to;if(valid!=null)auto.Validations.Add(valid);if(faults>0)faultsWaiting.RemoveRange(0,Math.Min(faults,faultsWaiting.Count));autoIssue=autoBroken?autoIssue:null;if(!closing){SaveAuto();Event(null,null,"Diagnóstico nº "+report.Line.Seq+" gravado","history",Theme.Text2,why);}
    }catch(Exception e){if(!closing)AutoFault(e);}finally{autoWriting=false;}if(!closing)RenderAuto();
@@ -196,10 +211,30 @@ namespace BNBIntelligence {
  }
 
  public static class ReportFiles {
-  // Two files with the same name: the text for reading and the data. A retry of the same number replaces the incomplete attempt.
-  public static long Write(string dir,string stem,string text,string json){
-   Directory.CreateDirectory(dir);foreach(var old in Directory.GetFiles(dir,stem.Substring(0,18)+"-*"))File.Delete(old);long size=0;
-   foreach(var f in new[]{new{E=".json",T=json,B=false},new{E=".txt",T=text,B=true}}){string path=Path.Combine(dir,stem+f.E),part=path+".tmp";var bytes=new UTF8Encoding(f.B).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(f.T)).ToArray();using(var s=new FileStream(part,FileMode.Create,FileAccess.Write,FileShare.None)){s.Write(bytes,0,bytes.Length);s.Flush(true);}File.Move(part,path);size+=bytes.Length;}return size;
+  public sealed class Found {public int Number;public string Stem;public AutoReport Report;public bool HasText;}
+  public sealed class FoundList:List<Found> {public int Highest;}
+  static int Number(string file){int n;string name=Path.GetFileName(file);return name.Length>18&&name[18]=='-'&&int.TryParse(name.Substring(12,6),NumberStyles.None,CultureInfo.InvariantCulture,out n)?n:0;}
+  static AutoReport Parse(string path,int number,Func<string,AutoReport> parse){try{var r=parse(File.ReadAllText(path,Encoding.UTF8));return r!=null&&r.Sections!=null&&r.Line!=null&&r.Line.Whole()&&r.Line.Seq==number&&r.Line.To>DateTime.MinValue?r:null;}catch(IOException){throw;}catch(Exception){return null;}}
+  // Reports with a number above the known one, in order. Data come first when writing, so data without text is a report whose text can be made again,
+  // and a text without valid data once was a report: its number is never used again. What is left of an interrupted attempt does not count.
+  public static FoundList After(string dir,int known,Func<string,AutoReport> parse){
+   var list=new FoundList();if(!Directory.Exists(dir))return list;
+   foreach(var g in Directory.GetFiles(dir,"diagnostico-??????-*").Where(f=>!f.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase)&&Number(f)>known).GroupBy(Number).OrderBy(g=>g.Key)){
+    Found best=null;foreach(var json in g.Where(f=>f.EndsWith(".json",StringComparison.OrdinalIgnoreCase)).OrderBy(f=>f,StringComparer.Ordinal)){var report=Parse(json,g.Key,parse);if(report!=null)best=new Found{Number=g.Key,Stem=Path.GetFileNameWithoutExtension(json),Report=report,HasText=File.Exists(Path.ChangeExtension(json,".txt"))};}
+    if(best!=null)list.Add(best);if(best!=null||g.Any(f=>f.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)))list.Highest=g.Key;}
+   return list;
+  }
+  // Two files with the same name: the data and the text for reading. An existing report is never replaced. Only the remains of an attempt that
+  // did not finish are removed: temporary files, and data that cannot be read and never had a text.
+  public static long Write(string dir,string stem,string text,string json,Func<string,AutoReport> parse){
+   Directory.CreateDirectory(dir);string prefix=stem.Substring(0,18);int number=Number(stem);var same=Directory.GetFiles(dir,prefix+"-*");
+   if(same.Any(f=>f.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)||f.EndsWith(".json",StringComparison.OrdinalIgnoreCase)&&Parse(f,number,parse)!=null))throw new IOException("O relatório "+number+" já existe e não é substituído.");
+   foreach(var old in same)File.Delete(old);return Put(dir,stem+".json",json,false)+Put(dir,stem+".txt",text,true);
+  }
+  public static void Complete(string dir,string stem,string text){Put(dir,stem+".txt",text,true);}
+  static long Put(string dir,string name,string text,bool mark){
+   string path=Path.Combine(dir,name),part=path+".tmp";var bytes=new UTF8Encoding(mark).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
+   using(var s=new FileStream(part,FileMode.Create,FileAccess.Write,FileShare.None)){s.Write(bytes,0,bytes.Length);s.Flush(true);}File.Move(part,path);return bytes.Length;
   }
   public static void CopyTo(string dir,string to){if(!Directory.Exists(dir))return;Directory.CreateDirectory(to);foreach(var f in Directory.GetFiles(dir,"diagnostico-??????-*").Where(f=>!f.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase)))File.Copy(f,Path.Combine(to,Path.GetFileName(f)),true);}
   // Oldest first, only files with the name of this feature. The last report always stays.

@@ -11,7 +11,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // Build 524, item 8: automatic incremental reports and the closed door for external analysis. Fictitious data, only in tests.
  public partial class MainForm {
-  static Dictionary<string,Action> Build524c(){return new Dictionary<string,Action>{{"524 diagnostico agenda",Schedule524},{"524 diagnostico sem repeticao",Tiles524},{"524 diagnostico conteudo",Contents524},{"524 diagnostico falhas e disco",Faults524},{"524 diagnostico envio externo",Outbound524}};}
+  static Dictionary<string,Action> Build524c(){return new Dictionary<string,Action>{{"524 diagnostico agenda",Schedule524},{"524 diagnostico sem repeticao",Tiles524},{"524 diagnostico conteudo",Contents524},{"524 diagnostico falhas e disco",Faults524},{"524 diagnostico numeracao",Numbers524},{"524 diagnostico envio externo",Outbound524}};}
 
   static readonly System.Web.Script.Serialization.JavaScriptSerializer Js524=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=int.MaxValue};
   static void Schedule524(){
@@ -75,13 +75,41 @@ namespace BNBIntelligence {
     // The disk refuses: the period stays open and the next attempt covers it.
     string dir=f.AutoFolder(),kept=dir+"-x";Directory.Move(dir,kept);File.WriteAllText(dir,"ocupado");var before=f.auto.Mark;f.MakeReport(t0.AddMinutes(60),"disco",new List<string>(),0,null);Wait524(f);Check(f.auto.Mark==before&&f.auto.Seq==2&&f.autoIssue!=null&&!f.storageFault,"falha de disco nao perde o periodo nem trava as carteiras");File.Delete(dir);Directory.Move(kept,dir);f.autoRetry=DateTime.MinValue;f.MakeReport(t0.AddMinutes(61),"disco voltou",new List<string>(),0,null);Wait524(f);Check(f.auto.Index.Count==3&&f.auto.Index[2].From.ToUniversalTime()==before.ToUniversalTime()&&f.autoIssue==null,"o relatorio seguinte cobre tudo");mark=Js524.Serialize(f.auto.Mark);
     // A crash between the file and the control: the number is used again and the older attempt is replaced.
-    ReportFiles.Write(dir,"diagnostico-000004-20260101-000000","meio","{}");f.MakeReport(t0.AddMinutes(70),"depois da queda",new List<string>(),0,null);Wait524(f);Check(Directory.GetFiles(dir,"diagnostico-000004-*").Length==2&&Read524(f).Line.Seq==4,"numero repetido substitui a tentativa");
+    File.WriteAllText(Path.Combine(dir,"diagnostico-000004-20260101-000000.json"),"{\"Line\":{\"Seq\":4");File.WriteAllText(Path.Combine(dir,"diagnostico-000004-20260101-000000.txt.tmp"),"meio");f.MakeReport(t0.AddMinutes(70),"depois da queda",new List<string>(),0,null);Wait524(f);Check(Directory.GetFiles(dir,"diagnostico-000004-*").Length==2&&Read524(f).Line.Seq==4,"numero repetido substitui a tentativa");
     // Limits of space and age. The last one always stays, and other files are never touched.
-    File.WriteAllText(Path.Combine(dir,"meu.txt"),"nao apagar");for(int i=5;i<30;i++)ReportFiles.Write(dir,"diagnostico-"+i.ToString("000000")+"-"+t0.AddDays(-i).ToString("yyyyMMdd-HHmmss"),new string('x',100000),"{}");ReportFiles.Trim(dir,3650,1,t0);Check(Directory.GetFiles(dir,"diagnostico-*").Sum(x=>new FileInfo(x).Length)<=1048576&&Directory.GetFiles(dir,"diagnostico-000029-*").Length==2,"limite de espaco");ReportFiles.Trim(dir,1,500,t0.AddDays(900));Check(Directory.GetFiles(dir,"diagnostico-*").Length==2&&File.Exists(Path.Combine(dir,"meu.txt")),"limite de idade guarda o ultimo e nao toca em outros arquivos");f.closing=true;}
+    File.WriteAllText(Path.Combine(dir,"meu.txt"),"nao apagar");for(int i=5;i<30;i++)ReportFiles.Write(dir,"diagnostico-"+i.ToString("000000")+"-"+t0.AddDays(-i).ToString("yyyyMMdd-HHmmss"),new string('x',100000),"{}",Parse524);ReportFiles.Trim(dir,3650,1,t0);Check(Directory.GetFiles(dir,"diagnostico-*").Sum(x=>new FileInfo(x).Length)<=1048576&&Directory.GetFiles(dir,"diagnostico-000029-*").Length==2,"limite de espaco");ReportFiles.Trim(dir,1,500,t0.AddDays(900));Check(Directory.GetFiles(dir,"diagnostico-*").Length==2&&File.Exists(Path.Combine(dir,"meu.txt")),"limite de idade guarda o ultimo e nao toca em outros arquivos");f.closing=true;}
    // Restart keeps the control. A broken control starts again without overwriting it, with a new number.
-   using(var f=Open(data)){f.LoadAuto(DateTime.UtcNow);Check(f.auto.Seq==4&&!f.auto.Settings.AfterClose&&f.auto.Index.Count==4,"reinicio continua de onde parou");f.closing=true;}
+   using(var f=Open(data)){f.LoadAuto(DateTime.UtcNow);Check(f.auto.Seq==29&&!f.auto.Settings.AfterClose&&f.auto.Index.Count==4,"reinicio guarda a agenda e nao volta a um numero que ja tem arquivo: "+f.auto.Seq);f.closing=true;}
    foreach(var x in Directory.GetFiles(data,"diagnosticos-auto-v1.json*").Concat(Directory.GetFiles(data,"diagnosticos-auto-v1*.json",SearchOption.AllDirectories)))File.WriteAllText(x,"{quebrado");
    using(var f=Open(data)){f.LoadAuto(DateTime.UtcNow);Check(f.autoBroken&&f.auto.Seq==29&&!f.storageFault,"controle ilegivel: recomeca com numero novo, sem bloquear nada, "+f.auto.Seq);f.ReportNow();Wait524(f);Check(File.ReadAllText(f.AutoPath())=="{quebrado"&&f.auto.Index.Count==1,"o arquivo ilegivel nao e apagado");f.closing=true;}Directory.Delete(data,true);
+  }
+
+  static AutoReport Parse524(string x){return Js524.Deserialize<AutoReport>(x);}
+  static Dictionary<string,string> Bytes524(string dir,int number){return Directory.GetFiles(dir,"diagnostico-"+number.ToString("000000")+"-*").ToDictionary(f=>Path.GetFileName(f),f=>Convert.ToBase64String(File.ReadAllBytes(f)));}
+  static bool Equal524(Dictionary<string,string> a,Dictionary<string,string> b){return a.Count==b.Count&&a.All(x=>b.ContainsKey(x.Key)&&b[x.Key]==x.Value);}
+  // ChatGPT review of 2026-12-27, point 5: a complete report is never replaced, whatever happened to the control.
+  static void Numbers524(){
+   string data=NewFolder();Directory.CreateDirectory(data);var t0=Second(DateTime.UtcNow).AddHours(-20);string dir,control,late;Dictionary<string,string> kept;DateTime end;
+   Action<MainForm,int> trade=(f,n)=>{var b=f.books[W];b.History.Add(Buy524(Hash(n+9000),5,t0.AddMinutes(10*n-9)));var sale=Sell524(Hash(n+9000),6,1,1,t0.AddMinutes(10*n-4));sale.Symbol="N"+n;b.History.Add(sale);f.stability.Add(t0.AddMinutes(10*n-4),h=>h.Evaluated+=7);};
+   using(var f=Open(data)){
+    f.auto=null;f.LoadAuto(t0);f.auto.Settings.AfterClose=f.auto.Settings.AfterFault=f.auto.Settings.Every24=false;f.auto.Seq=26;dir=f.AutoFolder();control=f.AutoPath();
+    foreach(int n in new[]{1,2}){trade(f,n);f.MakeReport(t0.AddMinutes(10*n),"teste",new List<string>(),0,null);Wait524(f);}Check(f.auto.Seq==28,"28 relatorios");late=File.ReadAllText(control);
+    trade(f,3);f.MakeReport(t0.AddMinutes(30),"o que o controle nao viu",new List<string>{"24"},0,"521|1");Wait524(f);Check(f.auto.Seq==29&&Bytes524(dir,29).Count==2,"par completo 29");kept=Bytes524(dir,29);end=f.auto.Mark;trade(f,4);f.book=f.books[W];f.SaveBook();f.SaveStability();f.closing=true;}
+   Action<string,Action<MainForm>> next=(name,extra)=>{using(var f=Open(data)){
+     f.auto=null;f.LoadAuto(t0.AddMinutes(35));Check(f.auto.Seq==29&&f.auto.Mark.ToUniversalTime()==end.ToUniversalTime()&&f.auto.Index[f.auto.Index.Count-1].Seq==29&&f.auto.Validations.Contains("521|1")&&f.auto.Last["24"].ToUniversalTime()==end.ToUniversalTime(),name+": numero, periodo, agenda e validacao retomados do relatorio 29: "+f.auto.Seq);
+     if(extra!=null)extra(f);f.MakeReport(t0.AddMinutes(40),"depois",new List<string>(),0,null);Wait524(f);Check(Equal524(kept,Bytes524(dir,29)),name+": o relatorio 29 fica identico, byte a byte");
+     var r=Read524(f);Check(r.Line.Seq==30&&r.Line.From.ToUniversalTime()==end.ToUniversalTime()&&r.Line.Closed==1&&r.Line.Evaluated==7&&Bytes524(dir,30).Count==2,name+": o 30 cobre so o que faltava: "+r.Line.Seq+", "+r.Line.Closed+" encerrada, "+r.Line.Evaluated+" avaliadas");f.closing=true;}
+    foreach(var x in Directory.GetFiles(dir,"diagnostico-000030-*"))File.Delete(x);};
+   Action<string> set=text=>{foreach(var x in Directory.GetFiles(data,"diagnosticos-auto-v1*",SearchOption.AllDirectories))File.Delete(x);if(text!=null)File.WriteAllText(control,text);};
+   set(late);next("controle valido parado no 28",null);set(null);next("sem controle",null);
+   set(late);next("falha de escrita no meio",f=>{f.MakeReport(t0.AddMinutes(36),"disco",new List<string>(),0,null);Wait524(f);
+    // The text could not be written: only valid data stayed. Then the data are cut too, as an attempt that never finished.
+    foreach(var x in Directory.GetFiles(dir,"diagnostico-000030-*.txt"))File.Delete(x);string json=Directory.GetFiles(dir,"diagnostico-000030-*.json")[0];File.WriteAllText(json,File.ReadAllText(json).Substring(0,200));f.auto=null;set(late);f.autoCheck=false;f.LoadAuto(t0.AddMinutes(37));Check(f.auto.Seq==29,"tentativa cortada nao conta como relatorio: "+f.auto.Seq);});
+   // Valid data without the text: the text is made again, equal to the original, and the number counts.
+   set(late);string txt=Directory.GetFiles(dir,"diagnostico-000029-*.txt")[0];File.Delete(txt);next("texto perdido",null);
+   // The write itself also refuses, even with a wrong number in memory, and the next attempt goes on by itself.
+   set(late);using(var f=Open(data)){f.auto=null;f.LoadAuto(t0.AddMinutes(35));f.auto.Seq=28;f.MakeReport(t0.AddMinutes(41),"numero errado",new List<string>(),0,null);Wait524(f);Check(f.autoIssue!=null&&Equal524(kept,Bytes524(dir,29)),"a gravacao recusa um numero ja usado");f.autoRetry=DateTime.MinValue;f.auto.Settings.Every6=true;f.auto.Last["6"]=t0.AddDays(-1);f.AutoStep(t0.AddMinutes(42));Wait524(f);Check(f.auto.Seq==30&&f.autoIssue==null&&Equal524(kept,Bytes524(dir,29)),"a tentativa seguinte usa o numero livre: "+f.auto.Seq);f.closing=true;}
+   Directory.Delete(data,true);
   }
 
   static void Outbound524(){
