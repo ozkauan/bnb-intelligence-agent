@@ -39,13 +39,26 @@ A interface está em arquivos separados: componentes em `50` a `65`, telas em `4
 | Taxas, saídas, risco e custos, limites e filtros | Agente › Limites e custos |
 | "Limites por perfil", "Prazos por setup" | Agente › Limites e custos, e Configurações |
 | Aba AGENTE AUTO, "Só pesquisar", "Pausar só entradas", "Parar agente", F12 | Agente › Central e menu do estado no cabeçalho |
-| Aba PERFIS / FUNIL | Agente › Perfis e funil, e o fluxo na Central |
+| Aba PERFIS / FUNIL | Agente › Etapas por perfil, e o fluxo na Central |
 | Aba LABORATORIO, "Faixas de MC", CSVs | Laboratório (Resultados, Observações, Faixas de MC) e Exportar CSV |
 | Aba PESQUISA PRO, validação, carteiras observadas, shadow | Laboratório (Validação, Carteiras observadas, Oportunidades rejeitadas) |
 | Candles e mapa de transferências da PESQUISA PRO | Investigador |
 | Aba REPLAY / TESTES, "Testar falhas", "Exportar capturas" | Replay |
 | Abas DIAGNOSTICOS e LOGS, ZIP completo | Diagnósticos (Fontes, Bloqueios, Telemetria, Registros) |
 | "Abrir pasta de dados", atualizações, documentação | Configurações |
+
+## Acréscimos da build 521
+
+| Informação | Onde está |
+|---|---|
+| Classe, motivo e bloqueios de cada token do ciclo | Agente › Funil do ciclo |
+| Origem, validade, bloco e contradição de cada dado | Investigador › Origem e conferência |
+| Cobertura, qualidade, atualidade, consistência, contrato, negociação e elegibilidade | Painel lateral, Qualidade da informação |
+| Custos de cada operação | Portfólio › Custos |
+| Resultado por sessão, dia, versão e estratégia | Portfólio › Resultados |
+| Relatório do teste de 72 horas | Diagnósticos › Estabilidade |
+
+As tabelas ordenam com um clique no cabeçalho: maior primeiro, menor primeiro e ordem original. Dados desconhecidos ficam sempre no fim. Nos cards, vários `ND` seguidos viraram um só aviso com a quantidade de dados que faltam. Detalhes em [REVISAO-521.md](REVISAO-521.md).
 
 ## O que é novo
 

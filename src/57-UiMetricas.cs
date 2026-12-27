@@ -92,7 +92,7 @@ namespace BNBIntelligence {
    new TokenMetric{Key="contrato",Icon="shield-check",Label="Contrato",Meaning="Honeypot, mint, blacklist, bloqueio de venda e poderes do dono.",How="Alerta quando qualquer fonte sinaliza",Read=Contract},
    new TokenMetric{Key="lp",Icon="lock",Label="LP bloqueada",Meaning="Parte da liquidez que a fonte informa como bloqueada.",How="Número informado pela fonte",Read=Lp},
    new TokenMetric{Key="narrativa",Icon="newspaper",Label="Narrativa",Meaning="Atividade do tema do token dentro do radar.",How="Volume do tema, volume do token e crescimento",Read=Narrative},
-   new TokenMetric{Key="cobertura",Icon="layers",Label="Cobertura dos dados",Meaning="Quanto dos dados necessários está disponível e recente.",How="Soma dos grupos de dados presentes",Read=t=>new Reading(t.DataCoverage+"%",t.DataCoverage>=80?Theme.Green:t.DataCoverage>=50?Theme.Amber:Theme.Text3,Nature.Estimate,"Cálculo local",t.Seen)}};
+   new TokenMetric{Key="cobertura",Icon="layers",Label="Cobertura dos dados",Meaning="Quantos dos dados críticos foram recebidos. Um dado presente pode estar antigo ou contradizer outro.",How="Campos críticos recebidos sobre os que se aplicam ao token",Read=t=>{double? c=DataTrace.Coverage(t);return new Reading(Fmt.Pct(c,0),c>=90?Theme.Green:c>=60?Theme.Amber:Theme.Text3,Nature.Estimate,"Cálculo local",t.Seen,"Mostra presença, não qualidade nem segurança");}}};
   public static readonly string[] Defaults={"holders","trades","top","dev","bundle","insider","imposto","contrato","lp"};
   public static readonly string[] Activity={"holders","trades","crescimento"};
   static readonly Dictionary<string,TokenMetric> Index=All.ToDictionary(m=>m.Key);

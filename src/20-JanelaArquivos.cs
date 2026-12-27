@@ -110,7 +110,7 @@ namespace BNBIntelligence {
   void Guard(string what,Action action){try{action();}catch(Exception e){Log(what+": falha isolada, demais carteiras seguem. "+e.Message);Crash(what,e);}}
   // Type and method names only: messages may contain local paths and this log is exported.
   internal static void Crash(string origin,Exception e){
-   DiagnosticsLog.Write("falhas","origem,tipo,detalhe",origin,e.GetType().Name,new StackTrace(e,false).ToString());DiagnosticsLog.Flush();
+   lock(Failures)Failures.Add(origin+", "+e.GetType().Name);DiagnosticsLog.Write("falhas","origem,tipo,detalhe",origin,e.GetType().Name,new StackTrace(e,false).ToString());DiagnosticsLog.Flush();
   }
   string ArchivePath(string name){return name==PortfolioRules.Shared?Path.Combine(folder,"observacoes-v59","carteira-unica"):PaperProfile.Find(name)!=null?Path.Combine(folder,"observacoes-v55","perfil-"+Array.IndexOf(ProfileNames,name)):Path.Combine(folder,"observacoes-v54",name=="Legado/manual"?"manual":"estrategia-"+Array.IndexOf(StrategyNames,name));}
   string LimitsPath(){return Path.Combine(folder,"profile-limits-v59.json");}

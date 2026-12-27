@@ -18,7 +18,7 @@ namespace BNBIntelligence {
    funnelGrid=G("Perfil","Radar","Mercado","Contrato","RPC","Gráfico","Transferências","Setup e custo","2ª cotação","Carteira","Fila").Widths(130).Right(1,2,3,4,5,6,7,8,9,10);funnelBlocks=G("Perfil","Primeiro bloqueio","Tokens").Widths(90,280,50).Right(2);funnelSummary=L("");limitSummary=L("");
    var funnel=new Deck(true,8);funnel.Add(Frame(funnelGrid),1,120).Add(Frame(funnelBlocks),1.4,140);
    var profiles=Stack(funnel,Strip(B("Limites por perfil",ConfigureProfiles,Tone.Quiet,"sliders-horizontal"),B("Atualizar",RenderFunnel,Tone.Quiet,"refresh-cw"),funnelSummary),Strip(limitSummary));
-   agentPages=new Sections(new[]{"Central","Perfis e funil","Limites e custos"},Stack(center,commands,switches),profiles,Frame(BuildLimits()));agentPages.Changed=i=>{RenderFunnel();RenderAgent();};RefreshProfileLimits();return agentPages;
+   agentPages=new Sections(new[]{"Central","Funil do ciclo","Limites e custos","Etapas por perfil"},Stack(center,commands,switches),BuildCycleFunnel(),Frame(BuildLimits()),profiles);funnelGrid.Fixed=true;agentPages.Changed=i=>{RenderFunnel();RenderAgent();};RefreshProfileLimits();return agentPages;
   }
   Control BuildLimits(){
    var list=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=true,Padding=Theme.Pad(12,12,12,12),BackColor=Theme.Panel};Theme.DarkScroll(list);
@@ -39,7 +39,7 @@ namespace BNBIntelligence {
   // How many tokens reach each of the engine's steps, and the first rule that stopped the others.
   static readonly string[] StageNames={"Radar","Mercado","Contrato","RPC","Gráfico","Transferências","Setup e custo","2ª cotação","Carteira"};
   void RenderFunnel(){
-   if(funnelGrid==null||funnelBlocks==null||strategyMode==null||!Showing("Agente"))return;
+   if(funnelGrid==null||funnelBlocks==null||strategyMode==null||!Showing("Agente")||agentPages==null)return;if(agentPages.Index==1){RenderCycleFunnel(true);return;}if(agentPages.Index==2)return;
    var rows=new List<GridRow>();var blocks=new List<GridRow>();var summary=new List<string>();var total=new int[9];var stopped=Enumerable.Range(0,9).Select(i=>new Dictionary<string,int>()).ToArray();var names=ActiveBookNames();
    foreach(var name in names)ViewBook(name,()=>{
     var stages=new int[9];var blocked=new Dictionary<string,int>();
@@ -59,12 +59,12 @@ namespace BNBIntelligence {
   void RenderAgent(){
    if(agentFigures==null||!Showing("Agente")||agentPages.Index!=0)return;RenderAgentState();
    var names=ActiveBookNames();var today=names.SelectMany(n=>books[n].History).Where(h=>h.Time.ToLocalTime().Date==DateTime.Now.Date).ToArray();int bought=today.Count(h=>h.Side=="Compra virtual"),sold=today.Length-bought,down=shell.Sources.Count(s=>s.State==SourceState.Down||s.State==SourceState.Limited);
-   Func<AgentState[],int> count=set=>views.Values.Count(v=>set.Contains(v.State));
-   agentFigures.Set(new Figure("Analisados",tokens.Count.ToString(),null,"no radar"),new Figure("Auditados",tokens.Values.Count(t=>t.RecentSecurity).ToString(),null,"GoPlus"),new Figure("Elegíveis",count(new[]{AgentState.Eligible}).ToString()),new Figure("Observação",watches.Count.ToString()),new Figure("Fila",queues.Count.ToString()),new Figure("Rejeitados",count(new[]{AgentState.Rejected}).ToString()),new Figure("Sem dados",count(new[]{AgentState.WaitingAudit,AgentState.MissingData}).ToString()),new Figure("Compras hoje",bought.ToString(),null,"simuladas"),new Figure("Vendas hoje",sold.ToString(),null,"simuladas"),new Figure("Fontes fora",down.ToString(),down>0?Theme.Red:(Color?)null,"de "+shell.Sources.Count));
+   var f=CurrentFunnel(false);if(f==null)return;Func<string,FunnelGroup,string> tip=(text,g)=>text+"\n"+string.Join("\n",FunnelClass.All.Where(c=>c.Group==g&&f.Count(c.Key)>0).Select(c=>c.Name+": "+f.Count(c.Key)));
+   agentFigures.Set(new Figure("Analisados",tokens.Count.ToString(),null,f.Tradable+" negociáveis","Tokens no radar. Negociáveis são os que têm pool onde a simulação é possível."),new Figure("Auditados",tokens.Values.Count(t=>t.RecentSecurity).ToString(),null,"GoPlus"),new Figure("Só pesquisa",f.Count(FunnelGroup.Research).ToString(),null,"sem pool negociável",tip("Curvas e pools em que não se simula compra.",FunnelGroup.Research)),new Figure("Sem dados",f.Count(FunnelGroup.Data).ToString(),null,"insuficientes",tip("Falta um dado de mercado obrigatório.",FunnelGroup.Data)),new Figure("Auditoria",f.Count(FunnelGroup.Audit).ToString(),null,"incompleta",tip("Falta a resposta de uma fonte de segurança.",FunnelGroup.Audit)),new Figure("Reprovados",(f.Count(FunnelGroup.Market)+f.Count(FunnelGroup.Contract)).ToString(),null,f.Count(FunnelGroup.Contract)+" no contrato",tip(tip("Uma regra respondeu não.",FunnelGroup.Market),FunnelGroup.Contract)),new Figure("Elegíveis",f.Count("elegivel").ToString()),new Figure("Observação",watches.Count.ToString()),new Figure("Fila",queues.Count.ToString()),new Figure("Compras hoje",bought.ToString(),null,"simuladas"),new Figure("Vendas hoje",sold.ToString(),null,"simuladas"),new Figure("Fontes fora",down.ToString(),down>0?Theme.Red:(Color?)null,"de "+shell.Sources.Count));
   }
   void RenderAgentState(){
    if(statePanel==null)return;var now=DateTime.UtcNow;string next=!autoScan.Checked?"scanner pausado":scanRunning?"em andamento":cycleStarted==DateTime.MinValue?"em instantes":"em "+Math.Max(0,30-(int)((now-cycleStarted).TotalSeconds)%30)+" s";
-   statePanel.Set(shell.Agent,riskStops,Names.Label(ChosenMode())+"   Sessão "+Fmt.Span(now-sessionStarted)+"   Ciclos "+completedCycles+"   Último "+(lastSuccessfulCycle==DateTime.MinValue?"nenhum":Fmt.Ago(lastSuccessfulCycle))+"   Próximo "+next);
+   statePanel.Set(shell.Agent,riskStops,Names.Label(ChosenMode())+"   Sessão "+Fmt.Span(now-sessionStarted)+"   Ciclos "+completedCycles+"   Último "+(lastSuccessfulCycle==DateTime.MinValue?"nenhum":Fmt.Ago(lastSuccessfulCycle))+"   Próximo "+next+(cycleGap>45?"   Intervalo anterior "+Math.Round(cycleGap)+" s":""));
    bool on=autoPaper.Checked;startButton.Set(on?"Pausar agente":"Iniciar Auto Paper",on?Tone.Quiet:Tone.Gold,on?"pause":"play");
    if(agentPages.Index==0){timeline.Invalidate();RenderRisk();}
   }

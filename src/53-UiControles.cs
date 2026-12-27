@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
@@ -165,6 +166,8 @@ namespace BNBIntelligence {
    protected override void OnMouseUp(MouseEventArgs e){grab=-1;Invalidate();}
   }
   readonly Bar bar;public string Empty="Sem registros";
+  // Click on a header: descending, ascending, original order. Fixed = the order of the rows has a meaning and does not change.
+  public bool Fixed;int sortColumn=-1;bool sortUp;IList<GridRow> source;public int SortedBy{get{return sortColumn;}}
   public Grid(params string[] cols){
    DoubleBuffered=true;Dock=DockStyle.Fill;ReadOnly=true;AllowUserToAddRows=AllowUserToDeleteRows=AllowUserToResizeRows=false;RowHeadersVisible=false;SelectionMode=DataGridViewSelectionMode.FullRowSelect;MultiSelect=false;BackgroundColor=Theme.Panel;BorderStyle=BorderStyle.None;
    AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;EnableHeadersVisualStyles=false;ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;ColumnHeadersHeight=Theme.S(30);RowTemplate.Height=Theme.S(30);
@@ -176,6 +179,24 @@ namespace BNBIntelligence {
    bar=new Bar(this);Controls.Add(bar);RowsAdded+=delegate{Mark();};RowsRemoved+=delegate{Mark();};Scroll+=delegate{Mark();};
   }
   void Mark(){if(bar!=null)bar.Invalidate();}
+  public void SortBy(int column){if(Fixed||source==null||column<0||column>=Columns.Count)return;if(sortColumn!=column){sortColumn=column;sortUp=false;}else if(!sortUp)sortUp=true;else sortColumn=-1;Sync(source);Invalidate();}
+  protected override void OnColumnHeaderMouseClick(DataGridViewCellMouseEventArgs e){base.OnColumnHeaderMouseClick(e);if(e.Button==MouseButtons.Left)SortBy(e.ColumnIndex);}
+  protected override void OnCellMouseEnter(DataGridViewCellEventArgs e){base.OnCellMouseEnter(e);Cursor=e.RowIndex<0&&e.ColumnIndex>=0&&!Fixed&&source!=null?Cursors.Hand:Cursors.Default;}
+  protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Cursor=Cursors.Default;}
+  static readonly System.Text.RegularExpressions.Regex Figure=new System.Text.RegularExpressions.Regex(@"^(?:há )?([+-]?)(?:US?\$|\$)?([+-]?\d[\d,]*(?:\.\d+)?)\s*(K|M|B|%|ms|MB|GB|s|min|m|h|d|mo|a|×)?(?=$|[\s,/|])",System.Text.RegularExpressions.RegexOptions.Compiled);
+  // Number behind a formatted text. Null for a text or an unknown value.
+  public static double? Number(object value){
+   if(value==null)return null;if(value is int||value is long||value is double||value is decimal||value is float)return Convert.ToDouble(value,CultureInfo.InvariantCulture);string s=value.ToString().Trim();var zeros=System.Text.RegularExpressions.Regex.Match(s,"^\\$0\\.0([\u2080-\u2089]+)(\\d+)$");
+   if(zeros.Success){int n=0;foreach(char c in zeros.Groups[1].Value)n=n*10+(c-'\u2080');return double.Parse("0."+zeros.Groups[2].Value,CultureInfo.InvariantCulture)*Math.Pow(10,-n);}if(s=="<1m")return 30;
+   var m=Figure.Match(s);if(!m.Success)return null;double v;if(!double.TryParse(m.Groups[2].Value,NumberStyles.Any,CultureInfo.InvariantCulture,out v))return null;if(m.Groups[1].Value=="-")v=-v;
+   switch(m.Groups[3].Value){case "K":return v*1e3;case "M":return v*1e6;case "B":return v*1e9;case "min":case "m":return v*60;case "h":return v*3600;case "d":return v*86400;case "mo":return v*2592000;case "a":return v*31536000;case "GB":return v*1024;default:return v;}
+  }
+  static bool Unknown(object v){string s=Convert.ToString(v);return s.Length==0||s==Fmt.None||s=="—"||s=="nunca"||s=="nenhuma"||s=="sem HTTP"||s=="não consultado"||s=="Pendente";}
+  // Unknown values stay at the end in both directions: they are not the smallest nor the largest.
+  static IList<GridRow> Ordered(IList<GridRow> rows,int column,bool up){
+   var known=rows.Where(r=>column<r.Cells.Length&&!Unknown(r.Cells[column])).Select(r=>{double k;return new{Row=r,N=r.Keys!=null&&r.Keys.TryGetValue(column,out k)?k:Number(r.Cells[column]),S=Convert.ToString(r.Cells[column])};}).ToArray();var rest=rows.Where(r=>column>=r.Cells.Length||Unknown(r.Cells[column]));
+   var text=StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"),true);var list=known.All(x=>x.N.HasValue)?up?known.OrderBy(x=>x.N.Value):known.OrderByDescending(x=>x.N.Value):up?known.OrderByDescending(x=>x.S,text):known.OrderBy(x=>x.S,text);return list.Select(x=>x.Row).Concat(rest).ToArray();
+  }
   protected override void OnResize(EventArgs e){base.OnResize(e);if(bar==null)return;bar.SetBounds(ClientSize.Width-bar.Width,ColumnHeadersHeight,bar.Width,Math.Max(0,ClientSize.Height-ColumnHeadersHeight));bar.BringToFront();bar.Invalidate();}
   internal void ScrollTo(int row){if(RowCount==0)return;int last=Math.Max(0,RowCount-Math.Max(1,DisplayedRowCount(false)));row=Math.Max(0,Math.Min(last,row));if(row!=FirstDisplayedScrollingRowIndex)try{FirstDisplayedScrollingRowIndex=row;}catch(InvalidOperationException){}Mark();}
   internal void ScrollRows(int by){ScrollTo(Math.Max(0,FirstDisplayedScrollingRowIndex)+by);}
@@ -183,7 +204,8 @@ namespace BNBIntelligence {
   // Selected rows keep the color of each cell, so losses stay red while selected.
   protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e){base.OnCellFormatting(e);e.CellStyle.SelectionForeColor=e.CellStyle.ForeColor;}
   protected override void OnPaint(PaintEventArgs e){
-   base.OnPaint(e);if(RowCount>0||string.IsNullOrEmpty(Empty))return;
+   base.OnPaint(e);if(sortColumn>=0&&sortColumn<ColumnCount){var h=GetCellDisplayRectangle(sortColumn,-1,true);int c=h.Right-Theme.S(8),y=h.Y+h.Height/2,k=Theme.S(3);if(h.Width>Theme.S(20)){var mode=e.Graphics.SmoothingMode;e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;e.Graphics.FillPolygon(Theme.Brush(Theme.Gold),sortUp?new[]{new Point(c-k,y+k/2),new Point(c+k,y+k/2),new Point(c,y-k)}:new[]{new Point(c-k,y-k/2),new Point(c+k,y-k/2),new Point(c,y+k)});e.Graphics.SmoothingMode=mode;}}
+   if(RowCount>0||string.IsNullOrEmpty(Empty))return;
    Draw.Wrap(e.Graphics,Empty,Theme.Ui(12.5),new Rectangle(Theme.S(12),ColumnHeadersHeight+Theme.S(12),Math.Max(10,Width-Theme.S(24)),Math.Max(0,Height-ColumnHeadersHeight-Theme.S(16))),Theme.Text3);
   }
   public Grid Widths(params int[] weights){for(int i=0;i<weights.Length&&i<Columns.Count;i++)Columns[i].FillWeight=weights[i];return this;}
@@ -191,24 +213,29 @@ namespace BNBIntelligence {
 
   // Replaces the rows without clearing: only different cells are written, the scroll stays and the selection follows its key.
   public int Sync(IList<GridRow> rows){
+   source=rows;if(sortColumn>=0)rows=Ordered(rows,sortColumn,sortUp);
    object key=SelectedRows.Count>0?RowKey(SelectedRows[0].Tag):null;int top=FirstDisplayedScrollingRowIndex,written=0;SuspendLayout();
    while(Rows.Count>rows.Count)Rows.RemoveAt(Rows.Count-1);if(Rows.Count<rows.Count)Rows.Add(rows.Count-Rows.Count);
    int pick=-1;for(int i=0;i<rows.Count;i++){
-    var source=rows[i];var row=Rows[i];if(!object.ReferenceEquals(row.Tag,source.Tag))row.Tag=source.Tag;if(key!=null&&pick<0&&key.Equals(RowKey(source.Tag)))pick=i;
-    for(int c=0;c<source.Cells.Length&&c<Columns.Count;c++){
-     var cell=row.Cells[c];if(!object.Equals(cell.Value,source.Cells[c])){cell.Value=source.Cells[c];written++;}
-     Color tint;if(source.Tints==null||!source.Tints.TryGetValue(c,out tint))tint=Color.Empty;if(cell.HasStyle?cell.Style.ForeColor!=tint:tint!=Color.Empty)cell.Style.ForeColor=tint;
-     string tip=source.Tips!=null&&source.Tips.ContainsKey(c)?source.Tips[c]:"";if(cell.ToolTipText!=tip)cell.ToolTipText=tip;
+    var item=rows[i];var row=Rows[i];if(!object.ReferenceEquals(row.Tag,item.Tag))row.Tag=item.Tag;if(key!=null&&pick<0&&key.Equals(RowKey(item.Tag)))pick=i;
+    for(int c=0;c<item.Cells.Length&&c<Columns.Count;c++){
+     var cell=row.Cells[c];if(!object.Equals(cell.Value,item.Cells[c])){cell.Value=item.Cells[c];written++;}
+     Color tint;if(item.Tints==null||!item.Tints.TryGetValue(c,out tint))tint=Color.Empty;if(cell.HasStyle?cell.Style.ForeColor!=tint:tint!=Color.Empty)cell.Style.ForeColor=tint;
+     string tip=item.Tips!=null&&item.Tips.ContainsKey(c)?item.Tips[c]??"":"";if(cell.ToolTipText!=tip)cell.ToolTipText=tip;
     }
    }
    if(pick>=0){if(!Rows[pick].Selected){ClearSelection();Rows[pick].Selected=true;}}else ClearSelection();
    ResumeLayout();if(top>0)ScrollTo(top);Mark();return written;
   }
+  // Marks one row, or none. The table selects its first row by itself when it opens, and that must not look like a choice.
+  public void Mark(object key){int at=-1;if(key!=null)for(int i=0;i<Rows.Count&&at<0;i++)if(key.Equals(RowKey(Rows[i].Tag)))at=i;if(at>=0?Rows[at].Selected:SelectedRows.Count==0)return;ClearSelection();if(at>=0)Rows[at].Selected=true;}
   static object RowKey(object tag){var t=tag as Token;if(t!=null)return t.Address;return tag;}
   public void Row(object tag,Color? tint,int column,params object[] cells){int i=Rows.Add(cells);Rows[i].Tag=tag;if(tint.HasValue)Rows[i].Cells[column].Style.ForeColor=tint.Value;}
  }
  public sealed class GridRow {
-  public object Tag;public object[] Cells;public Dictionary<int,Color> Tints;public Dictionary<int,string> Tips;
+  public object Tag;public object[] Cells;public Dictionary<int,Color> Tints;public Dictionary<int,string> Tips;public Dictionary<int,double> Keys;
+  // Value used to sort this cell, when its text does not carry the order (dates).
+  public GridRow Key(int column,double value){if(Keys==null)Keys=new Dictionary<int,double>();Keys[column]=value;return this;}
   public GridRow(object tag,params object[] cells){Tag=tag;Cells=cells;}
   public GridRow Tint(int column,Color c){if(Tints==null)Tints=new Dictionary<int,Color>();Tints[column]=c;return this;}
   public GridRow Tip(int column,string text){if(Tips==null)Tips=new Dictionary<int,string>();Tips[column]=text;return this;}

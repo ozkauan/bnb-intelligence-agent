@@ -2,27 +2,30 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## Etapas
 
-Ordem sugerida na segunda revisão do ChatGPT. Os números são os previstos: se uma correção urgente usar um deles, os seguintes andam.
+Ordem pedida pelo Kauan em 26/12/2026. Os números são os previstos: se uma correção urgente usar um deles, os seguintes andam.
 
-| Build | Etapa | No plano original | Situação |
-|---|---|---|---|
-| 518 | Estabilidade, correções e testes | 516 | Neste PR: [REVISAO-518.md](REVISAO-518.md) |
-| 519 | Divisão e organização do código | Requisito geral | Publicada |
-| 520 | Interface nova, no formato de terminal profissional | Antecipada a pedido | Este PR, ver UI-REDESIGN.md |
-| 521 | Quarentena de liquidez e gestão de posições | Novo | Desenho abaixo |
-| 522 | Bundles, insiders, snipers, desenvolvedor e liquidez | 517 | Não iniciada |
-| 523 | Smart money | 518 | Não iniciada |
-| 524 | Narrativas e inteligência social | 518 | Não iniciada |
-| 525 | Backtesting, estatística e validação das estratégias | 519 | Replay adiantado no PR 4 |
-| Depois da 525 | Pontuação integrada e interface | 520 | Não iniciada |
+| Build | Etapa | Prioridade | Depende de | Custo | Situação |
+|---|---|---|---|---|---|
+| 518 | Estabilidade, correções e testes | | | | Publicada: [REVISAO-518.md](REVISAO-518.md) |
+| 519 | Divisão e organização do código | | | | Publicada |
+| 520 | Interface nova | | | | Publicada: [UI-REDESIGN.md](UI-REDESIGN.md) |
+| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | PR em revisão: [REVISAO-521.md](REVISAO-521.md) |
+| Próxima | Quarentena de liquidez e regras de entrada | Alta | 521 | Nenhum | Desenho abaixo, não iniciada |
+| 522 | Inteligência on-chain | Alta | 521 | Grátis, com chave | Não iniciada |
+| 523 | Narrativas | Média | 521 | X é pago | Não iniciada |
+| 524 | Validação quantitativa | Alta | 521 e dados reais acumulados | Nenhum | Replay adiantado no PR 4 |
+| 525 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
+| Depois da 525 | Pontuação integrada | Baixa | 524 | | Não iniciada |
 
-O teste de 72h começa assim que a 518 for publicada e corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem.
+**Lugar da quarentena.** Ela seria a 521, número que passou para esta auditoria. O Kauan decidiu em 27/12/2026 que ela vem **logo depois da 521**, junto com os defeitos que mudam decisões, listados na seção 3 da REVISAO-521. Os dois exigem coorte nova, e trocar a coorte cedo evita descartar resultados acumulados antes da 524. Se ela usar o número 522, as etapas seguintes andam um.
 
-Como a validação estatística vem na 525, os sinais das builds 522 a 524 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
+O teste de 72h corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem, então o ideal é rodá-lo na 521 antes de publicar outra versão.
+
+Como a validação estatística vem na 524, os sinais das builds 522 e 523 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
 
 ## Regras para toda versão
 
@@ -44,7 +47,7 @@ Concluída quando:
 - [x] Os nove defeitos do plano corrigidos e cobertos por teste
 - [x] Os onze cenários de falha do plano cobertos por teste
 - [x] Testes passando no Windows pelo GitHub Actions
-- [ ] PR revisado e mesclado
+- [x] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, sem falha crítica nem carteira inconsistente
 
 ## Build 519: divisão do código
@@ -55,7 +58,21 @@ Concluída quando:
 - [x] Programa gerado igual ao da 518 (só o número da build muda), sem mudança de comportamento nem de coorte
 - [x] Todos os testes da 518 passando sobre o código reunido
 
-## Build 521: quarentena de liquidez
+## Build 521: auditoria e correção estrutural
+
+Concluída quando:
+
+- [x] Cada ponto da auditoria conferido nos registros originais
+- [x] Origem, qualidade e contradição de cada dado crítico na tela
+- [x] Funil em que a soma das classes é igual ao total avaliado
+- [x] Custos detalhados iguais às contas do motor
+- [x] Diagnóstico completo, conferido antes da exportação
+- [x] Decisões idênticas às da 520 com as mesmas entradas
+- [x] Pontos das duas revisões do PR 8 corrigidos e cobertos por teste
+- [ ] PR revisado e mesclado
+- [ ] 72h seguidas no Windows com APIs reais, comprovadas pelo relatório de estabilidade
+
+## Próxima build: quarentena de liquidez e regras de entrada
 
 Na 518, uma posição com liquidez suspeita e sem confirmação bloqueia novas compras na mesma carteira por tempo indeterminado. É seguro, mas uma posição de US$ 5 pode parar a coleta de resultados por dias. A quarentena ficou para esta versão porque muda o arquivo das carteiras, os limites de risco, o replay e as estatísticas ao mesmo tempo.
 
@@ -87,6 +104,8 @@ Concluída quando estes testes passarem:
 - [ ] Replay e agente chegam às mesmas decisões com a mesma sequência
 - [ ] Carteiras da 518 abrem sem perda de dados
 - [ ] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
+- [ ] Percentual do criador fora de 0 a 100 é tratado como desconhecido pelo motor
+- [ ] Definido, com aprovação, se uma leitura comprovada no RPC pode desfazer a contradição da GoPlus
 
 ## Build 522: inteligência on-chain
 
@@ -94,8 +113,14 @@ Concluída quando estes testes passarem:
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
 - **Insiders:** carteiras ligadas ao criador antes do lançamento, transferências indiretas, participação conjunta na oferta e movimentações durante a posição.
 - **Snipers:** compradores dos primeiros segundos, percentual comprado, percentual que ainda seguram, pressão potencial de venda e comportamento automatizado recorrente.
-- **Desenvolvedor:** transferências e lançamentos anteriores.
+- **Holders avançados:** concentração real, separando pool, queima, contratos e carteiras possivelmente ligadas.
+- **Clusters:** grupos por origem de recursos, transferências entre si e compras no mesmo bloco. É heurística e nunca vira prova.
+- **Desenvolvedor:** transferências, lançamentos anteriores e destino de cada um.
 - **Liquidez:** LP bloqueada, queimada ou disponível, prazo de desbloqueio, controle pelo desenvolvedor, remoções repentinas, alterações no contrato e diferença entre pool tradicional e liquidez concentrada.
+
+**Viabilidade:** boa com serviço gratuito. O plano gratuito do MegaNode tem 10 milhões de unidades por mês. A 300 unidades por consulta de holders e 250 por consulta de transferências, dá cerca de 33 mil consultas de holders ou 40 mil de transferências por mês. Exige uma chave gratuita criada pelo Kauan, guardada só no computador. Bastam para os tokens que passam no mercado e no contrato, não para todos.
+
+**Ordem sugerida:** holders e concentração real, depois criador, snipers e bundles, e por fim clusters e insiders, que gastam mais consultas e erram mais.
 
 Concluída quando:
 
@@ -103,32 +128,27 @@ Concluída quando:
 - [ ] Sem dado suficiente, mostra "desconhecido" e nunca reduz o risco
 - [ ] Resultado conferido à mão contra um explorador em pelo menos 30 tokens, com acertos e erros documentados
 - [ ] Reinício não repete consultas já feitas, e o limite do RPC não atrasa a gestão de posições
-- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 525 e coorte nova
+- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 524 e coorte nova
 
-## Build 523: smart money
-
-- **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
-- **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
-
-Concluída quando:
-
-- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 525 compará-lo com operações sem o sinal
-- [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
-
-## Build 524: narrativas e inteligência social
+## Build 523: narrativas e inteligência social
 
 - **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
 - **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
 - **Estágio:** Emergente, Acelerando, Consolidada, Saturada ou Decadente.
 
+- **Influenciadores:** quem mencionou primeiro, alcance e histórico dos tokens que mencionou antes.
+- **Engajamento artificial:** contas novas, textos repetidos e crescimento sem autores diferentes. Também é heurística.
+- **Eventos:** relação entre notícias e tokens do mesmo tema, com a hora de cada um.
+
+**Viabilidade:** parcial sem gastar. Tendências do DEX Screener, Four.meme e notícias são gratuitas. No X, a contagem de menções recentes custa US$ 0,005 por consulta e cada post lido custa US$ 0,005. Contar as menções de 50 tokens por dia, quatro vezes cada, dá cerca de US$ 30 por mês; ler os posts custa bem mais. **Ordem sugerida:** começar pelas fontes gratuitas e só propor o X se elas mostrarem sinal na 524.
+
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 525 compará-lo com operações sem o sinal
+- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
 - [ ] O agente funciona normalmente sem nenhuma fonte social
 
-## Build 525: backtesting, estatística e validação
+## Build 524: backtesting, estatística e validação
 
 O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites de risco, dia local e último imposto conhecido. Falta:
 
@@ -138,6 +158,12 @@ O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites 
 - **Monte Carlo:** faixa provável de resultado e drawdown em outras sequências das operações.
 - **Dependência:** resultado sem a melhor operação e sem as cinco melhores.
 - **Aprendizado:** desempenho por market cap, idade, horário, concentração de holders, narrativa e estratégia, e quais filtros eliminam oportunidades boas ou deixam passar ruins. O agente só sugere alterações, testadas separadamente, com a estratégia original preservada para comparação.
+
+- **Walk-forward:** ajustar em um período e medir no seguinte, repetindo ao longo do tempo.
+- **Regime de mercado:** resultado separado por períodos de alta, queda e baixa atividade da BNB Chain.
+- **Falsos positivos e negativos:** aprovados que perderam e rejeitados que teriam saída possível com lucro depois dos custos, usando o Shadow.
+
+**Viabilidade:** o código pode ser feito já, sem custo. O resultado não: a amostra atual tem poucas operações encerradas, e nenhuma estatística séria sai dela. O limite do Shadow também deixa rejeições de fora, e isso precisa ser corrigido antes de medir falsos negativos.
 
 ### Dados reservados para validação
 
@@ -152,6 +178,36 @@ Concluída quando:
 - [ ] Cada estatística é conferida contra um cálculo independente
 - [ ] Amostra pequena aparece como "insuficiente", não como resultado
 - [ ] Relatório de validação feito com dados reais e as quatro regras acima
+
+## Build 525: validação operacional
+
+- **Testes longos:** 72h seguidas e depois 7 dias, com o relatório de estabilidade da 521 como prova.
+- **Integridade:** conferência diária das carteiras, configurações e registros.
+- **Desempenho:** medição no computador do Kauan, com CPU, memória e tempo de ciclo ao longo dos dias.
+- **Recuperação:** queda de internet, disco cheio, suspensão do Windows e encerramento forçado durante uma posição.
+- **Fontes ao vivo:** amostra diária conferida contra um explorador, com a taxa de erro de cada fonte.
+- **Relatório de confiabilidade** com tudo isso em um só documento.
+
+**Dependências e limites:** precisa do computador ligado e de APIs reais, então não pode ser concluída só com testes automáticos. Sem custo. Parte pode começar agora, em paralelo.
+
+Concluída quando:
+
+- [ ] 72h e 7 dias seguidos comprovados pelo relatório, sem falha crítica nem carteira inconsistente
+- [ ] Cada falha provocada foi recuperada sem perda de dados
+- [ ] Taxa de erro de cada fonte publicada, com o tamanho da amostra
+
+## Sem número: smart money
+
+Não está na lista de 522 a 525. Continua planejado, depois da inteligência on-chain, porque usa as mesmas consultas de carteiras.
+
+- **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
+- **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
+
+Concluída quando:
+
+- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
+- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
 
 ## Depois da 525: pontuação integrada e interface
 
@@ -181,11 +237,12 @@ Consultado em 26/12/2026. Confirmar antes de iniciar cada versão.
 |---|---|---|
 | [DEX Screener](https://docs.dexscreener.com/api/reference) | Preço, liquidez, volume | Gratuita. 60 por minuto nas rotas de perfis e tendências; o limite das demais precisa ser conferido na página |
 | [GeckoTerminal sem chave](https://docs.coingecko.com/docs/keyless-public-api.md) | Pools e histórico de preço | Gratuita, cerca de 5 chamadas por minuto. O próprio serviço não a recomenda para consulta contínua |
-| GoPlus e Honeypot.is | Segurança e impostos | Já usadas sem chave. Limites atuais não conferidos |
+| [GoPlus](https://gopluslabs.io/security-api) | Segurança e impostos | Usada sem chave. O plano gratuito publicado tem 150 unidades por minuto, 30 mil por dia e 150 mil por mês; o primeiro pago custa US$ 199 por mês. Falta medir o consumo do agente em 72h |
+| [Honeypot.is](https://docs.honeypot.is) | Simulação de venda | Sem chave. A documentação não informa limite. É a fonte com mais timeouts nos registros |
 | RPC público da BNB Chain | Reservas, eventos e contratos | Gratuito. Os [nós oficiais](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/) aceitam 10 mil consultas a cada 5 minutos, sem `eth_getLogs`. O [intervalo aceito em `eth_getLogs` varia por provedor](https://onfinality.io/en/learn/bsc-eth-getlogs-range-limits-large-scans) e precisa ser medido |
-| [BSCTrace via MegaNode](https://www.bnbchain.org/en/blog/migration-guide-bscscan-api-to-bsctrace-api-via-meganode) | Transferências por carteira | Tem plano gratuito e exige chave. Limites a conferir |
+| [BSCTrace via MegaNode](https://www.bnbchain.org/en/blog/migration-guide-bscscan-api-to-bsctrace-api-via-meganode) | Transferências por carteira | Exige chave. [Plano gratuito](https://docs.nodereal.io/docs/pricing-plan) com 10 milhões de unidades por mês. [Custo por consulta](https://docs.nodereal.io/docs/compute-units-cus): 250 para transferências, 300 para holders, 50 para `eth_getLogs` |
 | [Etherscan V2](https://docs.etherscan.io/supported-chains) | Histórico de carteiras | **Paga para a BNB Chain** |
-| [X](https://docs.x.com/x-api/getting-started/pricing) | Menções | **Paga por uso:** US$ 0,005 por post lido, ou US$ 5 a cada mil |
+| [X](https://docs.x.com/x-api/getting-started/pricing) | Menções | **Paga por uso:** US$ 0,005 por post lido, US$ 0,010 por usuário lido e US$ 0,005 por contagem recente |
 | Reddit | Menções | Acesso restrito. Segundo [um fornecedor concorrente](https://data365.co/blog/reddit-api-pricing), não aceita pedidos novos desde 31/10/2026; confirmar com o Reddit |
 | Telegram | Avisos da etapa de interface | Condições a conferir |
 
