@@ -6,7 +6,7 @@ Frente E da auditoria de 27/12/2026. **Branch temporária de teste. Não mesclar
 
 Os quatro PRs funcionam juntos. Com todos os estudos ligados, as compras, as vendas e as decisões do motor ficaram iguais às da versão sem eles. Nenhum defeito dos estudos impede a publicação da 524, e eles não precisam entrar nela.
 
-Um defeito apareceu fora deles, no código comum: **o programa aceita só duas conexões ao mesmo tempo com a DEX Screener**, e uma consulta lenta pode atrasar a leitura das posições. Ele já existe na 521 e cada estudo novo aumenta a chance. Foi enviado à frente do PR 15.
+Um defeito apareceu fora deles, no código comum: **a 521 aceita só duas conexões ao mesmo tempo com a DEX Screener**, e consultas lentas podem atrasar a leitura das posições. Cada estudo novo aumentaria a chance. Já está corrigido no PR 15.
 
 | Ponto | Conclusão | Evidência |
 |---|---|---|
@@ -22,20 +22,20 @@ Um defeito apareceu fora deles, no código comum: **o programa aceita só duas c
 
 | PR | Commit | Depende de | Conflito |
 |---|---|---|---|
-| 15 | `2b490b9` | main | |
+| 15 | `7452ec4` | main | |
 | 16, custos e tamanho | `023be86` | 15 | Nenhum |
 | 19, risco e Monte Carlo | `97f2c89` | **16** | Nenhum. Contém o 16 inteiro |
-| 17, concorrentes | `fe3751b` | 15 | Só no registro dos testes |
-| 18, rejeições | `006b09d` | 15 | Uma linha em `src/66-JanelaLaboratorio.cs`: o 16 e o 19 criam abas, e o 18 muda a tela da aba de rejeições. As duas mudanças convivem |
+| 17, concorrentes | `7f0645e` | 15 | Só no registro dos testes |
+| 18, rejeições | `e3002d3` | 15 | Uma linha em `src/66-JanelaLaboratorio.cs`: o 16 e o 19 criam abas, e o 18 muda a tela da aba de rejeições. As duas mudanças convivem |
 
-Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo único fica com 1,30 MB, abaixo do limite de 2 MB dos atualizadores instalados.
+Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo único fica com 1,31 MB, abaixo do limite de 2 MB dos atualizadores instalados.
 
 ## 3. Conexões com a DEX Screener
 
-- **Causa raiz:** `ServicePointManager.DefaultConnectionLimit` nunca é definido. O padrão do .NET é [2 por servidor](https://learn.microsoft.com/dotnet/api/system.net.servicepointmanager.defaultpersistentconnectionlimit). Scanner, monitor, acompanhamento e estudos usam o mesmo servidor.
+- **Causa raiz:** a 521 nunca define `ServicePointManager.DefaultConnectionLimit`. O padrão do .NET é [2 por servidor](https://learn.microsoft.com/dotnet/api/system.net.servicepointmanager.defaultpersistentconnectionlimit). Scanner, monitor, acompanhamento e estudos usam o mesmo servidor.
 - **Evidência:** com três consultas de 2,5 s em andamento, a leitura da posição esperou 2,1 s com 2 conexões e 1 ms com 8, no Windows. Nos registros da 521, 201 de 11.847 consultas ocorreram com três ou mais abertas.
 - **Impacto:** o monitor pode ler a posição mais tarde. O pior caso teórico é o tempo limite de uma consulta, 12 s. Não há prova de que isso tenha mudado o resultado de uma operação.
-- **Correção:** sugerida: definir 8 no início do programa. Pendente, na frente do PR 15.
+- **Correção:** 8 conexões por servidor no início do programa, no PR 15 (`7452ec4`). Não aumenta o número de consultas.
 - **Teste:** `estudos juntos fonte lenta`.
 - **Por que passou despercebido:** os testes usam 32 conexões, e o .NET não aplica o limite a endereços locais.
 
@@ -58,14 +58,14 @@ O pico somado fica perto de 45 consultas por minuto. Uma resposta 429 em qualque
 
 - Cada estudo tem arquivo, vagas e versão próprios. O mesmo contrato pode estar em mais de um e é consultado mais de uma vez.
 - Todos comparam as cotações com a mesma memória de acompanhamento, que é separada da memória do motor. Um estudo pode fazer outro descartar uma cotação antiga, nunca o motor.
-- O pacote de diagnóstico traz os registros dos concorrentes, das rejeições e da cobertura.
+- O pacote de diagnóstico traz os registros dos concorrentes, das rejeições e da cobertura. Tudo vale para o mesmo instante: um estudo que termina durante a exportação fica fora do pacote inteiro.
 
 ## 6. Testes
 
 | Execução | Resultado |
 |---|---|
 | Windows, primeira junção | 297.944 verificações, nenhuma falha |
-| Linux, com o PR 18 corrigido | 297.942 verificações, nenhuma falha |
+| Linux, com o código final dos PRs 15 e 18 | 298.037 verificações, nenhuma falha, decisões idênticas |
 | Windows, junção final | Em execução |
 | Testes novos | 5 grupos em `tests/IntegracaoEstudos.cs` |
 
@@ -74,4 +74,5 @@ O pico somado fica perto de 45 consultas por minuto. Uma resposta 429 em qualque
 - Preços, tokens e fontes são simulados. Os estudos nunca rodaram juntos com dados ao vivo.
 - As consultas por minuto dos estudos são o máximo pelo código, não uma medição de uso real.
 - O limite de consultas da DEX Screener não foi testado contra o servidor real.
+- O PR 22 (posições vencedoras) ficou fora: é posterior ao pedido desta frente.
 - Uso de 72 horas com todos os estudos ligados não foi feito.
