@@ -29,14 +29,14 @@ namespace BNBIntelligence {
   static int FreePort(){var l=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p;}
   public FakeNet(){
    port=FreePort();do closed=FreePort();while(closed==port);listener.Prefixes.Add("http://localhost:"+port+"/");listener.Start();
-   PublicApi.Route=u=>new Uri("http://localhost:"+(Refuse&&Has(Down,u.Host)?closed:port)+"/"+u.Host+u.PathAndQuery);
+   PublicApi.Route=u=>new Uri("http://localhost:"+(Refuse&&Has(Down,u.Host)?closed:port)+"/"+u.Host+u.PathAndQuery.Replace(",","/,")); // Windows refuses a part of an address over 260 characters, and 30 contracts in one request have more
    var t=new Thread(Loop);t.IsBackground=true;t.Start();
   }
   static bool Has(HashSet<string> set,string host){lock(set)return set.Contains("*")||set.Any(x=>host.Contains(x));}
   public int Count(string host){lock(Hits)return Hits.Where(x=>x.Key.Contains(host)).Sum(x=>x.Value);}
   void Loop(){while(listener.IsListening){HttpListenerContext c;try{c=listener.GetContext();}catch{return;}ThreadPool.QueueUserWorkItem(delegate{try{Answer(c);}catch{}});}}
   void Answer(HttpListenerContext c){
-   string path=c.Request.Url.AbsolutePath.TrimStart('/'),host=path.Split('/')[0];
+   string path=c.Request.Url.AbsolutePath.TrimStart('/').Replace("/,",","),host=path.Split('/')[0];
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
    if(Has(Down,host)||FailPath!=null&&path.Contains(FailPath)){c.Response.Abort();return;}if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
    string sent;using(var reader=new StreamReader(c.Request.InputStream,Encoding.UTF8))sent=reader.ReadToEnd();lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
