@@ -28,7 +28,7 @@ namespace BNBIntelligence {
    if(socialJournal!=null)return;socialJournal=new SocialJournal(Path.Combine(folder,"social"));j7=new J7Client(SocialArrived,SocialOnline);
    try{var saved=Recover(SocialStudyFile(),"Estudos sociais",text=>{var list=js.Deserialize<List<SocialStudy>>(text);if(list==null||list.Any(s=>s==null||s.Study==null||!PublicApi.IsAddress(s.Study.Address)||!(s.Study.Entry>0)))throw new Exception("Estudos sociais inválidos");return list;});if(saved!=null)socialStudies=saved;}
    catch(Exception){socialStudiesFault=true;Log("Estudos sociais ilegíveis. O arquivo foi preservado e novos estudos ficam suspensos.");}
-   FormClosing+=delegate{socialTimer.Stop();j7.Dispose();SaveSocialStudies();};Disposed+=delegate{socialTimer.Dispose();j7.Dispose();};
+   FormClosing+=delegate{socialTimer.Stop();j7.Dispose();SaveSocialStudies();EndCoverage();};Disposed+=delegate{socialTimer.Dispose();j7.Dispose();};
    socialTimer.Interval=15000;socialTimer.Tick+=async delegate{await SocialTick();};socialTimer.Start();var ignored=LoadSocial();
   }
   async Task LoadSocial(){
@@ -40,7 +40,10 @@ namespace BNBIntelligence {
   }
   // The two below run outside the window's thread.
   void SocialArrived(string name,object body,DateTime now){bool known;var items=J7Feed.Read(name,body,now,out known);if(!known)lock(socialLock){int n;string key=name.Length>40?name.Substring(0,40):name;if(socialUnknown.ContainsKey(key)||socialUnknown.Count<50){socialUnknown.TryGetValue(key,out n);socialUnknown[key]=n+1;}}Receive(items);}
-  void SocialOnline(bool on){Receive(new[]{new SocialItem{Kind="link",Source=J7Feed.Source,Online=on,Received=DateTime.UtcNow}});}
+  void SocialOnline(bool on,DateTime when){
+   var link=new SocialItem{Kind="link",Source=J7Feed.Source,Online=on,Received=when};
+   lock(socialLock)if(Receive(new[]{link})>0)WriteCoverage(DateTime.MinValue,null,when,on?"Fonte conectada, falta completar 60 min":"Fonte fora");
+  }
   int Receive(IEnumerable<SocialItem> items){lock(socialLock){var fresh=items.Where(socialMemory.Apply).ToList();socialJournal.Add(fresh);return fresh.Count;}}
   // Headlines have no date in the current reader, so only the arrival is known.
   void ReceiveHeadlines(){
@@ -53,29 +56,53 @@ namespace BNBIntelligence {
    try{
     ReceiveHeadlines();await AdvanceSocial();if(closing)return;
     if(DateTime.UtcNow-socialEvaluated>=TimeSpan.FromSeconds(30)){
-     var now=DateTime.UtcNow;var market=tokens.Values.Where(t=>t.ManualSource==null).Select(t=>SocialToken.Of(t,now)).ToList();
-     var report=await Task.Run(()=>{SocialMemory copy;lock(socialLock){socialMemory.Trim(now);copy=socialMemory.Snapshot();}return SocialEngine.Evaluate(copy,market,now);});
-     if(closing)return;socialEvaluated=DateTime.UtcNow;socialNow=report;RecordSocial(report);StartSocialStudies(report);
+     await EvaluateSocial(DateTime.UtcNow);if(closing)return;socialEvaluated=DateTime.UtcNow;
     }
     socialIssue=null;
-   }catch(Exception e){socialIssue="Avaliação social falhou: "+e.GetType().Name;}
+   }catch(Exception e){socialIssue="Avaliação social falhou: "+e.GetType().Name;lock(socialLock)WriteCoverage(DateTime.MinValue,null,j7.LastMessage,"Avaliacao falhou");}
    finally{socialBusy=false;}
    if(!closing)RenderSocial();
   }
 
-  // One line per change, with the time at which the program knew it. No text of posts and no handles go to the diagnostic.
-  void RecordSocial(SocialReport r){
+  async Task EvaluateSocial(DateTime now){
+   var market=tokens.Values.Where(t=>t.ManualSource==null).Select(t=>SocialToken.Of(t,now)).ToList();
+   var report=await Task.Run(()=>{SocialMemory copy;lock(socialLock){socialMemory.Trim(now);copy=socialMemory.Snapshot();}return SocialEngine.Evaluate(copy,market,now);});
+   if(closing)return;socialNow=report;bool complete=RecordSocial(report,market);if(RecordCoverage(report,complete))StartSocialStudies(report);
+  }
+
+  // The record of coverage tells "nothing happened" from "nobody was looking". One line after each evaluation, and one at each change of the source.
+  // "Coberta" is written after the token lines of the same evaluation, so a reader that finds it already has them.
+  // A period is covered from one "Coberta" line to the next one. Without a new line the coverage ends: the program may have been killed.
+  public const string Covered="Coberta",Uncovered="Sem cobertura";long socialDropped;
+  bool RecordCoverage(SocialReport r,bool complete){lock(socialLock){
+   // The source is asked again here: it may have dropped while the evaluation was running.
+   var now=DiagnosticsLog.Now();var since=socialMemory.Since(J7Feed.Source);string why=since==null?"Fonte fora":j7.Silent(DateTime.UtcNow)?"Fonte sem sinal de vida":r.Gap||socialMemory.Gap(r.Time.AddMinutes(-60),now,J7Feed.Source)?"Fonte conectada, falta completar 60 min":!complete?"Registro de tokens incompleto":null;
+   WriteCoverage(r.Time,why==null?since:null,j7.LastMessage,why??"Avaliacao concluida");return why==null;
+  }}
+  static void WriteCoverage(DateTime evaluated,DateTime? since,DateTime sign,string why){
+   DiagnosticsLog.Write("social_coverage","avaliado_utc,versao,estado,coberto_desde_utc,fonte_ate_utc,motivo",evaluated,SocialEngine.Version,since.HasValue?Covered:Uncovered,since,sign,why);
+  }
+  void EndCoverage(){lock(socialLock)WriteCoverage(DateTime.MinValue,null,j7.LastMessage,"Programa fechado");DiagnosticsLog.Flush();}
+
+  // One line per change. avaliado_utc is the time of the data used; data_utc, the first column, is when the program knew the result.
+  // No text of posts and no handles go to the diagnostic. False when some line was not accepted.
+  bool RecordSocial(SocialReport r,List<SocialToken> market){
+   // Lines lost by the disk are written again: without them the last line of a token would be an old one.
+   long lost=DiagnosticsLog.Dropped;if(lost!=socialDropped){socialDropped=lost;socialStages.Clear();foreach(var k in socialTokens.Keys.ToArray())socialTokens[k]="?";}bool complete=true;
    var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
    foreach(var n in r.Narratives){
     string state=n.Stage+"|"+n.Quality,old;if(n.Authors>=SocialEngine.MinAuthors&&(!socialStages.TryGetValue(n.Id,out old)||old!=state)){socialStages[n.Id]=state;
-     DiagnosticsLog.Write("social_narratives","conhecido_utc,versao,narrativa,estagio,qualidade,autores_15m,autores_15m_anterior,autores_60m,pico_60m,mencoes,amplificacoes,suspeitas,tokens,lacuna",r.Time,SocialEngine.Version,n.Id,n.Stage,n.Quality,n.A15,n.B15,n.A60,n.Peak60,n.Mentions,n.Amplifications,n.Suspects,n.Tokens.Count,n.Gap);}
+     DiagnosticsLog.Write("social_narratives","avaliado_utc,versao,narrativa,estagio,qualidade,autores_15m,autores_15m_anterior,autores_60m,pico_60m,mencoes,amplificacoes,suspeitas,tokens,lacuna",r.Time,SocialEngine.Version,n.Id,n.Stage,n.Quality,n.A15,n.B15,n.A60,n.Peak60,n.Mentions,n.Amplifications,n.Suspects,n.Tokens.Count,n.Gap);}
     // A token may fit several subjects. The first in the list is the most active one.
-    foreach(var l in n.Tokens){if(!seen.Add(l.Address))continue;string link=n.Id+"|"+state+"|"+l.Evidence+"|"+l.Role;if(socialTokens.TryGetValue(l.Address,out old)&&old==link)continue;socialTokens[l.Address]=link;WriteSocialToken(r.Time,l.Address,n,l);}}
-   foreach(var gone in socialTokens.Where(x=>x.Value!=""&&!seen.Contains(x.Key)).Select(x=>x.Key).ToArray()){socialTokens[gone]="";WriteSocialToken(r.Time,gone,null,null);}
-   if(socialStages.Count>5000)socialStages.Clear();if(socialTokens.Count>5000)foreach(var k in socialTokens.Where(x=>x.Value=="").Select(x=>x.Key).ToArray())socialTokens.Remove(k);
+    foreach(var l in n.Tokens){if(!seen.Add(l.Address))continue;string link=n.Id+"|"+state+"|"+l.Evidence+"|"+l.Role;if(socialTokens.TryGetValue(l.Address,out old)&&old==link)continue;if(WriteSocialToken(r.Time,l.Address,n,l,null))socialTokens[l.Address]=link;else complete=false;}}
+   // The absence of a subject is also a result, but only while the source delivers. During a gap nothing is said about it.
+   var here=new HashSet<string>(market.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);string last;
+   if(!r.Gap)foreach(var ca in here)if(!seen.Contains(ca)&&!(socialTokens.TryGetValue(ca,out last)&&last=="")){if(WriteSocialToken(r.Time,ca,null,null,"Sem vinculo"))socialTokens[ca]="";else complete=false;}
+   foreach(var ca in socialTokens.Keys.Where(k=>!seen.Contains(k)&&!here.Contains(k)).ToArray()){if(WriteSocialToken(r.Time,ca,null,null,"Fora da avaliacao"))socialTokens.Remove(ca);else complete=false;}
+   if(socialStages.Count>5000)socialStages.Clear();return complete&&DiagnosticsLog.Dropped==lost;
   }
-  static void WriteSocialToken(DateTime known,string ca,Narrative n,TokenLink l){
-   DiagnosticsLog.Write("social_tokens","conhecido_utc,ca,versao,narrativa,estagio,qualidade,evidencia,contrato_citado,papel,autores_15m,autores_60m,lacuna",known,ca,SocialEngine.Version,n==null?"":n.Id,n==null?"Sem vinculo":n.Stage,n==null?"":n.Quality,l==null?"":l.Evidence,l==null?(object)null:l.Cited,l==null?"":l.Role,n==null?(object)null:n.A15,n==null?(object)null:n.A60,n==null?(object)null:n.Gap);
+  static bool WriteSocialToken(DateTime time,string ca,Narrative n,TokenLink l,string none){
+   return DiagnosticsLog.Write("social_tokens","avaliado_utc,ca,versao,narrativa,estagio,qualidade,evidencia,contrato_citado,papel,autores_15m,autores_60m,lacuna",time,ca,SocialEngine.Version,n==null?"":n.Id,n==null?none:n.Stage,n==null?"":n.Quality,l==null?"":l.Evidence,l==null?(object)null:l.Cited,l==null?"":l.Role,n==null?(object)null:n.A15,n==null?(object)null:n.A60,n==null?(object)null:n.Gap);
   }
 
   bool SocialQuote(Token t){return ObservationResearch.MarketQuote(t)&&PoolIdentity.Executable(t)&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(60);}

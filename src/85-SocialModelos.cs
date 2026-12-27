@@ -116,6 +116,8 @@ namespace BNBIntelligence {
    bool on=false;DateTime since=DateTime.MinValue;foreach(var l in Links.Where(l=>l.Source==source&&l.Received<=to)){if(l.Online){if(!on&&l.Received>from)return true;on=true;since=l.Received;}else{if(l.Received>from)return true;on=false;}}
    return !on||since>from;
   }
+  // When the source began the delivery that is still going on. Null while it is off.
+  public DateTime? Since(string source){var last=Links.LastOrDefault(l=>l.Source==source);return last!=null&&last.Online?(DateTime?)last.Received:null;}
   public SocialMemory Snapshot(){var m=new SocialMemory{Received=Received,Duplicates=Duplicates,Updates=Updates,Deletions=Deletions,Orphans=Orphans,Dropped=Dropped};foreach(var p in Posts)m.Posts[p.Key]=p.Value.Copy();m.Links.AddRange(Links);return m;}
   public static SocialMemory AsOf(IEnumerable<SocialItem> journal,DateTime when){var m=new SocialMemory();foreach(var x in journal)if(x.Received<=when)m.Apply(x);m.Trim(when);return m;}
  }

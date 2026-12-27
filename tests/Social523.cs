@@ -43,7 +43,7 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> Social523(FakeNet net){return new Dictionary<string,Action>{{"523 leitura dos eventos",Events523},{"523 memoria e repeticoes",Memory523},{"523 sem uso do futuro",AsOf523},{"523 termos",Terms523},{"523 estagios",Stages523},{"523 engajamento artificial",Spam523},{"523 originais e copias",Copies523},{"523 registro local",Journal523},{"523 conexao simulada",Client523},{"523 programa",()=>Program523(net)},{"523 volume",Load523}};}
+  static Dictionary<string,Action> Social523(FakeNet net){return new Dictionary<string,Action>{{"523 leitura dos eventos",Events523},{"523 memoria e repeticoes",Memory523},{"523 sem uso do futuro",AsOf523},{"523 termos",Terms523},{"523 estagios",Stages523},{"523 engajamento artificial",Spam523},{"523 originais e copias",Copies523},{"523 registro local",Journal523},{"523 conexao simulada",Client523},{"523 cobertura",()=>Coverage523(net)},{"523 programa",()=>Program523(net)},{"523 volume",Load523}};}
   static readonly DateTime S0=new DateTime(2026,1,5,12,0,0,DateTimeKind.Utc);
   static readonly JavaScriptSerializer Js=new JavaScriptSerializer{MaxJsonLength=50000000};
   static object Json(string s){return ((object[])Js.DeserializeObject("["+s.Replace('\'','"')+"]"))[0];}
@@ -175,7 +175,7 @@ namespace BNBIntelligence {
   static void Client523(){
    Check(J7Client.Delay(1).TotalSeconds==2&&J7Client.Delay(4).TotalSeconds==16&&J7Client.Delay(50).TotalSeconds==300,"espera cresce ate 5 minutos");var when=new DateTime(2027,1,2,3,4,5,DateTimeKind.Utc);Check(J7Client.Expiry(Jwt(when))==when&&J7Client.Expiry("abc")==null&&J7Client.Expiry("a.%%.c")==null,"validade do codigo");
    var got=new List<string>();var link=new List<bool>();var sent=new List<string>();var wait=J7Client.Wait;
-   try{using(var s=new FakeJ7{Backlog="[{\"id\":\"1\",\"author\":{\"handle\":\"a\"},\"text\":\"antiga\"}]"})using(var c=new J7Client((n,b,t)=>{lock(got)got.Add(n);if(n=="quebra")throw new Exception("teste");},on=>{lock(link)link.Add(on);})){
+   try{using(var s=new FakeJ7{Backlog="[{\"id\":\"1\",\"author\":{\"handle\":\"a\"},\"text\":\"antiga\"}]"})using(var c=new J7Client((n,b,t)=>{lock(got)got.Add(n);if(n=="quebra")throw new Exception("teste");},(on,t)=>{lock(link)link.Add(on);})){
      J7Client.Local=s.Url;J7Client.Wait=n=>TimeSpan.FromMilliseconds(40);J7Client.Sent=x=>{lock(sent)sent.Add(x);};
      Check(s.Connections==0&&c.State==J7State.Off,"nada conecta sozinho");foreach(var bad in new[]{"","curto",Access523+" com espaco",Jwt(DateTime.UtcNow.AddMinutes(-1))}){bool threw=false;try{c.Start(bad);}catch(Exception){threw=true;}Check(threw&&s.Connections==0,"codigo invalido nem tenta: "+bad.Length);}
      c.Start(Access523);Until(()=>c.State==J7State.On,"conectar");Check(got.SequenceEqual(new[]{"initialTweets"})&&link.Last(),"historico chega primeiro");
@@ -202,6 +202,52 @@ namespace BNBIntelligence {
   void FeedSocial(IEnumerable<SocialItem> items){Receive(items.OrderBy(x=>x.Received));}
   static IEnumerable<SocialItem> Recent523(string text,int people,double span,string prefix="v"){var now=DateTime.UtcNow;for(int i=0;i<people;i++){var x=Post(prefix+i,text+" "+(char)('a'+i%26)+"qq",0);x.Published=x.Received=now.AddMinutes(-span*(people-i)/people);yield return x;}}
   void TickSocial(){socialEvaluated=DateTime.MinValue;Wait(SocialTick());}
+  // Two sessions of the real producer with a simulated clock, in minutes after S0. Token a has a subject from the start, b only after minute 150, c never.
+  // 0 source on; 200 the evaluation takes 40 s; 240 source off, noticed 45 s later; 250 on again; 330 the program closes. Second session: 340 on, killed at 420.
+  static string Word523(double m,string end){int i=(int)m;return ""+(char)('a'+i/26)+(char)('a'+i%26)+end+end+end;}
+  static void Radar523(FakeNet net,string dir,Action<MainForm,double> each=null){
+   string a=Addr('a'),b=Addr('b'),c=Addr('c');var clock=DiagnosticsLog.Now;
+   try{
+    for(int session=0;session<2;session++){DiagnosticsLog.Init(Path.Combine(dir,"registros"));using(var f=Open(NewFolder())){
+     f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"historico lido");f.socialStudiesFault=true;
+     foreach(var x in new[]{new[]{a,"CAPIVARA"},new[]{b,"FOGUETE"},new[]{c,"NADA"}}){var t=Safe(Quote(PoolA,1));t.Address=x[0];t.Symbol=x[1];t.Name=x[1];f.tokens[x[0]]=t;}
+     double from=session==0?0:340,to=session==0?330:420;Func<double,DateTime> at=m=>S0.AddMinutes(m);
+     for(double m=from;m<to;m++){
+      DiagnosticsLog.Now=()=>at(m);if(m==from||m==250)f.SocialOnline(true,at(m));if(m==241)f.SocialOnline(false,at(240));
+      if(m<240||m>=250){if(m%3==0)f.FeedSocial(new[]{Post("p"+m,"capivara "+Word523(m,"q"),m)});if(m%3==1&&m>=150)f.FeedSocial(new[]{Post("q"+m,"foguete "+Word523(m,"w"),m)});f.FeedSocial(new[]{Post("r"+m,Word523(m,"x")+" "+Word523(m,"y"),m),Post("s"+m,Word523(m,"z")+" "+Word523(m,"k"),m)});}
+      if(m==200)DiagnosticsLog.Now=()=>at(m).AddSeconds(40);Wait(f.EvaluateSocial(at(m)));if(each!=null)each(f,m);
+     }
+     DiagnosticsLog.Now=()=>at(to);f.closing=true;f.j7.Dispose();if(session==0)f.EndCoverage();
+    }DiagnosticsLog.Close();}
+   }finally{DiagnosticsLog.Now=clock;DiagnosticsLog.Broken=null;DiagnosticsLog.Close();}
+  }
+  static List<string[]> Rows523(string dir,string file){return Directory.GetFiles(dir,file+"*.csv",SearchOption.AllDirectories).OrderBy(x=>Path.GetDirectoryName(x),StringComparer.Ordinal).ThenBy(x=>x.Length).ThenBy(x=>x,StringComparer.Ordinal).SelectMany(x=>File.ReadAllLines(x).Skip(1)).Select(x=>System.Text.RegularExpressions.Regex.Matches(x,"(?:^|,)(?:\"((?:[^\"]|\"\")*)\")?").Cast<System.Text.RegularExpressions.Match>().Select(v=>v.Groups[1].Value).ToArray()).ToList();}
+  static double Minute523(string utc){return (DateTime.Parse(utc,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal)-S0).TotalMinutes;}
+  static void Coverage523(FakeNet net){
+   string dir=NewFolder(),a=Addr('a'),b=Addr('b'),c=Addr('c');Radar523(net,dir);var cover=Rows523(dir,"social_coverage").OrderBy(x=>x[0],StringComparer.Ordinal).ToList();var token=Rows523(dir,"social_tokens").OrderBy(x=>x[0],StringComparer.Ordinal).ToList();
+   Func<double,string[]> state=m=>cover.Last(x=>Minute523(x[0])<=m+.001);Func<string,double,double,int> lines=(ca,x,y)=>token.Count(r=>r[3]==ca&&Minute523(r[0])>x&&Minute523(r[0])<=y);
+   foreach(double m in new[]{0,30,59})Check(state(m)[4]==Uncovered,"fonte recente ainda nao cobre: "+m);foreach(double m in new[]{61,120,180,239,315,329})Check(state(m)[4]==Covered&&m-Minute523(state(m)[0])<=1.2,"coberto e recente: "+m);
+   // A stable link writes no token line for two hours, and the coverage goes on.
+   double quiet=0,last=0;foreach(var r in token.Where(r=>r[3]==a&&Minute523(r[0])<240)){quiet=Math.Max(quiet,Minute523(r[0])-last);last=Minute523(r[0]);}quiet=Math.Max(quiet,240-last);Check(quiet>=120,"vinculo sem mudancas por duas horas: "+quiet);
+   Check(lines(b,149,240)>0&&lines(a,149,151)==0,"cada token muda na sua hora");Check(token.Where(r=>r[3]==c&&r[1]==token[0][1]).Select(r=>r[6]).SequenceEqual(new[]{"Sem vinculo"})&&Minute523(token.First(r=>r[3]==c)[0])>=60,"ausencia so e registrada com cobertura, e uma vez por sessao");
+   // The result of a slow evaluation exists only when it ends.
+   var slow=cover.Single(x=>x[2]!=""&&Math.Abs(Minute523(x[2])-200)<.001);Check(Math.Abs(Minute523(slow[0])-200-40/60.0)<.001,"disponivel so depois da avaliacao");
+   Check(state(241)[4]==Uncovered&&state(241)[7]=="Fonte fora"&&Math.Abs(Minute523(cover.Single(x=>x[2]==""&&x[7]=="Fonte fora")[6])-240)<.001,"queda registrada na hora, com o ultimo sinal da fonte");foreach(double m in new[]{245,251,305})Check(state(m)[4]==Uncovered,"sem cobertura depois da queda: "+m);Check(Math.Abs(Minute523(state(315)[5])-250)<.001,"inicio do novo periodo");
+   Check(state(330)[7]=="Programa fechado"&&state(335)[4]==Uncovered,"fechamento encerra a cobertura");Check(state(345)[4]==Uncovered&&state(345)[1]!=state(329)[1]&&state(410)[4]==Covered,"reinicio comeca sem cobertura");Check(cover.Last()[4]==Covered&&Minute523(cover.Last()[0])<420,"programa morto nao escreve o fim: a cobertura vale ate a ultima linha");
+
+   // The source drops while an evaluation is running, the disk refuses lines, and an evaluation fails.
+   string other=NewFolder();var clock=DiagnosticsLog.Now;var retry=DiagnosticsLog.Retry;try{DiagnosticsLog.Init(Path.Combine(other,"registros"));DiagnosticsLog.Retry=TimeSpan.Zero;using(var f=Open(other)){
+     f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"historico lido");var t=Safe(Quote(PoolA,1));t.Address=a;t.Symbol=t.Name="NADA";f.tokens[a]=t;DateTime now=S0.AddMinutes(100);DiagnosticsLog.Now=()=>now;Func<string[]> end=()=>{DiagnosticsLog.Flush();return Rows523(other,"social_coverage").Last();};
+     f.SocialOnline(true,S0);var report=SocialEngine.Evaluate(f.socialMemory.Snapshot(),NoTokens,now);f.SocialOnline(false,now);Check(!report.Gap&&!f.RecordCoverage(report,true)&&end()[4]==Uncovered,"queda durante a avaliacao");
+     f.socialMemory=new SocialMemory();f.SocialOnline(true,S0);DiagnosticsLog.Flush();DiagnosticsLog.Broken=x=>x=="social_tokens";Wait(f.EvaluateSocial(now));DiagnosticsLog.Flush();DiagnosticsLog.Broken=null;DiagnosticsLog.Resume();
+     Wait(f.EvaluateSocial(now));Check(end()[4]==Covered&&Rows523(other,"social_tokens").Last()[6]=="Sem vinculo","linha perdida no disco e escrita de novo");
+     Check(!f.RecordCoverage(report,false)&&end()[7]=="Registro de tokens incompleto","sem a linha do token nao ha cobertura");
+     f.tokens.Remove(a);Wait(f.EvaluateSocial(now));DiagnosticsLog.Flush();Check(Rows523(other,"social_tokens").Last()[6]=="Fora da avaliacao"&&f.socialTokens.Count==0,"token que saiu do mercado");
+     f.newsHeadlines=null;f.TickSocial();Check(end()[7]=="Avaliacao falhou"&&end()[4]==Uncovered,"avaliacao que falha: "+f.socialIssue);f.closing=true;f.j7.Dispose();
+   }}finally{DiagnosticsLog.Now=clock;DiagnosticsLog.Retry=retry;DiagnosticsLog.Broken=null;DiagnosticsLog.Close();}
+   // The end of the delivery is the last sign of life. After a sleep the socket still looks open.
+   var ends=new List<DateTime>();var wait=J7Client.Wait;try{using(var s=new FakeJ7{PingEvery=1500,PingWait=1000})using(var j=new J7Client((n,x,w)=>{},(on,w)=>{lock(ends)if(!on)ends.Add(w);})){J7Client.Local=s.Url;J7Client.Wait=n=>TimeSpan.FromSeconds(30);j.Start(Access523);Until(()=>j.State==J7State.On,"conectar");var sign=j.LastMessage;Check(!j.Silent(sign.AddSeconds(2))&&j.Silent(sign.AddSeconds(8)),"fonte sem sinal de vida");Until(()=>j.State==J7State.Waiting,"silencio");lock(ends)Check(ends.Single()==sign,"a queda vale desde o ultimo sinal");Check(!j.Silent(sign.AddHours(1)),"desligada nao e silencio");}}finally{J7Client.Local=null;J7Client.Wait=wait;}
+  }
   static void Program523(FakeNet net){
    string dir=NewFolder();net.Pools.Clear();net.Down.Clear();DiagnosticsLog.Init(Path.Combine(dir,"registros"));var wait=J7Client.Wait;
    try{
@@ -222,7 +268,7 @@ namespace BNBIntelligence {
      f.tokens.Remove(CA);f.TickSocial();f.SaveSocialStudies();f.closing=true;f.j7.Dispose();
     }
     DiagnosticsLog.Flush();DiagnosticsLog.Close();var files=Directory.GetFiles(dir,"*",SearchOption.AllDirectories);foreach(var file in files){string text=File.ReadAllText(file);Check(!text.Contains(Access523),"codigo fora do disco: "+Path.GetFileName(file));if(file.EndsWith(".csv",StringComparison.Ordinal))Check(!text.Contains("chegou")&&!text.Contains("viva"),"texto e conta fora do diagnostico");}
-    var log=File.ReadAllLines(files.Single(x=>Path.GetFileName(x)=="social_tokens.csv"));Check(log.Length>=3&&log[0].StartsWith("data_utc,sessao,conhecido_utc,ca,versao,narrativa,estagio",StringComparison.Ordinal)&&log.Last().Contains("Sem vinculo")&&log.Any(x=>x.Contains(CA)&&x.Contains(SocialEngine.Emerging)),"cada mudanca do token e uma linha nova");
+    var log=File.ReadAllLines(files.Single(x=>Path.GetFileName(x)=="social_tokens.csv"));Check(log.Length>=3&&log[0].StartsWith("data_utc,sessao,avaliado_utc,ca,versao,narrativa,estagio",StringComparison.Ordinal)&&log.Last().Contains("Fora da avaliacao")&&log.Any(x=>x.Contains("0x"+new string('7',40))&&x.Contains("Sem vinculo"))&&log.Any(x=>x.Contains(CA)&&x.Contains(SocialEngine.Emerging)),"cada mudanca do token e uma linha nova");
     // Killed while connected: the journal ends with the source on, and the time without the program is a gap.
     using(var f=Open(dir)){f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"releitura");Check(f.socialStudies.Count==2&&f.socialStudies[0].Study.Raw["30"]>0&&!f.socialStudiesFault,"estudos preservados");Check(f.socialMemory.Posts.Values.Count(p=>p.Source=="J7")==9&&!f.socialMemory.Links.Last().Online&&f.socialMemory.Gap(DateTime.UtcNow.AddHours(-1),DateTime.UtcNow,"J7"),"publicacoes relidas e reinicio e lacuna");f.closing=true;f.j7.Dispose();}
     foreach(var file in Directory.GetFiles(dir,"social-estudos*"))File.WriteAllText(file,"{quebrado");using(var f=Open(dir)){f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"arquivo ruim");Check(f.socialStudiesFault&&!f.storageFault,"estudo ilegivel nao bloqueia o agente");f.SaveSocialStudies();Check(File.ReadAllText(f.SocialStudyFile())=="{quebrado","arquivo ilegivel preservado");f.closing=true;f.j7.Dispose();}

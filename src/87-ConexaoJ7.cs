@@ -92,11 +92,15 @@ namespace BNBIntelligence {
   // Set only by tests/, which use a simulated server on this computer. Null in the published program.
   internal static string Local;internal static Action<string> Sent;internal static Func<int,TimeSpan> Wait=Delay;
   const int MaxMessage=8388608;
-  readonly Action<string,object,DateTime> deliver;readonly Action<bool> online;readonly object sync=new object();readonly Random random=new Random();
+  readonly Action<string,object,DateTime> deliver;readonly Action<bool,DateTime> online;readonly object sync=new object();readonly Random random=new Random();
   System.Threading.CancellationTokenSource stop;string token;int run;
   public J7State State {get;private set;} public string Detail {get;private set;} public DateTime LastMessage {get;private set;} public DateTime Since {get;private set;} public DateTime? Expires {get;private set;}
   public int Attempts {get;private set;} public int Reconnections {get;private set;} public int Messages {get;private set;} public int Malformed {get;private set;} public Task Work {get;private set;}
-  public J7Client(Action<string,object,DateTime> deliver,Action<bool> online){this.deliver=deliver;this.online=online;Detail="Conexão desligada";}
+  double patience=20; // seconds without any sign of life, the server's own call included, before the connection is dead
+  // After the computer sleeps, the socket still looks open for a while. What was published in that time never arrived.
+  public bool Silent(DateTime now){lock(sync)return (State==J7State.On||State==J7State.SourceDown)&&now-LastMessage>TimeSpan.FromSeconds(patience+5);}
+  // "online" receives the time of the change. An end counts from the last sign of life, not from the moment it was noticed.
+  public J7Client(Action<string,object,DateTime> deliver,Action<bool,DateTime> online){this.deliver=deliver;this.online=online;Detail="Conexão desligada";}
 
   // 2 s, 4 s, 8 s... up to 5 minutes, plus up to 25% so that many clients do not return together.
   public static TimeSpan Delay(int failures){return TimeSpan.FromSeconds(Math.Min(300,Math.Pow(2,Math.Min(10,Math.Max(1,failures)))));}
@@ -110,7 +114,7 @@ namespace BNBIntelligence {
    var exp=Expiry(access);if(exp.HasValue&&exp.Value<=DateTime.UtcNow)throw new Exception("Este código de acesso já expirou.");
    lock(sync){token=access;Expires=exp;Attempts=Reconnections=0;stop=new System.Threading.CancellationTokenSource();int mine=++run;var cancel=stop.Token;Set(mine,J7State.Connecting,"Conectando");Work=Task.Run(()=>Loop(mine,cancel));}
   }
-  public void Stop(){System.Threading.CancellationTokenSource old;lock(sync){run++;old=stop;stop=null;token=null;Expires=null;State=J7State.Off;Detail="Conexão desligada";Since=DateTime.UtcNow;}if(old!=null){old.Cancel();online(false);}}
+  public void Stop(){System.Threading.CancellationTokenSource old;DateTime last;lock(sync){last=LastMessage;run++;old=stop;stop=null;token=null;Expires=null;State=J7State.Off;Detail="Conexão desligada";Since=DateTime.UtcNow;}if(old!=null){old.Cancel();online(false,last);}}
   public void Dispose(){Stop();}
   void Set(int mine,J7State state,string detail){lock(sync){if(mine!=run)return;if(State!=state)Since=DateTime.UtcNow;State=state;Detail=detail;}}
 
@@ -141,7 +145,7 @@ namespace BNBIntelligence {
     Set(mine,J7State.Connecting,"Conectando");
    }
   }
-  void Offline(int mine){lock(sync)if(mine!=run)return;online(false);}
+  void Offline(int mine){DateTime last;lock(sync){if(mine!=run)return;last=LastMessage;}online(false,last);}
   async Task Session(int mine,string server,string access,Action opened,System.Threading.CancellationToken cancel){
    var js=new JavaScriptSerializer{MaxJsonLength=MaxMessage,RecursionLimit=60};bool feeding=false,source=true;double quiet=20;
    using(var ws=new System.Net.WebSockets.ClientWebSocket()){
@@ -155,7 +159,7 @@ namespace BNBIntelligence {
      var now=DateTime.UtcNow;lock(sync){if(mine!=run)return;LastMessage=now;}if(string.IsNullOrEmpty(text))continue;
      if(text[0]=='0'){ // open: how often the server calls, and how long it waits
       double every=25000,wait=20000;try{var o=js.DeserializeObject(text.Substring(1)) as Dictionary<string,object>;if(o!=null){every=Convert.ToDouble(o["pingInterval"],CultureInfo.InvariantCulture);wait=Convert.ToDouble(o["pingTimeout"],CultureInfo.InvariantCulture);}}catch(Exception){}
-      quiet=Math.Max(1,Math.Min(180,(every+wait)/1000));await Send(ws,"40"+js.Serialize(new Dictionary<string,string>{{"token",access}}),cancel).ConfigureAwait(false);continue;}
+      quiet=Math.Max(1,Math.Min(180,(every+wait)/1000));lock(sync)patience=quiet;await Send(ws,"40"+js.Serialize(new Dictionary<string,string>{{"token",access}}),cancel).ConfigureAwait(false);continue;}
      if(text[0]=='1')return;if(text=="2"){await Send(ws,"3",cancel).ConfigureAwait(false);continue;}
      if(text.StartsWith("40",StringComparison.Ordinal)){opened();await Send(ws,"42"+js.Serialize(new object[]{"user_connected",access}),cancel).ConfigureAwait(false);Set(mine,J7State.Connecting,"Conectado, aguardando as publicações");continue;}
      if(text.StartsWith("41",StringComparison.Ordinal))return;
@@ -166,8 +170,8 @@ namespace BNBIntelligence {
      if(name=="auth_error"){if(fields!=null)fields.TryGetValue("error",out value);throw Problem(Convert.ToString(value??body,CultureInfo.InvariantCulture));}
      lock(sync){if(mine!=run)return;Messages++;}
      // "status" talks about J7's own link with X, not about this socket.
-     if(name=="status"){source=!(fields!=null&&fields.TryGetValue("connected",out value)&&value is bool&&!(bool)value);if(feeding){online(source);Set(mine,source?J7State.On:J7State.SourceDown,source?"Recebendo publicações":"Conectado, mas o J7 está sem receber do X");}continue;}
-     if(!feeding){feeding=true;online(source);Set(mine,source?J7State.On:J7State.SourceDown,source?"Recebendo publicações":"Conectado, mas o J7 está sem receber do X");}
+     if(name=="status"){source=!(fields!=null&&fields.TryGetValue("connected",out value)&&value is bool&&!(bool)value);if(feeding){online(source,now);Set(mine,source?J7State.On:J7State.SourceDown,source?"Recebendo publicações":"Conectado, mas o J7 está sem receber do X");}continue;}
+     if(!feeding){feeding=true;online(source,now);Set(mine,source?J7State.On:J7State.SourceDown,source?"Recebendo publicações":"Conectado, mas o J7 está sem receber do X");}
      try{deliver(name,body,now);}catch(Exception){lock(sync)Malformed++;}
     }
    }
