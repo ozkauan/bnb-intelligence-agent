@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  }
  // The same times for the automatic wallets, the manual one and the replay.
  public static class QuarantineRules {
-  public const int SearchMinutes=5,IsolateMinutes=30,LongMinutes=1440,ReadingMinutes=5;
+  public const int SearchMinutes=5,IsolateMinutes=30,LongMinutes=1440,ReadingMinutes=5,RepeatSeconds=30;
   public static CaseStage Stage(DateTime since,DateTime now){double m=(now-since).TotalMinutes;return m>=LongMinutes?CaseStage.Prolonged:m>=IsolateMinutes?CaseStage.Quarantined:m>=SearchMinutes?CaseStage.Searching:CaseStage.Blocked;}
   // Time alone does not isolate a position: someone has to be looking. After a restart or an outage the wallet waits for a current reading.
   public static bool Isolated(DateTime since,DateTime reading,DateTime now){return Stage(since,now)>=CaseStage.Quarantined&&now-reading<=TimeSpan.FromMinutes(ReadingMinutes);}
@@ -31,15 +31,20 @@ namespace BNBIntelligence {
 
   void RestoreCases(){foreach(var p in PoolPositions().Where(p=>p.Suspicion!=null)){var seen=p.Suspicion.LastReading.ToUniversalTime();emptyPools[PoolKey(p)]=new EmptyPool{First=seen,Last=PoolStub(p,seen),Absent=p.Suspicion.Absent};}}
 
-  // A positive reading ends the suspicion at once in the first 30 minutes. A quarantined position needs three of them over 10 seconds and the
-  // balance of the pool read on BNB Chain: the wallet already bought other tokens counting it as lost.
+  // A positive reading ends the suspicion at once in the first 30 minutes. A quarantined position needs three different observations over 10 seconds and the
+  // balance of the pool read on BNB Chain in the last minute: the wallet already bought other tokens counting it as lost.
   void PoolBack(string key,EmptyPool x,Token t){
    if(Proven(x)){x.Count=x.BackCount=0;return;}
    // The same content known before the alarm, coming from another address of the source, may be an old copy. It proves nothing.
    if(t.Route!=x.Last.Route&&t.FirstSeen<=x.Last.Seen&&t.Seen-x.Last.Seen<=TimeSpan.FromSeconds(60))return;
    if(!InQuarantine(key)){emptyPools.Remove(key);return;}
-   x.Count=0;if(x.BackCount==0||t.Seen-x.BackLast>TimeSpan.FromSeconds(60)){x.Back=t.Seen;x.BackCount=1;}else if(t.Seen>x.BackLast)x.BackCount++;x.BackLast=t.Seen;
-   if(x.BackCount>=3&&x.BackLast-x.Back>=TimeSpan.FromSeconds(10)&&x.Proof!=null&&x.Proof.Seen>=x.Back.AddSeconds(-10)&&(x.Proof.Empty==false||x.Proof.Funded))emptyPools.Remove(key);
+   if(t.Frozen)return;
+   // The source repeats one answer for up to 30 seconds. Copies keep the sequence alive, but only another content, or the same one after that time, is another observation.
+   x.Count=0;string print=QuoteLedger.Print(t);
+   if(x.BackCount==0||t.Seen-x.BackLast>TimeSpan.FromSeconds(60)){x.Back=x.BackKept=t.Seen;x.BackCount=1;x.BackPrint=print;}
+   else if(t.Seen>x.BackLast&&(print!=x.BackPrint||t.Seen-x.BackKept>TimeSpan.FromSeconds(QuarantineRules.RepeatSeconds))){x.BackCount++;x.BackKept=t.Seen;x.BackPrint=print;}
+   if(t.Seen>x.BackLast)x.BackLast=t.Seen;
+   if(x.BackCount>=3&&x.BackLast-x.Back>=TimeSpan.FromSeconds(10)&&x.Proof!=null&&x.Proof.Seen>=x.Back.AddSeconds(-10)&&t.Seen-x.Proof.Seen<=TimeSpan.FromSeconds(60)&&(x.Proof.Empty==false||x.Proof.Funded))emptyPools.Remove(key);
   }
 
   // answered = contracts the source was asked about and answered. Only then a missing pool means something.
