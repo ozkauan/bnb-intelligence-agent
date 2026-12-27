@@ -1,96 +1,71 @@
-# As duas operações da validação da 521, comparadas com a 524
+# As três operações da validação da 521, comparadas com a 524
 
-27/12/2026. Somente simulação. Sessão `20261227-032143-9ab32790`, build 521, trecho validado de 03:22:28 a 12:22 UTC (8 h 59 min). Horários em UTC; em Brasília são três horas a menos.
+27/12/2026. Somente simulação. Horários, valores em dólar e identificação da sessão ficam fora deste arquivo, porque o repositório é público. O detalhe completo está nos arquivos do projeto do Kauan.
 
-**Resultado:** a 521 fez uma operação com ganho de US$ 1,5344 e outra com perda de US$ 1,0178. Com os mesmos dados, **a 524 não faria nenhuma das duas compras** nos momentos em que a 521 comprou. Nos dois casos, a cotação seguinte mostrava queda de quase 5% em 5 minutos, e a 521 comprou sem esperar por ela.
+**Resultado:** a 524 não faria duas das três compras nos momentos em que a 521 comprou. Faria a terceira, um ciclo de cotação mais tarde e um pouco mais barata, com a mesma estratégia e o mesmo perfil, e terminaria com ganho. Nenhum dos três casos mostrou regressão na 524.
 
-Isso não prova que a 524 dá mais ou menos lucro. São dois casos: ela evitaria a perda e também abriria mão do ganho.
+São três operações. Elas não provam rentabilidade e não foram usadas para ajustar nenhum parâmetro.
 
 ## Como a reconstrução foi feita
 
 - O código real da 521 e o da 524 rodaram com um relógio simulado, recebendo as cotações do diagnóstico na ordem e na hora em que chegaram.
-- O código da 521 repetiu as duas operações com o mesmo resultado, até a última casa gravada. Isso mostra que a reconstrução é fiel.
-- Nenhuma cotação do Shadow foi usada para comprar ou vender, e nenhum preço foi inventado. Onde o registro acaba, a resposta é "dados insuficientes".
-- A 521 só acompanha um pool a cada 5 segundos enquanto ele está em observação, na fila ou em carteira. Depois da venda histórica restam as leituras do scanner, a cada 30 segundos.
+- O código da 521 repetiu as três operações com o mesmo resultado, até a última casa gravada.
+- Nenhuma decisão usou preço futuro. Nenhuma cotação do Shadow comprou ou vendeu, e nenhum preço foi inventado.
+- Onde o registro acaba, a resposta é "dados insuficientes".
 
-| Cenário | GMC | 量子狗 |
-|---|---|---|
-| A. 521 histórica | +1,5344 | −1,0178 |
-| B e D. 524 completa, entrada e saída recalculadas | Não compra até 03:44:15. Depois, dados insuficientes | Não compra até 11:01. Depois, dados insuficientes |
-| C. Entrada histórica forçada, saídas da 524 | **+1,8985**, com venda final às 03:44:45 | **−1,0262**, com venda às 10:33:48 |
-| E. Dados insuficientes | O instante exato da venda final entre 03:44:15 e 03:44:45 | O instante exato da venda entre 10:33:18 e 10:33:48 |
+## Tabela das três operações
 
-Os cenários B e D dão o mesmo resultado, porque sem entrada não há saída para recalcular. No cenário C, a 524 teria consultado o monitor a cada 5 segundos, e essas respostas não existem. O valor usa a primeira cotação do motor que ficou gravada.
-
-## A. GMC: Momentum, perfil Moderado, US$ 5
-
-### Entrada
-
-| Hora | 521 | 524 |
-|---|---|---|
-| 03:23:45 | Em observação, a US$ 0,001098 | Igual |
-| 03:23:55 | Vai para a fila com a foto de US$ 0,001096 | Espera: essa foto pode ser mais antiga que a do scanner |
-| 03:24:00 | **Compra** com a mesma foto | Continua esperando |
-| 03:24:05 | | A foto passa a valer e a ordem entra na fila |
-| 03:24:10 | | Nova cotação, US$ 0,001121, com variação de −4,97% em 5 min. **Ordem perdida:** Momentum não confirmado |
-
-A 524 tentou mais três vezes: às 03:26:10 perdeu a ordem por desvio de preço, às 03:27:10 por market cap acima do máximo, e às 03:37:56 a observação foi cancelada porque o perfil mudou.
-
-### Cada evento da saída, com a entrada forçada
-
-| Hora | Cotação | 521 | 524 |
+| Cenário | GMC | 量子狗 | POPCZ |
 |---|---|---|---|
-| 03:43:46 | Scanner, 0,001289 | Mantém | Mantém |
-| 03:44:06 | Monitor, 0,001836 | Vende metade | Vende metade, mesmo resultado de +1,3496 |
-| 03:44:11 | Monitor, a mesma foto | Mantém | Repetida, não muda nada |
-| 03:44:15 | Scanner, 0,001289 | **Vende o resto pelo trailing** | **Recusa:** é a foto das 03:43:46, 29 segundos mais velha |
-| 03:44:16 | Shadow, 0,001442 | Não participa | Não participa. É só evidência de que o preço já era outro |
-| 03:44:45 | Scanner, 0,00146 | Já vendida | Vende o resto pelo trailing, +0,5490 |
+| Estratégia e perfil | Momentum, Moderado | Narrativa, Agressivo | Momentum, Agressivo |
+| A. 521 histórica | Ganho | Perda | Ganho |
+| B. 524 completa | Não compra naquele momento | Não compra naquele momento | **Compra cerca de 26 s depois, 0,9% mais barato. Ganho 15% menor** |
+| C. Entrada histórica forçada, saídas da 524 | Ganho maior | Perda quase igual | Idêntico à 521 |
+| D. Entrada na primeira confirmação válida | Igual a B | Igual a B | Igual a B |
+| E. Dados insuficientes | Compra posterior e instante exato da venda forçada | Compra posterior e instante exato da venda forçada | Efeito do relógio atrasado nos indicadores e uma possível observação anterior |
 
-A venda final da 521 usou um preço que não era mais o do mercado. Comparada com a próxima cotação gravada, a diferença foi de US$ 0,3641 a menos. Em outro caso o erro poderia favorecer.
+## GMC
 
-## B. 量子狗: Narrativa, perfil Agressivo, US$ 5
+- **521:** comprou com a mesma cotação que tinha criado a ordem. Vendeu a segunda metade com uma cotação do scanner cerca de 30 segundos mais velha que a do monitor.
+- **524:** espera outra cotação. Ela mostrou queda de quase 5% em 5 minutos, e a ordem foi cancelada.
+- **Saída forçada:** a 524 recusa a cotação velha e vende na seguinte.
 
-**Qual foi a justificativa exata da entrada?** Às 10:20:50, preço de US$ 0,0005005, volume de US$ 3.127 em 5 minutos, 28 compras e 19 vendas, variação de +1,28%, estrutura "Alta HH/HL", preço confirmado em duas fontes e pontuação 43. A nota de narrativa era 65, e o mínimo é 65.
+## 量子狗
 
-**O que mudou depois das rejeições?** Houve 97 decisões gravadas sobre o contrato desde 08:50. As recusas foram por falta de Momentum, estrutura de baixa, falta de setup, permissões não verificadas, concentração no maior endereço e espera de GoPlus ou RPC. Duas coisas mudaram: às 10:16 a estrutura passou de baixa para alta, e às 10:20:49 a nota de narrativa chegou a 65, porque o volume cresceu 52% de um ciclo para o outro.
+- **521:** comprou durante perda de força, com a mesma cotação da ordem. A nota de narrativa estava exatamente no mínimo e vinha só do volume do grupo, sem nenhuma evidência social. Só o perfil Agressivo aceitava a pontuação.
+- **524:** a cotação seguinte mostrou queda de quase 5% em 5 minutos, e a ordem foi cancelada.
+- **Stop:** correto nas duas versões. Perda de 19,46% não vende, e a leitura seguinte, de 20,36%, vende.
 
-**Por que foi classificada como Narrativa?** A nota é uma heurística de mercado: 40% pela parcela do volume do grupo, 35% pela atividade, 15% pelo crescimento e 10% pelo tamanho do grupo. O grupo, "Animais / cultura", vem do nome do token. O setup Momentum não valia, porque a razão de volume entre os últimos 6 minutos e os 6 anteriores era 0,42.
+## POPCZ
 
-**Que evidência social existia?** Nenhuma. O J7 estava desligado e não havia notícia associada. "Narrativa" aqui não significa que alguém falava do token.
+| Pergunta | Resposta |
+|---|---|
+| A 524 compraria? | **Sim.** A foto que cria a ordem não a executa. A compra sai na cotação nova seguinte, dentro dos 45 s da fila |
+| Estratégia e perfil mudam? | Não. Momentum e Agressivo, com pontuação 41. O Moderado pede 45 |
+| Por que entrou? | Alta de 17,6% em 5 minutos, estrutura "Alta HH/HL", volume 1,36 vez o do período anterior, mais compras que vendas, preço confirmado em duas fontes, contrato verificado e impostos de 0% e 1% |
+| A venda parcial aconteceria? | **Sim, 1 minuto antes.** Com a entrada mais barata, o alvo de 30% líquido é atingido. Na 521 a mesma cotação dava 29,85% |
+| Como o trailing age? | Vende quando o resultado total cai 12 pontos abaixo do pico. Com pico de 57,48%, o limite era 45,48%. Uma leitura de 46,57% manteve, e a seguinte, de 43,71%, vendeu |
+| Alguma cotação antiga atrapalhou? | Na 521, o preço em uso voltou a uma foto anterior 27 vezes. **Nenhuma causou venda.** A compra usou a mesma foto da ordem, defeito já conhecido |
+| Havia sinal de continuação depois da parcial? | Sim, por alguns minutos: volume e preço subiram. Na venda final, o volume já tinha caído para menos da metade e o preço recuava 8,55% em 5 minutos |
+| A saída respeitou as regras? | **Sim**, nas duas versões |
 
-**O perfil Agressivo influenciou?** Sim, foi decisivo. A pontuação 43 só passa no Agressivo, que pede 35. O Moderado pede 45, e o Conservador, 55.
+Por que a 524 ganha menos aqui: a venda parcial ocorre antes, a um preço menor. É efeito do caminho deste preço, não uma regra pior. Em outro caso, o efeito pode ser o contrário.
 
-**Comprou durante perda de força?** Sim. O preço caiu de 0,0005194 para 0,0005004 (−3,7%) nos 30 segundos antes da entrada. Às 10:21:15, a cotação nova já era 0,000493, com −4,75% em 5 minutos.
-
-**A saída foi na primeira cotação válida que atingiu o stop?** Sim. Às 10:33:06, com 0,0004382, a perda líquida era de 19,46%, abaixo do stop de 20%. A cotação seguinte, 0,0004334, dava 20,36%, e a venda saiu 1,2 segundo depois de recebida.
-
-**A 524 compraria?** Não nesse momento. Ela entraria na fila às 10:21:05 e perderia a ordem às 10:21:15, por Momentum não confirmado. Também não compraria até 11:01. A observação aberta às 11:01:18, a US$ 0,0003147, ficou sem cotações do monitor, então o desfecho dela é desconhecido.
+**Limite importante:** o relógio do computador estava cerca de 3 minutos atrasado. A estrutura e a razão de volume dos três casos vieram de candles com esse atraso. Com a hora corrigida, esses indicadores poderiam ser outros, e as entradas também. Os candles não ficam no diagnóstico, então isso é inconclusivo.
 
 ## O custo da nova regra de cotações
 
-A 524 espera quando não sabe se uma cotação é mais nova que a atual. Isso vale também para o stop.
-
-| Nas 495 cotações do motor para pools acompanhados | Quantidade |
-|---|---|
-| Novas | 80 |
-| Repetidas | 357 |
-| Antigas, recusadas | 18 |
-| Ordem incerta, esperam | 40 |
-
-Depois de uma cotação incerta, a próxima nova levou 12,6 segundos na mediana e 29,9 segundos no percentil 90. **Um stop da 524 pode agir até cerca de 30 segundos depois do da 521.** No 量子狗 forçado, isso custou US$ 0,0084. Em uma queda forte, pode custar mais. Nenhum stop, alvo ou valor de entrada foi mudado por causa disso.
+Quando a 524 não sabe se uma cotação é mais nova que a atual, ela espera a próxima, inclusive no stop. Nos dois primeiros casos, a espera foi de 12,6 segundos na mediana e 29,9 segundos no percentil 90. **Um stop da 524 pode agir até cerca de 30 segundos depois do da 521.** No POPCZ não houve nenhuma espera durante a posição. Nenhum stop, alvo ou valor de entrada foi mudado.
 
 ## Testes permanentes
 
 Ficam em `tests/Operacoes521.cs`, com contratos fictícios e só os campos públicos de mercado:
 
-- `524 operacao GMC entrada`: a foto incerta não confirma, e a queda seguinte cancela a ordem.
-- `524 operacao GMC saida`: a foto antiga não vende. Com ela aceita, a conta dá +1,53442379330771, igual à 521.
-- `524 operacao quantico entrada`: a mesma foto da ordem não executa. Com nota 64 não há setup.
-- `524 operacao quantico saida`: 19,46% não vende, 20,36% vende com −1,01782458350534, e a cotação incerta espera a leitura seguinte.
-
-## O que não dá para concluir
-
-- Se a 524 teria comprado algum dos dois tokens mais tarde.
-- Se as regras novas melhoram o resultado. Duas operações não bastam.
-- O preço exato das vendas forçadas, pela falta de leituras do monitor depois da venda histórica.
+| Teste | O que garante |
+|---|---|
+| `524 operacao GMC entrada` | A foto incerta não confirma, e a queda seguinte cancela a ordem |
+| `524 operacao GMC saida` | A foto antiga não vende |
+| `524 operacao quantico entrada` | A foto da ordem não executa, e nota 64 não forma setup |
+| `524 operacao quantico saida` | 19,46% não vende, 20,36% vende, e a cotação incerta espera |
+| `524 operacao POPCZ entrada` | A foto da fila não executa, e a cotação seguinte compra no preço dela |
+| `524 operacao POPCZ saida` | Parcial e trailing nos passos certos, com a entrada histórica e com a da 524 |
