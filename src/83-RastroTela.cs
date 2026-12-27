@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Threading;
 
 namespace BNBIntelligence {
  // Names what the window was doing while it did not answer. The scanner, the monitor, the stops and the orders are started by timers of the same thread,
@@ -11,8 +10,8 @@ namespace BNBIntelligence {
   public const int LimitMs=1000;
   sealed class Mark:IDisposable {public UiTrace Owner;public string Name;public Stopwatch Clock;public void Dispose(){if(Owner!=null){Owner.Done(this);Owner=null;}}}
   static readonly Mark Nothing=new Mark();
-  readonly int thread=Thread.CurrentThread.ManagedThreadId;readonly Dictionary<string,double> spent=new Dictionary<string,double>(StringComparer.Ordinal);readonly int[] collections=new int[3];TimeSpan cpu;
-  public IDisposable Step(string name){return Thread.CurrentThread.ManagedThreadId!=thread?Nothing:new Mark{Owner=this,Name=name,Clock=Stopwatch.StartNew()};}
+  readonly int thread=System.Threading.Thread.CurrentThread.ManagedThreadId;readonly Dictionary<string,double> spent=new Dictionary<string,double>(StringComparer.Ordinal);readonly int[] collections=new int[3];TimeSpan cpu;
+  public IDisposable Step(string name){return System.Threading.Thread.CurrentThread.ManagedThreadId!=thread?Nothing:new Mark{Owner=this,Name=name,Clock=Stopwatch.StartNew()};}
   void Done(Mark m){double ms;spent.TryGetValue(m.Name,out ms);spent[m.Name]=ms+m.Clock.Elapsed.TotalMilliseconds;}
   // The steps since the last beat, the longest first. A step inside another counts in both. Empty = the time was not spent in a known step.
   public string Steps(){return string.Join("; ",spent.Where(x=>x.Value>=20).OrderByDescending(x=>x.Value).Take(6).Select(x=>x.Key+" "+Math.Round(x.Value)+" ms"));}
