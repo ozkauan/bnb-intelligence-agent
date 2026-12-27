@@ -1,6 +1,8 @@
 # Proteção emergencial das saídas
 
-27/12/2026. Estudo independente, sobre o ramo da integração (PR 15). **As quedas são simuladas. Nenhuma venda do agente mudou.** As esperas e os atrasos das fontes foram medidos.
+27/12/2026. Estudo independente, sobre a build 525. **As quedas são simuladas. Nenhuma venda do agente mudou.** As esperas e os atrasos das fontes foram medidos.
+
+Nas tabelas, "524 original" é a regra de cotação que a 525 também usa: o código de cotações não mudou entre as duas.
 
 ## Resultado
 
@@ -45,11 +47,37 @@ Comparação no simulador, com queda de 50% em 10 s e cache travado. **Mediana /
 
 | Parte | Onde | Muda o agente? |
 |---|---|---|
-| Leitura do pool exato na BNB Chain e regra de confirmação | `src/69-ProtecaoSaidas.cs` | Não |
-| Estudo ao vivo, **desligado por padrão**, em Configurações: "Estudo das saídas (só mede, não vende)" | `src/69`, com três ligações: duas em `src/24` e a opção em `src/67` | Não vende, não compra e não altera cotação, carteira ou limite. Ligado, faz consultas a mais |
+| Leitura do pool na BNB Chain, regra de confirmação e estudo ao vivo | `src/69-ProtecaoSaidas.cs` | Não |
+| Idade real, cópias congeladas, qualidade das fontes e placar das políticas | `src/69-QualidadeCotacoes.cs` | Não |
+| Opção em Configurações, **desligada por padrão**: "Estudo das saídas (só mede, não vende)" | uma linha em `src/54` e outra em `src/67` | Não. Ligado, faz consultas a mais |
+| Aviso de cotação registrada, que o estudo escuta | `src/01`, em `DiagnosticsLog.Quote` | Não |
 | Simulador de quedas e testes | `tests/ProtecaoSaidas.cs` | Não vai para o programa |
 
-Regra de confirmação: são precisas **duas evidências**. Uma é a leitura do pool na BNB Chain, com bloco de até 15 s. A outra é a própria cotação incerta ou um segundo nó. Se a cadeia nega a queda, o alerta é descartado. Sem leitura, nada é decidido. Um pool cujo preço a leitura não reproduz (diferença acima de 15% em repouso) fica de fora. O Shadow não participa.
+**Nenhum arquivo de decisão mudou em relação à 525.** O estudo tem relógio próprio. A ligação que existia no monitor (`src/24`) foi retirada.
+
+### O que o estudo registra quando ligado
+
+| Pedido | Como mede | Arquivo |
+|---|---|---|
+| Resposta repetida | Mesmo conteúdo de novo, contado por fonte | `estudo_fontes` |
+| Cópia congelada | Conteúdo com mais de 35 s **e** pool a 3% ou mais de distância. Repetir com o pool parado não é alarme | `estudo_alertas` |
+| Divergência persistente | Ordem incerta por 60 s ou mais, e fontes a 3% ou mais por 60 s | `estudo_divergencias`, `estudo_alertas` |
+| Idade real da cotação | Há quanto tempo o pool teve aquele preço. É um mínimo, e só existe quando o preço se moveu 2% ou mais. Sem isso fica vazio | `estudo_cotacoes` |
+| Pool correto | O contrato tem os dois tokens e a própria [fábrica da PancakeSwap](https://docs.pancakeswap.finance/developers/smart-contracts/pancakeswap-exchange/v2-contracts/factory-v2) aponta para ele. Fábrica desconhecida não confirma | `estudo_saidas` |
+| Nó atrasado | Bloco com mais de 15 s, bloco que não avança por 5 s, ou 5 s atrás de outro nó | `estudo_alertas`, `estudo_fontes` |
+| Queda de liquidez | Produto das reservas cai 10% ou mais em 2 minutos. Vendas não reduzem esse produto, só a retirada. Só em pools V2 | `estudo_alertas` |
+| Queda, detecção e saída | Primeira leitura além da regra, decisão de cada política e venda real do agente | `estudo_politicas` |
+| Falsos positivos e negativos | A queda é real se durar 3 leituras seguidas, cerca de 10 s. Também vale para a venda do agente, acompanhada por até 30 s | `estudo_politicas` |
+| Preço de saída, impacto e viabilidade | Reservas reais do pool V2, com taxa de 0,25%. Traz também o valor uma leitura depois, que é a comparação prudente. Em V3 fica "ND" | `estudo_politicas` |
+| Disponibilidade, latência e custo | Por fonte, a cada 5 minutos, com o tempo gasto na interface | `estudo_fontes`, `estudo_custo` |
+
+As políticas comparadas ao vivo são: agente, BNB Chain no alarme, BNB Chain contínua, contínua com segunda leitura e prazo de 35 s.
+
+**Origem das evidências.** Dois endereços do DEX Screener contam como uma origem. Dois nós da BNB Chain também: o segundo só mostra que o primeiro não falhou. O registro traz o número de origens.
+
+**Preço observado não é preço executável.** A estimativa não inclui disputa por bloco, falha da ordem ou bloqueio do contrato. Pela fórmula do V2, uma saída de US$ 5 tem impacto de 0,1% com US$ 10 mil de liquidez, 1% com US$ 1 mil e 4,8% com US$ 200.
+
+Regra de confirmação: são precisas **duas evidências**. Uma é a leitura do pool na BNB Chain, com bloco de até 15 s. A outra é a própria cotação incerta, que tem outra origem, ou um segundo nó, que tem a mesma origem. Se a cadeia nega a queda, o alerta é descartado. Sem leitura, nada é decidido. Um pool cujo preço a leitura não reproduz (diferença acima de 15% em repouso) fica de fora. O Shadow não participa.
 
 ## Esperas medidas em uso real
 
@@ -142,6 +170,11 @@ Queda de 50% em 10 s, com 600 simulações. Atraso até a venda: **mediana / má
 | 90% da liquidez retirada | 26,6 / 48,1 | 20,7 / 44,5 | 20,6 / 44,3 | 3,1 / 8,1 | 6,5 / 11,7 |
 | Cotação errada de −50% no scanner | 2 vendas falsas | 559 vendas falsas | 2 vendas falsas | 2 vendas falsas | 2 vendas falsas |
 | Primeiro nó errado, −50% | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas |
+| Nós da BNB Chain 60 s atrasados | 25,9 / 50,8 | 20,3 / 41,9 | 25,9 / 50,8 | 25,9 / 50,8 | 25,9 / 50,8 |
+| Primeiro nó parado por 60 s sem avisar | 25,9 / 50,8 | 20,3 / 41,9 | 25,9 / 50,8 | 25,9 / 50,8 | 25,9 / 50,8 |
+| Leitura de outro pool, com preço 3 vezes maior | 25,9 / 50,8 | 20,3 / 41,9 | 25,9 / 50,8 | 25,9 / 50,8 | 25,9 / 50,8 |
+
+Nas três últimas, a leitura da cadeia não serve e o resultado volta a ser o da 524. **Um nó parado que diz estar em dia anula a leitura contínua.** Uma versão futura precisa conferir se o bloco avança, como o estudo já faz.
 
 ## Conclusão por hipótese
 
@@ -165,21 +198,25 @@ Queda de 50% em 10 s, com 600 simulações. Atraso até a venda: **mediana / má
 
 ## Custo em consultas
 
-A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em um nó público e gratuito. O estudo acompanha até 3 pools. Ele tem conexões e pausa próprias: um limite recebido por ele não pausa o agente, e ele não consulta uma fonte que o agente já pausou. O PublicNode não publica um [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit). Os nós da BNB Chain, usados como segunda evidência, aceitam [10 mil consultas em 5 minutos](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/). O uso contínuo precisa ser observado.
+A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em um nó público e gratuito. O estudo acompanha até 3 pools e tem um **limite próprio de 60 consultas por minuto**. O que passa disso é evitado e contado à parte, sem culpar a fonte. Ele tem conexões e pausa próprias: um limite recebido por ele não pausa o agente, e ele não consulta uma fonte que o agente já pausou. O PublicNode não publica um [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit). Os nós da BNB Chain, usados como segunda evidência, aceitam [10 mil consultas em 5 minutos](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/). O uso contínuo precisa ser observado.
+
+No teste com servidor local, o estudo gastou cerca de 0,1 a 0,3 ms da interface por passada do monitor. Na rede real ainda não foi medido. A memória é limitada: 6 minutos de leituras por pool acompanhado, e tudo sai quando a posição fecha.
 
 ## Testes de regressão
 
-Sete grupos novos, com 403 verificações, rodam em todo PR:
+Onze grupos, com 597 verificações, rodam em todo PR:
 
-- quedas, falhas, cotação errada e nó errado no simulador;
+- quedas, falhas, cotação errada, nó errado, nó parado e pool errado no simulador;
 - **12 quedas repetidas na janela real do programa**, com a mesma venda, no mesmo passo, pelo mesmo valor;
-- leitura de pools V2 e V3, em BNB e USDT, com nó atrasado, sem resposta e em limite;
-- duas evidências, dado ausente e cópia da posição;
-- o agente faz a mesma venda com o estudo ligado e desligado;
-- divergência persistente de 60, 120 e 300 s, no `QuoteLedger` e na janela real;
-- conexões separadas.
+- **mesmas decisões com o estudo ligado e desligado**: 6 mercados sorteados, com quedas, retirada de liquidez e fontes fora do ar, 150 passadas e 62 vendas iguais;
+- leitura de pools V2 e V3, com nó atrasado, sem resposta e em limite, e confirmação pela fábrica;
+- idade real, cópia congelada, retirada de liquidez, nós atrasados, impacto e placar das políticas;
+- perda de conexão com a cadeia, limite próprio de consultas e conexões separadas;
+- divergência persistente de 60, 120 e 300 s, no `QuoteLedger` e na janela real.
 
-Para repetir a tabela: `Testes.exe --quedas <pasta> 300`.
+**Comparação com a 525:** o comparador de decisões do projeto gerou 84.076 linhas na 525 e neste PR, com os mesmos 12 mil tokens e as mesmas carteiras. Os dois arquivos são idênticos.
+
+Para repetir as tabelas: `Testes.exe --quedas <pasta> 300`. Com `falhas` no fim, só a tabela de falhas.
 
 ## Limitações
 
@@ -190,3 +227,10 @@ Para repetir a tabela: `Testes.exe --quedas <pasta> 300`.
 - A leitura de pools V3 traz só o preço. A liquidez não é comparável à do DEX Screener.
 - Pools pagos em tokens que não sejam BNB ou dólar ficam sem leitura.
 - Com a venda automática ainda no DEX Screener, a proteção descrita aqui **não está ativa**.
+- A queda "real" do placar é julgada pela própria BNB Chain. Se a cadeia estiver errada nas três leituras, o erro não aparece.
+- Se todas as posições fecharem e não houver candidato em observação, o estudo segue por até 30 s para julgar a venda. Fechar o programa nesse intervalo perde o caso.
+- A idade real pode ser menor que a verdadeira, porque o preço pode ter passado duas vezes pelo mesmo valor.
+
+## Como desfazer
+
+Desligar a opção em Configurações encerra as consultas na hora. Para remover, basta reverter o PR: ele não muda o formato de carteiras, histórico ou preferências antigas. Os arquivos `estudo_*.csv` já gravados podem ficar, e versões anteriores os ignoram.
