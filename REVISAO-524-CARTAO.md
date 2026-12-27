@@ -49,7 +49,7 @@ O atualizador instalado compila um arquivo só, com referências fixas. O MP4 us
 | Todas as opções nos extremos, nos três formatos | Faixa PAPER MODE idêntica, ponto a ponto |
 | Valores ocultos | Nenhum valor em dinheiro em nenhum texto |
 | Estilo quebrado, imagem inválida, vazia ou ausente, falha do vídeo | Mensagem clara, sem arquivo pela metade |
-| MP4 no Windows | Em verificação neste PR |
+| MP4 em um Windows real (servidor de testes do GitHub, sem placa de vídeo) | Gravou e leu de volta 150 quadros de 1080 × 1080 em 16,1 s, 313 KB. A faixa PAPER MODE está nos quadros lidos (diferença média de 3 em 255). Três formatos, vídeo girado, repetição, cancelamento e arquivo inválido conferidos |
 
 ## Limites
 
