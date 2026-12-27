@@ -76,6 +76,7 @@ Dez disputas de uma única sessão não sustentam regra nenhuma. O estudo só de
 | Todas as páginas em 10 tamanhos de janela | Sem falha |
 | 6.000 contratos em memória, o máximo | Cerca de 60 ms por análise, a cada 30 s; gravação de cerca de 250 ms, a cada 5 min e quando abre um caso |
 | Windows, primeira versão (`e8af19f`) | 294.532 verificações, sem falha |
+| Windows, sobre o código final do PR 15 (`1244321`) | 294.749 verificações, sem falha |
 | Windows, já com a segunda revisão do PR 15 | Resultado no PR |
 
 Para repetir a análise em uma sessão de diagnóstico, sem internet: `Testes.exe --concorrentes <pasta da sessão> [início em UTC]`. Os dados brutos não estão no repositório.
