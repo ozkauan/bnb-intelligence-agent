@@ -43,7 +43,7 @@ namespace BNBIntelligence {
    if(!IsAddress(t.Pair))return t;
    try{
     DateTime chartStamp;var response=GetStamped("https://api.geckoterminal.com/api/v2/networks/bsc/pools/"+t.Pair+"/ohlcv/minute?aggregate=1&limit=40&currency=usd&token="+t.Address,out chartStamp,priority);t.ChartSeen=chartStamp;
-    var rows=A(V(V(V(response,"data"),"attributes"),"ohlcv_list"));var candles=new List<Candle>();long now=(long)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds;
+    var rows=A(V(V(V(response,"data"),"attributes"),"ohlcv_list"));var candles=new List<Candle>();long now=(long)(WorldClock.Now-new DateTime(1970,1,1)).TotalSeconds;
     foreach(var row in rows){var vals=A(row);if(vals.Count<6)continue;double[] v=new double[6];bool ok=true;for(int i=0;i<6;i++)if(!double.TryParse(Convert.ToString(vals[i],Inv),NumberStyles.Float,Inv,out v[i])||double.IsInfinity(v[i])||double.IsNaN(v[i]))ok=false;
       if(ok&&v[0]>now-5400&&v[0]+60<=now&&v[1]>0&&v[2]>0&&v[3]>0&&v[4]>0&&v[5]>=0)candles.Add(new Candle{Time=(long)v[0],Open=v[1],High=v[2],Low=v[3],Close=v[4],Volume=v[5]});}
     // Avoid comparing quote-token candles or a stale market with the base-token quote.
