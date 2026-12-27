@@ -52,7 +52,7 @@ namespace BNBIntelligence {
     else if(w!=null&&w.Address==t.Address)reason="Observando: nova cotacao e atividade";
     else if(reason==null&&w==null&&pending==null){w=MakePending(t,strategy);watches[name]=w;reason="Observando: nova cotacao e atividade";RecordOrder(w,reason,"Observacao previa");}
     else if(reason==null)reason="Aguardando vaga de observacao";
-    DecisionRow(t,reason);CaptureDecision(t,name,reason);RecordObservation(t,reason,strategy,recent);if(rejected!=null)TryShadow(name,t,rejected);
+    DecisionRow(t,reason);CaptureDecision(t,name,reason);RecordObservation(t,reason,strategy,recent);if(rejected!=null){TryShadow(name,t,rejected);TrySplit(name,t,rejected);}
    }
    SaveBook();
   }

@@ -108,7 +108,7 @@ namespace BNBIntelligence {
     f.Elapse(1440);f.Pass();Check(p.Suspicion.Flagged&&f.notices.Any(n=>n.Text.Contains("24 h"))&&f.books[W].Positions.Count==1,"24 h sinalizada, sem inventar resultado");
     // Liquidity comes back: three readings and the balance on chain, never a single positive answer.
     pool.Liquidity=50000;pool.Buys++;f.Pass();Check(p.Suspicion!=null&&!f.MarkValue(p).HasValue,"uma leitura positiva nao libera a quarentena");
-    f.Pass();foreach(var x in f.emptyPools.Values)x.Back=x.Back.AddSeconds(-12);f.Pass();Check(p.Suspicion!=null,"tres leituras sem a BNB Chain nao liberam");
+    pool.Buys++;f.Pass();foreach(var x in f.emptyPools.Values)x.Back=x.Back.AddSeconds(-12);pool.Buys++;f.Pass();Check(p.Suspicion!=null,"tres leituras sem a BNB Chain nao liberam");
     net.Reserve=9e17;f.Ask();f.Pass();Check(p.Suspicion==null&&f.MarkValue(p).HasValue&&f.books[W].Positions.Count==1&&f.books[W].History.Count==1&&p.SuspectMinutes>1400,"liquidez confirmada libera sem registrar perda");f.closing=true;}
    using(var f=Open(data)){Check(held(f).Suspicion==null&&f.emptyPools.Count==0&&BookIssue(f.books[W],300)==null,"liberacao tambem fica salva");f.closing=true;}
    Directory.Delete(data,true);

@@ -92,7 +92,7 @@ Todos os itens marcados foram testados **só com dados fictícios** e servidor s
 - [x] Carteira exibida acompanha a do agente, e trocar só a exibição não muda quem compra
 - [x] Viabilidade econômica na tela e no diagnóstico, com critérios em Shadow
 - [x] Ficha de cada operação encerrada, com fatos, hipóteses e dados indisponíveis separados
-- [ ] Verificação automática no Windows
+- [x] Verificação automática no Windows
 - [ ] PR revisado e mesclado
 - [ ] Comportamento conferido com as fontes reais, depois da publicação
 - [ ] Critérios em teste com 30 operações reais em cada grupo, antes de propor qualquer filtro
@@ -117,7 +117,7 @@ Os prazos são iniciais e experimentais.
 - **Persistência:** início da suspeita, última leitura e motivo ficam salvos na carteira e sobrevivem ao reinício.
 - **Tela:** patrimônio confirmado, patrimônio conservador, capital em quarentena, posições pendentes e tempo de investigação.
 - **Leitura atual:** a quarentena só libera outras compras enquanto a fonte respondeu há menos de 5 min. Sem isso, a carteira volta a bloquear.
-- **Volta ao normal:** exige três leituras positivas em pelo menos 10 s e saldo no pool confirmado na blockchain.
+- **Volta ao normal:** exige três observações diferentes em pelo menos 10 s e saldo no pool confirmado na blockchain há menos de 60 s.
 - **Mesma regra** nas carteiras automáticas, na manual e no replay.
 - **Coorte nova**, porque muda quando o agente pode comprar.
 
@@ -132,7 +132,7 @@ Concluída quando estes testes passarem:
 - [x] Carteiras da 518 abrem sem perda de dados
 - [x] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
 - [x] Percentual do criador fora de 0 a 100 é tratado como desconhecido pelo motor
-- [ ] Definido, com aprovação, se uma leitura comprovada no RPC pode desfazer a contradição da GoPlus
+- [x] Definido pelo Kauan: uma leitura do RPC não desfaz a contradição da GoPlus. O bloqueio continua, e os casos são medidos no Shadow
 
 ## Build 523: narrativas e inteligência social
 

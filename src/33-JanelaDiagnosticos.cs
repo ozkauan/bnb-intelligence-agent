@@ -51,10 +51,18 @@ namespace BNBIntelligence {
   string ShadowPath(){return Path.Combine(folder,"shadow-v57.json");}
   void LoadShadows(){try{var saved=Recover(ShadowPath(),"Shadow",x=>{var rows=js.Deserialize<List<ShadowStudy>>(x);if(rows==null||rows.Any(a=>a==null||a.Raw==null||a.Net==null||a.Quality==null||a.HorizonQuote==null||!PublicApi.IsAddress(a.Address)||!ObservationResearch.Positive(a.Entry)))throw new Exception("Shadow invalido");return rows;});if(saved!=null){shadows.AddRange(saved.Where(x=>!x.Complete));foreach(var x in shadows)shadowOld.Add(x.Id??"");shadowInherited=shadows.Count;}}catch{shadowFault=true;}}
   void SaveShadows(){if(shadowFault)return;try{Atomic(ShadowPath(),js.Serialize(shadows));lastShadowSave=DateTime.UtcNow;}catch{shadowFault=true;}}
-  void TryShadow(string name,Token t,string reason){
+  // Cases in which GoPlus and BNB Chain disagree about the creator. Both readings, the block, the age of each and the address asked are written once per
+  // reading; the token goes on being refused and gets a study of its own, kept apart from the study of the common refusals.
+  readonly Dictionary<string,DateTime> splitsSeen=new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase);
+  void TrySplit(string name,Token t,string reason){
+   var s=CreatorSplit.Of(t);if(s==null)return;var now=DateTime.UtcNow;TryShadow(name,t,reason,CreatorSplit.Experiment);string key=name+"|"+ObservationResearch.Key(t);DateTime last;if(splitsSeen.TryGetValue(key,out last)&&last==s.Read)return;
+   foreach(var old in splitsSeen.Where(x=>now-x.Value>TimeSpan.FromHours(1)).Select(x=>x.Key).ToArray())splitsSeen.Remove(old);splitsSeen[key]=s.Read;var study=shadows.LastOrDefault(x=>x.Experiment==CreatorSplit.Experiment&&string.Equals(x.Key.Substring(x.Profile.Length+1),ObservationResearch.Key(t),StringComparison.OrdinalIgnoreCase));
+   DiagnosticsLog.Write("divergencia_criador","carteira,ca,par,dex,token,criador_consultado,goplus_pct,goplus_consulta_utc,goplus_idade_consulta_s,rpc_pct,rpc_bloco,rpc_leitura_utc,rpc_idade_s,diferenca_pontos,leitura_rpc,bloqueio_do_motor,preco,liquidez,cotacao_utc,id_estudo",name,t.Address,t.Pair,t.Dex,t.Symbol,s.Creator,s.GoPlus,s.Asked,(now-s.Asked).TotalSeconds,s.Chain,s.Block,s.Read,(now-s.Read).TotalSeconds,s.Gap,s.Origin,reason,t.Price,t.Liquidity,t.Seen,study==null?"":study.Id);
+  }
+  void TryShadow(string name,Token t,string reason,string test=null){
    if(shadowFault||string.IsNullOrEmpty(reason)||reason=="Ja operado neste livro"||reason.Contains("Market cap acima")||reason.Contains("idade maxima")||!PoolIdentity.Executable(t)||!ObservationResearch.MarketQuote(t)||!Fresh(t)||DateTime.UtcNow-t.Seen>TimeSpan.FromSeconds(60)||t.Opportunity<20)return;
-   string experiment=reason=="Sem setup da estrategia selecionada"?StudyRules.Variant(t):"";string key=ObservationResearch.Key(t);var existing=shadows.FirstOrDefault(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key);if(existing!=null){if(existing.RelatedProfiles==null)existing.RelatedProfiles=new Dictionary<string,string>();if(!existing.RelatedProfiles.ContainsKey(name))existing.RelatedProfiles[name]=reason;return;}if(shadowCompleted.Any(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key&&DateTime.UtcNow-x.Started<TimeSpan.FromMinutes(130)))return;
-   bool near=reason=="Sem setup da estrategia selecionada"||reason.StartsWith("Cotacao: aguardando fonte")||reason.StartsWith("Candles adiados")||reason=="Aguardando evidencias BSC";
+   string experiment=test??(reason=="Sem setup da estrategia selecionada"?StudyRules.Variant(t):"");string key=ObservationResearch.Key(t);var existing=shadows.FirstOrDefault(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key);if(existing!=null){if(existing.RelatedProfiles==null)existing.RelatedProfiles=new Dictionary<string,string>();if(!existing.RelatedProfiles.ContainsKey(name))existing.RelatedProfiles[name]=reason;return;}if(shadowCompleted.Any(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key&&DateTime.UtcNow-x.Started<TimeSpan.FromMinutes(130)))return;
+   bool near=test!=null||reason=="Sem setup da estrategia selecionada"||reason.StartsWith("Cotacao: aguardando fonte")||reason.StartsWith("Candles adiados")||reason=="Aguardando evidencias BSC";
    int per=name==PortfolioRules.Shared?60:20;var mine=shadows.Where(StudyRules.Current).ToArray();
    // Studies of the previous session continue, but take at most half of the places: a restart must not stop the sample for two hours.
    int current=Places(mine,60),byProfile=Places(mine.Where(x=>x.Profile==name).ToArray(),per);
@@ -69,11 +77,12 @@ namespace BNBIntelligence {
    if(shadowFault)return new string[0];var ids=shadows.Where(a=>!a.Complete&&now<=a.Started.AddMinutes(125)&&now>=a.RetryAt&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).Take(30).Select(g=>g.Key).ToArray();
    var set=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in shadows.Where(a=>set.Contains(a.Address)))a.LastAttempt=now;return ids;
   }
-  void AdvanceShadows(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now){
+  void AdvanceShadows(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused=null){
    if(shadowFault)return;bool changed=false;
    foreach(var a in shadows.ToArray()){
-    Token t;exact.TryGetValue(ObservationResearch.Key(a.Address,a.Pair,a.Dex),out t);
-    if(requested.Contains(a.Address)&&t==null&&now>=a.RetryAt){a.MissingStreak++;a.RetryAt=now.AddSeconds(Math.Min(180,15*Math.Pow(2,Math.Min(4,a.MissingStreak))));if(now-a.LastQuote>TimeSpan.FromSeconds(90))a.Gap=true;changed=true;DiagnosticsLog.Write("shadow_gaps","id,perfil,ca,par,motivo",a.Id,a.Profile,a.Address,a.Pair,"Cotacao exata ausente; recuo progressivo");}
+    string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t;exact.TryGetValue(key,out t);
+    if(t==null&&refused!=null&&refused.Contains(key)){if(now-a.LastQuote>TimeSpan.FromSeconds(90)&&!a.Gap)changed=a.Gap=true;} // the pair answered, with a quote that cannot be used: ask again at the normal pace
+    else if(requested.Contains(a.Address)&&t==null&&now>=a.RetryAt){a.MissingStreak++;a.RetryAt=now.AddSeconds(Math.Min(180,15*Math.Pow(2,Math.Min(4,a.MissingStreak))));if(now-a.LastQuote>TimeSpan.FromSeconds(90))a.Gap=true;changed=true;DiagnosticsLog.Write("shadow_gaps","id,perfil,ca,par,motivo",a.Id,a.Profile,a.Address,a.Pair,"Cotacao exata ausente; recuo progressivo");}
     else if(t!=null&&a.MissingStreak>0){a.MissingStreak=0;a.RetryAt=DateTime.MinValue;changed=true;DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,"Cotacao recuperada");}
     if(a.Apply(t,now)){changed=true;LogShadow(a,a.Complete?"Concluido":"Amostra / horizonte");}
     if(a.Complete){shadows.Remove(a);shadowCompleted.Add(a);if(shadowCompleted.Count>250)shadowCompleted.RemoveAt(0);}
