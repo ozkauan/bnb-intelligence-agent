@@ -4,7 +4,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace BNBIntelligence {
  // Reads and writes MP4 with Media Foundation, the video component of Windows itself: nothing is downloaded or installed.
@@ -64,10 +63,10 @@ namespace BNBIntelligence {
   // Everything runs in a thread of its own, outside the interface thread. Faults of the component become one clear message.
   internal static void Run(Action work){
    if(Environment.OSVersion.Platform!=PlatformID.Win32NT)throw new VideoException("Vídeo só funciona no Windows.");Exception fault=null;
-   var thread=new Thread(()=>{
+   var thread=new System.Threading.Thread(()=>{
     try{int start=MFStartup(0x20070,0);if(start<0)throw new VideoException(Missing);try{work();}finally{MFShutdown();}}
     catch(DllNotFoundException e){fault=new VideoException(Missing,e);}catch(EntryPointNotFoundException e){fault=new VideoException(Missing,e);}catch(COMException e){fault=new VideoException("O Windows recusou o vídeo: "+e.Message,e);}catch(InvalidCastException e){fault=new VideoException("O Windows recusou o vídeo: "+e.Message,e);}catch(Exception e){fault=e;}
-   }){IsBackground=true,Name="Video"};thread.SetApartmentState(ApartmentState.MTA);thread.Start();thread.Join();if(fault!=null){if(fault is VideoException||fault is OperationCanceledException)throw fault;throw new VideoException(fault.Message,fault);}
+   }){IsBackground=true,Name="Video"};thread.SetApartmentState(System.Threading.ApartmentState.MTA);thread.Start();thread.Join();if(fault!=null){if(fault is VideoException||fault is OperationCanceledException)throw fault;throw new VideoException(fault.Message,fault);}
   }
   internal static IMediaType Type(Guid sub){IMediaType t;Ok(MFCreateMediaType(out t),"Formato de vídeo não criado");Set(t,Major,Video);Set(t,Sub,sub);return t;}
   internal static IAttributes Options(){IAttributes a;Ok(MFCreateAttributes(out a,1),"Opções de vídeo não criadas");return a;}

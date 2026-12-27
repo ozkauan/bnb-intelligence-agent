@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
@@ -45,7 +44,7 @@ namespace BNBIntelligence {
  }
 
  public sealed class CardEditor:Dialog {
-  public readonly CardView View=new CardView();public readonly CardStyle Style;readonly CardData data;readonly Func<Bitmap> tokenPicture;readonly Action<CardStyle> keep;readonly System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer{Interval=125};readonly FlowLayoutPanel options;readonly Panel side;
+  public readonly CardView View=new CardView();public readonly CardStyle Style;readonly CardData data;readonly Func<Bitmap> tokenPicture;readonly Action<CardStyle> keep;readonly Timer clock=new Timer{Interval=125};readonly FlowLayoutPanel options;readonly Panel side;
   readonly ActionButton[] formats=new ActionButton[3];readonly ActionButton png,mp4,copy,choose,clear;readonly Label state,file;readonly List<IDisposable> sources=new List<IDisposable>();PlacePad places;ColorRow colors;string video;int waits,loading;volatile bool running,cancel;bool closeAfter;
   public bool Busy{get{return running;}}
   public string Video{get{return video;}}
@@ -88,7 +87,7 @@ namespace BNBIntelligence {
   // Reading happens outside the interface thread. Only the last choice counts.
   public void Open(string path){
    int turn=++loading;Tell("Abrindo "+Path.GetFileName(path)+"…",Theme.Text2);
-   ThreadPool.QueueUserWorkItem(delegate{
+   System.Threading.ThreadPool.QueueUserWorkItem(delegate{
     Bitmap picture=null;var clip=new Bitmap[0];string fault=null;try{if(!File.Exists(path))throw new FileNotFoundException("O arquivo de fundo não existe mais.");double length;if(CardArt.IsVideo(path))clip=CardArt.Sample(path,5,8,640,out length);else picture=CardArt.Load(path);}catch(Exception e){fault=e.Message;}
     Post(()=>{if(turn!=loading||IsDisposed){Drop(picture,clip);return;}if(fault!=null){Style.Background=null;SetBackground(null,null,clip);Tell(fault,Theme.Red);return;}Style.Background=path;SetBackground(path,picture,clip);Notice();},()=>Drop(picture,clip));
    });
@@ -106,7 +105,7 @@ namespace BNBIntelligence {
   // The export works on copies, so the screen stays free. Cancel, failure and closing leave no partial file.
   public void Film(string path,Action done){
    if(running)return;running=true;cancel=false;side.Enabled=png.Enabled=copy.Enabled=false;mp4.Set("Cancelar",Tone.Danger,"x");Tell("Exportando 0%",Theme.Text2);var style=Style.Copy();string source=video;Bitmap picture=View.Picture==null?null:new Bitmap(View.Picture),token=View.Token==null?null:new Bitmap(View.Token);int shown=0;
-   ThreadPool.QueueUserWorkItem(delegate{
+   System.Threading.ThreadPool.QueueUserWorkItem(delegate{
     string fault=null;bool stopped=false;try{CardArt.SaveVideo(path,data,style,source,picture,token,p=>{int now=(int)(p*100);if(now!=shown){shown=now;Post(()=>{if(running)Tell("Exportando "+now+"%",Theme.Text2);});}return !cancel;});}catch(OperationCanceledException){stopped=true;}catch(Exception e){fault=e.Message;}
     if(picture!=null)picture.Dispose();if(token!=null)token.Dispose();
     Post(()=>{running=false;side.Enabled=png.Enabled=copy.Enabled=true;mp4.Set("Exportar MP4",Tone.Quiet,"play");if(stopped)Tell("Exportação cancelada. Nenhum arquivo foi gravado.",Theme.Amber);else if(fault!=null)Tell(fault,Theme.Red);else Tell("Salvo: "+Path.GetFileName(path),Theme.Green);if(done!=null)done();if(closeAfter)Close();},()=>running=false);
