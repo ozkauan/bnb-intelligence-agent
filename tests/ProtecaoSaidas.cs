@@ -238,7 +238,7 @@ namespace BNBIntelligence {
    Check(ends[0]==ends[1],"mesma venda com o estudo ligado e desligado: "+ends[0]+" x "+ends[1]);net.Extra=null;net.ResetChain();net.Pools.Clear();
   }
 
-  // .NET opens two connections per provider unless told otherwise, and the program never says. Two slow requests hold the queue of the monitor.
+  // With every allowed connection busy, the monitor waits in the queue. The program allows eight (PublicApi.Connections); two, the .NET default, show it here.
   static void GuardConnections(FakeNet net){
    net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});PublicApi.ResetLimits();PublicApi.ResetGuard();PublicApi.FetchQuoteBatch(new[]{CA});var point=ServicePointManager.FindServicePoint(PublicApi.Route(new Uri("https://api.dexscreener.com/")));int limit=point.ConnectionLimit;
    try{point.ConnectionLimit=2;net.SlowPath="/search";net.SlowMs=1500;var slow=Enumerable.Range(0,2).Select(i=>Task.Run(()=>{using(var w=new WebClient())return w.DownloadString(PublicApi.Route(new Uri("https://api.dexscreener.com/latest/dex/search?q="+i)));})).ToArray();System.Threading.Thread.Sleep(300);

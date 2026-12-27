@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   public readonly List<FakePool> Pools=new List<FakePool>();public readonly HashSet<string> Down=new HashSet<string>(),Garbage=new HashSet<string>(),Limited=new HashSet<string>(),Broken=new HashSet<string>();
   public readonly Dictionary<string,int> Hits=new Dictionary<string,int>();
   public int Block=16;public string Logs;public int Refusals,RefusalCode=-32602;public string RefusalText="block range extends beyond current head block"; // Logs = answer of eth_getLogs. Refusals = next requests that the node refuses
-  public string FailPath; // FailPath cuts only the requests whose address contains it
+  public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
   public Func<string,string,string> Extra;public string SlowPath;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
@@ -45,6 +45,7 @@ namespace BNBIntelligence {
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
    else body=host.Contains("publicnode")||host.Contains("bnbchain")||host.Contains("nodereal")?Chain(sent,!host.Contains("publicnode")):Body(host,path.Substring(host.Length),c.Request.Url.Query);
+   if(Slow>0&&path.Contains("/token-profiles/"))Thread.Sleep(Slow);
    var b=Encoding.UTF8.GetBytes(body);c.Response.OutputStream.Write(b,0,b.Length);c.Response.Close();
   }
   static string Word(string hex){return "\"0x"+hex.PadLeft(64,'0')+"\"";}
@@ -55,7 +56,7 @@ namespace BNBIntelligence {
    var calls=new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(sent) as object[];if(!Reserve.HasValue||calls==null)return "{}";
    return "["+string.Join(",",calls.Cast<Dictionary<string,object>>().Select(q=>{string m=(string)q["method"],x="null";var a=(object[])q["params"];var call=a.Length>0?a[0] as Dictionary<string,object>:null;string data=call==null?"":(string)call["data"],to=call==null?"":(string)call["to"];
     string own=Extra==null?null:Extra(to,data);if(own!=null)x=own;else if(m=="eth_chainId")x="\"0x38\"";else if(m=="eth_blockNumber")x="\"0x"+Block.ToString("x")+"\"";else if(m=="eth_getCode")x=NoCode?"\"0x\"":"\"0x6001\"";
-    else if(m=="eth_getBlockByNumber")x="{\"timestamp\":\"0x"+((long)(DateTime.UtcNow.AddSeconds(-ChainLag)-new DateTime(1970,1,1)).TotalSeconds).ToString("x")+"\"}";
+    else if(m=="eth_getBlockByNumber")x="{\"timestamp\":\"0x"+((long)(DateTime.UtcNow.AddSeconds(WorldAhead-ChainLag)-new DateTime(1970,1,1)).TotalSeconds).ToString("x")+"\"}";
     else if(m=="eth_getStorageAt")x=Word(Proxy&&((string)a[1]).StartsWith("0x3608")?new string('7',40):"0");
     else if(data=="0x0dfe1681"){lock(Pools)x=Word(Pools.First(p=>p.Pair==to).CA.Substring(2));}
     else if(data=="0xd21220a7")x=Word(Quote.Substring(2));
@@ -76,6 +77,8 @@ namespace BNBIntelligence {
      return path.StartsWith("/latest")?"{\"pairs\":["+string.Join(",",Pools.Select(Row))+"]}":"[]";
     }
     if(host=="api.gopluslabs.io"){string ca=query.Substring(query.IndexOf("0x"));if(NoAnalysis)return "{\"code\":1,\"message\":\"OK\",\"result\":{\""+ca+"\":{}}}";return "{\"result\":{\""+ca+"\":{\"is_honeypot\":\""+Honeypot+"\",\"is_proxy\":\"0\""+Flag("is_mintable",Mint)+Flag("is_blacklisted",Blacklist)+Flag("cannot_sell_all",CannotSell)+(OwnerFields?",\"owner_change_balance\":\"0\",\"can_take_back_ownership\":\"0\",\"hidden_owner\":\""+Owner+"\",\"selfdestruct\":\"0\"":"")+(BuyTax==null?"":",\"buy_tax\":\""+BuyTax+"\"")+(SellTax==null?"":",\"sell_tax\":\""+SellTax+"\"")+""+Flag("creator_percent",Creator)+Flag("holder_count",HolderCount)+",\"creator_address\":\"0x"+new string('3',40)+"\"}}}";}
+    // Forty candles of one minute, the newest one still open, as GeckoTerminal answers.
+    if(host=="api.geckoterminal.com"&&path.Contains("/ohlcv/")){long open=(long)(DateTime.UtcNow.AddSeconds(WorldAhead)-new DateTime(1970,1,1)).TotalSeconds/60*60;return "{\"data\":{\"attributes\":{\"ohlcv_list\":["+string.Join(",",Enumerable.Range(0,40).Select(i=>"["+(open-60*i)+",1,1.1,0.9,1,"+(100+i)+"]"))+"]}}}";}
     if(host=="api.honeypot.is"&&path.Contains("IsHoneypot")){var q=query.TrimStart('?').Split('&').Select(x=>x.Split('=')).ToDictionary(x=>x[0],x=>x[1]);return "{\"token\":{\"address\":\""+q["address"]+"\"},\"pairAddress\":\""+q["pair"]+"\",\"pair\":{\"chainId\":\"56\"},\"simulationSuccess\":true,\"honeypotResult\":{\"isHoneypot\":false},\"simulationResult\":{\"buyTax\":1,\"sellTax\":"+N(AltTax)+"}}";}
     return "{}";
    }
@@ -388,7 +391,7 @@ namespace BNBIntelligence {
    WebRequest.DefaultWebProxy=null;ServicePointManager.DefaultConnectionLimit=32;/* every provider shares one local address here */var clock=Stopwatch.StartNew();
    using(var net=new FakeNet()){
     var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"interface",Interface},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=longRun?SeedFrom:1;i<=(longRun?SeedTo:2);i++)Soak(net,longRun?600:250,i);}}};
-    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in ProtecaoSaidas(net))steps[s.Key]=s.Value;foreach(var s in Revisao524(net))steps[s.Key]=s.Value;foreach(var s in Operacoes521(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Revisao522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;foreach(var s in Build524b())steps[s.Key]=s.Value;foreach(var s in Build524c())steps[s.Key]=s.Value;foreach(var s in Lab524(net))steps[s.Key]=s.Value;foreach(var s in Joint523524(net))steps[s.Key]=s.Value;foreach(var s in Integration(net))steps[s.Key]=s.Value;foreach(var s in Social523(net))steps[s.Key]=s.Value;
+    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in ProtecaoSaidas(net))steps[s.Key]=s.Value;foreach(var s in Revisao524(net))steps[s.Key]=s.Value;foreach(var s in Operacoes521(net))steps[s.Key]=s.Value;foreach(var s in Exportacao524(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Revisao522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;foreach(var s in Build524b())steps[s.Key]=s.Value;foreach(var s in Build524c())steps[s.Key]=s.Value;foreach(var s in Lab524(net))steps[s.Key]=s.Value;foreach(var s in Joint523524(net))steps[s.Key]=s.Value;foreach(var s in Integration(net))steps[s.Key]=s.Value;foreach(var s in Social523(net))steps[s.Key]=s.Value;
     int failed=0;foreach(var s in steps){if(only!=null&&!only.Split(',').Any(x=>s.Key.StartsWith(x,StringComparison.Ordinal)))continue;if(DiagnosticsLog.Stopped)DiagnosticsLog.Init(Path.Combine(NewFolder(),"registros"));int before=passed;double began=clock.Elapsed.TotalSeconds;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+", "+(clock.Elapsed.TotalSeconds-began).ToString("F0")+"s)");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint=net.Blacklist=net.CannotSell="0";net.OwnerFields=true;net.Creator="0.01";net.HolderCount=null;net.NoAnalysis=false;net.ResetChain();net.Refuse=false;}}
     Console.WriteLine(passed+" verificacoes, "+failed+" grupos com falha, "+clock.Elapsed.TotalSeconds.ToString("F0")+"s");return failed==0?0:1;
    }

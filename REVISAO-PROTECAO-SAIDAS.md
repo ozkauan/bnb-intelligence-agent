@@ -126,7 +126,7 @@ Queda de 50% em 10 s, com 600 simulações. Atraso até a venda: **mediana / má
 | Falha de DNS geral | **Sem solução possível** | Sem fonte não há preço, e nenhuma política inventou venda |
 | Um nó errado causa venda | **Refutada** | 0 vendas em 600, por causa da segunda evidência |
 | A 524 barra toda cotação errada | **Refutada** | Aceitou 2 de 600. A espera julga a ordem, não a verdade |
-| Scanner, monitor e interface disputam conexões | **Confirmada em teste, sem sinal no uso real** | O .NET abre 2 conexões por fonte. Com as 2 ocupadas, o monitor esperou a fila. Nos registros, as passadas ficaram em 5,0 s (P50) e 5,5 s (P99) |
+| Scanner, monitor e interface disputam conexões | **Confirmada em teste, sem sinal no uso real** | O .NET abre 2 conexões por fonte. Com as 2 ocupadas, o monitor esperou a fila. O PR 15 já passou o limite para 8. Nos registros, as passadas ficaram em 5,0 s (P50) e 5,5 s (P99) |
 | Bloquear entradas com o monitoramento comprometido | **Inconclusiva** | O agente já bloqueia quando uma posição está sem avaliação. A regra candidata só é registrada pelo estudo |
 
 **Causa raiz:** o preço que decide a saída vem de uma única fonte, que guarda a resposta e indexa com atraso.
