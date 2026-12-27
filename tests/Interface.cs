@@ -53,8 +53,10 @@ namespace BNBIntelligence {
     g.FillRectangle(Brushes.Black,0,size.Height,size.Width,Theme.S(28));TextRenderer.DrawText(g,"DEMONSTRAÇÃO  ·  tokens, preços e operações fictícios, usados só nos testes  ·  "+size.Width+"×"+size.Height+" a "+Math.Round(Theme.Scale*100)+"%",Theme.Ui(12),new Rectangle(10,size.Height,size.Width,Theme.S(28)),Color.Gold,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
    }return b;
   }
+  // Windows normally keeps a window inside the screen, and the test machine has a small one.
+  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool MoveWindow(IntPtr window,int x,int y,int w,int h,bool paint);
   static MainForm Window(int w,int h,double scale,int count){
-   Theme.Scale=(float)scale;var f=Open(NewFolder());f.FormBorderStyle=FormBorderStyle.None;f.StartPosition=FormStartPosition.Manual;f.MinimumSize=Size.Empty;f.WindowState=FormWindowState.Normal;f.Location=new Point(0,0);f.ClientSize=new Size(w,h);f.FillDemo(count);f.DemoCycle();return f;
+   Theme.Scale=(float)scale;var f=Open(NewFolder());f.FormBorderStyle=FormBorderStyle.None;f.StartPosition=FormStartPosition.Manual;f.MinimumSize=Size.Empty;f.WindowState=FormWindowState.Normal;f.Location=new Point(0,0);f.MaximumSize=new Size(6000,4000);f.ClientSize=new Size(w,h);if(Environment.OSVersion.Platform==PlatformID.Win32NT)MoveWindow(f.Handle,0,0,w,h,false);f.FillDemo(count);f.DemoCycle();return f;
   }
   public static void Captures(string folder,string only){
    Directory.CreateDirectory(folder);Action<string,int,int,double,Action<MainForm>> one=(name,w,h,scale,act)=>{if(only!=null&&!only.Split(',').Any(x=>name.StartsWith(x)))return;using(var f=Window(w,h,scale,90)){f.Show();Application.DoEvents();act(f);using(var b=Snap(f))b.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);Console.WriteLine("captura "+name);f.closing=true;}};
@@ -77,7 +79,7 @@ namespace BNBIntelligence {
   }
   static void LayoutTest(){
    foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1440,H=900,D=1.0},new{W=1536,H=864,D=1.0},new{W=1920,H=1080,D=1.0},new{W=2560,H=1440,D=1.0},new{W=3840,H=2160,D=1.0},new{W=1920,H=1080,D=1.25},new{W=1920,H=1080,D=1.5},new{W=3840,H=2160,D=1.5},new{W=3840,H=2160,D=2.0}})
-    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?6:3),"navegacao em "+s.W);f.closing=true;}
+    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where+", ficou "+f.ClientSize);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?6:3),"navegacao em "+s.W);f.closing=true;}
    Theme.Scale=1;
   }
   // The interface must never change what the engine decides or stores.
