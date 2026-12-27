@@ -28,7 +28,7 @@ namespace BNBIntelligence {
    if(Held(a)){v.State=AgentState.Bought;v.Reason="Posição simulada aberta";}else if(queues.Values.Any(q=>q.Address==a)){v.State=AgentState.Queued;v.Reason="Ordem virtual na fila";}else if(watches.Values.Any(q=>q.Address==a)){v.State=AgentState.Watching;v.Reason="Confirmando nova cotação e atividade";}
    else if(Suspect(a)){v.State=AgentState.Suspect;v.Reason="Pool com liquidez zerada ou divergente";}
    else if(reasons.Length==0)v.State=AgentState.Paused;
-   else{string best=reasons.OrderBy(StateOf).First();v.State=StateOf(best);if(v.State==AgentState.Bought)v.State=AgentState.Rejected;v.Reason=Names.Human(PlainReason(best));if(v.Reason.StartsWith("Nenhum perfil: ",StringComparison.Ordinal))v.Reason=v.Reason.Substring(15);}
+   else{string best=reasons.OrderBy(StateOf).First();v.State=StateOf(best);if(v.State==AgentState.Bought)v.State=AgentState.Rejected;v.Reason=Names.Human(PlainReason(best));if(v.Reason.StartsWith("Nenhum perfil: ",StringComparison.Ordinal))v.Reason=v.Reason.Substring(15);if(v.Reason=="Aguardando auditoria GoPlus")v.Reason="Sem resposta recente do GoPlus";}
    v.Tracked=v.State<=AgentState.Suspect||v.Followed||AnyProfileMarket(t);
   }
   void BuildViews(){
@@ -90,7 +90,7 @@ namespace BNBIntelligence {
   static bool Searched(TokenView v,string q){return q.Length==0||MatchesSearch(v.T,q)||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;}
   void FillTable(TokenTable table,IEnumerable<TokenView> rows,bool force){
    var target=TokenOrder.Sort(rows,table.Order.Sort,table.Order.Ascending).ToList();bool hover=!force&&Prefs.HoverFreeze&&table.IsHandleCreated&&table.Visible&&Form.ActiveForm!=null&&table.ClientRectangle.Contains(table.PointToClient(Cursor.Position));
-   table.Loading=FirstLoad;table.Selected=SelectedAddress;table.Set(FrozenOrder.Apply(table.Rows,target,hover,out pulseWaiting));
+   table.Loading=FirstLoad;table.EmptyText=Offline??"Nenhum token passa nos filtros.";table.Selected=SelectedAddress;table.Set(FrozenOrder.Apply(table.Rows,target,hover,out pulseWaiting));
   }
   bool headScan;void RenderCycle(){if(headScan==scanRunning)return;headScan=scanRunning;foreach(var c in pulseColumns)c.Invalidate(true);}
 

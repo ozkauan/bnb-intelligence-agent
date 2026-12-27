@@ -71,12 +71,3 @@ jobs:
           path: ${{ runner.temp }}/interface
           if-no-files-found: ignore
           retention-days: 30
-      - name: Imagens no registro (temporario)
-        if: always()
-        shell: powershell
-        run: |
-          Get-ChildItem "$env:RUNNER_TEMP\interface\*.png" | ForEach-Object {
-            Write-Output "@@INICIO $($_.Name)"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName),'InsertLineBreaks') -split "`r`n"
-            Write-Output "@@FIM"
-          }

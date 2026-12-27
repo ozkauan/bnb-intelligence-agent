@@ -21,7 +21,7 @@ namespace BNBIntelligence {
    agentPages=new Sections(new[]{"Central","Perfis e funil","Limites e custos"},Stack(center,commands,switches),profiles,Frame(BuildLimits()));agentPages.Changed=i=>{RenderFunnel();RenderAgent();};RefreshProfileLimits();return agentPages;
   }
   Control BuildLimits(){
-   var list=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=true,Padding=Theme.Pad(12,12,12,12),BackColor=Theme.Panel};
+   var list=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=true,Padding=Theme.Pad(12,12,12,12),BackColor=Theme.Panel};Theme.DarkScroll(list);
    Action<string,string,object[]> group=(title,note,fields)=>{
     var box=new TableLayoutPanel{ColumnCount=2,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,BackColor=Theme.Card,Padding=Theme.Pad(14,8,14,10),Margin=Theme.Pad(0,0,12,12),MaximumSize=new Size(Theme.S(340),0)};box.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,Theme.S(196)));box.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,Theme.S(112)));
     Action<Control> full=c=>{box.Controls.Add(c);box.SetColumnSpan(c,2);};var h=Heading(title);h.Margin=Theme.Pad(0,4,0,2);full(h);var n=L(note,11.5);n.MaximumSize=new Size(Theme.S(304),0);n.Margin=Theme.Pad(0,0,0,8);full(n);

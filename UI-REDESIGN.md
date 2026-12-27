@@ -79,13 +79,63 @@ Os filtros são só visuais. As preferências ficam em `interface-v1.json`, sepa
 
 ## Desempenho
 
-@@PERF@@
+Tempo mediano para receber cotações novas e atualizar a lista, mais a pintura completa da janela em 1920×1080. As duas versões foram medidas na mesma máquina (Linux com Mono), com os mesmos tokens fictícios:
+
+| Tokens | Atualizar, 519 | Atualizar, 520 | Pintar, 519 | Pintar, 520 | Ciclo de decisão, 519 | Ciclo de decisão, 520 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 1,6 ms | 1,1 ms | 6,4 ms | 22,0 ms | 10,8 ms | 18,6 ms |
+| 50 | 4,4 ms | 2,3 ms | 9,2 ms | 34,3 ms | 36,4 ms | 34,6 ms |
+| 100 | 6,2 ms | 4,6 ms | 8,5 ms | 37,9 ms | 53,0 ms | 61,0 ms |
+| 300 | 22,4 ms | 10,8 ms | 8,9 ms | 38,0 ms | 175,5 ms | 155,7 ms |
+| 500 | 47,0 ms | 23,1 ms | 9,2 ms | 39,2 ms | 244,5 ms | 282,6 ms |
+| 1000 | 162,9 ms | 40,7 ms | 8,9 ms | 36,7 ms | 631,3 ms | 458,3 ms |
+
+- Atualizar a lista ficou até 4 vezes mais rápido com muitos tokens.
+- **Pintar ficou mais caro**, cerca de 4 vezes: a tela nova mostra três colunas de cards e um painel no lugar de uma tabela simples. O custo não cresce com a quantidade de tokens, porque só os cards visíveis são desenhados, e passar o mouse redesenha só o card.
+- O ciclo de decisão roda a cada 30 segundos e varia de uma medição para outra. As regras são as mesmas.
+- Depois de 300 trocas de tela, a memória gerenciada cresceu cerca de 0,3 MB e os recursos gráficos estabilizaram.
+
+No Windows da verificação automática, uma máquina virtual sem placa de vídeo, a build 520 levou cerca de 2 ms para atualizar os dados e 33 ms para pintar com 100 tokens, e 20 ms e 51 ms com 1000 tokens. A 519 não foi medida no Windows.
 
 ## Capturas
 
 Feitas pelo teste automático no Windows. **Todos os tokens, preços e operações das imagens são fictícios**, e cada imagem traz esse aviso. O programa publicado não contém esses dados.
 
-@@SHOTS@@
+**Pulse em cards**
+
+![Pulse em cards](docs/interface/01-pulse.png)
+
+**Pulse em tabela**
+
+![Pulse em tabela](docs/interface/02-pulse-tabela.png)
+
+**Investigador**
+
+![Investigador](docs/interface/03-investigador.png)
+
+**Portfólio**
+
+![Portfólio](docs/interface/04-portfolio.png)
+
+**Agente**
+
+![Agente](docs/interface/05-agente.png)
+
+**Laboratório**
+
+![Laboratório](docs/interface/06-laboratorio.png)
+
+**Limites e custos**
+
+![Limites e custos](docs/interface/12-limites.png)
+
+**Pulse em 1366×768**
+
+![Pulse em 1366×768](docs/interface/18-pulse-1366.png)
+
+**Pulse a 150%**
+
+![Pulse a 150%](docs/interface/24-pulse-1920-150.png)
 
 ## Limitações
 

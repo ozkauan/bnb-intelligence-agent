@@ -112,7 +112,7 @@ namespace BNBIntelligence {
   public void Load(List<TokenView> views){all=views;Refresh(false);}
   internal void Refresh(bool force){
    string q=Search.Text.Trim();var target=TokenOrder.Sort(all.Where(v=>TokenViews.Match(prefs.View,v)&&(q.Length==0||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||MainForm.MatchesSearch(v.T,q))&&prefs.Filter.Pass(v)),prefs.Sort,prefs.Ascending).ToList();
-   List.Loading=host.FirstLoad;List.EmptyText=q.Length>0||prefs.Filter.Active>0?"Nenhum token passa na busca e nos filtros desta coluna.":TokenViews.Empty(prefs.View);
+   List.Loading=host.FirstLoad;List.EmptyText=host.Offline!=null?host.Offline:q.Length>0||prefs.Filter.Active>0?"Nenhum token passa na busca e nos filtros desta coluna.":TokenViews.Empty(prefs.View);
    List.Selected=host.SelectedAddress;List.Set(FrozenOrder.Apply(List.Rows,target,!force&&Frozen,out waiting));head.Invalidate();
   }
   void BeginSettle(){if(!Frozen&&waiting>0)Refresh(false);}
