@@ -13,7 +13,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // Build 524, item 7: card with the result of a position. Fictitious trades, only in tests.
  public partial class MainForm {
-  static Dictionary<string,Action> Build524b(){return new Dictionary<string,Action>{{"524 cartao numeros",CardNumbers524},{"524 cartao desenho",CardDrawing524},{"524 cartao editor",CardEditor524},{"524 cartao video",Video524}};}
+  static Dictionary<string,Action> Build524b(){return new Dictionary<string,Action>{{"524 cartao numeros",CardNumbers524},{"524 cartao arquivo final",CardFile524},{"524 cartao desenho",CardDrawing524},{"524 cartao editor",CardEditor524},{"524 cartao video",Video524}};}
 
   static LedgerPosition Sample524(double sold,double partial){
    string a=Hash(77);var at=new DateTime(2026,12,20,15,0,0,DateTimeKind.Utc);var b=new Book();b.History.Add(Buy524(a,5,at));if(partial>0)b.History.Add(Sell524(a,partial,partial-2.5,null,at.AddMinutes(30)));b.History.Add(Sell524(a,sold,sold-(partial>0?2.5:5),sold+partial-5,at.AddMinutes(95)));return Ledger.Build(b).Single();
@@ -38,6 +38,38 @@ namespace BNBIntelligence {
    }
   }
   static double NetSell524(MainForm f,Position p,Token t){return f.NetSell(p,t,1);}
+
+  // Retest asked by the ChatGPT review of 2026-12-27: the saved file, the partial sale, the wallet on the screen and its change.
+  static void CardFile524(){
+   string dir=NewFolder();Directory.CreateDirectory(dir);Func<CardData,CardStyle,string,byte[]> save=(d,s,name)=>{string path=Path.Combine(dir,name);CardArt.SavePng(path,d,s,null,null);return File.ReadAllBytes(path);};
+   // Two results with the same return and very different money. With the values hidden the two files must be the same, byte by byte: no value is left in the
+   // picture nor in the data of the file. With the values shown they must differ.
+   Func<double,CardData> result=k=>new CardData{Symbol="TESTE",Address=Hash(1),Strategy="Momentum",Wallet="Moderado",Bought=5*k,Sold=7.5*k,Net=2.5*k,Percent=50,Minutes=95,Buys=1,Sells=2,From=new DateTime(2026,12,20,15,0,0,DateTimeKind.Utc),To=new DateTime(2026,12,20,16,35,0,DateTimeKind.Utc),Taken=new DateTime(2026,12,20,17,0,0,DateTimeKind.Utc)};
+   foreach(var format in CardStyle.Formats){
+    var hidden=new CardStyle{Format=format,HideMoney=true};var shown=new CardStyle{Format=format};Check(save(result(1),hidden,"a.png").SequenceEqual(save(result(1234.5),hidden,"b.png")),"valores ocultos: arquivos iguais para valores diferentes, "+format);
+    Check(!save(result(1),shown,"a.png").SequenceEqual(save(result(1234.5),shown,"b.png")),"valores visiveis: arquivos diferentes, "+format);
+    // The PAPER MODE strip of the saved file, with money hidden or not, is the one that the drawing always makes.
+    int[] mark;using(var b=CardArt.Draw(result(1),shown,null,null))mark=Strip524(b);Check(mark.Distinct().Count()>3,"faixa desenhada");foreach(var s in new[]{hidden,shown}){save(result(3),s,"c.png");using(var b=new Bitmap(Path.Combine(dir,"c.png")))Check(b.Size==s.Canvas&&Strip524(b).SequenceEqual(mark),"PAPER MODE no arquivo salvo, "+format);}
+   }
+   Check(result(1).FileName==result(1234.5).FileName,"nome do arquivo sem valores");
+   // The same token in two wallets, one with a partial sale. The screen, the card and the totals follow the wallet shown.
+   using(var f=Window(1600,900,1,40)){
+    f.Show();string other="Moderado",ca=Hash(4242);Check(other!=W&&f.books.ContainsKey(other),"duas carteiras");var at=DateTime.UtcNow.AddHours(-3);Action<string,double,double> trade=(name,part,rest)=>{var b=f.books[name];b.History.Clear();b.Positions.Clear();b.History.Add(Buy524(ca,5,at));if(part>0)b.History.Add(Sell524(ca,part,part-2.5,null,at.AddMinutes(20)));b.History.Add(Sell524(ca,rest,rest-(part>0?2.5:5),part+rest-5,at.AddMinutes(50)));};
+    trade(W,3.5,4);trade(other,0,4.2);
+    foreach(var x in new[]{new{Name=W,Net=2.5,Sells=2},new{Name=other,Net=-.8,Sells=1},new{Name=W,Net=2.5,Sells=2}}){
+     f.portfolioView.SelectedItem=x.Name;Application.DoEvents();f.Go("Portfólio",7);var p=f.Positions().Single();var d=f.Card(p);Check(f.BookName()==x.Name&&d.Wallet==x.Name&&Near(d.Net.Value,x.Net)&&d.Sells==x.Sells&&Near(d.Bought.Value,5),"cartao da carteira exibida, "+x.Name+": "+d.Net);
+     Check(f.closedGrid.RowCount==1&&f.closedGrid.Rows[0].Cells.Cast<DataGridViewCell>().Any(c=>Convert.ToString(c.Value)==Fmt.Signed(x.Net)),"lista de encerradas de "+x.Name);Check(Near(BookStats.Of(f.Positions(),Period.All).NetClosed,x.Net),"desempenho de "+x.Name);
+     using(var e=f.Editor(p)){string png=Path.Combine(dir,"editor.png");e.Show();Application.DoEvents();
+      // Changing the wallet behind the open editor does not change the result being shared.
+      f.portfolioView.SelectedItem=x.Name==W?other:W;Application.DoEvents();e.Png(png);using(var b=new Bitmap(png))using(var want=CardArt.Draw(d,e.Style,null,null)){int diff=0;for(int y=0;y<b.Height;y+=4)for(int c=0;c<b.Width;c+=4)if(b.GetPixel(c,y).ToArgb()!=want.GetPixel(c,y).ToArgb())diff++;Check(b.Size==want.Size&&diff==0,"arquivo salvo mostra a posicao escolhida, "+x.Name+": "+diff);}
+      e.Close();}
+    }
+    // The open position after a partial sale made by the engine: the card and the cash agree.
+    f.portfolioView.SelectedItem=other;Application.DoEvents();var book=f.books[other];book.History.Clear();book.Positions.Clear();f.ledgerBook=null;double cash=book.Cash;var q=Safe(Quote(PoolA,1));string ca2=Hash(77);q.Address=q.Permission.Address=ca2;f.tokens[ca2]=q;f.TrackQuotes(new[]{q});Check(f.BuyCore(q,5,"teste",null,"Momentum"),"compra");
+    var up=Safe(Quote(PoolA,1.8));up.Address=up.Permission.Address=ca2;up.Seen=DateTime.UtcNow;f.tokens[ca2]=up;f.TrackQuotes(new[]{up});var pos=book.Positions.Single();f.SellCore(pos,up,.5,"Saida virtual: take profit parcial",true);var open=f.Card(f.Positions().Single());Check(open.Open&&open.Sells==1&&Near(open.Net.Value,book.Cash+f.NetSell(pos,up,1)-cash),"parcial do motor: resultado do cartao igual ao caixa mais a saida estimada: "+open.Net);
+    f.SellCore(pos,up,1,"Saida virtual: teste",true);var done=f.Card(f.Positions().Single());Check(!done.Open&&done.Sells==2&&Near(done.Net.Value,book.Cash-cash),"encerrada depois da parcial igual a variacao do caixa");f.closing=true;
+   }Directory.Delete(dir,true);
+  }
 
   static Color At(Bitmap b,double x,double y){return b.GetPixel(Math.Min(b.Width-1,(int)(b.Width*x)),Math.Min(b.Height-1,(int)(b.Height*y)));}
   static bool Like(Color a,Color b,int tolerance){return Math.Abs(a.R-b.R)<=tolerance&&Math.Abs(a.G-b.G)<=tolerance&&Math.Abs(a.B-b.B)<=tolerance;}
