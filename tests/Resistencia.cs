@@ -44,7 +44,7 @@ namespace BNBIntelligence {
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
    else body=host.Contains("publicnode")||host.Contains("bnbchain")||host.Contains("nodereal")?Chain(sent,!host.Contains("publicnode")):Body(host,path.Substring(host.Length),c.Request.Url.Query);
-   if(Slow>0&&path.Contains("/token-profiles/"))Thread.Sleep(Slow);if(WorldAhead!=0)c.Response.Headers["Date"]=DateTime.UtcNow.AddSeconds(WorldAhead).ToString("r");
+   if(Slow>0&&path.Contains("/token-profiles/"))Thread.Sleep(Slow);
    var b=Encoding.UTF8.GetBytes(body);c.Response.OutputStream.Write(b,0,b.Length);c.Response.Close();
   }
   static string Word(string hex){return "\"0x"+hex.PadLeft(64,'0')+"\"";}
