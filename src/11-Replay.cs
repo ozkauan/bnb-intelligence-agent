@@ -14,6 +14,15 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
+ public sealed class ReplayTrade {public string Address;public DateTime Entry,Exit;public double Net;public bool Partial,Closed;}
+ // What the laboratory wants to know about a replay. It only listens: no rule reads it.
+ public sealed class ReplayTrace {
+  public readonly List<ReplayTrade> Trades=new List<ReplayTrade>();public readonly HashSet<string> Offered=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  // Tokens that passed the filters and that a rule of the wallet refused at least once, by rule.
+  public readonly Dictionary<string,HashSet<string>> Refused=new Dictionary<string,HashSet<string>>();
+  public double Exposure,Drawdown;public int Together,Held,Unvalued,Isolated;
+ }
+
  // Replays recorded point-in-time captures through the live sequence: watch, independent queue, fill, partial take profit and trailing.
  // No look-ahead and no forced terminal liquidation: a decision only uses quotes seen up to the capture being processed.
  public sealed class ReplayEngine {
@@ -21,16 +30,24 @@ namespace BNBIntelligence {
   readonly ReplaySettings cfg;readonly string name;readonly ReplayResult r;
   readonly List<Position> positions=new List<Position>();readonly HashSet<string> traded=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   readonly Dictionary<string,List<MarketSample>> quotes=new Dictionary<string,List<MarketSample>>(StringComparer.OrdinalIgnoreCase);readonly Dictionary<Position,DateTime> priced=new Dictionary<Position,DateTime>(),suspects=new Dictionary<Position,DateTime>();
-  PendingPaper watch,order;bool watchSeen,orderSeen;double cash,highWater,dayPnl;int streak;DateTime now,day=DateTime.MinValue;
+  ReplayTrace trace;PendingPaper watch,order;bool watchSeen,orderSeen;double cash,highWater,dayPnl;int streak;DateTime now,day=DateTime.MinValue;
   ReplayEngine(string strategy,string period,ReplaySettings settings){name=strategy;cfg=settings;cash=highWater=strategy==PortfolioRules.Shared?300:100;r=new ReplayResult{Strategy=strategy,Period=period,Equity=cash,Initial=cash};}
-  public static ReplayResult Run(IEnumerable<MarketFrame> input,string strategy,string period,ReplaySettings settings){
-   var engine=new ReplayEngine(strategy,period,settings);foreach(var frame in input.OrderBy(x=>x.Time))engine.Step(frame);return engine.Finish();
+  public static ReplayResult Run(IEnumerable<MarketFrame> input,string strategy,string period,ReplaySettings settings,ReplayTrace trace=null){
+   var engine=new ReplayEngine(strategy,period,settings){trace=trace};foreach(var frame in input.OrderBy(x=>x.Time))engine.Step(frame);return engine.Finish();
   }
   void Step(MarketFrame frame){
    now=frame.Time;var local=now.ToLocalTime().Date;if(local!=day){day=local;dayPnl=0;streak=0;}
    foreach(var q in frame.Rows)if(q.Price>0||q.Suspect||q.Blocked)Keep(q);
-   TrackSuspects();Exits();Fill();Confirm();if(!frame.Tick)Watch(frame);MarkEquity();
+   TrackSuspects();Exits();Fill();Confirm();if(trace!=null)Listen(frame);if(!frame.Tick)Watch(frame);MarkEquity();
   }
+  void Listen(MarketFrame frame){
+   if(positions.Count>0){trace.Held++;trace.Together=Math.Max(trace.Together,positions.Count);double sum=0;bool known=true;foreach(var p in positions){var mark=RiskValue(p);if(!mark.HasValue)known=false;else if(Isolated(p))trace.Isolated++;sum+=Math.Max(p.Cost,mark??0);}if(!known)trace.Unvalued++;trace.Exposure=Math.Max(trace.Exposure,sum);}
+   if(!frame.Tick)foreach(var q in frame.Rows){
+    if(!(q.Price>0)||!Accepted(q)||!Recent(q,45)||traded.Contains(q.Address))continue;trace.Offered.Add(q.Address);string why=Reject(q);if(why==null)continue;
+    HashSet<string> all;if(!trace.Refused.TryGetValue(why,out all))trace.Refused[why]=all=new HashSet<string>(StringComparer.OrdinalIgnoreCase);all.Add(q.Address);}
+  }
+  // The captures hold the answer of the filters for the entry size in use. Only the cost rule depends on the size, so another size asks it again.
+  bool Accepted(MarketSample q){return q.Eligible.Contains(name)&&(!cfg.CheckCost||EvidenceResearch.CostsFit(cfg.Amount,cfg.Gas,cfg.Fee,cfg.Slip,q.BuyTax,q.SellTax,q.Liquidity,cfg.Stop));}
   bool Recent(MarketSample q,int seconds){return q!=null&&q.Seen<=now&&now-q.Seen<=TimeSpan.FromSeconds(seconds);}
   static bool Same(MarketSample q,string pair,string dex){return string.Equals(q.Pair,pair,StringComparison.OrdinalIgnoreCase)&&string.Equals(q.Dex,dex,StringComparison.OrdinalIgnoreCase);}
   // Latest quote per exact pool; a token rarely has more than one.
@@ -57,7 +74,7 @@ namespace BNBIntelligence {
     string why=ExitRules.Close(p,net,whole,q.Liquidity,q.Alert,(now-p.Created).TotalMinutes,cfg.TakeProfit,cfg.Stop,cfg.Trail,cfg.Dynamic);
     if(why!=null){
      cash+=all;p.Proceeds+=all;dayPnl+=all-p.Cost;double total=p.Proceeds-p.InitialCost;streak=total<0?streak+1:0;
-     r.Outcomes.Add(total);Count(r.Exits,why);positions.Remove(p);priced.Remove(p);suspects.Remove(p);continue;
+     r.Outcomes.Add(total);if(trace!=null){var t=trace.Trades.Last(x=>x.Address==p.Address);t.Exit=now;t.Net=total;t.Closed=true;t.Partial=p.Partial;}Count(r.Exits,why);positions.Remove(p);priced.Remove(p);suspects.Remove(p);continue;
     }
     if(ExitRules.TakePartial(p,net,cfg.TakeProfit,cfg.Dynamic)){double half=Sell(p,q,.5);cash+=half;p.Proceeds+=half;dayPnl+=half-p.Cost*.5;p.Qty*=.5;p.Cost*=.5;p.Partial=true;p.PeakPnl=whole;r.Partials++;}
     else if(cfg.Dynamic&&p.Partial&&whole>p.PeakPnl)p.PeakPnl=whole;
@@ -72,7 +89,7 @@ namespace BNBIntelligence {
    return null;
   }
   string Reject(MarketSample q){
-   if(quotes[q.Address].Any(x=>x.Suspect))return "Liquidez suspeita";if(!q.Eligible.Contains(name))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
+   if(quotes[q.Address].Any(x=>x.Suspect))return "Liquidez suspeita";if(!Accepted(q))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
    string risk=Risk();if(risk!=null)return risk;
    return traded.Contains(q.Address)?"Ja operado neste livro":positions.Count>=cfg.MaxPositions?"Limite de posicoes":cash<cfg.Amount?"Saldo virtual insuficiente":null;
   }
@@ -92,7 +109,7 @@ namespace BNBIntelligence {
    if(failure!=null){Lose("Fila",failure,true);return;}
    cash-=cfg.Amount;r.Filled++;traded.Add(q.Address);
    var p=new Position{Address=q.Address,EntryPair=q.Pair,EntryDex=q.Dex,Strategy=q.Setup,EntryProfile=w.EntryProfile,MaxMinutes=q.MaxMinutes,Qty=net/q.Price,Cost=cfg.Amount,InitialCost=cfg.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity,LastSellTax=q.SellTax,Created=now};
-   positions.Add(p);priced[p]=now;
+   positions.Add(p);priced[p]=now;if(trace!=null)trace.Trades.Add(new ReplayTrade{Address=q.Address,Entry=now});
   }
   void Confirm(){
    if(watch==null)return;var q=Find(watch.Address,watch.Pair,watch.Dex);
@@ -110,7 +127,7 @@ namespace BNBIntelligence {
   }
   void MarkEquity(){
    double value=cash;r.Complete=true;foreach(var p in positions){var mark=RiskValue(p);if(!mark.HasValue){r.Complete=false;return;}if(Isolated(p))r.Complete=false;value+=mark.Value;}
-   r.Equity=value;highWater=Math.Max(highWater,value);if(highWater>0)r.Drawdown=Math.Max(r.Drawdown,(highWater-value)/highWater*100);
+   r.Equity=value;highWater=Math.Max(highWater,value);if(highWater>0)r.Drawdown=Math.Max(r.Drawdown,(highWater-value)/highWater*100);if(trace!=null)trace.Drawdown=Math.Max(trace.Drawdown,highWater-value);
   }
   ReplayResult Finish(){
    r.Missing+=positions.Count(p=>now-priced[p]>TimeSpan.FromSeconds(60));r.Closed=r.Outcomes.Count;r.Wins=r.Outcomes.Count(x=>x>0);r.Pnl=r.Outcomes.Sum();r.Open=positions.Count;return r;
