@@ -1,12 +1,209 @@
-# Relatório consolidado para a segunda revisão: builds 522, 523 e 524
+# Relatório consolidado da integração: builds 522, 523 e 524
 
-27/12/2026. Somente simulação (paper trading). Resposta à revisão do ChatGPT sobre os PRs 9 a 14.
+27/12/2026. Somente simulação (paper trading). Resposta à segunda revisão do ChatGPT, sobre o PR 15, e ao diagnóstico de 9 horas da 521. A resposta à primeira revisão está na seção 10.
+
+**Resultado:** os dois defeitos apontados na quarentena e o dos estudos sociais foram **confirmados** e corrigidos. Os erros de RPC afetaram cinco decisões registradas, todas do mesmo contrato, e nenhuma compra foi perdida. O travamento de 5,4 segundos vinha da exportação do diagnóstico e foi corrigido. As duas operações da 521 foram reconstruídas: com os mesmos dados, a 524 não faria nenhuma das duas compras.
+
+**Recomendação:** encerrar a 521 antes das 72 horas e começar a contagem completa na 524, depois da revisão do ChatGPT e da autorização do Kauan. **A validação de 72 horas da 521 não foi concluída** e não deve ser contada como aprovada. Os motivos estão na seção 8.
+
+Nada foi publicado nem mesclado na `main`. A instalação do Kauan não foi tocada. Stops, alvos, valores de entrada, limites, perfis, estratégias, bloqueios e a regra GoPlus contra RPC não mudaram. O J7 e o envio externo de diagnósticos continuam desligados.
+
+## 1. O que revisar
+
+| PR | Conteúdo | Situação |
+|---|---|---|
+| [15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15) | Integração 522, 523 e 524, com as correções deste relatório | Rascunho, código em `98faac7` |
+| [16](https://github.com/ozkauan/bnb-intelligence-agent/pull/16) | Frente B: custos e tamanho das entradas no laboratório | Separado, sobre o PR 15 |
+| [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Frente B: tokens concorrentes e imitadores | Separado, sobre o PR 15 |
+| [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Frente B: qualidade das rejeições no Shadow | Separado, sobre o PR 15 |
+
+A reconstrução das duas operações tem relatório próprio: [REVISAO-OPERACOES-521.md](REVISAO-OPERACOES-521.md).
+
+## 2. Resumo por ponto
+
+| Ponto | Veredito | Impacto nas operações da 521 | Correção |
+|---|---|---|---|
+| Quarentena libera com conteúdo congelado | **Confirmado** | Nenhum: a 521 não tem quarentena | Conteúdo congelado não prova nada, em nenhuma fase |
+| Cópia depois de 30 s conta como observação | **Confirmado** | Nenhum, pelo mesmo motivo | Cópia só conta em pool sem negociação e com outra prova da BNB Chain |
+| Estudos sociais atualizados sem consulta | **Confirmado** | Nenhum: só pesquisa | Só o estudo consultado é atualizado |
+| 22 erros −32602 no `eth_getLogs` | **Confirmado**. Causa muito provável: nó atrasado | 5 decisões registradas, nenhuma compra | Nova tentativa e motivo gravado |
+| Resumo dizia "0 falhas" de RPC | **Confirmado** | Nenhum | Tipos de resposta separados |
+| Falha das 05:37 | **Confirmado**: queda de rede ou DNS local | Nenhum: sem posição aberta | Classificação própria para DNS |
+| Atraso de 5.365 ms na tela | **Confirmado**: exportação na thread da tela | Nenhum: sem posição aberta | Exportação fora da tela e registro da causa |
+| Duas operações da 521 | Reproduzidas com o mesmo resultado | Ver seção 6 | Testes permanentes |
+
+## 3. Quarentena de liquidez
+
+**Causa raiz.** Na saída da quarentena, `!InQuarantine(key)` era testado antes de `t.Frozen`, e por isso uma resposta congelada encerrava uma suspeita inicial. Além disso, `RepeatSeconds=30` fazia a mesma resposta contar de novo a cada 30 segundos. Três cópias, em 0, 31 e 62 segundos, bastavam.
+
+**Comportamento que está no código agora:**
+
+| Situação | O que acontece |
+|---|---|
+| Conteúdo congelado | Não prova nada em nenhuma fase. Fica gravado com a posição, também depois de reiniciar, até a fonte mostrar outro |
+| Resposta de cache gerada antes do último alarme | Ignorada |
+| Mesmo conteúdo já conhecido antes do alarme, vindo de outro endereço | Ignorado nos primeiros 60 segundos |
+| Suspeita com menos de 30 minutos | Uma leitura atual e não congelada encerra |
+| Em quarentena | Três observações, com pelo menos 10 segundos entre a primeira e a última, e saldo do pool lido na BNB Chain há até 60 segundos |
+| O que conta como observação | Conteúdo que ainda não apareceu nesse retorno |
+| Pool sem volume nem negociações | O mesmo conteúdo conta depois de 30 segundos, se houver outra prova da BNB Chain, lida depois da observação anterior e em outro bloco |
+| Resposta vazia, queda ou intervalo acima de 60 segundos | A contagem recomeça |
+
+Assim ficam separadas três coisas: atividade nova, consulta nova e evidência independente. Uma consulta nova com o mesmo conteúdo não é atividade nem evidência.
+
+**Testes:** `524 revisao quarentena`, 53 verificações, cobre todos os cenários pedidos. Os defeitos foram recolocados um a um, e os testes falharam em cada um deles.
+
+**Limite:** um pool parado sai mais devagar da quarentena e depende do RPC. Se o RPC faltar, ele continua isolado.
+
+## 4. Estudos sociais
+
+**Causa raiz.** `AdvanceSocial` escolhia alguns contratos para consultar, mas depois atualizava todos os estudos pendentes. Um estudo não consultado recebia a hora de uma tentativa que não houve.
+
+**Correção.** Só os estudos do contrato consultado são atualizados. Estudos do mesmo contrato dividem a mesma resposta, e os completos são pulados. Uma falha da fonte é contada à parte, na coluna nova `consultas_sem_resposta`.
+
+**Testes:** `524 revisao estudos sociais`, 14 verificações. **Limite:** o J7 real nunca foi conectado.
+
+## 5. APIs, RPC e estabilidade
+
+### Quantas decisões foram afetadas
+
+**Cinco registros de decisão, todos do GMC e depois de a operação dele já ter terminado:** 05:29:18, 06:48:17, 10:16:49, 10:49:52 e 12:20:49 UTC. Em nenhum havia setup válido, então nenhuma compra foi perdida. O arquivo grava mudanças de estado e uma atualização a cada 5 minutos, e um efeito mais curto que isso pode não aparecer.
+
+### O que aconteceu
+
+| Evento | Causa | Certeza |
+|---|---|---|
+| 22 `eth_getLogs` com −32602 | O nó que respondeu ainda não tinha o bloco que outro nó acabara de informar. As consultas recusadas têm o mesmo formato e intervalo das 179 que passaram | Muito provável. A 521 não gravou a mensagem do erro |
+| 3 lotes parciais de RPC | Uma leitura de bytecode sem resposta, em 534 lotes | Confirmado. Nenhuma decisão final dependeu delas |
+| 6 falhas de nome, 1 timeout da DEX e 1 da GoPlus | Queda de rede ou DNS no computador, por volta das 05:37 | Confirmado pelo horário comum entre fontes diferentes |
+| 52 respostas da GoPlus sem campos de segurança | A GoPlus ainda não tinha dados de 36 contratos | Confirmado. O bloqueio é a regra de segurança |
+| 2 respostas da GoPlus sem análise | O mesmo, com a resposta vazia | Confirmado |
+
+"Permissões não verificadas" foi o motivo final de 822 registros de 225 contratos. Não é falha: sem dado de segurança o agente não compra, e isso continua.
+
+**Por que o resumo dizia "0 falhas":** um erro devolvido pelo nó era classificado como "conteúdo insuficiente", e um lote parcial, como "vazia". Agora os tipos são separados, entre eles resposta válida sem eventos, erro de parâmetros, erro do provedor, limite de requisições e falha de DNS. O relatório de estabilidade mostra a contagem por hora.
+
+**Nova tentativa:** só quando a mensagem indica nó atrasado, até três vezes, com 0,7 segundo de espera e o mesmo intervalo de blocos. `rpc_issues.csv` passa a gravar método, código e mensagem.
+
+### Uso medido e limites gratuitos
+
+Trecho validado de 8 h 59 min, só chamadas que saíram pela rede:
+
+| Fonte | Média por minuto | Pico por minuto | Limite gratuito encontrado | Folga |
+|---|---|---|---|---|
+| DEX Screener | 18,7 | 34 | 300 por minuto em `tokens` e `pairs` ([1]) | Grande |
+| GeckoTerminal | 1,0 | 4 | Cerca de 5 por minuto, por IP, variável ([2]) | **Pequena** |
+| GoPlus | 1,3 | 7 | Limite sem chave não confirmado em fonte oficial | Desconhecida |
+| Honeypot.is | 0,8 | 6 | Não pesquisado nesta rodada | Desconhecida |
+| PublicNode (RPC) | 3,4 | 21 | Não publica limite por cliente ([3], [4]) | Desconhecida |
+
+### Redundância gratuita
+
+| Opção | Limite gratuito | Serve para | Observação |
+|---|---|---|---|
+| Nós públicos da BNB Chain, já usados como reserva | 10 mil consultas em 5 minutos ([5]) | Saldos e leituras de contrato | **`eth_getLogs` é desativado neles** ([5]). Não substituem o PublicNode no histórico de transferências |
+| dRPC | 50 milhões de unidades em 30 dias, 25 por segundo ([6]) | Saldos e leituras | Há relato de `eth_getLogs` limitado a 100 blocos na Ethereum ([4]). O agente pede 666 |
+| Ankr | 200 milhões de créditos por mês, com chave ([4]) | Histórico de transferências | Relato de até 3.000 blocos na Ethereum ([4]). Exige cadastro do Kauan |
+| Chainstack | 3 milhões de unidades por mês, com chave ([7]) | Saldos e leituras | Logs limitados a 100 blocos no plano gratuito ([8]) |
+
+**Recomendação:**
+
+1. Não acrescentar fonte agora. A nova tentativa trata a falha que foi medida, e ela não custou nenhuma compra.
+2. Medir na 524 os erros por tipo. Se a recusa do `eth_getLogs` continuar, a Ankr gratuita é a primeira candidata, com teste na BNB Chain e autorização do Kauan.
+3. Não aumentar o uso da GeckoTerminal. A documentação diz que o acesso sem chave não é indicado para consultas programadas e pede atribuição ([2]).
+
+### Travamento da tela
+
+**Causa raiz.** A exportação manual, iniciada às 03:59:19, escrevia 49.700 linhas de observações e o resumo na thread da tela. O atraso de 5.365 ms coincide com ela.
+
+**Um atraso da tela atrasa o motor?** Sim. Monitor, scanner, ordens e stops usam a mesma thread e esperam o mesmo tempo. Naquele momento não havia posição aberta, porque o GMC já tinha sido vendido. Com uma posição, o stop teria esperado cerca de 5 segundos.
+
+**Correção.** A exportação trabalha com cópias, fora da tela. Com 50.400 observações, a tela ficou ocupada por 2 ms, e o resto levou cerca de 9 segundos em segundo plano. Atrasos de 1 segundo ou mais passam a ser gravados em `atrasos_tela.csv`, com a etapa em curso, memória, CPU, posições e ordens.
+
+**Limite:** a causa do atraso de 1.976 ms na abertura do programa não foi investigada a fundo. Fora esses dois, o maior foi de 980 ms, com mediana de 209 ms.
+
+## 6. As duas operações da 521
+
+| Cenário | GMC | 量子狗 |
+|---|---|---|
+| 521 histórica | +US$ 1,5344 | −US$ 1,0178 |
+| 524 completa | Não compra naquele momento | Não compra naquele momento |
+| Entrada forçada, saídas da 524 | +US$ 1,8985 | −US$ 1,0262 |
+
+- **GMC:** a 521 vendeu o resto com uma cotação do scanner 29 segundos mais velha que a do monitor. A 524 recusa essa cotação.
+- **量子狗:** a compra foi em um momento de perda de força. Só passou no perfil Agressivo, com a nota de narrativa exatamente no mínimo e sem nenhuma evidência social. O stop agiu na primeira cotação que o atingiu.
+- **Custo da 524:** quando não dá para saber qual cotação é mais nova, o stop espera a próxima, em geral 13 segundos e até cerca de 30.
+
+São duas operações. Elas não mostram se a 524 rende mais ou menos.
+
+## 7. Frente B
+
+Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e relatório próprios. Os resultados abaixo foram informados por essas partes.
+
+- **Custos (PR 16):** a conta de US$ 0,8844 em custos e +US$ 0,5166 líquidos está certa, sem cobrança dupla. O gás simulado é pessimista. Entradas de US$ 25 e US$ 50 passam do limite de exposição de US$ 15. Com duas operações, o tamanho ideal é inconclusivo.
+- **Concorrentes (PR 17):** 358 nomes se repetem em 1.929 contratos. Ser o primeiro não protege: 62 de 74 primeiros conhecidos perderam mais de 90% da liquidez. A alta de 708% do 量子狗 como oportunidade executável é inconclusiva.
+- **Rejeições (PR 18):** em 623 contratos, 464 rejeições foram corretas, 101 eram risco de segurança e nenhuma era uma oportunidade comprovadamente executável. O PR também corrige defeitos do Shadow que continuam no PR 15: contrato comprado que vira estudo de rejeição, lote sem resposta contado como par ausente e perdas quase totais fora das medianas.
+
+**O que falta:** os PRs 16, 17 e 18 foram testados cada um sobre o PR 15, mas **nunca os três juntos**.
+
+## 8. Trocar a 521 pela 524 antes das 72 horas
+
+**Recomendo antecipar**, depois da revisão e da autorização.
+
+- A 521 tem defeitos comprovados que afetam o resultado: comprou duas vezes com a mesma cotação da ordem e vendeu uma vez com cotação antiga. Mais 63 horas acumulariam operações com regras que serão trocadas.
+- A 524 usa outra coorte, V7.4. Os resultados da 521 não podem ser somados aos dela.
+- As 9 horas já deram o que era mais útil: causas de falha, uso das fontes e dois casos reais para teste.
+
+**O que se perde:** a prova de que a 521 aguenta 72 horas seguidas. Vazamentos lentos e falhas raras só aparecem em uso longo, e isso terá de ser provado na 524.
+
+**Passos sugeridos:**
+
+1. O ChatGPT revisa o PR 15 e o Kauan autoriza.
+2. O Kauan exporta o diagnóstico final da 521 e guarda uma cópia da pasta de dados.
+3. Publicar o PR 15. A 521 fica registrada como **interrompida, não concluída**.
+4. Começar as 72 horas completas na 524, sem publicar nada durante a contagem.
+
+**Decisão sobre a Frente B:** se o ChatGPT aprovar os PRs 16, 17 e 18 na mesma rodada, vale juntá-los antes de publicar, com nova suíte completa. Publicá-los depois recomeçaria as 72 horas. Se a revisão demorar, a 524 não precisa esperar por eles.
+
+## 9. Testes desta rodada
+
+| Medida | Resultado |
+|---|---|
+| Suíte completa no Windows, commit `98faac7` | @@WIN@@ |
+| Suíte completa no Linux | 294.232 verificações, 97 grupos, nenhuma falha |
+| Testes novos | 8 grupos: quarentena, estudos sociais, respostas das fontes, atraso da tela e quatro das operações |
+| Decisões do motor, antes e depois das correções | 84.076 linhas idênticas |
+| Teste longo, sequências 5 a 10 | 3.600 passos, 285 reinícios, 4.156 compras e 4.821 vendas, nenhuma falha. As sequências 1 a 4 tinham passado na rodada anterior, antes destas correções |
+| Carteiras da 521 | Abrem, salvam e voltam para a 521 com os mesmos saldos, posições e históricos |
+| Caso Ave | 45 verificações, nenhuma diferença |
+| Desempenho com 1.000 tokens, Linux | Listas 43 ms, pintura 39 ms, avaliação 469 ms. A rodada anterior deu 37, 39 e 441 ms |
+
+O teste longo compra em três carteiras e confere as nove a cada passo, com posições abertas, vendas parciais e falhas das fontes. Depois de cada reinício, o disco tem de ser igual à memória. A suíte também encerra o programa à força 30 vezes. Quarentena, fichas e diagnósticos têm testes próprios de reinício, e o laboratório é testado para não misturar sessões. O replay é conferido na abertura de carteiras da 521, em que o arquivo mantém todo o conteúdo anterior.
+
+**Falha no caminho:** a primeira rodada no Windows, em `3ab1879`, não compilou. Um `using` novo deixava `Timer` ambíguo no arquivo único. Os testes locais compilavam os arquivos separados e não viram o problema. Agora também compilo o arquivo único antes de enviar.
+
+**O que ainda não foi provado:** fontes reais, J7 real, uso prolongado, a pasta real do Kauan e resultado financeiro. A ordem entre cotações de endereços diferentes continua sendo uma inferência, porque o DEX Screener não informa a hora do preço.
+
+### Fontes
+
+- [1]: [CoinPaprika, limites da API do DEX Screener](https://coinpaprika.com/education/dexscreener-api-rate-limits-explained/), conferidos por eles em 23/09/2026. A [referência oficial](https://docs.dexscreener.com/api/reference) não mostrou esse número na leitura que fiz
+- [2]: [CoinGecko, API pública sem chave](https://docs.coingecko.com/docs/keyless-public-api)
+- [3]: [OnFinality, limites do PublicNode](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit)
+- [4]: [Chainstack, comparação de RPC gratuitos](https://chainstack.com/learn/compare/free-ethereum-rpc/), testes feitos na Ethereum
+- [5]: [BNB Chain, endpoints JSON-RPC](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/)
+- [6]: [dRPC, limites](https://drpc.org/docs/howitworks/ratelimiting)
+- [7]: [Chainstack, RPC da BNB Chain](https://chainstack.com/learn/how-to/how-to-get-bnb-smart-chain-rpc-endpoint-for-rwa/)
+- [8]: [Chainstack, limites do eth_getLogs](https://docs.chainstack.com/docs/understanding-eth-getlogs-limitations)
+
+## 10. Primeira revisão, sobre os PRs 9 a 14
+
+Texto da primeira rodada, no commit `5663414`, mantido como histórico. Onde ele difere das seções 1 a 9, valem as seções 1 a 9.
 
 **Resultado:** os seis pontos e a dúvida da quarentena foram **confirmados**, reproduzidos e corrigidos, cada um com teste de regressão. Nenhum foi contestado. O portfólio e o cartão de PNL foram retestados e não tiveram defeito. As três builds passam juntas na suíte completa.
 
 Nada foi publicado nem mesclado na `main`. A 521 e a validação de 72 horas não foram tocadas. O J7 real não foi conectado e o envio externo continua desativado. Stops, alvos e valores de entrada não mudaram.
 
-## 1. O que está na integração
+### 10.1. O que está na integração
 
 Branch `claude/integracao-522-524`, [PR 15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15), em rascunho e marcado para não mesclar. Commit testado: `5663414`. O commit que traz este relatório muda só documentos.
 
@@ -23,7 +220,7 @@ Branch `claude/integracao-522-524`, [PR 15](https://github.com/ozkauan/bnb-intel
 
 O programa junto tem 1,19 MB. O limite do instalador é 2 MB.
 
-## 2. Pontos da revisão
+### 10.2. Pontos da revisão
 
 | Ponto | Veredito | Antes | Depois |
 |---|---|---|---|
@@ -33,15 +230,15 @@ O programa junto tem 1,19 MB. O limite do instalador é 2 MB.
 | 4. Imposto desconhecido como zero (524) | Confirmado | Rejeitada sem imposto virava operação com lucro | "Sem dados", na compra e na venda. Zero verificado continua entrando |
 | 5. Relatório anterior apagado (524) | Confirmado | Com o controle no nº 28 e o par nº 29 completo, o 29 era apagado | Um relatório completo nunca é substituído. Número, período e agenda são retomados do último da pasta |
 | 6. Ausência de registro e ausência de narrativa (523 e 524) | Confirmado | Vínculo estável virava desconhecido depois de 61 min, e continuava "orgânico" por 59 min com a fonte desligada | A 523 grava a cobertura da fonte em `social_coverage.csv`, e a 524 só responde quando há cobertura |
-| Quarentena com cópias | Confirmado como critério fraco | Três cópias da mesma resposta bastavam. Resposta vazia e queda de conexão não zeravam a contagem. A prova não envelhecia | Três observações diferentes em pelo menos 10 s, contagem reiniciada nas falhas e prova da BNB Chain com até 60 s |
+| Quarentena com cópias | Confirmado como critério fraco | Três cópias da mesma resposta bastavam. Resposta vazia e queda de conexão não zeravam a contagem. A prova não envelhecia | Três observações diferentes em pelo menos 10 s, contagem reiniciada nas falhas e prova da BNB Chain com até 60 s. **Ainda tinha dois defeitos, corrigidos na seção 3** |
 
 Os testes novos dos pontos 1, 2, 5, 6 e da quarentena foram executados no código antigo e falharam nele. Nos pontos 3 e 4, o defeito foi reproduzido no código antigo, como descrito no relatório da parte.
 
-### GoPlus e BNB Chain, opção A
+#### GoPlus e BNB Chain, opção A
 
 O bloqueio continua, por decisão do Kauan. `divergencia_criador` registra as duas leituras, o endereço consultado, o bloco e as idades. Cada caso abre um estudo separado no Shadow. O laboratório e os diagnósticos não somam esses estudos às rejeições comuns. O monitor das posições abertas não depende dessa leitura. A GoPlus não informa a data do dado, então a idade registrada é a da consulta.
 
-### Defeitos encontrados além da revisão, já corrigidos
+#### Defeitos encontrados além da revisão, já corrigidos
 
 - **522:** o replay também tratava imposto ausente como zero.
 - **523:** os estudos sociais de preço aceitavam cotação recusada, como no ponto 1.
@@ -49,7 +246,7 @@ O bloqueio continua, por decisão do Kauan. `divergencia_criador` registra as du
 - **523:** uma linha de token perdida no disco não era gravada de novo.
 - **524:** o laboratório comprava com leitura de mais de 12 s, aceitava a volta de uma leitura antiga e ignorava a suspeita em outro pool do mesmo token.
 
-## 3. Resultado por cenário
+### 10.3. Resultado por cenário
 
 Todos no commit `5663414`, build 524.
 
@@ -68,7 +265,7 @@ Todos no commit `5663414`, build 524.
 
 Do caso GMC foram usados só os números públicos de mercado. Contrato e pool dos testes são fictícios.
 
-## 4. Testes do conjunto
+### 10.4. Testes do conjunto
 
 | Medida | Resultado |
 |---|---|
@@ -78,7 +275,7 @@ Do caso GMC foram usados só os números públicos de mercado. Contrato e pool d
 | Decisões do motor, 521 e conjunto | 344 aprovações viram 339, e toda diferença é um bloqueio a mais |
 | Teste longo | 30 encerramentos forçados e 2.400 passos aleatórios com 216 reinícios (4 das 10 sequências), sem perda. Interrompi as outras 6 por tempo |
 
-### Falhas que apareceram no caminho
+#### Falhas que apareceram no caminho
 
 A primeira rodada do conjunto no Windows teve três grupos com falha. Uma rodada no Linux com a máquina sobrecarregada teve mais um. As quatro causas estavam nos testes, e nenhuma verificação foi retirada:
 
@@ -89,7 +286,7 @@ A primeira rodada do conjunto no Windows teve três grupos com falha. Uma rodada
 
 O limite de tempo da verificação no GitHub subiu, porque a suíte soma três builds. `publicar.yml` não foi alterado.
 
-## 5. Desempenho, memória e recursos gráficos
+### 10.5. Desempenho, memória e recursos gráficos
 
 Mesma máquina Linux, com 1.000 tokens:
 
@@ -104,7 +301,7 @@ No Windows, um teste novo abre as 43 telas e o editor do cartão oito vezes. Dep
 
 Os servidores do GitHub variam bastante. O tempo de pintura com 1.000 tokens foi de 33 a 108 ms entre as rodadas, e o maior valor é da própria 521. Por isso a comparação de tempo usa a mesma máquina.
 
-## 6. Carteiras e históricos
+### 10.6. Carteiras e históricos
 
 A 521 publicada gravou uma pasta completa com dados fictícios: nove carteiras, vendas parciais, posições abertas, observações, estudo do Shadow, replay e configurações. Depois:
 
@@ -115,7 +312,7 @@ A 521 publicada gravou uma pasta completa com dados fictícios: nove carteiras, 
 
 Carteiras gravadas pelas builds 501, 506, 510 e 515 também abrem, na suíte normal. Os arquivos novos ficam separados dos antigos.
 
-## 7. O que ainda não foi provado
+### 10.7. O que ainda não foi provado
 
 - **Fontes reais.** DEX Screener, GoPlus, Honeypot.is e RPC foram simulados.
 - **J7 real.** Só há um servidor simulado, baseado na documentação pública. O primeiro acesso autorizado pode mostrar diferenças de formato.
@@ -125,7 +322,7 @@ Carteiras gravadas pelas builds 501, 506, 510 e 515 também abrem, na suíte nor
 - **Uma falha antiga sem causa provada.** O grupo `impostos` falhou uma vez durante o trabalho na 522 e não se repetiu. O teste agora mostra o estado da fonte se voltar a acontecer.
 - **Resultado financeiro.** Nenhum teste mostra que as estratégias dão lucro.
 
-## 8. Antes de publicar
+### 10.8. Antes de publicar
 
 1. Terminar as 72 horas da 521 e guardar o diagnóstico completo.
 2. Receber a segunda revisão do ChatGPT.
@@ -133,7 +330,7 @@ Carteiras gravadas pelas builds 501, 506, 510 e 515 também abrem, na suíte nor
 
 A publicação recomeça a validação de 72 horas, agora na 524. O roteiro mais simples é publicar só a integração. Os PRs separados ficam para leitura.
 
-## 9. Detalhes por parte
+### 10.9. Detalhes por parte
 
 - [522](REVISAO-522.md), seção 13
 - [523](REVISAO-523.md), seção 8
