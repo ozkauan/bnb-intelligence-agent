@@ -125,7 +125,7 @@ namespace BNBIntelligence {
   public bool Over(DateTime now){return Open&&clear!=DateTime.MinValue&&(now-clear).TotalSeconds>=ClearSeconds;}
   // Enough was read to say whether the fall was real.
   public bool Judged{get{return Real||after>=Lasting;}}
-  public string Result(string policy){bool hit=Hits.ContainsKey(policy);return !Judged?"Inconclusivo":Real?hit?"Saida confirmada":"Falso negativo":hit?"Falso positivo":"Espera correta";}
+  public string Result(string policy){bool hit=Hits.ContainsKey(policy);return !Judged?"Inconclusivo":Real?hit?"Saida confirmada":Hits.ContainsKey(Engine)?"O agente vendeu antes":"Falso negativo":hit?"Falso positivo":"Espera correta";}
  }
 
  public partial class MainForm {
@@ -189,7 +189,7 @@ namespace BNBIntelligence {
   }
   void StudyReport(DateTime now){
    if(studySince==DateTime.MinValue){studySince=now;return;}double seconds=(now-studySince).TotalSeconds;if(seconds<StudyReportSeconds)return;
-   foreach(var s in sources.Values.OrderBy(x=>x.Name,StringComparer.Ordinal)){DiagnosticsLog.Write("estudo_fontes","fonte,origem,periodo_s,consultas,validas,falhas,evitadas,disponibilidade_pct,atrasadas,paradas,atras_de_outra,respostas_repetidas,latencia_p50_ms,latencia_p95_ms,idade_p50_s,idade_max_s,maior_silencio_s",s.Name,s.Origin,seconds,s.Asked,s.Ok,s.Failed,s.Avoided,s.Available,s.Late,s.Stopped,s.Behind,s.Repeated,s.Ms(.5),s.Ms(.95),s.Age(.5),s.Age(1),s.Silence);s.Reset();}
+   foreach(var s in sources.Values.Where(x=>x.Asked+x.Avoided+x.Repeated>0).OrderBy(x=>x.Name,StringComparer.Ordinal)){DiagnosticsLog.Write("estudo_fontes","fonte,origem,periodo_s,consultas,validas,falhas,evitadas,disponibilidade_pct,atrasadas,paradas,atras_de_outra,respostas_repetidas,latencia_p50_ms,latencia_p95_ms,idade_p50_s,idade_max_s,maior_silencio_s",s.Name,s.Origin,seconds,s.Asked,s.Ok,s.Failed,s.Avoided,s.Available,s.Late,s.Stopped,s.Behind,s.Repeated,s.Ms(.5),s.Ms(.95),s.Age(.5),s.Age(1),s.Silence);s.Reset();}
    int calls=PublicApi.TakeGuardCalls();DiagnosticsLog.Write("estudo_custo","periodo_s,passadas,consultas_do_estudo,consultas_por_minuto,limite_do_estudo_por_minuto,tempo_na_interface_ms,parte_da_interface_pct,passada_mais_longa_ms,pools_acompanhados,posicoes_acompanhadas",seconds,studyPasses,calls,calls*60/seconds,PublicApi.GuardPerMinute,guardClock.Elapsed.TotalMilliseconds,guardClock.Elapsed.TotalSeconds/seconds*100,studyLongest,quoteWatches.Count,scored.Count);
    guardClock.Reset();studyPasses=0;studyLongest=0;studySince=now;
   }
