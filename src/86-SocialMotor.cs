@@ -165,7 +165,7 @@ namespace BNBIntelligence {
  // What happened to the price after a token was related to a subject. Uses the same Shadow study of the agent, in a separate file.
  // Each study has a control: a token with no subject, of similar size, at the same moment.
  public sealed class SocialStudy {
-  public string Narrative,Name,Stage,Quality,Evidence,Role,FirstHandle,Version,ControlOf;public int Authors,Mentions;public DateTime Started;public ShadowStudy Study;
+  public string Narrative,Name,Stage,Quality,Evidence,Role,FirstHandle,Version,ControlOf;public int Unanswered,Authors,Mentions;public DateTime Started;public ShadowStudy Study;
   public bool Control {get{return ControlOf!=null;}}
  }
  public static class SocialResults {
