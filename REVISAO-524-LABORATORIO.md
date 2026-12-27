@@ -117,3 +117,7 @@ O fim do último estado era a última mudança de qualquer token mais uma hora. 
 | Avaliação às 12:00:00 gravada às 12:00:40 | Só vale a partir de 12:00:40 |
 
 O teste conjunto, com o produtor real da 523, fica na branch de integração.
+
+### Divergência entre GoPlus e RPC
+
+A fonte “Rejeitadas do Shadow” não usa os estudos de divergência registrados pela 522. Se o mesmo token tem também uma rejeição comum, só esta entra, uma vez.
