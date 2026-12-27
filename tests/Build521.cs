@@ -12,7 +12,7 @@ using System.Web.Script.Serialization;
 namespace BNBIntelligence {
  public partial class MainForm {
   static bool Same(double a,double b,double tolerance=1e-9){return Math.Abs(a-b)<=tolerance*Math.Max(1,Math.Max(Math.Abs(a),Math.Abs(b)));}
-  static Dictionary<string,Action> Build521(FakeNet net){return new Dictionary<string,Action>{{"521 dados contraditorios",()=>Evidence521(net)},{"521 funil",Funnel521},{"521 holders",()=>Holders521(net)},{"521 fontes",()=>Sources521(net)},{"521 custos",Costs521},{"521 configuracao",Config521},{"521 compactacao",Archive521},{"521 estabilidade",()=>Stability521(net)},{"521 carteiras e shadow",()=>Wallets521(net)},{"521 tabelas",Tables521}};}
+  static Dictionary<string,Action> Build521(FakeNet net){return new Dictionary<string,Action>{{"521 dados contraditorios",()=>Evidence521(net)},{"521 funil",Funnel521},{"521 holders",()=>Holders521(net)},{"521 fontes",()=>Sources521(net)},{"521 custos",Costs521},{"521 configuracao",Config521},{"521 compactacao",Archive521},{"521 estabilidade",()=>Stability521(net)},{"521 carteiras e shadow",()=>Wallets521(net)},{"521 tabelas",Tables521},{"521 exportacao limpa",Export521},{"521 cota e falha dos registros",Quota521},{"521 origem das evidencias",Origin521},{"521 classe e primeira regra",Rule521}};}
 
   static void Evidence521(FakeNet net){
    // The case of the audit: 100% of the supply with the creator, one holder, a pool being traded, and the chain saying 0%.
@@ -44,7 +44,7 @@ namespace BNBIntelligence {
       var rules=Blockers.Contract(t,(double)f.agentTop.Value,(double)f.agentDev.Value);Check((contract==null)==(rules.Count==0)&&(contract==null||rules[0].Text==contract),"ordem do contrato: "+contract);
       Check(FunnelClass.Get(FunnelClass.Of(all,t))!=null,"classe conhecida");});}
     Check(approved>20,"a amostra tem aprovados: "+approved);
-    foreach(var name in ProfileNames.Concat(new[]{W})){var x=f.BuildFunnel(name);Check(x.Total==f.tokens.Count&&FunnelClass.All.Sum(c=>x.Count(c.Key))==x.Total&&Enum.GetValues(typeof(FunnelGroup)).Cast<FunnelGroup>().Sum(g=>x.Count(g))==x.Total,"classes somam o total em "+name);Check(x.Rows.Select(k=>k.Token.Address).Distinct().Count()==x.Total,"nenhum token em duas classes");Check(x.Rows.All(k=>k.Class.Group==FunnelGroup.Approved||k.Known.Count>0&&k.Shown.Length>0),"todo token parado tem explicacao");Check(x.Rows.All(k=>(k.Reason==null)==(k.Class.Group==FunnelGroup.Approved)),"so aprovado fica entre os aprovados");}
+    foreach(var name in ProfileNames.Concat(new[]{W})){var x=f.BuildFunnel(name);Check(x.Total==f.tokens.Count&&FunnelClass.All.Sum(c=>x.Count(c.Key))==x.Total&&Enum.GetValues(typeof(FunnelGroup)).Cast<FunnelGroup>().Sum(g=>x.Count(g))==x.Total,"classes somam o total em "+name);Check(x.Rows.Select(k=>k.Token.Address).Distinct().Count()==x.Total,"nenhum token em duas classes");Check(x.Rows.All(k=>k.Class.Group==FunnelGroup.Approved||k.Class.Group==FunnelGroup.Ongoing||k.Known.Count>0&&k.First.Length>0&&k.Why.Length>0),"todo token parado tem explicacao");Check(x.Rows.All(k=>k.Class.Group==FunnelGroup.Ongoing||(k.Reason==null)==(k.Class.Group==FunnelGroup.Approved)),"so aprovado fica entre os aprovados");}
     Check(FunnelClass.All.Select(c=>c.Key).Distinct().Count()==27,"27 classes distintas");
     // A token that waits for the holders but already failed on the creator is counted as a failure.
     f.tokens.Clear();var odd=Safe(Quote(PoolA,1));odd.Dev=100;odd.Holders=1;odd.Top=null;f.tokens[CA]=odd;Check(f.BuildFunnel(W).Rows[0].Class.Key=="contradicao","creator contraditorio nao fica como 'aguardando Top EOA'");odd.Dev=40;odd.Holders=900;Check(f.BuildFunnel(W).Rows[0].Class.Key=="concentracao","creator acima do limite conta como reprovado");odd.Dev=2;Check(f.BuildFunnel(W).Rows[0].Class.Key=="distribuicao","so o Top ausente continua pendente");
@@ -141,11 +141,8 @@ namespace BNBIntelligence {
   }
 
   static void Stability521(FakeNet net){
-   var t0=new DateTime(2026,1,5,10,0,0,DateTimeKind.Utc);var s=new StabilityLog("521");for(int i=0;i<=120*71;i++)s.Beat(t0.AddSeconds(30*i));Check(!s.Complete&&Same(s.Streak.TotalHours,71),"71 horas nao bastam");for(int i=0;i<=120;i++)s.Beat(t0.AddHours(71).AddSeconds(30*i));Check(s.Complete&&s.Data.Hours.Count==73&&Same(s.Data.Hours[3].UpSeconds,3600),"72 horas seguidas concluem");Check(s.Verdict.Contains("concluído"),"veredito");
-   s=new StabilityLog("521");for(int i=0;i<=120*40;i++)s.Beat(t0.AddSeconds(30*i));s.Beat(t0.AddHours(41));for(int i=1;i<=120*40;i++)s.Beat(t0.AddHours(41).AddSeconds(30*i));Check(!s.Complete&&s.Data.Hours.Sum(h=>h.Interruptions)==1&&Same(s.Best.TotalHours,40),"uma hora sem registro quebra as 72 horas");
-   var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};var again=new StabilityLog("522");again.Data=js.Deserialize<StabilityData>(js.Serialize(s.Data));again.Beat(t0.AddHours(81).AddMinutes(1));Check(again.Data.Hours.Sum(h=>h.Restarts)==1&&again.Streak==TimeSpan.Zero&&Same(again.Best.TotalHours,40,1e-6)&&again.Data.Hours.Last().Builds.Contains("522"),"reinicio e troca de versao recomecam o trecho e ficam registrados");
-   var row=again.Values(again.Data.Hours[0],new Trade[0]);Check(row.Length==StabilityLog.Header.Split(',').Length,"colunas do relatorio por hora");Check(again.Report(new Trade[0]).Contains("ainda não concluído"),"relatorio consolidado nao declara o teste sem evidencia");
-   var many=new StabilityLog("521");for(int i=0;i<400;i++)many.At(t0.AddHours(i));Check(many.Data.Hours.Count==StabilityLog.Keep,"registro tem limite");
+   StabilityRuns521();
+   var many=new StabilityLog("521");for(int i=0;i<400;i++)many.At(new DateTime(2026,1,5,0,0,0,DateTimeKind.Utc).AddHours(i));Check(many.Data.Hours.Count==StabilityLog.Keep,"registro tem limite");
    // Cycle postponed by a manual audit starts when it ends; saved report survives a broken file.
    string data=NewFolder();net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});using(var f=Open(data)){
     f.autoScan.Checked=true;f.busy=true;f.scanRunning=false;Wait(f.ScanTick());Check(f.retryScan&&f.missedCycles==1&&f.completedCycles==0,"inicio adiado pela auditoria manual");f.busy=false;Wait(f.RetryScan());Check(!f.retryScan&&f.completedCycles==1,"ciclo roda logo depois");

@@ -134,7 +134,8 @@ namespace BNBIntelligence {
     string gate=MarketPrefilter(t);if(gate!=null&&r.Decision.All(l=>l.Ok==true))add(market,Verdict(gate),"Filtro de mercado",Names.Human(gate));
     // Every contract rule that fails now, not only the first one that stops the engine.
     var contract=Blockers.Contract(t,(double)agentTop.Value,(double)agentDev.Value);if(contract.Count==0)add("Análise",true,"Contrato e distribuição",null);
-    foreach(var b in contract)add("Análise",b.Kind==BlockKind.Pending||b.Kind==BlockKind.Source?(bool?)null:false,(b.Kind==BlockKind.Contradiction?"Contradição: ":"")+Names.Human(b.Text),b.Detail);
+    bool proven=DataTrace.Contradictions(t).Any(c=>c.Key=="creator"&&c.Direct);
+    foreach(var b in contract)add("Análise",b.Kind==BlockKind.Pending||b.Kind==BlockKind.Source?(bool?)null:false,(b.Kind!=BlockKind.Contradiction||b.Text!="Concentracao acima do limite"?"":proven?"Contradição: ":"Suspeita: ")+Names.Human(b.Text),b.Detail);
     r.Indicators=DataTrace.Indicators(t,KnownBlockers(t));
     foreach(var x in new[]{new{L="Contrato lido na BNB Chain",R=PaperProfile.RpcWait(t)},new{L="Gráfico",R=ChartGate(t)},new{L="Transferências na BNB Chain",R=BscGate(t)},new{L="Estratégia e custos",R=SetupGate(t)},new{L="Segunda fonte de preço",R=MultiEvidence.QuoteGate(t)}})
      add("Análise",Verdict(x.R),x.L,x.R!=null?Names.Human(x.R):x.L=="Estratégia e custos"?Strategy(t):x.L=="Gráfico"?t.Structure:null);

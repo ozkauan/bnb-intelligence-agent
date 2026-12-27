@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  public sealed class Blocker {
   public GateStage Stage;public BlockKind Kind;public string Text,Detail;
   public string Shown{get{string s=Names.Human(Text);if(s.StartsWith("Nenhum perfil: ",StringComparison.Ordinal))s=s.Substring(15);return string.IsNullOrEmpty(Detail)?s:s+": "+Detail;}}
-  public static string Label(BlockKind k){switch(k){case BlockKind.Rejection:return "Reprovado";case BlockKind.Pending:return "Aguardando";case BlockKind.Source:return "Falha de fonte";case BlockKind.Contradiction:return "Contradição";default:return "Só pesquisa";}}
+  public static string Label(BlockKind k){switch(k){case BlockKind.Rejection:return "Reprovado";case BlockKind.Pending:return "Aguardando";case BlockKind.Source:return "Falha de fonte";case BlockKind.Contradiction:return "Divergência ou suspeita";default:return "Só pesquisa";}}
  }
 
  // The engine stops at the first rule that fails, so it knows one reason. These lists walk the same rules in the same order without stopping.
@@ -70,7 +70,7 @@ namespace BNBIntelligence {
   }
  }
 
- public enum FunnelGroup {Research,Data,Market,Contract,Audit,Confirmation,Setup,Wallet,Approved}
+ public enum FunnelGroup {Research,Data,Market,Contract,Audit,Confirmation,Setup,Wallet,Approved,Ongoing}
  // The classes exclude each other: every token of the cycle is in exactly one of them, so their sum is the number of tokens evaluated.
  public sealed class FunnelClass {
   public readonly string Key,Name,Help;public readonly FunnelGroup Group;FunnelClass(string key,FunnelGroup group,string name,string help){Key=key;Group=group;Name=name;Help=help;}
@@ -86,7 +86,7 @@ namespace BNBIntelligence {
    new FunnelClass("idade",FunnelGroup.Market,"Idade do pool","Fora da faixa do perfil."),
    new FunnelClass("seguranca",FunnelGroup.Contract,"Segurança do contrato","Honeypot, mint, blacklist, venda bloqueada, poderes do dono, imposto ou contrato inexistente."),
    new FunnelClass("concentracao",FunnelGroup.Contract,"Concentração","Top 10, criador ou contratos não classificados acima do limite."),
-   new FunnelClass("contradicao",FunnelGroup.Contract,"Dados contraditórios","As fontes não podem estar todas certas. A entrada fica bloqueada até uma nova leitura."),
+   new FunnelClass("contradicao",FunnelGroup.Contract,"Dados suspeitos","As fontes divergem, ou a leitura não combina com o que se vê no pool. A entrada fica bloqueada."),
    new FunnelClass("goplus",FunnelGroup.Audit,"Aguardando GoPlus","A auditoria base ainda não respondeu, venceu ou falhou."),
    new FunnelClass("permissoes",FunnelGroup.Audit,"Permissões desconhecidas","A fonte respondeu, mas sem algum campo obrigatório."),
    new FunnelClass("distribuicao",FunnelGroup.Audit,"Distribuição pendente","Falta o top 10 ou o saldo do criador."),
@@ -99,11 +99,11 @@ namespace BNBIntelligence {
    new FunnelClass("cotacao",FunnelGroup.Setup,"Segunda cotação","Falta o preço de uma fonte independente, ou as duas divergem."),
    new FunnelClass("risco",FunnelGroup.Wallet,"Gestão de risco","Limite de perda, exposição, drawdown, vagas, saldo ou contrato já operado."),
    new FunnelClass("elegivel",FunnelGroup.Approved,"Elegível","Passou em todas as regras neste momento."),
-   new FunnelClass("confirmando",FunnelGroup.Approved,"Em confirmação","Espera nova cotação e nova atividade."),
-   new FunnelClass("fila",FunnelGroup.Approved,"Ordem em fila","Espera um preço posterior à decisão."),
-   new FunnelClass("posicao",FunnelGroup.Approved,"Posição aberta","Já tem posição simulada nesta carteira.")};
+   new FunnelClass("confirmando",FunnelGroup.Ongoing,"Em confirmação","Aprovado em um ciclo anterior ou neste. Espera nova cotação e nova atividade."),
+   new FunnelClass("fila",FunnelGroup.Ongoing,"Ordem em fila","Já decidido. Espera um preço posterior à decisão."),
+   new FunnelClass("posicao",FunnelGroup.Ongoing,"Posição aberta","Já comprado nesta carteira. Não é uma aprovação deste ciclo, e o pool pode ter mudado desde a compra.")};
   static readonly Dictionary<string,FunnelClass> Index=All.ToDictionary(x=>x.Key);public static FunnelClass Get(string key){return Index[key];}
-  public static string Label(FunnelGroup g){switch(g){case FunnelGroup.Research:return "Só pesquisa";case FunnelGroup.Data:return "Dados insuficientes";case FunnelGroup.Market:return "Reprovados no mercado";case FunnelGroup.Contract:return "Reprovados no contrato";case FunnelGroup.Audit:return "Auditoria incompleta";case FunnelGroup.Confirmation:return "Confirmação do mercado";case FunnelGroup.Setup:return "Estratégia e preço";case FunnelGroup.Wallet:return "Risco da carteira";default:return "Aprovados";}}
+  public static string Label(FunnelGroup g){switch(g){case FunnelGroup.Research:return "Só pesquisa";case FunnelGroup.Data:return "Dados insuficientes";case FunnelGroup.Market:return "Reprovados no mercado";case FunnelGroup.Contract:return "Reprovados no contrato";case FunnelGroup.Audit:return "Auditoria incompleta";case FunnelGroup.Confirmation:return "Confirmação do mercado";case FunnelGroup.Setup:return "Estratégia e preço";case FunnelGroup.Wallet:return "Risco da carteira";case FunnelGroup.Ongoing:return "Já na carteira ou na fila";default:return "Aprovados agora";}}
   // The class of one engine reason.
   public static string Of(string reason,Token t){
    if(reason==null)return "elegivel";if(reason.StartsWith("Nenhum perfil: ",StringComparison.Ordinal))reason=reason.Substring(15);Func<string,bool> at=x=>reason.StartsWith(x,StringComparison.Ordinal);
@@ -118,13 +118,17 @@ namespace BNBIntelligence {
   }
  }
  public sealed class FunnelRow {public Token Token;public FunnelClass Class;public string Reason;public List<Blocker> Known=new List<Blocker>();
-  public string Shown{get{return Known.Count>0?Known[0].Shown:Reason==null?Class.Help:Names.Human(Reason);}}}
+  // Reason and First = what the engine answered. Gate = the class of that answer alone, also for a token that is already held or in the queue.
+  // Deciding = the other rule that put the token in its class, when the first one was only waiting for a data that would not change the result.
+  public FunnelClass Gate;public Blocker Deciding;public bool Tradable;public HolderStatus Holder;
+  public string First{get{return Known.Count>0?Known[0].Shown:Reason==null?"Nenhuma regra bloqueia agora":Names.Human(Reason);}}
+  public string Why{get{return Class.Group==FunnelGroup.Ongoing?Class.Help:Deciding!=null?Deciding.Shown:Reason==null?Class.Help:"A primeira regra";}}}
  public sealed class Funnel {
-  public string Wallet;public readonly List<FunnelRow> Rows=new List<FunnelRow>();public int Total{get{return Rows.Count;}}
+  public string Wallet;public DateTime At;public int Cycle;public readonly List<FunnelRow> Rows=new List<FunnelRow>();public int Total{get{return Rows.Count;}}
   public int Count(string key){return Rows.Count(r=>r.Class.Key==key);}
   public int Count(FunnelGroup g){return Rows.Count(r=>r.Class.Group==g);}
-  // Pools where a simulated trade is possible: everything that is not research only.
-  public int Tradable{get{return Rows.Count(r=>r.Class.Group!=FunnelGroup.Research);}}
+  // Same test as the "Negociação" indicator: pool, price and liquidity above zero, recent quote and a sale that is possible and can be calculated.
+  public int Tradable{get{return Rows.Count(r=>r.Tradable);}}
  }
 
  // Why the on-chain reading of the holders of this token is done, waiting or not needed.
@@ -149,18 +153,22 @@ namespace BNBIntelligence {
   // The decision comes from the engine; the lists only explain it. A token that waits for data and is already known to fail another
   // contract rule is counted in the failure, because the missing answer would not change the result.
   internal Funnel BuildFunnel(string wallet){
-   var f=new Funnel{Wallet=wallet};TokenMetrics.TopLimit=(double)agentTop.Value;TokenMetrics.DevLimit=(double)agentDev.Value;
+   var f=new Funnel{Wallet=wallet,At=DateTime.UtcNow,Cycle=completedCycles};TokenMetrics.TopLimit=(double)agentTop.Value;TokenMetrics.DevLimit=(double)agentDev.Value;
    ViewBook(wallet,()=>{
     PendingPaper queued,watching;queues.TryGetValue(wallet,out queued);watches.TryGetValue(wallet,out watching);var held=new HashSet<string>(book.Positions.Select(p=>p.Address??""),StringComparer.OrdinalIgnoreCase);
     foreach(var t in tokens.Values){
-     var r=new FunnelRow{Token=t};f.Rows.Add(r);
-     if(held.Contains(t.Address)){r.Class=FunnelClass.Get("posicao");continue;}if(queued!=null&&queued.Address==t.Address){r.Class=FunnelClass.Get("fila");continue;}if(watching!=null&&watching.Address==t.Address){r.Class=FunnelClass.Get("confirmando");continue;}
+     var r=new FunnelRow{Token=t,Tradable=DataTrace.Untradable(t)==null};f.Rows.Add(r);
      r.Reason=storageFault?MarketReject(t)??Reject(t):Reject(t);string key=FunnelClass.Of(r.Reason,t);var group=FunnelClass.Get(key).Group;if(r.Reason!=null)r.Known=KnownBlockers(t,!storageFault);
-     if(group==FunnelGroup.Audit){var known=r.Known.FirstOrDefault(b=>b.Stage==GateStage.Contract&&(b.Kind==BlockKind.Rejection||b.Kind==BlockKind.Contradiction));if(known!=null){key=FunnelClass.Of(known.Text,t);if(known.Kind==BlockKind.Rejection&&FunnelClass.Get(key).Group!=FunnelGroup.Contract)key="seguranca";}}
-     r.Class=FunnelClass.Get(key);
+     if(group==FunnelGroup.Audit){var known=r.Known.FirstOrDefault(b=>b.Stage==GateStage.Contract&&(b.Kind==BlockKind.Rejection||b.Kind==BlockKind.Contradiction));if(known!=null){r.Deciding=known;key=FunnelClass.Of(known.Text,t);if(known.Kind==BlockKind.Rejection&&FunnelClass.Get(key).Group!=FunnelGroup.Contract)key="seguranca";}}
+     r.Class=r.Gate=FunnelClass.Get(key);
+     if(held.Contains(t.Address))r.Class=FunnelClass.Get("posicao");else if(queued!=null&&queued.Address==t.Address)r.Class=FunnelClass.Get("fila");else if(watching!=null&&watching.Address==t.Address)r.Class=FunnelClass.Get("confirmando");
     }
    });return f;
   }
+
+  // The picture of the end of a cycle. The tokens are copied, so what happens later does not change it.
+  readonly Dictionary<string,Funnel> cycleFunnels=new Dictionary<string,Funnel>();
+  Funnel CloseFunnel(string wallet){var f=BuildFunnel(wallet);foreach(var r in f.Rows){if(r.Gate.Group!=FunnelGroup.Research)r.Holder=HolderState(r.Token);r.Token=r.Token.Copy();}cycleFunnels[wallet]=f;return f;}
 
   string holderRunning;
   internal HolderStatus HolderState(Token t){

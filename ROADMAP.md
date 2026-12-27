@@ -2,7 +2,7 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 ## Etapas
 
@@ -14,14 +14,14 @@ Ordem pedida pelo Kauan em 26/12/2026. Os números são os previstos: se uma cor
 | 519 | Divisão e organização do código | | | | Publicada |
 | 520 | Interface nova | | | | Publicada: [UI-REDESIGN.md](UI-REDESIGN.md) |
 | 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | PR em revisão: [REVISAO-521.md](REVISAO-521.md) |
-| A definir | Quarentena de liquidez e regras de entrada | Alta | 521 | Nenhum | Desenho abaixo, sem número |
+| Próxima | Quarentena de liquidez e regras de entrada | Alta | 521 | Nenhum | Desenho abaixo, não iniciada |
 | 522 | Inteligência on-chain | Alta | 521 | Grátis, com chave | Não iniciada |
 | 523 | Narrativas | Média | 521 | X é pago | Não iniciada |
 | 524 | Validação quantitativa | Alta | 521 e dados reais acumulados | Nenhum | Replay adiantado no PR 4 |
 | 525 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
 | Depois da 525 | Pontuação integrada | Baixa | 524 | | Não iniciada |
 
-**Lugar da quarentena.** Ela seria a 521, número que passou para esta auditoria. A proposta é fazê-la **entre a 521 e a 522**, junto com os defeitos que mudam decisões, listados na seção 3 da REVISAO-521. Os dois exigem coorte nova, e trocar a coorte cedo evita descartar resultados acumulados antes da 524. Se for aceita, os números seguintes andam um.
+**Lugar da quarentena.** Ela seria a 521, número que passou para esta auditoria. O Kauan decidiu em 27/12/2026 que ela vem **logo depois da 521**, junto com os defeitos que mudam decisões, listados na seção 3 da REVISAO-521. Os dois exigem coorte nova, e trocar a coorte cedo evita descartar resultados acumulados antes da 524. Se ela usar o número 522, as etapas seguintes andam um.
 
 O teste de 72h corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem, então o ideal é rodá-lo na 521 antes de publicar outra versão.
 
@@ -68,10 +68,11 @@ Concluída quando:
 - [x] Custos detalhados iguais às contas do motor
 - [x] Diagnóstico completo, conferido antes da exportação
 - [x] Decisões idênticas às da 520 com as mesmas entradas
+- [x] Pontos da primeira revisão do PR 8 corrigidos e cobertos por teste
 - [ ] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, comprovadas pelo relatório de estabilidade
 
-## Sem número: quarentena de liquidez e regras de entrada
+## Próxima build: quarentena de liquidez e regras de entrada
 
 Na 518, uma posição com liquidez suspeita e sem confirmação bloqueia novas compras na mesma carteira por tempo indeterminado. É seguro, mas uma posição de US$ 5 pode parar a coleta de resultados por dias. A quarentena ficou para esta versão porque muda o arquivo das carteiras, os limites de risco, o replay e as estatísticas ao mesmo tempo.
 

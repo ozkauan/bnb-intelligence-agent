@@ -16,7 +16,7 @@ using System.Windows.Automation;
 namespace BNBIntelligence {
  // Local telemetry: only structured public market fields; never request bodies, headers, credentials or desktop data.
  public sealed class ApiHealthRow {public string Provider,Endpoint,LastStatus;public int Calls,Failures,Limited,Empty,Http;public double TotalMs,LastMs;public DateTime Last;
-  // What came back, separated from whether something came back. Samples = the last 512 times, for the median and the 95th percentile.
+  // What came back, separated from whether something came back. Samples = the last 512 times of this endpoint, for the median and the 95th percentile.
   public int Sent,Answered,Usable,Partial,Insufficient,HttpErrors,Timeouts,NoAnswer,Cached,Avoided,OptionalGaps,NoEvents;public long Bytes;public DateTime LastValid;public Queue<float> Samples=new Queue<float>();
   public void Take(ApiOutcome o,long ms,int size,DateTime now){
    if(o==ApiOutcome.Cache){Cached++;return;}if(o==ApiOutcome.Avoided){Avoided++;return;}Sent++;Bytes+=size;Samples.Enqueue(ms);if(Samples.Count>512)Samples.Dequeue();
@@ -28,42 +28,74 @@ namespace BNBIntelligence {
  public static class DiagnosticsLog {
   static readonly object Sync=new object();
   // 1 GiB for the whole history. Closed files are compressed without loss, so the same space holds several times more.
-  public const long Limit=1073741824L;internal static long PartLimit=8388608L;
-  static string root,session;static bool stopped;static long bytes,dropped,written;static DateTime started;
+  public const long Limit=1073741824L;internal static long Quota=Limit,PartLimit=8388608L;
+  // Full = the space of the history ended, and it comes back when closed files are compressed. Error = the disk refused a write, and it is tried again.
+  public enum Fault {None,Full,Error}
+  static string root,session;static Fault fault;static long bytes,dropped,written;static DateTime started,retryAt,gapStart;static long gapLost;internal static TimeSpan Retry=TimeSpan.FromSeconds(10);
+  static readonly Dictionary<string,int> Pending=new Dictionary<string,int>(); // lines given to a file and not yet accepted by the disk
+  static readonly List<string> Closed=new List<string>();
   static readonly Dictionary<string,StreamWriter> Writers=new Dictionary<string,StreamWriter>();
   static readonly Dictionary<string,int> Parts=new Dictionary<string,int>();
   static readonly Dictionary<string,ApiHealthRow> Health=new Dictionary<string,ApiHealthRow>();
   static DateTime lastFlush;
   public static string Session {get{lock(Sync)return session??"ND";}}
   public static long Dropped {get{lock(Sync)return dropped;}}
-  public static string State {get{lock(Sync)return root==null?"Nao inicializado":stopped?"Limite de armazenamento / falha; registros omitidos: "+dropped:"Ativo | "+(bytes/1048576.0).ToString("F1",CultureInfo.InvariantCulture)+" MB acumulados";}}
+  public static string State {get{lock(Sync)return root==null?"Nao inicializado":fault==Fault.Full?"Limite de armazenamento atingido; volta quando houver espaco. Registros omitidos: "+dropped:fault==Fault.Error?"Falha de gravacao; nova tentativa automatica. Registros omitidos: "+dropped:"Ativo | "+(bytes/1048576.0).ToString("F1",CultureInfo.InvariantCulture)+" MB acumulados";}}
   public static string Root {get{lock(Sync)return root;}}
-  public static bool Stopped {get{lock(Sync)return stopped;}}
+  public static Fault Problem {get{lock(Sync)return fault;}}
+  public static bool Stopped {get{return Problem!=Fault.None;}}
+  // Above this mark the closed files are compressed early instead of waiting for the hour.
+  public static bool Tight {get{lock(Sync)return fault==Fault.Full||bytes>Quota*.85;}}
+  // Every period without records of this session, the open one included.
+  public static string[] Gaps {get{lock(Sync)return fault==Fault.None?Closed.ToArray():Closed.Concat(new[]{Gap(DateTime.MinValue)}).ToArray();}}
+  static string Gap(DateTime end){Func<DateTime,string> at=d=>d.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture);return at(gapStart)+" a "+(end==DateTime.MinValue?"agora":at(end))+" UTC, "+(gapCause==Fault.Full?"limite de armazenamento":"falha de gravacao")+", "+gapLost+" registros omitidos";}static Fault gapCause;
   public static double UsedMb {get{lock(Sync)return bytes/1048576.0;}}
   // Hours until the limit at the pace of this session, before compression. Null in the first 10 minutes, when the pace means nothing.
-  public static double? HoursLeft {get{lock(Sync){double h=(DateTime.UtcNow-started).TotalHours;return root==null||h<1/6.0||written<=0?(double?)null:Math.Max(0,Limit-bytes)/(written/h);}}}
+  public static double? HoursLeft {get{lock(Sync){double h=(DateTime.UtcNow-started).TotalHours;return root==null||h<1/6.0||written<=0?(double?)null:Math.Max(0,Quota-bytes)/(written/h);}}}
   internal static void Freed(long size){lock(Sync)bytes-=size;}
-  public static void Init(string path){lock(Sync){try{root=path;Directory.CreateDirectory(root);session=DateTime.UtcNow.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,8);Directory.CreateDirectory(Path.Combine(root,session));started=DateTime.UtcNow;written=0;stopped=false;Writers.Clear();Parts.Clear();bytes=Directory.GetFiles(root,"*.csv",SearchOption.AllDirectories).Concat(Directory.GetFiles(root,"*.csv.gz",SearchOption.AllDirectories)).Sum(f=>new FileInfo(f).Length);}catch{stopped=true;}}}
+  public static void Init(string path){lock(Sync){try{root=path;Directory.CreateDirectory(root);session=DateTime.UtcNow.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+"-"+Guid.NewGuid().ToString("N").Substring(0,8);Directory.CreateDirectory(Path.Combine(root,session));started=DateTime.UtcNow;written=0;dropped=0;fault=Fault.None;Pending.Clear();Closed.Clear();Writers.Clear();Parts.Clear();bytes=Directory.GetFiles(root,"*.csv",SearchOption.AllDirectories).Concat(Directory.GetFiles(root,"*.csv.gz",SearchOption.AllDirectories)).Sum(f=>new FileInfo(f).Length);}catch{Fail(Fault.Error,0);}}}
   // Long texts are cut, and say so. FullText is the exception: configurations and holder lists only make sense whole.
   public const int CellLimit=4000;
   public static string Cell(object value){if(value==null)return "";var full=value as FullText;string s=full!=null?full.Text:value is DateTime?(((DateTime)value)==DateTime.MinValue?"":((DateTime)value).ToUniversalTime().ToString("o",CultureInfo.InvariantCulture)):Convert.ToString(value,CultureInfo.InvariantCulture);if(full==null&&s.Length>CellLimit)s=s.Substring(0,CellLimit)+" [cortado: "+(s.Length-CellLimit)+" caracteres]";s=s.Replace("\r"," ").Replace("\n"," ");if(Formula(s)&&!(value is double||value is int||value is long||value is decimal))s="'"+s;return "\""+s.Replace("\"","\"\"")+"\"";}
   // A sheet runs a cell that starts with one of these, even after spaces.
   public static bool Formula(string s){int i=0;while(i<s.Length&&(char.IsWhiteSpace(s[i])||char.IsControl(s[i])||s[i]=='\uFEFF'))i++;return i<s.Length&&"=+@-".IndexOf(s[i])>=0||s.Length>0&&(s[0]=='\t'||s[0]=='\r');}
-  public static void Write(string file,string header,params object[] values){lock(Sync){
-   if(root==null)return;if(stopped){dropped++;return;}
+  // True only when the line was accepted. The disk confirms it on the next Flush.
+  public static bool Write(string file,string header,params object[] values){lock(Sync){
+   if(root==null)return false;if(!Ready()){dropped++;gapLost++;return false;}
    try{
     string line=string.Join(",",new[]{Cell(DateTime.UtcNow),Cell(session)}.Concat(values.Select(Cell)));
     long length=Encoding.UTF8.GetByteCount(line)+2;
-    if(bytes+length>Limit){stopped=true;dropped++;FlushLocked();return;}
+    if(bytes+length>Quota){Fail(Fault.Full,1);return false;}
     StreamWriter w;int part=Parts.ContainsKey(file)?Parts[file]:1;
-    if(Writers.TryGetValue(file,out w)&&w.BaseStream.Length>PartLimit){w.Dispose();Writers.Remove(file);part++;w=null;}
+    if(Writers.TryGetValue(file,out w)&&w.BaseStream.Length>PartLimit){Writers.Remove(file);Pending.Remove(file);w.Dispose();part++;w=null;}
     if(w==null||!Writers.ContainsKey(file)){Parts[file]=part;string name=file+(part==1?"":"-"+part)+".csv";var fn=Path.Combine(root,session,name);w=new StreamWriter(new FileStream(fn,FileMode.Append,FileAccess.Write,FileShare.Read),new UTF8Encoding(false));Writers[file]=w;if(w.BaseStream.Length==0)w.WriteLine("data_utc,sessao,"+header);}
-    w.WriteLine(line);bytes+=length;written+=length;
-    if(DateTime.UtcNow-lastFlush>TimeSpan.FromSeconds(2))FlushLocked();
-   }catch{stopped=true;dropped++;}
+    int waiting;Pending.TryGetValue(file,out waiting);Pending[file]=waiting+1;w.WriteLine(line);bytes+=length;written+=length;
+    return DateTime.UtcNow-lastFlush<=TimeSpan.FromSeconds(2)||FlushLocked();
+   }catch{Fail(Fault.Error,Writers.ContainsKey(file)&&Pending.ContainsKey(file)?0:1);return false;}
   }}
-  static void FlushLocked(){foreach(var w in Writers.Values)try{w.Flush();}catch{stopped=true;}lastFlush=DateTime.UtcNow;}
-  public static void Flush(){lock(Sync)FlushLocked();}
+  // Stops the recording. The files of the session are closed and the next lines go to new parts: a line cut by the fault stays alone at the end
+  // of its file, and what is closed can be compressed.
+  static void Fail(Fault why,int lost){
+   foreach(var w in Writers.ToArray()){
+    try{if(Broken!=null&&Broken(w.Key))throw new IOException("teste");w.Value.Dispose();}catch{why=Fault.Error;int n;if(Pending.TryGetValue(w.Key,out n))lost+=n;try{w.Value.BaseStream.Dispose();}catch{}}
+    Parts[w.Key]=(Parts.ContainsKey(w.Key)?Parts[w.Key]:1)+1;}Writers.Clear();Pending.Clear();
+   if(fault==Fault.None){gapStart=DateTime.UtcNow;gapLost=0;}fault=gapCause=why;dropped+=lost;gapLost+=lost;retryAt=DateTime.UtcNow+Retry;
+  }
+  // Recording comes back only when its own cause is over: space below the mark, or a real write that the disk accepted.
+  static bool Ready(){
+   if(fault==Fault.None)return true;if(fault==Fault.Full){if(bytes>Quota-Math.Min(16777216L,Quota/20))return false;}
+   else{if(DateTime.UtcNow<retryAt)return false;retryAt=DateTime.UtcNow+Retry;string probe=null;try{if(Broken!=null&&Broken("teste-gravacao"))throw new IOException("teste");string dir=Path.Combine(root,session);Directory.CreateDirectory(dir);probe=Path.Combine(dir,"teste-gravacao.tmp");using(var s=new FileStream(probe,FileMode.Create,FileAccess.Write,FileShare.None)){s.Write(new byte[4096],0,4096);s.Flush(true);}File.Delete(probe);}catch{try{if(probe!=null&&File.Exists(probe))File.Delete(probe);}catch{}return false;}}
+   var from=gapStart;long lost=gapLost;var cause=gapCause;string text=Gap(DateTime.UtcNow);fault=Fault.None;Closed.Add(text);if(Closed.Count>200)Closed.RemoveAt(0);
+   Write("lacunas","inicio_utc,fim_utc,causa,registros_omitidos",from,DateTime.UtcNow,cause==Fault.Full?"limite de armazenamento":"falha de gravacao",lost);return fault==Fault.None;
+  }
+  // Tries to bring the recording back without losing a line when it is not possible yet.
+  public static bool Resume(){lock(Sync)return root!=null&&Ready();}
+  internal static Func<string,bool> Broken; // only the tests set it: the disk refuses this file
+  static bool FlushLocked(){
+   lastFlush=DateTime.UtcNow;foreach(var w in Writers.ToArray())try{if(Broken!=null&&Broken(w.Key))throw new IOException("teste");w.Value.Flush();Pending.Remove(w.Key);}catch{Fail(Fault.Error,0);return false;}return true;
+  }
+  // False when something given to the files was not accepted by the disk.
+  public static bool Flush(){lock(Sync)return FlushLocked()&&fault==Fault.None;}
   public static void Close(){lock(Sync){FlushLocked();foreach(var w in Writers.Values)try{w.Dispose();}catch{}Writers.Clear();}}
   // Files are read outside the lock, up to the size they had at the start: the program keeps recording during an export.
   public static void Snapshot(string dest){
