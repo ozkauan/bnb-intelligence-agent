@@ -1,10 +1,14 @@
 # Relatório consolidado da integração: builds 522, 523 e 524
 
-27/12/2026. Somente simulação (paper trading). Resposta à segunda revisão do ChatGPT, sobre o PR 15, e ao diagnóstico de 9 horas da 521. A resposta à primeira revisão está na seção 10.
+27/12/2026. Somente simulação (paper trading). Resposta à segunda revisão do ChatGPT, sobre o PR 15, e aos diagnósticos da 521. A resposta à primeira revisão está na seção 10.
 
-**Resultado:** os dois defeitos apontados na quarentena e o dos estudos sociais foram **confirmados** e corrigidos. Os erros de RPC afetaram cinco decisões registradas, todas do mesmo contrato, e nenhuma compra foi perdida. O travamento de 5,4 segundos vinha da exportação do diagnóstico e foi corrigido. As duas operações da 521 foram reconstruídas: com os mesmos dados, a 524 não faria nenhuma das duas compras.
+**Terceira rodada (terceira operação e diagnóstico de 10 horas):** dois defeitos impediam publicar a 524 e foram corrigidos: o programa confiava no relógio do computador, que estava cerca de 3 minutos atrasado, e o ZIP exportado podia misturar dois instantes. A terceira operação não mostrou regressão. Detalhes na [seção 11](#11-terceira-rodada-relógio-exportação-e-terceira-operação). Onde ela difere das outras, vale a seção 11.
+
+**Segunda rodada:** os dois defeitos apontados na quarentena e o dos estudos sociais foram **confirmados** e corrigidos. O travamento de 5,4 segundos vinha da exportação do diagnóstico e foi corrigido. As operações da 521 foram reconstruídas com o mesmo resultado.
 
 **Recomendação:** encerrar a 521 antes das 72 horas e começar a contagem completa na 524, depois da revisão do ChatGPT e da autorização do Kauan. **A validação de 72 horas da 521 não foi concluída** e não deve ser contada como aprovada. Os motivos estão na seção 8.
+
+Horários, valores em dólar e identificação das sessões do Kauan ficam fora deste arquivo, por decisão dele. O detalhe está nos arquivos do projeto.
 
 Nada foi publicado nem mesclado na `main`. A instalação do Kauan não foi tocada. Stops, alvos, valores de entrada, limites, perfis, estratégias, bloqueios e a regra GoPlus contra RPC não mudaram. O J7 e o envio externo de diagnósticos continuam desligados.
 
@@ -12,12 +16,12 @@ Nada foi publicado nem mesclado na `main`. A instalação do Kauan não foi toca
 
 | PR | Conteúdo | Situação |
 |---|---|---|
-| [15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15) | Integração 522, 523 e 524, com as correções deste relatório | Rascunho, código em `df42f7b` |
+| [15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15) | Integração 522, 523 e 524, com as correções deste relatório | Rascunho, código em `a4c3482` |
 | [16](https://github.com/ozkauan/bnb-intelligence-agent/pull/16) | Frente B: custos e tamanho das entradas no laboratório | Separado, sobre o PR 15 |
 | [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Frente B: tokens concorrentes e imitadores | Separado, sobre o PR 15 |
 | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Frente B: qualidade das rejeições no Shadow | Separado, sobre o PR 15 |
 
-A reconstrução das duas operações tem relatório próprio: [REVISAO-OPERACOES-521.md](REVISAO-OPERACOES-521.md).
+A reconstrução das operações tem relatório próprio: [REVISAO-OPERACOES-521.md](REVISAO-OPERACOES-521.md).
 
 ## 2. Resumo por ponto
 
@@ -26,9 +30,9 @@ A reconstrução das duas operações tem relatório próprio: [REVISAO-OPERACOE
 | Quarentena libera com conteúdo congelado | **Confirmado** | Nenhum: a 521 não tem quarentena | Conteúdo congelado não prova nada, em nenhuma fase |
 | Cópia depois de 30 s conta como observação | **Confirmado** | Nenhum, pelo mesmo motivo | Cópia só conta em pool sem negociação e com outra prova da BNB Chain |
 | Estudos sociais atualizados sem consulta | **Confirmado** | Nenhum: só pesquisa | Só o estudo consultado é atualizado |
-| 22 erros −32602 no `eth_getLogs` | **Confirmado**. Causa muito provável: nó atrasado | 5 decisões registradas, nenhuma compra | Nova tentativa e motivo gravado |
+| 22 erros −32602 no `eth_getLogs` | **Confirmado**. Causa muito provável: nó atrasado | Ver seção 11.4 | Nova tentativa e motivo gravado |
 | Resumo dizia "0 falhas" de RPC | **Confirmado** | Nenhum | Tipos de resposta separados |
-| Falha das 05:37 | **Confirmado**: queda de rede ou DNS local | Nenhum: sem posição aberta | Classificação própria para DNS |
+| Falha simultânea de várias fontes | **Confirmado**: queda de rede ou DNS local | Nenhum: sem posição aberta | Classificação própria para DNS |
 | Atraso de 5.365 ms na tela | **Confirmado**: exportação na thread da tela | Nenhum: sem posição aberta | Exportação fora da tela e registro da causa |
 | Duas operações da 521 | Reproduzidas com o mesmo resultado | Ver seção 6 | Testes permanentes |
 
@@ -67,7 +71,7 @@ Assim ficam separadas três coisas: atividade nova, consulta nova e evidência i
 
 ### Quantas decisões foram afetadas
 
-**Cinco registros de decisão, todos do GMC e depois de a operação dele já ter terminado:** 05:29:18, 06:48:17, 10:16:49, 10:49:52 e 12:20:49 UTC. Em nenhum havia setup válido, então nenhuma compra foi perdida. O arquivo grava mudanças de estado e uma atualização a cada 5 minutos, e um efeito mais curto que isso pode não aparecer.
+Cinco registros de decisão no primeiro diagnóstico, todos do GMC, depois de a operação dele já ter terminado e sem setup válido. O segundo diagnóstico trouxe um caso que podia ter atrasado uma entrada, descrito na seção 11.4. O arquivo grava mudanças de estado e uma atualização a cada 5 minutos, e um efeito mais curto que isso pode não aparecer.
 
 ### O que aconteceu
 
@@ -75,7 +79,7 @@ Assim ficam separadas três coisas: atividade nova, consulta nova e evidência i
 |---|---|---|
 | 22 `eth_getLogs` com −32602 | O nó que respondeu ainda não tinha o bloco que outro nó acabara de informar. As consultas recusadas têm o mesmo formato e intervalo das 179 que passaram | Muito provável. A 521 não gravou a mensagem do erro |
 | 3 lotes parciais de RPC | Uma leitura de bytecode sem resposta, em 534 lotes | Confirmado. Nenhuma decisão final dependeu delas |
-| 6 falhas de nome, 1 timeout da DEX e 1 da GoPlus | Queda de rede ou DNS no computador, por volta das 05:37 | Confirmado pelo horário comum entre fontes diferentes |
+| 6 falhas de nome, 1 timeout da DEX e 1 da GoPlus | Queda de rede ou DNS no computador | Confirmado pelo horário comum entre fontes diferentes |
 | 52 respostas da GoPlus sem campos de segurança | A GoPlus ainda não tinha dados de 36 contratos | Confirmado. O bloqueio é a regra de segurança |
 | 2 respostas da GoPlus sem análise | O mesmo, com a resposta vazia | Confirmado |
 
@@ -114,33 +118,30 @@ Trecho validado de 8 h 59 min, só chamadas que saíram pela rede:
 
 ### Travamento da tela
 
-**Causa raiz.** A exportação manual, iniciada às 03:59:19, escrevia 49.700 linhas de observações e o resumo na thread da tela. O atraso de 5.365 ms coincide com ela.
+**Causa raiz.** A exportação manual escrevia 49.700 linhas de observações e o resumo na thread da tela. O atraso de 5.365 ms coincide com ela.
 
-**Um atraso da tela atrasa o motor?** Sim. Monitor, scanner, ordens e stops usam a mesma thread e esperam o mesmo tempo. Naquele momento não havia posição aberta, porque o GMC já tinha sido vendido. Com uma posição, o stop teria esperado cerca de 5 segundos.
+**Um atraso da tela atrasa o motor?** Sim. Monitor, scanner, ordens e stops usam a mesma thread e esperam o mesmo tempo. Naquele momento não havia posição aberta. Com uma posição, o stop teria esperado cerca de 5 segundos.
 
 **Correção.** A exportação trabalha com cópias, fora da tela. Com 50.400 observações, a tela ficou ocupada por 2 ms, e o resto levou cerca de 9 segundos em segundo plano. Atrasos de 1 segundo ou mais passam a ser gravados em `atrasos_tela.csv`, com a etapa em curso, memória, CPU, posições e ordens.
 
 **Limite:** a causa do atraso de 1.976 ms na abertura do programa não foi investigada a fundo. Fora esses dois, o maior foi de 980 ms, com mediana de 209 ms.
 
-## 6. As duas operações da 521
+## 6. As operações da 521
 
-| Cenário | GMC | 量子狗 |
-|---|---|---|
-| 521 histórica | +US$ 1,5344 | −US$ 1,0178 |
-| 524 completa | Não compra naquele momento | Não compra naquele momento |
-| Entrada forçada, saídas da 524 | +US$ 1,8985 | −US$ 1,0262 |
+São três agora. A comparação completa está em [REVISAO-OPERACOES-521.md](REVISAO-OPERACOES-521.md).
 
-- **GMC:** a 521 vendeu o resto com uma cotação do scanner 29 segundos mais velha que a do monitor. A 524 recusa essa cotação.
-- **量子狗:** a compra foi em um momento de perda de força. Só passou no perfil Agressivo, com a nota de narrativa exatamente no mínimo e sem nenhuma evidência social. O stop agiu na primeira cotação que o atingiu.
+- **GMC (ganho na 521):** vendeu o resto com uma cotação do scanner cerca de 30 segundos mais velha que a do monitor. A 524 recusa essa cotação e não faria a compra naquele momento.
+- **量子狗 (perda na 521):** a compra foi em um momento de perda de força, só passou no perfil Agressivo e não tinha evidência social. O stop agiu na primeira cotação que o atingiu. A 524 não faria a compra naquele momento.
+- **POPCZ (ganho na 521):** a 524 também compraria, cerca de 26 segundos depois, e também ganharia, 15% menos.
 - **Custo da 524:** quando não dá para saber qual cotação é mais nova, o stop espera a próxima, em geral 13 segundos e até cerca de 30.
 
-São duas operações. Elas não mostram se a 524 rende mais ou menos.
+São três operações. Elas não mostram se a 524 rende mais ou menos.
 
 ## 7. Frente B
 
 Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e relatório próprios. Os resultados abaixo foram informados por essas partes.
 
-- **Custos (PR 16):** a conta de US$ 0,8844 em custos e +US$ 0,5166 líquidos está certa, sem cobrança dupla. O gás simulado é pessimista. Entradas de US$ 25 e US$ 50 passam do limite de exposição de US$ 15. Com duas operações, o tamanho ideal é inconclusivo.
+- **Custos (PR 16):** a conta dos custos e do resultado líquido está certa, sem cobrança dupla. O gás simulado é pessimista. Entradas de US$ 25 e US$ 50 passam do limite de exposição de US$ 15. Com duas operações, o tamanho ideal é inconclusivo.
 - **Concorrentes (PR 17):** 358 nomes se repetem em 1.929 contratos. Ser o primeiro não protege: 62 de 74 primeiros conhecidos perderam mais de 90% da liquidez. A alta de 708% do 量子狗 como oportunidade executável é inconclusiva.
 - **Rejeições (PR 18):** em 623 contratos, 464 rejeições foram corretas, 101 eram risco de segurança e nenhuma era uma oportunidade comprovadamente executável. O PR também corrige defeitos do Shadow que continuam no PR 15: contrato comprado que vira estudo de rejeição, lote sem resposta contado como par ausente e perdas quase totais fora das medianas.
 
@@ -158,9 +159,9 @@ Nos três, segundo as partes, as decisões do motor são idênticas às do PR 15
 
 **Recomendo antecipar**, depois da revisão e da autorização.
 
-- A 521 tem defeitos comprovados que afetam o resultado: comprou duas vezes com a mesma cotação da ordem e vendeu uma vez com cotação antiga. Mais 63 horas acumulariam operações com regras que serão trocadas.
+- A 521 tem defeitos comprovados que afetam o resultado: comprou três vezes com a mesma cotação da ordem e vendeu uma vez com cotação antiga. Continuar acumularia operações com regras que serão trocadas.
 - A 524 usa outra coorte, V7.4. Os resultados da 521 não podem ser somados aos dela.
-- As 9 horas já deram o que era mais útil: causas de falha, uso das fontes e dois casos reais para teste.
+- As primeiras horas já deram o que era mais útil: causas de falha, uso das fontes e três casos reais para teste.
 
 **O que se perde:** a prova de que a 521 aguenta 72 horas seguidas. Vazamentos lentos e falhas raras só aparecem em uso longo, e isso terá de ser provado na 524.
 
@@ -168,12 +169,13 @@ Nos três, segundo as partes, as decisões do motor são idênticas às do PR 15
 
 1. O ChatGPT revisa o PR 15 e o Kauan autoriza.
 2. O Kauan exporta o diagnóstico final da 521 e guarda uma cópia da pasta de dados.
-3. Publicar o PR 15. A 521 fica registrada como **interrompida, não concluída**.
-4. Começar as 72 horas completas na 524, sem publicar nada durante a contagem.
+3. O Kauan fecha a 521, sincroniza a hora do Windows e só depois abre a versão nova.
+4. Publicar o PR 15. A 521 fica registrada como **interrompida, não concluída**.
+5. Começar as 72 horas completas na 524, sem publicar nada durante a contagem.
 
 **Decisão sobre a Frente B:** se o ChatGPT aprovar os PRs 16, 17 e 18 na mesma rodada, vale juntá-los antes de publicar, com nova suíte completa. Publicá-los depois recomeçaria as 72 horas. Se a revisão demorar, a 524 não precisa esperar por eles.
 
-## 9. Testes desta rodada
+## 9. Testes da segunda rodada
 
 | Medida | Resultado |
 |---|---|
@@ -264,12 +266,12 @@ Todos no commit `5663414`, build 524.
 
 | Cenário | Resultado | Onde |
 |---|---|---|
-| GMC, fila e confirmação idênticas (03:23:55 e 03:24:00) | Motor, replay e laboratório esperam. Sem mudança, a ordem expira | `524 lab revisao GMC` |
+| GMC, fila e confirmação idênticas | Motor, replay e laboratório esperam. Sem mudança, a ordem expira | `524 lab revisao GMC` |
 | GMC, mesmo preço e atividade nova | Os três compram | `524 lab revisao GMC` |
 | GMC, compra histórica forçada | Reproduzida sem mudança | `524 lab revisao GMC` |
-| GMC, foto do scanner repetida depois de 29,35 s | Recusada, e a posição continua aberta | `524 lab revisao GMC` |
+| GMC, foto do scanner repetida depois de cerca de 30 s | Recusada, e a posição continua aberta | `524 lab revisao GMC` |
 | GMC, queda rápida verdadeira | Vende na hora | `524 lab revisao GMC` |
-| GMC, linha do Shadow das 03:44:16 | Não preenche uma venda anterior | `524 lab revisao GMC` |
+| GMC, linha do Shadow posterior à venda | Não preenche uma venda anterior | `524 lab revisao GMC` |
 | Ave, sequência e custos da investigação | 45 verificações, nenhuma diferença. O stop continua legítimo | Teste avulso `InvestigacaoAve-522.cs` |
 | Produtor real da 523 com leitor real da 524 | Acordo minuto a minuto em duas sessões, com queda, reinício, atraso e encerramento à força | `523+524` e `integracao cobertura social` |
 | Compra, venda parcial e venda final | Histórico, caixa, portfólio, ficha e cartão mostram o mesmo resultado | `integracao mesmo resultado` |
@@ -348,3 +350,63 @@ A publicação recomeça a validação de 72 horas, agora na 524. O roteiro mais
 - [523](REVISAO-523.md), seção 8
 - 524: [portfólio](REVISAO-524-PORTFOLIO.md), [cartão](REVISAO-524-CARTAO.md), [diagnósticos](REVISAO-524-DIAGNOSTICOS.md) e [laboratório](REVISAO-524-LABORATORIO.md)
 - Testes do conjunto: `tests/Integracao.cs` e `tests/Integracao523524.cs`
+
+## 11. Terceira rodada: relógio, exportação e terceira operação
+
+Responde à auditoria consolidada de 27/12/2026. Código em `a4c3482`.
+
+### 11.1. Respostas
+
+| Pergunta | Resposta |
+|---|---|
+| Existe defeito que impeça publicar a 524? | Existiam dois, **corrigidos** neste PR: a dependência do relógio do computador e o ZIP com dois instantes. Não conheço outro |
+| A atualização preserva carteiras e históricos? | **Sim, em teste com dados fictícios** gravados pela própria 521, inclusive voltando para ela. A pasta real não foi testada |
+| A terceira operação revelou regressão? | **Não.** A 524 compra, mantém estratégia e perfil, e sai pelas mesmas regras |
+| Há justificativa técnica para continuar a 521? | Só a prova de estabilidade em uso longo, que a 524 terá de dar de qualquer forma |
+| É recomendável começar as 72 horas completas na 524? | **Sim**, depois da revisão do ChatGPT, da autorização do Kauan e de acertar a hora do Windows |
+
+### 11.2. Relógio do computador: confirmado
+
+| Item | Resposta |
+|---|---|
+| Evidência | Pools vistos pelo programa antes de terem nascido, com diferença de até 3 minutos, e só 36 candles aceitos onde deveriam ser 39. A Frente B chegou ao mesmo valor pelos blocos da BNB Chain |
+| Causa raiz | O programa comparava horas vindas da rede com a hora local, sem conferir se ela estava certa |
+| Impacto na 521 e na 524 | A prova de que um pool esvaziou era sempre recusada. Uma perda total não seria confirmada e uma posição em quarentena não sairia dela. Os 3 candles mais novos eram descartados, e estrutura e razão de volume chegavam atrasadas |
+| Correção | A hora vem do cabeçalho `Date` das respostas normais, sem consulta extra. Precisa de dois servidores de acordo. Diferença até 5 segundos ou desconhecida não muda nada. O painel avisa a partir de 30 segundos, e `relogio.csv` registra |
+| O que não muda | Horas criadas no próprio computador continuam comparadas entre si. Nenhum limite de tempo foi alterado |
+| Teste | `524 relogio do computador`: 190 segundos de atraso, adiantamento, servidor errado, servidores que discordam, cópia de cache, prova do pool e candles |
+| Limite | A correção muda os indicadores de entrada em relação ao que a 521 viu. O efeito nas três operações é inconclusivo, porque os candles não ficam no diagnóstico |
+
+### 11.3. Exportação
+
+| Hipótese | Veredito | Causa e correção |
+|---|---|---|
+| O novo atraso de 6,4 segundos na tela é a exportação | **Confirmado** | Coincide com a exportação anterior, feita na thread da tela da 521. Não havia posição aberta. A 524 já resolve |
+| O ZIP em segundo plano mistura instantes | **Confirmado, só na 524** | As carteiras eram copiadas no início, e operações, fichas e estabilidade eram escritas cerca de 9 segundos depois. Uma venda no meio daria totais diferentes. Agora tudo que muda com uma ordem é copiado em uma única volta da tela, e os registros são cortados nesse ponto |
+| O monitor para durante a exportação | **Refutado na 524** | O teste compra e vende enquanto o ZIP é escrito |
+
+**Teste:** `524 exportacao durante operacoes` faz seis exportações, começando sem posição, com posição inteira e com metade dela. Durante cada uma acontecem compra, venda parcial, venda final e gravação da carteira. Resumo, operações, custos e eventos das posições batem com o instante escrito no pacote. Sem a correção, o teste falha.
+
+### 11.4. RPC −32602
+
+São 26 recusas agora, contra 22. As quatro novas são do mesmo tipo, `eth_getLogs` logo depois da leitura do bloco atual, e **ficam cobertas** pela nova tentativa da 524. A causa continua muito provável, e não provada, porque a 521 não gravou a mensagem do nó.
+
+**Correção do que eu disse antes:** a frase "nenhuma compra foi perdida" era forte demais. Uma das recusas novas aconteceu no POPCZ quando o setup já estava válido, com pontuação igual ao mínimo. Ela pode ter atrasado o início da observação. A leitura seguinte já ficava abaixo do mínimo, então uma compra ali é improvável, mas o registro não permite afirmar.
+
+### 11.5. Conexões por servidor: confirmado
+
+Apontado pela Frente E. O Windows abre só duas conexões por servidor, e consultas lentas dos estudos podiam segurar a cotação de uma posição aberta. O limite passou para 8. O número de consultas não muda. **Teste:** `524 consultas simultaneas`. No Linux, com três consultas lentas de 1,5 segundo abertas, a cotação esperava 1.288 ms e agora leva 2 ms.
+
+### 11.6. Testes desta rodada
+
+| Medida | Resultado |
+|---|---|
+| Suíte completa no Linux | 294.311 verificações, 102 grupos, nenhuma falha |
+| Suíte completa no Windows, commit `a4c3482` | 294.350 verificações, 102 grupos, nenhuma falha. [Ver a execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52147065465) |
+| Decisões do motor, antes e depois | 84.076 linhas idênticas |
+| Carteiras da 521 | Mesmos saldos, posições e históricos na 524, e de volta na 521 |
+| Correções desligadas de propósito | Os testes do relógio e da exportação falham |
+
+**Falha no caminho:** em `7452ec4`, o Windows passou em 101 dos 102 grupos. O teste do relógio simulava a hora pelo cabeçalho `Date`, que o Windows escreve sozinho em um servidor local. O defeito era do servidor de teste. A hora agora é trocada na chegada, e nenhuma verificação foi retirada.
+
+**O que falta provar:** fontes reais, uso prolongado, a pasta real do Kauan e o comportamento quando a hora do Windows é acertada com o programa aberto. Por isso o acerto deve ser feito com o programa fechado.
