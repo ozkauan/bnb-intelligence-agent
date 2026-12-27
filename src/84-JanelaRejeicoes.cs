@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BNBIntelligence {
+ // Quality of the refusals. The complete studies have 60 places; a contract left without one is asked only at 5, 15, 30, 60 and 120 minutes,
+ // up to 30 addresses in one request every 15 seconds. It has its own list and file: neither the engine nor the laboratory reads them.
+ public partial class MainForm {
+  public const int CensusLimit=300;
+  readonly List<ShadowStudy> census=new List<ShadowStudy>();List<RejectionRecord> rejections=new List<RejectionRecord>();bool censusFault,censusBusy;DateTime censusSaved,coverageSaved;string censusIssue;
+  Grid rejectGrid;Label rejectNote;
+  // How each contract evaluated in this session was covered, with its numbers at the first refusal. Shows whether the followed ones are different from the others.
+  sealed class CoverageRow {public string Outside;public bool Full,Light,Refused;public double? Score,Liquidity,Age;}
+  readonly Dictionary<string,CoverageRow> coverage=new Dictionary<string,CoverageRow>(StringComparer.OrdinalIgnoreCase);int pricedAtStart,pricedLater;
+  string CensusPath(){return Path.Combine(folder,"shadow-censo.json");}
+  string RejectionPath(){return Path.Combine(folder,"rejeicoes.ndjson");}
+
+  void LoadCensus(){
+   try{var saved=Recover(CensusPath(),"Acompanhamento leve",text=>{var rows=js.Deserialize<List<ShadowStudy>>(text);if(rows==null||rows.Any(a=>a==null||a.Trace==null||a.Raw==null||a.Net==null||a.Quality==null||a.HorizonQuote==null||!PublicApi.IsAddress(a.Address)||!ObservationResearch.Positive(a.Entry)))throw new Exception("Acompanhamento leve invalido");return rows;});if(saved!=null)census.AddRange(saved.Where(a=>!a.Complete&&StudyRules.Current(a)));}
+   catch(Exception e){CensusFailed(e);}
+   try{int bad;rejections=RejectionFile.Read(RejectionPath(),DateTime.UtcNow,out bad);if(bad>0)Log("Registro de rejeições: "+bad+" linhas danificadas foram ignoradas.");}catch(Exception e){CensusFailed(e);}
+  }
+  void CensusFailed(Exception e){censusFault=true;censusIssue=e.GetType().Name;Log("Qualidade das rejeições sem gravação: "+censusIssue+". O agente e os estudos completos continuam.");}
+  void SaveCensus(){if(censusFault)return;try{Atomic(CensusPath(),js.Serialize(census));censusSaved=DateTime.UtcNow;}catch(Exception e){CensusFailed(e);}}
+
+  // ---- Coverage: every refusal passes here before the rules of the sample.
+  string OutsideSample(Token t,string reason){
+   if(!PoolIdentity.Executable(t))return PoolIdentity.Kind(t);if(!ObservationResearch.MarketQuote(t)||!Fresh(t)||DateTime.UtcNow-t.Seen>TimeSpan.FromSeconds(60))return "Sem cotação recente";
+   if(reason.Contains("Market cap acima")||reason.Contains("idade maxima"))return "Acima da faixa de MC ou idade";if(t.Opportunity<20)return "Oportunidade abaixo de 20";return null;
+  }
+  CoverageRow Covers(Token t,string reason){
+   string key=ObservationResearch.Key(t);CoverageRow c;if(!coverage.TryGetValue(key,out c)){if(coverage.Count>=20000)return new CoverageRow();coverage[key]=c=new CoverageRow{Outside="?"};}
+   if(c.Outside!=null){c.Outside=OutsideSample(t,reason);if(c.Outside==null){c.Score=t.Opportunity;c.Liquidity=t.Liquidity;c.Age=t.Age;}}return c;
+  }
+  void StartTrace(ShadowStudy a,Token t,string reason,bool light){a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
+  void WithoutPlace(string name,Token t,string reason,string experiment){
+   Covers(t,reason).Refused=true;if(censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
+   if(census.Any(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase))||rejections.Any(r=>r.Engine==ObservationResearch.CurrentEngine&&now-r.Started<TimeSpan.FromMinutes(130)&&string.Equals(r.Key,key,StringComparison.OrdinalIgnoreCase)))return;
+   if(census.Count>=CensusLimit)return;
+   var s=ShadowStudy.Start(name,t,reason,ReplayKey(),(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,now);s.Experiment=experiment;s.RelatedProfiles[name]=reason;if(t.Blocked||t.EffectiveHoney!=0||t.CannotSell!=0)s.Qty=null;StartTrace(s,t,reason,true);census.Add(s);Covers(t,reason).Light=true;
+  }
+  void Learn(ShadowStudy a){Token live;if(tokens.TryGetValue(a.Address,out live))Rejections.Learn(a,live,DateTime.UtcNow);}
+  // One answer for one study, before the common rules of the Shadow judge the same quote.
+  void Trace(ShadowStudy a,Token quote,Token empty,bool answered,DateTime now){
+   if(a.Trace==null)return;Learn(a);bool had=a.Trace.Priced;if(empty!=null&&(quote==null||empty.Seen>quote.Seen))Rejections.Note(a,empty,true,now);else if(quote!=null)Rejections.Note(a,quote,false,now);else if(answered)Rejections.Absent(a,now);
+   if(!had&&a.Trace.Priced&&!a.Trace.Light&&!shadowOld.Contains(a.Id??""))pricedLater++;
+  }
+  void FinishRejection(ShadowStudy a,DateTime now){
+   if(a.Trace==null||!StudyRules.Current(a))return;var r=RejectionRecord.Of(a,now);rejections.Add(r);DiagnosticsLog.Write("rejeicoes",RejectionRecord.Header,r.Cells());
+   if(!censusFault)try{RejectionFile.Add(RejectionPath(),r);}catch(Exception e){CensusFailed(e);}
+   if(rejections.Count>20000)rejections.RemoveRange(0,2000);
+  }
+
+  async Task FollowCensus(){
+   if(censusBusy||closing||storageFault||census.Count==0)return;censusBusy=true;try{
+    var now=DateTime.UtcNow;var ids=census.Where(a=>Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
+    var asked=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in census.Where(a=>asked.Contains(a.Address)))a.LastAttempt=now;
+    var batch=ids.Length==0?new QuoteBatch():await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;AdvanceCensus(batch);
+   }catch(Exception e){Log("Acompanhamento leve: "+e.Message);}finally{censusBusy=false;}
+  }
+  void AdvanceCensus(QuoteBatch batch){
+   var usable=batch.Rows.Where(t=>Measurable(t,"Shadow / acompanhamento leve")).ToArray();var refused=new HashSet<string>(batch.Rows.Except(usable).Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);
+   var exact=ByPool(usable.Where(ObservationResearch.MarketQuote));var empties=EmptyPools(batch,usable);var now=DateTime.UtcNow;bool done=false;
+   foreach(var a in census.ToArray()){
+    string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t,none;exact.TryGetValue(key,out t);empties.TryGetValue(key,out none);
+    Trace(a,t,none,batch.Requested.Contains(a.Address)&&!batch.Failed.Contains(a.Address)&&!refused.Contains(key),now);a.Apply(t,now);
+    if(a.Complete){census.Remove(a);FinishRejection(a,now);done=true;}
+   }
+   if(done||now-censusSaved>TimeSpan.FromMinutes(1))SaveCensus();
+  }
+  static Dictionary<string,Token> ByPool(IEnumerable<Token> rows){return rows.GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);}
+  static Dictionary<string,Token> EmptyPools(QuoteBatch batch,IEnumerable<Token> usable){return ByPool(batch.Empty.Concat(usable.Where(t=>t.Liquidity==0)));}
+
+  // ---- Records
+  internal RejectionSummary RejectionNow(){
+   var mine=rejections.Where(r=>r.Engine==ObservationResearch.CurrentEngine&&r.Rules==Rejections.Version).ToArray();var known=new HashSet<string>(mine.Select(r=>r.Key),StringComparer.OrdinalIgnoreCase);
+   var active=shadows.Where(a=>a.Trace!=null&&StudyRules.Current(a)).Concat(census).Select(a=>ObservationResearch.Key(a.Address,a.Pair,a.Dex)).Distinct(StringComparer.OrdinalIgnoreCase).Where(k=>!known.Contains(k)).ToArray();known.UnionWith(active);
+   return RejectionSummary.Of(mine,coverage.Count(c=>c.Value.Refused&&!known.Contains(c.Key)),active.Length);
+  }
+  int UsedPlaces(){return Places(shadows.Where(StudyRules.Current).ToArray(),60);}
+  const string CoverageHeader="contratos_rejeitados,fora_da_amostra,fora_curva_ou_sem_pool,fora_sem_cotacao,fora_mc_ou_idade,fora_nota_baixa,dentro_da_amostra,com_estudo_completo,so_leve,sem_acompanhamento,ja_ficaram_sem_vaga,estudos_iniciados,estudos_com_imposto_no_inicio,estudos_com_resultado_liquido,vagas_ocupadas,vagas_liberadas_pool_vazio,leves_ativos,leves_limite,nota_mediana_completo,nota_mediana_demais,liquidez_mediana_completo,liquidez_mediana_demais,idade_mediana_completo,idade_mediana_demais";
+  object[] CoverageCells(){
+   var all=coverage.Values.ToArray();var inside=all.Where(c=>c.Outside==null).ToArray();var full=inside.Where(c=>c.Full).ToArray();var rest=inside.Where(c=>!c.Full).ToArray();Func<string,int> outs=name=>all.Count(c=>c.Outside==name);int out_=all.Length-inside.Length,quote=outs("Sem cotação recente"),band=outs("Acima da faixa de MC ou idade"),low=outs("Oportunidade abaixo de 20");Func<CoverageRow[],Func<CoverageRow,double?>,double?> mid=(rows,get)=>ReportMath.Median(rows.Select(get).Where(v=>v.HasValue).ToArray());
+   return new object[]{all.Length,out_,out_-quote-band-low,quote,band,low,inside.Length,full.Length,rest.Count(c=>c.Light),rest.Count(c=>!c.Light),all.Count(c=>c.Refused),shadowStarted,pricedAtStart,pricedLater,UsedPlaces(),shadows.Count(Released),census.Count,CensusLimit,mid(full,c=>c.Score),mid(rest,c=>c.Score),mid(full,c=>c.Liquidity),mid(rest,c=>c.Liquidity),mid(full,c=>c.Age),mid(rest,c=>c.Age)};
+  }
+  void CoverageStep(DateTime now){if(coverage.Count==0||now-coverageSaved<TimeSpan.FromMinutes(5))return;coverageSaved=now;DiagnosticsLog.Write("shadow_cobertura",CoverageHeader,CoverageCells());}
+  void WriteRejections(string stage){
+   using(var w=new StreamWriter(Path.Combine(stage,"rejeicoes.csv"),false,new UTF8Encoding(true))){w.WriteLine(RejectionRecord.Header);foreach(var r in rejections)w.WriteLine(string.Join(",",r.Cells().Select(DiagnosticsLog.Cell)));}
+   var s=RejectionNow();using(var w=new StreamWriter(Path.Combine(stage,"rejeicoes_resumo.csv"),false,new UTF8Encoding(true))){
+    w.WriteLine("motor,regras,tipo_motivo,classificacao,contratos,completo,leve,parciais");Action<string,RejectionSummary> put=(gate,x)=>{foreach(var k in RejectionSummary.Order){if(k==RejectionKind.Uncovered&&gate!="Todos")continue;w.WriteLine(string.Join(",",new object[]{ObservationResearch.CurrentEngine,Rejections.Version,gate,Rejections.Name(k),x.Count(k),x.Count(k,false),x.Count(k,true),x.Pools.Count(r=>r.Value==k&&r.Partial)}.Select(DiagnosticsLog.Cell)));}};
+    put("Todos",s);foreach(var g in s.Pools.GroupBy(r=>r.Gate??"").OrderByDescending(g=>g.Count()))put(g.Key,RejectionSummary.Of(g,0,0));}
+   using(var w=new StreamWriter(Path.Combine(stage,"shadow_cobertura.csv"),false,new UTF8Encoding(true))){w.WriteLine(CoverageHeader);w.WriteLine(string.Join(",",CoverageCells().Select(DiagnosticsLog.Cell)));}
+  }
+
+  // ---- Screen
+  Control BuildRejections(){rejectGrid=G("Qualidade da rejeição","Contratos","Parte","Estudo completo","Acompanhamento leve","O que quer dizer").Widths(190,65,55,85,110,480).Right(1,2,3,4);rejectGrid.Fixed=true;rejectNote=L("");rejectNote.MaximumSize=new Size(Theme.S(1050),0);return Stack(Frame(rejectGrid),Strip(rejectNote));}
+  static Color RejectionTint(RejectionKind k){return k==RejectionKind.Correct?Theme.Green:k==RejectionKind.Security?Theme.Red:k==RejectionKind.Executable||k==RejectionKind.Hypothetical?Theme.Amber:Theme.Text3;}
+  internal static List<GridRow> RejectionRows(RejectionSummary s){return RejectionSummary.Order.Select(k=>new GridRow(k.ToString(),Rejections.Name(k),s.Count(k),s.Total==0?Fmt.None:Fmt.Pct(100.0*s.Count(k)/s.Total,0),k==RejectionKind.Uncovered?Fmt.None:s.Count(k,false).ToString(),k==RejectionKind.Uncovered?Fmt.None:s.Count(k,true).ToString(),Rejections.About(k)).Tint(0,RejectionTint(k)).Tint(5,Theme.Text2).Tip(5,Rejections.About(k))).ToList();}
+  void RenderRejections(){
+   if(rejectGrid==null)return;var s=RejectionNow();rejectGrid.Sync(RejectionRows(s));
+   rejectNote.Text=s.Pools.Length+" contratos com duas horas completas nos últimos "+RejectionFile.Keep+" dias, "+s.Running+" em andamento"+(s.Repeated>0?". "+s.Repeated+" estudos repetidos do mesmo contrato não contam":"")+". Tokens de mesmo nome contam separados. Nenhuma categoria muda as compras."+(s.Pools.Length<30?" Amostra pequena.":"")+(censusFault?" Gravação indisponível: "+censusIssue+".":"");
+  }
+  static ReportSection RejectionSection(RejectionSummary s){
+   var r=new ReportSection("Qualidade das rejeições","Classificação","Contratos","Estudo completo","Acompanhamento leve");foreach(var k in RejectionSummary.Order.Where(k=>s.Count(k)>0))r.Row(Rejections.Name(k),s.Count(k),k==RejectionKind.Uncovered?0:s.Count(k,false),k==RejectionKind.Uncovered?0:s.Count(k,true));
+   return r.Note(s.Pools.Length==0?"Nenhum acompanhamento terminou no período.":"Cada contrato conta uma vez. Valorização posterior não é lucro perdido: só a categoria \"Potencialmente executável\" reúne segurança aprovada, custos conhecidos e alvo confirmado, e mesmo ela é uma estimativa."+(s.Pools.Length<30?" Amostra pequena.":""));
+  }
+ }
+}
