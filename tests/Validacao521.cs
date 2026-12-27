@@ -45,6 +45,31 @@ namespace BNBIntelligence {
    foreach(var x in new[]{new{S=CheckState.NoQuote,T="sem cotação do par original"},new{S=CheckState.NoTax,T="sem imposto de venda conhecido"},new{S=CheckState.Suspect,T="liquidez suspeita"},new{S=CheckState.Investigating,T="liquidez em investigação"},new{S=CheckState.Valued,T="regras de saída não concluídas"}}){Healthy521(out s,PoolA);var p=Slot521(PoolA,PoolA);p.State=x.S;var at=end.AddSeconds(61);s.Sync(new[]{p},at);s.Passed(at);Check(s.Problem(at).Reason=="posição sem avaliação válida por mais de 60 s: "+x.T,"motivo proprio: "+x.T);}
   }
 
+  // The scanner collects first and audits later. Only the interval between two collections counts, whatever the audits last.
+  static void Collection521(FakeNet net){
+   foreach(int gap in new[]{299,300,301})foreach(int before in new[]{0,2,25,90,240})foreach(int after in new[]{0,2,25,90,240}){
+    var log=new StabilityLog("X");var s=new ServiceState{Scanner=true,Exits=true,Records=true};DateTime first=T0,second=T0.AddSeconds(gap);bool broke=gap>300;string name="coletas a "+gap+" s, auditorias de "+before+" e "+after+" s";
+    for(int i=0;i<=gap+after+30;i++){var now=T0.AddSeconds(i);if(now==first||now==second)log.Note(now,s.Collected(now));if(now==first.AddSeconds(before)||now==second.AddSeconds(after))s.CycleEnd=now;log.Note(now,s.Passed(now));if(i%30==0)log.Beat(now,s);
+     if(now==second){Check((log.Data.Stops.Count==1)==broke&&(log.Current==null)==broke,name);Check(s.Collection==second&&s.CycleEnd==(after==0?second:first.AddSeconds(before)),"coleta e fim do ciclo sao horarios separados");}}
+    Check(log.Data.Stops.Count==(broke?1:0)&&s.CycleEnd==second.AddSeconds(after),name+", ate o fim do ciclo");if(broke)Check(log.Data.Stops[0].Detail=="301 s","a duracao registrada e a da coleta");
+    // What the end of the cycle would have measured: different from the truth whenever the audits differ.
+    Check(((second.AddSeconds(after)-first.AddSeconds(before)).TotalSeconds==gap)==(before==after),"o fim do ciclo so acerta com auditorias iguais");
+   }
+   // The program with a slow audit.
+   net.ResetChain();net.Reserve=1e18;net.Pools.Clear();net.Down.Clear();net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});
+   Action<Action<MainForm>> with=step=>{string dir=NewFolder();PublicApi.ResetLimits();DiagnosticsLog.Init(Path.Combine(dir,"registros"));using(var f=Open(dir)){foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();f.droppedSeen=DiagnosticsLog.Dropped;f.services.Collection=f.services.MonitorPass=DateTime.UtcNow;f.HealthHeartbeat("teste");Check(f.stability.Current!=null,"validacao em andamento");step(f);f.closing=true;}DiagnosticsLog.Close();Directory.Delete(dir,true);};
+   try{
+    net.SlowAudit=3000;
+    with(f=>{f.services.Collection=DateTime.UtcNow.AddSeconds(-298);Wait(f.Scan());Check((f.services.CycleEnd-f.services.Collection).TotalSeconds>=2.9&&(f.services.Collection-f.cycleStarted).TotalSeconds<2,"a coleta fica com o horario dela: "+(f.services.CycleEnd-f.services.Collection).TotalSeconds);Check(f.stability.Data.Stops.Count==0&&f.stability.Current!=null,"auditoria lenta nao cria interrupcao: "+f.stability.Verdict);
+     // The next cycle is fast. Between the two collections there are 302 s; from the end of the slow cycle there would be only 299 s.
+     net.SlowAudit=0;f.services.CycleEnd=DateTime.UtcNow.AddSeconds(-299);f.services.Collection=f.services.CycleEnd.AddSeconds(-3);f.services.MonitorPass=DateTime.UtcNow;Wait(f.Scan());Check(f.stability.Data.Stops.Count==1&&f.stability.Data.Stops[0].Reason.StartsWith("scanner sem resposta",StringComparison.Ordinal),"auditoria lenta anterior nao esconde a interrupcao: "+f.stability.Verdict);});
+    // The answer arrived and the audits failed: the collection is valid.
+    with(f=>{net.Down.Add("goplus");net.Down.Add("honeypot");net.Down.Add("publicnode");f.services.Collection=DateTime.UtcNow.AddSeconds(-200);Wait(f.Scan());Check((DateTime.UtcNow-f.services.Collection).TotalSeconds<60&&f.stability.Data.Stops.Count==0,"auditoria fora do ar nao anula a coleta");net.Down.Clear();});
+    // No answer: neither time moves.
+    with(f=>{var kept=f.services.Collection;net.Down.Add("*");Wait(f.Scan());Check(f.scanFailed&&f.services.Collection==kept&&f.services.CycleEnd==DateTime.MinValue,"ciclo falho nao muda os horarios");});
+   }finally{net.SlowAudit=0;net.Down.Clear();net.Pools.Clear();net.ResetChain();PublicApi.ResetLimits();}
+  }
+
   static void Monitor521(FakeNet net){
    net.ResetChain();net.Reserve=1e18;net.Pools.Clear();net.Down.Clear();string data=NewFolder();DiagnosticsLog.Init(Path.Combine(data,"registros"));
    Action<MainForm,int> age=(f,sec)=>{foreach(var t in f.tokens.Values.Concat(f.trackedQuotes.Values).Distinct())t.Seen=t.Seen.AddSeconds(-sec);foreach(var c in f.services.Positions.Values){c.Since=c.Since.AddSeconds(-sec);c.Valued=c.Valued==DateTime.MinValue?c.Valued:c.Valued.AddSeconds(-sec);}};

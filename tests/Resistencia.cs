@@ -19,7 +19,8 @@ namespace BNBIntelligence {
   readonly HttpListener listener=new HttpListener();readonly int port,closed;
   public readonly List<FakePool> Pools=new List<FakePool>();public readonly HashSet<string> Down=new HashSet<string>(),Garbage=new HashSet<string>(),Limited=new HashSet<string>(),Broken=new HashSet<string>();
   public readonly Dictionary<string,int> Hits=new Dictionary<string,int>();
-  public bool Refuse;public string RetryAfter;public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
+  public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
+  public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
   public double? Reserve,Other;public bool Proxy,NoCode;public int ChainLag;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
   public void ResetChain(){Reserve=Other=null;Proxy=NoCode=false;ChainLag=0;Decimals=18;Quote=Wbnb;}
@@ -35,7 +36,7 @@ namespace BNBIntelligence {
   void Answer(HttpListenerContext c){
    string path=c.Request.Url.AbsolutePath.TrimStart('/'),host=path.Split('/')[0];
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
-   if(Has(Down,host)){c.Response.Abort();return;}
+   if(Has(Down,host)){c.Response.Abort();return;}if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
    string sent;using(var reader=new StreamReader(c.Request.InputStream,Encoding.UTF8))sent=reader.ReadToEnd();lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
    string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}

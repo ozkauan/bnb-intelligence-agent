@@ -175,13 +175,22 @@ A avaliação é guardada por carteira, contrato, pool e DEX. Vale a hora da cot
 | Programa sem registro | Mais de 90 s |
 | Registro omitido, armazenamento bloqueado, scanner ou monitor desligado | Na hora |
 
-O prazo de 60 s para o monitor sem posições é uma escolha minha para definir "enquanto estiver funcionando". Uma resposta do scanner é útil quando traz ao menos um token com preço e liquidez.
+O prazo de 60 s para o monitor sem posições é uma escolha minha para definir "enquanto estiver funcionando". Uma resposta do scanner é útil quando traz ao menos um token com preço e liquidez. A revisão independente do commit `5bc13c8` aprovou esses prazos e o critério de liquidez suspeita.
 
 **Registro:** cada resposta é comparada com a anterior antes de substituí-la. Desligar um serviço registra a interrupção no mesmo instante. Os demais limites são conferidos uma vez por segundo, e o arquivo é salvo a cada interrupção.
 
 **Tela, CSV e relatório** leem a mesma lista. O ZIP ganhou `estabilidade_interrupcoes.csv` e `estabilidade_posicoes.csv`. O contador de fechamentos e silêncios do programa passou a se chamar "Quedas", para não ser confundido com as interrupções da validação.
 
 **Efeito esperado:** uma posição com liquidez suspeita sem confirmação impede a validação enquanto durar. A quarentena da próxima build é o lugar para tratar isso.
+
+**Horário da coleta, corrigido depois do commit `5bc13c8`:** a hora da resposta útil era gravada no fim do ciclo, depois das auditorias, que duram um tempo diferente em cada ciclo. O defeito foi confirmado nos dois sentidos:
+
+| Intervalo real entre coletas | Auditorias do ciclo anterior e do atual | Intervalo medido antes | Efeito |
+|---|---|---|---|
+| 301 s | 25 s e 2 s | 278 s | Escondia a interrupção |
+| 299 s | 2 s e 25 s | 322 s | Criava uma interrupção indevida |
+
+Agora vale a hora em que a cotação foi recebida, registrada antes das auditorias. O fim do ciclo é guardado à parte e só aparece como informação. Se a auditoria falhar depois da coleta, a coleta continua válida, e o ciclo falho é contado como antes.
 
 **Testes** (`tests/Validacao521.cs`)
 
@@ -191,9 +200,10 @@ O prazo de 60 s para o monitor sem posições é uma escolha minha para definir 
 | HTTP 200 vazio, par original ausente, outro pool do mesmo contrato, duas posições com uma cotação | `521 monitor por posicao`, com o programa e o servidor simulado |
 | Suspeita, investigação, fontes divergentes e perda confirmada | `521 monitor por posicao` |
 | Queda e volta da conexão antes e depois do limite | `521 monitor por posicao` |
+| Coletas a 299, 300 e 301 s com 25 combinações de duração das auditorias, de 0 a 240 s; auditoria lenta e auditoria fora do ar no programa | `521 coleta e fim do ciclo` |
 | Desligar e religar entre registros; tela, CSV e relatório iguais | `521 monitor por posicao` |
 
-Seis defeitos foram recolocados de propósito, um por vez, entre eles os dois apontados na revisão. Os testes acusaram os seis.
+Sete defeitos foram recolocados de propósito, um por vez, entre eles os três apontados nas revisões. Os testes acusaram os sete.
 
 No motor entraram só duas chamadas de registro em `ManageExits`, que anotam a hora da avaliação. Nenhuma condição, ordem ou valor mudou, e as 84.076 linhas de decisão continuam idênticas às da 520.
 
@@ -203,7 +213,7 @@ Executados em Linux com Mono e no Windows da verificação automática, com serv
 
 | Teste | Resultado |
 |---|---|
-| Suíte completa no Linux, 28 grupos | 284.112 verificações, nenhuma falha |
+| Suíte completa no Linux, 29 grupos | 284.445 verificações, nenhuma falha |
 | Suíte completa no Windows | O resultado de cada commit aparece nas verificações do [PR 8](https://github.com/ozkauan/bnb-intelligence-agent/pull/8) |
 | Auto-teste do programa | Passou |
 | Decisões 520 x 521, no Linux | 84.076 linhas idênticas |
@@ -281,5 +291,5 @@ Dados fictícios de demonstração, usados só nos testes.
 
 1. `src/71-Funil.cs` repete a ordem do motor para explicar os bloqueios. Um teste compara as duas em 9.000 tokens, mas uma regra nova no motor precisa entrar nos dois lugares.
 2. `src/74-Integridade.cs`: formatos de credencial que ficaram de fora.
-3. `src/75-Estabilidade.cs`: o prazo de 60 s para o monitor sem posições, e a decisão de não contar liquidez suspeita como avaliação.
+3. `src/75-Estabilidade.cs`: `QuotesCollected`, que usa a hora da última cotação útil recebida pelo scanner.
 4. A lista da seção 3: quais itens entram na próxima build.

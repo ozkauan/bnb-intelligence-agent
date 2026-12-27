@@ -40,7 +40,7 @@ namespace BNBIntelligence {
  // These limits belong to the validation only. The trading rules have their own and do not read anything from here.
  public sealed class ServiceState {
   public bool Scanner,Exits,Records,Blocked;
-  public DateTime Collection,MonitorPass,MonitorAnswer; // last cycle with a usable quote; last pass the exit monitor finished; last pass in which every request was answered
+  public DateTime Collection,CycleEnd,MonitorPass,MonitorAnswer; // last usable quote of the scanner; end of the last good cycle, only shown; last pass the exit monitor finished; last pass in which every request was answered
   public readonly Dictionary<string,PositionCheck> Positions=new Dictionary<string,PositionCheck>();
   public const int ScannerLimit=300,MonitorLimit=60;
   public const string ScannerOff="scanner desligado",ExitsOff="monitor de saídas desligado",Omitted="registros omitidos";
@@ -70,7 +70,7 @@ namespace BNBIntelligence {
   static string Ago(DateTime d,DateTime now){return d==DateTime.MinValue?"nenhuma":"há "+Math.Max(0,Math.Floor((now-d).TotalSeconds)).ToString(CultureInfo.InvariantCulture)+" s";}
   public string Text(DateTime now){
    var blind=Positions.Values.Where(p=>p.State!=CheckState.Valued||Late(p.Last,now,MonitorLimit)).OrderBy(p=>p.Last).ToArray();
-   return "Monitor de saídas "+(!Exits?"desligado":Blocked?"parado":Idle(MonitorPass,now)!=null?"sem funcionar":"ligado")+". Última passagem: "+Ago(MonitorPass,now)+". Última resposta completa da fonte: "+Ago(MonitorAnswer,now)+". Posições avaliadas: "+(Positions.Count-blind.Length)+" de "+Positions.Count+"."+(blind.Length==0?"":" Sem avaliação: "+string.Join("; ",blind.Take(5).Select(p=>p.Symbol+" em "+Names.Label(p.Wallet)+", "+p.Why+", última "+(p.Valued==DateTime.MinValue?"nenhuma":Ago(p.Valued,now))))+(blind.Length>5?" e mais "+(blind.Length-5):"")+".");
+   return "Scanner "+(Scanner?"ligado":"desligado")+". Última coleta útil: "+Ago(Collection,now)+". Último ciclo concluído: "+Ago(CycleEnd,now)+".\nMonitor de saídas "+(!Exits?"desligado":Blocked?"parado":Idle(MonitorPass,now)!=null?"sem funcionar":"ligado")+". Última passagem: "+Ago(MonitorPass,now)+". Última resposta completa da fonte: "+Ago(MonitorAnswer,now)+". Posições avaliadas: "+(Positions.Count-blind.Length)+" de "+Positions.Count+"."+(blind.Length==0?"":" Sem avaliação: "+string.Join("; ",blind.Take(5).Select(p=>p.Symbol+" em "+Names.Label(p.Wallet)+", "+p.Why+", última "+(p.Valued==DateTime.MinValue?"nenhuma":Ago(p.Valued,now))))+(blind.Length>5?" e mais "+(blind.Length-5):"")+".");
   }
   public static readonly string PositionHeader="carteira,token,ca,par,dex,estado,ultima_avaliacao_utc,segundos_sem_avaliacao,observada_desde_utc";
   public string Csv(DateTime now){var b=new StringBuilder(PositionHeader+"\r\n");foreach(var p in Positions.Values.OrderBy(p=>p.Key,StringComparer.Ordinal))b.Append(string.Join(",",new object[]{p.Wallet,p.Symbol,p.Address,p.Pair,p.Dex,PositionCheck.Label(p.State),p.Valued==DateTime.MinValue?(object)null:p.Valued,Math.Max(0,(now-p.Last).TotalSeconds),p.Since}.Select(DiagnosticsLog.Cell))).Append("\r\n");return b.ToString();}
@@ -166,7 +166,7 @@ namespace BNBIntelligence {
   public string Report(Trade[] trades){
    var b=new StringBuilder("RELATORIO DE ESTABILIDADE\r\n\r\n1. VALIDACAO OPERACIONAL DA BUILD "+build+"\r\n"+Verdict+"\r\nServicos esperados: "+ServiceState.Expected+". Compras e vendas nao sao exigidas.\r\n");var r=Official;
    if(r!=null){b.Append("Totais so do trecho de "+Period(r)+(r==Data.Run?", em andamento":", encerrado por: "+r.Stop)+"\r\n");Summary(b,r.Totals,Between(r.Start.ToUniversalTime(),r.End.ToUniversalTime(),trades));}
-   var stops=Data.Stops.Where(x=>x.Build==build).Reverse().Take(20).ToArray();b.Append("Interrupcoes da validacao\r\n");if(stops.Length==0)b.Append("  nenhuma registrada\r\n");foreach(var x in stops)b.Append("  "+Stamp(x.When)+" UTC, depois de "+N(x.Hours)+" h: "+x.Text+"\r\n");if(Services!=null)b.Append("Situacao no momento do relatorio\r\n  "+Services.Text(DateTime.UtcNow)+"\r\n");
+   var stops=Data.Stops.Where(x=>x.Build==build).Reverse().Take(20).ToArray();b.Append("Interrupcoes da validacao\r\n");if(stops.Length==0)b.Append("  nenhuma registrada\r\n");foreach(var x in stops)b.Append("  "+Stamp(x.When)+" UTC, depois de "+N(x.Hours)+" h: "+x.Text+"\r\n");if(Services!=null)b.Append("Situacao no momento do relatorio\r\n  "+Services.Text(DateTime.UtcNow).Replace("\n","\r\n  ")+"\r\n");
    b.Append("\r\n2. OUTRAS BUILDS\r\n");var others=Data.Runs.Where(x=>x.Build!=build).ToArray();if(others.Length==0)b.Append("Nenhuma validacao registrada.\r\n");foreach(var x in others)b.Append("Build "+x.Build+": "+(x.Complete?"concluida":"nao concluida")+", "+Period(x)+"\r\n");b.Append(OpenTime+"\r\n");
    var w=Window();b.Append("\r\n3. ULTIMAS 72 HORAS DO RELOGIO\r\nVisao geral, de qualquer build. Nao e o periodo da validacao.\r\n");if(w.Length==0)return b.Append("Sem registros.\r\n").ToString();var from=w[0].Hour.ToUniversalTime();var end=Data.LastBeat.ToUniversalTime();var t=StabilityHour.Merge(w);double clock=Math.Max(1,(end-from).TotalSeconds);
    b.Append("Desde "+Stamp(from)+" UTC, "+w.Length+" horas com registro. Tempo ativo: "+N(t.UpSeconds/3600)+" h de "+N(clock/3600)+" h ("+N(Math.Min(100,100*t.UpSeconds/clock))+"%). Quedas do programa: "+t.Interruptions+", sem registro por "+N(t.LostSeconds/60)+" min. Reinicios: "+t.Restarts+"\r\n");Summary(b,t,Between(from,DateTime.MaxValue,trades));return b.ToString();
@@ -182,7 +182,7 @@ namespace BNBIntelligence {
   }
   void SaveStability(){try{Atomic(StabilityPath(),js.Serialize(stability.Data));stabilitySaved=DateTime.UtcNow;}catch(Exception e){Log("Registro de estabilidade: "+e.Message);}}
   Trade[] AllTrades(){return books.Values.SelectMany(b=>b.History).ToArray();}
-  static readonly List<string> Failures=new List<string>();int configsSeen,configFailuresSeen;long droppedSeen;int usefulRows;DateTime watched;readonly ServiceState services=new ServiceState(); // failures may be recorded by any thread
+  static readonly List<string> Failures=new List<string>();int configsSeen,configFailuresSeen;long droppedSeen;DateTime watched;readonly ServiceState services=new ServiceState(); // failures may be recorded by any thread
   void BeatStability(double? cpu,long memory){
    var now=DateTime.UtcNow;long dropped=DiagnosticsLog.Dropped-droppedSeen;droppedSeen+=dropped;
    string[] failed;lock(Failures){failed=Failures.ToArray();Failures.Clear();}foreach(var x in failed)stability.Error(x);stability.Process(now,cpu,memory,uiLag,dropped);stability.Sources(now,HealthBySource());int saved=configsSaved-configsSeen,refused=configsFailed-configFailuresSeen;stability.Add(now,h=>{h.Configs+=saved;h.ConfigFailures+=refused;});configsSeen=configsSaved;configFailuresSeen=configsFailed;
@@ -226,10 +226,15 @@ namespace BNBIntelligence {
   }
   async System.Threading.Tasks.Task RetryScan(){if(!retryScan||busy)return;retryScan=false;if(autoScan.Checked&&!closing)await Scan();}
   void CycleStart(){
-   retryScan=false;usefulRows=0;var now=DateTime.UtcNow;cycleGap=previousCycle==DateTime.MinValue?0:(now-previousCycle).TotalSeconds;previousCycle=now;if(cycleGap>45){delayedCycles++;stability.Add(now,h=>h.Delayed++);DiagnosticsLog.Write("ciclos","evento,motivo,desde_ultimo_inicio_s,ciclos,pulados","Atrasado",missedWhy??"scanner pausado ou computador ocupado",cycleGap,completedCycles,missedCycles);}missedWhy=null;
+   retryScan=false;var now=DateTime.UtcNow;cycleGap=previousCycle==DateTime.MinValue?0:(now-previousCycle).TotalSeconds;previousCycle=now;if(cycleGap>45){delayedCycles++;stability.Add(now,h=>h.Delayed++);DiagnosticsLog.Write("ciclos","evento,motivo,desde_ultimo_inicio_s,ciclos,pulados","Atrasado",missedWhy??"scanner pausado ou computador ocupado",cycleGap,completedCycles,missedCycles);}missedWhy=null;
+  }
+  // The time of the answer itself, taken before the audits of the cycle. They last a different time in each cycle, so the end of
+  // the cycle would lengthen or shorten the interval between two answers. Without a single usable quote nothing was collected.
+  void QuotesCollected(List<Token> rows){
+   var seen=rows.Where(ObservationResearch.MarketQuote).Select(t=>t.Seen).DefaultIfEmpty(DateTime.MinValue).Max();if(seen!=DateTime.MinValue)stability.Note(DateTime.UtcNow,services.Collected(seen));
   }
   void CycleEnd(bool ok){
-   if(ok&&usefulRows>0){var at=DateTime.UtcNow;stability.Note(at,services.Collected(at));} // a cycle without a single usable quote did not collect anything
+   if(ok)services.CycleEnd=DateTime.UtcNow;
    stability.Add(DateTime.UtcNow,h=>{if(ok)h.Cycles++;else h.Failed++;if(ok&&(autoPaper.Checked||researchOnly.Checked)){h.Audits+=lastAuditOk;h.AuditFailures+=lastAuditFailures;}});if(ok)Guard("Funil do ciclo",LogFunnel);}
 
   Control BuildStability(){
