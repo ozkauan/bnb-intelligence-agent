@@ -22,8 +22,8 @@ namespace BNBIntelligence {
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
-  public double? Reserve,Other;public bool Proxy,NoCode;public int ChainLag;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
-  public void ResetChain(){Reserve=Other=null;Proxy=NoCode=false;ChainLag=0;Decimals=18;Quote=Wbnb;}
+  public double? Reserve,Other,Supply;public double CreatorHeld;public bool Proxy,NoCode;public int ChainLag;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
+  public void ResetChain(){Reserve=Other=Supply=null;CreatorHeld=0;Proxy=NoCode=false;ChainLag=0;Decimals=18;Quote=Wbnb;}
   static int FreePort(){var l=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p;}
   public FakeNet(){
    port=FreePort();do closed=FreePort();while(closed==port);listener.Prefixes.Add("http://localhost:"+port+"/");listener.Start();
@@ -55,6 +55,7 @@ namespace BNBIntelligence {
     else if(data=="0x0dfe1681"){lock(Pools)x=Word(Pools.First(p=>p.Pair==to).CA.Substring(2));}
     else if(data=="0xd21220a7")x=Word(Quote.Substring(2));
     else if(data.StartsWith("0x70a08231")&&to==Quote)x=Word(((long)held.Value).ToString("x"));
+    else if(data=="0x18160ddd"&&Supply.HasValue)x=Word(((long)Supply.Value).ToString("x"));else if(data.StartsWith("0x70a08231")&&data.EndsWith(new string('3',40))&&Supply.HasValue)x=Word(((long)CreatorHeld).ToString("x"));
     else if(data=="0x313ce567"&&Decimals.HasValue)x=Word(((int)Decimals.Value).ToString("x"));
     else if(data=="0x5c975abb")x=Word("0");
     return "{\"id\":"+q["id"]+",\"result\":"+x+"}";}))+"]";
@@ -149,7 +150,7 @@ namespace BNBIntelligence {
     var p=f.Hold(W);p.LastSellTax=1;f.tokens[CA].SellTax=null;net.SellTax="0.03";
     Check(f.PositionQuote(p).FallbackSellTax==1,"usa ultimo imposto enquanto falta o atual");
     Wait(f.RenewExits());Check(net.Count("goplus")>0&&!f.PositionQuote(p).FallbackSellTax.HasValue&&f.PositionQuote(p).EffectiveSellTax==3,"imposto e renovado mesmo com o fallback ativo");
-    f.exitProof.Clear();f.exitRetries.Clear();net.Down.Add("goplus");net.AltTax=4;Wait(f.RenewExits());Check(f.PositionQuote(p).EffectiveSellTax==4,"GoPlus fora: segunda fonte renova o imposto");net.Down.Clear();
+    f.exitProof.Clear();f.exitRetries.Clear();net.Down.Add("goplus");net.AltTax=4;Wait(f.RenewExits());Check(f.PositionQuote(p).EffectiveSellTax==4,"GoPlus fora: segunda fonte renova o imposto: "+f.PositionQuote(p).EffectiveSellTax+" "+PublicApi.HoneyReady(false)+" "+f.logs.Text);net.Down.Clear();
    }Directory.Delete(data,true);
    // Sell tax rising while the position is open.
    foreach(var c in new[]{new{Tax="0.30",Why="Stop loss"},new{Tax="0.60",Why="Alerta contrato"}}){
@@ -378,7 +379,7 @@ namespace BNBIntelligence {
    WebRequest.DefaultWebProxy=null;ServicePointManager.DefaultConnectionLimit=32;/* every provider shares one local address here */var clock=Stopwatch.StartNew();
    using(var net=new FakeNet()){
     var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"interface",Interface},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=1;i<=(longRun?10:2);i++)Soak(net,longRun?600:250,i);}}};
-    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;
+    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Revisao522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;
     int failed=0;foreach(var s in steps){if(only!=null&&!only.Split(',').Any(x=>s.Key.StartsWith(x,StringComparison.Ordinal)))continue;int before=passed;double began=clock.Elapsed.TotalSeconds;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+", "+(clock.Elapsed.TotalSeconds-began).ToString("F0")+"s)");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint=net.Blacklist=net.CannotSell="0";net.OwnerFields=true;net.Creator="0.01";net.HolderCount=null;net.NoAnalysis=false;net.ResetChain();net.Refuse=false;}}
     Console.WriteLine(passed+" verificacoes, "+failed+" grupos com falha, "+clock.Elapsed.TotalSeconds.ToString("F0")+"s");return failed==0?0:1;
    }

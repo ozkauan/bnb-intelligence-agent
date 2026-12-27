@@ -40,7 +40,7 @@ namespace BNBIntelligence {
  // These limits belong to the validation only. The trading rules have their own and do not read anything from here.
  public sealed class ServiceState {
   public bool Scanner,Exits,Records,Blocked;
-  public DateTime Collection,CycleEnd,MonitorPass,MonitorAnswer; // last usable quote of the scanner; end of the last good cycle, only shown; last pass the exit monitor finished; last pass in which every request was answered
+  public DateTime Collection,ScanAnswer,CycleEnd,MonitorPass,MonitorAnswer; // last usable quote of the scanner; last answer with any row, only shown; end of the last good cycle, only shown; last pass the exit monitor finished; last pass in which every request was answered
   public readonly Dictionary<string,PositionCheck> Positions=new Dictionary<string,PositionCheck>();
   public const int ScannerLimit=300,MonitorLimit=60;
   public const string ScannerOff="scanner desligado",ExitsOff="monitor de saídas desligado",Omitted="registros omitidos";
@@ -70,7 +70,7 @@ namespace BNBIntelligence {
   static string Ago(DateTime d,DateTime now){return d==DateTime.MinValue?"nenhuma":"há "+Math.Max(0,Math.Floor((now-d).TotalSeconds)).ToString(CultureInfo.InvariantCulture)+" s";}
   public string Text(DateTime now){
    var blind=Positions.Values.Where(p=>p.State!=CheckState.Valued||Late(p.Last,now,MonitorLimit)).OrderBy(p=>p.Last).ToArray();
-   return "Scanner "+(Scanner?"ligado":"desligado")+". Última coleta útil: "+Ago(Collection,now)+". Último ciclo concluído: "+Ago(CycleEnd,now)+".\nMonitor de saídas "+(!Exits?"desligado":Blocked?"parado":Idle(MonitorPass,now)!=null?"sem funcionar":"ligado")+". Última passagem: "+Ago(MonitorPass,now)+". Última resposta completa da fonte: "+Ago(MonitorAnswer,now)+". Posições avaliadas: "+(Positions.Count-blind.Length)+" de "+Positions.Count+"."+(blind.Length==0?"":" Sem avaliação: "+string.Join("; ",blind.Take(5).Select(p=>p.Symbol+" em "+Names.Label(p.Wallet)+", "+p.Why+", última "+(p.Valued==DateTime.MinValue?"nenhuma":Ago(p.Valued,now))))+(blind.Length>5?" e mais "+(blind.Length-5):"")+".");
+   return "Scanner "+(Scanner?"ligado":"desligado")+". Última coleta útil: "+Ago(Collection,now)+(ScanAnswer>Collection?". Última resposta, sem cotação aproveitável: "+Ago(ScanAnswer,now):"")+". Último ciclo concluído: "+Ago(CycleEnd,now)+".\nMonitor de saídas "+(!Exits?"desligado":Blocked?"parado":Idle(MonitorPass,now)!=null?"sem funcionar":"ligado")+". Última passagem: "+Ago(MonitorPass,now)+". Última resposta completa da fonte: "+Ago(MonitorAnswer,now)+". Posições avaliadas: "+(Positions.Count-blind.Length)+" de "+Positions.Count+"."+(blind.Length==0?"":" Sem avaliação: "+string.Join("; ",blind.Take(5).Select(p=>p.Symbol+" em "+Names.Label(p.Wallet)+", "+p.Why+", última "+(p.Valued==DateTime.MinValue?"nenhuma":Ago(p.Valued,now))))+(blind.Length>5?" e mais "+(blind.Length-5):"")+".");
   }
   public static readonly string PositionHeader="carteira,token,ca,par,dex,estado,ultima_avaliacao_utc,segundos_sem_avaliacao,observada_desde_utc";
   public string Csv(DateTime now){var b=new StringBuilder(PositionHeader+"\r\n");foreach(var p in Positions.Values.OrderBy(p=>p.Key,StringComparer.Ordinal))b.Append(string.Join(",",new object[]{p.Wallet,p.Symbol,p.Address,p.Pair,p.Dex,PositionCheck.Label(p.State),p.Valued==DateTime.MinValue?(object)null:p.Valued,Math.Max(0,(now-p.Last).TotalSeconds),p.Since}.Select(DiagnosticsLog.Cell))).Append("\r\n");return b.ToString();}
@@ -229,9 +229,10 @@ namespace BNBIntelligence {
    retryScan=false;var now=DateTime.UtcNow;cycleGap=previousCycle==DateTime.MinValue?0:(now-previousCycle).TotalSeconds;previousCycle=now;if(cycleGap>45){delayedCycles++;stability.Add(now,h=>h.Delayed++);DiagnosticsLog.Write("ciclos","evento,motivo,desde_ultimo_inicio_s,ciclos,pulados","Atrasado",missedWhy??"scanner pausado ou computador ocupado",cycleGap,completedCycles,missedCycles);}missedWhy=null;
   }
   // The time of the answer itself, taken before the audits of the cycle. They last a different time in each cycle, so the end of
-  // the cycle would lengthen or shorten the interval between two answers. Without a single usable quote nothing was collected.
+  // the cycle would lengthen or shorten the interval between two answers. Without a single quote that the engine can use nothing was collected: the ones
+  // refused for being old or uncertain, and the frozen ones, only prove that the source answered. Repeating a quote is normal and counts.
   void QuotesCollected(List<Token> rows){
-   var seen=rows.Where(ObservationResearch.MarketQuote).Select(t=>t.Seen).DefaultIfEmpty(DateTime.MinValue).Max();if(seen!=DateTime.MinValue)stability.Note(DateTime.UtcNow,services.Collected(seen));
+   if(rows.Count>0)services.ScanAnswer=rows.Max(t=>t.Seen);var seen=rows.Where(t=>ObservationResearch.MarketQuote(t)&&!QuoteLedger.Refused(t)&&!t.Frozen).Select(t=>t.Seen).DefaultIfEmpty(DateTime.MinValue).Max();if(seen!=DateTime.MinValue)stability.Note(DateTime.UtcNow,services.Collected(seen));
   }
   void CycleEnd(bool ok){
    if(ok)services.CycleEnd=DateTime.UtcNow;

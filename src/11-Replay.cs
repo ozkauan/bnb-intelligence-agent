@@ -88,7 +88,7 @@ namespace BNBIntelligence {
    var q=Find(order.Address,order.Pair,order.Dex);if(q==null||q.Seen<=order.Time||!Recent(q,12))return;
    orderSeen=true;if(WatchRules.SamePhoto(order,q.Price,q.Volume,q.Buys,q.Sells))return;var w=order;order=null;
    string failure=Reject(q)??Changed(w,q)??PaperMath.FillFailure(w.Time,now,q.Seen,w.Price,q.Price,cfg.Tolerance,true,false);
-   double net=PaperMath.Buy(cfg.Amount,cfg.Gas,cfg.Fee,cfg.Slip,q.BuyTax,q.Liquidity);if(failure==null&&net<=0)failure="Simulacao rejeitada";
+   double net=PaperMath.Buy(cfg.Amount,cfg.Gas,cfg.Fee,cfg.Slip,q.BuyTax,q.Liquidity);if(failure==null&&(!q.BuyTax.HasValue||!q.SellTax.HasValue))failure="Impostos nao verificados";if(failure==null&&net<=0)failure="Simulacao rejeitada"; // an unknown tax is not a zero tax
    if(failure!=null){Lose("Fila",failure,true);return;}
    cash-=cfg.Amount;r.Filled++;traded.Add(q.Address);
    var p=new Position{Address=q.Address,EntryPair=q.Pair,EntryDex=q.Dex,Strategy=q.Setup,EntryProfile=w.EntryProfile,MaxMinutes=q.MaxMinutes,Qty=net/q.Price,Cost=cfg.Amount,InitialCost=cfg.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity,LastSellTax=q.SellTax,Created=now};

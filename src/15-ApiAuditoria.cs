@@ -51,6 +51,16 @@ namespace BNBIntelligence {
    catch(Exception ex){DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);throw;}
   }
   static string BscBlock(string node=RpcUrl){var r=ReadBatch(new List<ReadRequest>{Req("eth_chainId"),Req("eth_blockNumber")},node);if(!string.Equals(r[0] as string,"0x38",StringComparison.OrdinalIgnoreCase))throw new Exception("Rede RPC nao confirmada BSC");var block=r[1] as string;if(block==null||!Regex.IsMatch(block,@"^0x[0-9a-fA-F]+$"))throw new Exception("Bloco RPC ND");return block;}
+  // Two calls to the public node, in one block. A failure is an unknown reading, never zero.
+  public static CreatorRead ReadCreator(Token t){
+   var c=new CreatorRead{Address=t.Address,Creator=t.Creator,Seen=DateTime.UtcNow};
+   try{
+    if(!IsAddress(t.Address)||!IsAddress(t.Creator))throw new Exception("Criador ND");c.Block=BscBlock();
+    var v=ReadBatch(new List<ReadRequest>{Call(t.Address,"0x18160ddd",c.Block),Call(t.Address,"0x70a08231"+t.Creator.Substring(2).PadLeft(64,'0'),c.Block)});var supply=MultiEvidence.UInt256(v[0]);var balance=MultiEvidence.UInt256(v[1]);
+    if(!ObservationResearch.Positive(supply)||!balance.HasValue||balance<0||balance>supply)throw new Exception("Saldo creator RPC ND");c.Share=100*balance.Value/supply.Value;c.Seen=DateTime.UtcNow;
+   }catch(Exception e){c.Issue=e.Message;}
+   DiagnosticsLog.Write("criador_rpc","ca,par,criador,bloco,percentual,consultado_utc,resultado",t.Address,t.Pair,t.Creator,c.Block,c.Share,c.Seen,c.Issue??"OK");return c;
+  }
   sealed class HolderCandidate {public string Address;public double Balance;public bool Contract;}
   public static Token VerifyHolders(Token t){
    var proof=new HolderProof{Address=t.Address,Pair=t.Pair,Dex=t.Dex,CreatorAddress=t.Creator,Seen=DateTime.UtcNow};t.HolderVerified=proof;t.HolderAltTop=null;t.HolderAltSeen=DateTime.UtcNow;
