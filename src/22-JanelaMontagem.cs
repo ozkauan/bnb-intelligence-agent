@@ -15,9 +15,9 @@ namespace BNBIntelligence {
   void BuildEngine(){
    minL=N(0,100000000,0,0);amount=N(5,100000,.01m);fee=N(.8m,99);gas=N(.06m,100);slip=N(1,99);autoScore=N(55,100,0,0);autoTP=N(30,10000,1,0);autoSL=N(20,100,1,0);autoMax=N(1,10,1,0);
    dailyLoss=N(10,100000,1);lossStreak=N(3,30,1,0);trailGap=N(12,100,1,0);exposure=N(15,1000000,.01m);ddLimit=N(15,100,1);agentLiq=N(10000,100000000,0,0);agentVol=N(500,100000000,0,0);agentTop=N(45,100,0,0);agentDev=N(10,100,0,0);
-   autoScan=Option(true);autoPaper=Option(false);exitSwitch=Option(true);researchOnly=Option(true);dynamicExit=Option(true);
+   autoScan=Option(true);autoPaper=Option(false);exitSwitch=Option(true);researchOnly=Option(true);dynamicExit=Option(true);followWallet=Option(Prefs.FollowWallet);
    migrationFilter=Choice("Todos","Migrados Four.meme","Na curva Four.meme","Migracao ND");migrationFilter.SelectedIndex=0;poolFilter=Choice("Pools com liquidez","Todos os tipos","Curva Four.meme","Pool ID 32 bytes","Sem liquidez/ID");poolFilter.SelectedIndex=0;
-   researchView=Choice("Todas (V7.3)","Historico total");researchView.SelectedIndex=0;
+   researchView=Choice("Todas ("+ObservationResearch.CurrentEngine+")","Historico total");researchView.SelectedIndex=0;
    portfolioView=Choice(ProfileNames.Concat(new[]{PortfolioRules.Shared}).Concat(StrategyNames).Cast<object>().Concat(new object[]{"Legado/manual"}).ToArray());portfolioView.SelectedItem=PortfolioRules.Shared;book=books[PortfolioRules.Shared];
    strategyMode=Choice(new object[]{PortfolioRules.Lab,PortfolioRules.Shared}.Concat(ProfileNames.Cast<object>()).ToArray());strategyMode.SelectedItem=PortfolioRules.Shared;
    status=new Label();auditState=L("Pesquisa: aguardando primeiro ciclo");monitorState=L("Monitor: aguardando posições");regimeLabel=L("Amplitude do scanner: aguardando");selection=new Label();quote=new Label();thesis=new TextBox();
@@ -26,8 +26,8 @@ namespace BNBIntelligence {
    foreach(var v in new[]{amount,fee,gas,slip})v.ValueChanged+=delegate{ShowQuote();RenderBook();};
    amount.ValueChanged+=delegate{bool on=autoPaper.Checked;autoPaper.Checked=false;CancelQueues("Valor da entrada alterado");CaptureConfiguration();if(on)Notify("Entrada alterada. O Auto Paper foi pausado: confira e inicie de novo.","pause",Theme.Amber);};
    exitSwitch.CheckedChanged+=delegate{ServiceSwitched(exitSwitch,"monitor de saídas",ServiceState.ExitsOff);if(!exitSwitch.Checked)autoPaper.Checked=false;UpdateAgent();};
-   strategyMode.SelectedIndexChanged+=delegate{autoPaper.Checked=false;CancelQueues("Modo de carteira alterado");var active=ActiveBookNames();if(active.Length>0)portfolioView.SelectedItem=active[0];UpdateMetrics();CaptureConfiguration();RenderFunnel();};
-   portfolioView.SelectedIndexChanged+=delegate{var name=Convert.ToString(portfolioView.SelectedItem);if(books.ContainsKey(name)){book=books[name];RenderBook();ShowDetail();}};
+   strategyMode.SelectedIndexChanged+=delegate{autoPaper.Checked=false;CancelQueues("Modo de carteira alterado");SyncWallet();UpdateMetrics();CaptureConfiguration();RenderFunnel();};
+   portfolioView.SelectedIndexChanged+=delegate{var name=Convert.ToString(portfolioView.SelectedItem);if(books.ContainsKey(name)){book=books[name];if(!selectingWallet)WalletPicked(name);UpdateMetrics();RenderBook();ShowDetail();lastBar=DateTime.MinValue;UpdateLiveUi();}};followWallet.CheckedChanged+=delegate{FollowChanged();};
    autoPaper.CheckedChanged+=delegate{if(!autoPaper.Checked){CancelQueues("Ordem cancelada: auto paper pausado");if(!storageFault)SaveAll();}else{emergency=false;exitSwitch.Checked=true;}if(autoPaper.Checked&&storageFault){autoPaper.Checked=false;return;}UpdateAgent();};
    autoScan.CheckedChanged+=delegate{ServiceSwitched(autoScan,"scanner",ServiceState.ScannerOff);if(autoScan.Checked)emergency=false;UpdateAgent();};researchOnly.CheckedChanged+=delegate{UpdateAgent();};
    researchView.SelectedIndexChanged+=delegate{RenderResearch();};foreach(var c in new[]{poolFilter,migrationFilter})c.SelectedIndexChanged+=delegate{RenderRadar();};minL.ValueChanged+=delegate{RenderRadar();};
@@ -41,14 +41,14 @@ namespace BNBIntelligence {
    host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0),Padding=Theme.Pad(12,0,12,8)};work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
    Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
    toast=new Toast();Controls.Add(toast);Controls.Add(work);Controls.Add(bar);Controls.Add(header);WireEngine();Go("Pulse");
-   Log(BuildLabel+" • interface nova, mesmo motor V7.3. Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
+   Log(BuildLabel+" • motor "+ObservationResearch.CurrentEngine+". Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
    RenderBook();UpdateAgent();
   }
   void Add(string name,Control c){c.Dock=DockStyle.Fill;c.Visible=false;pages[name]=c;host.Controls.Add(c);}
   bool Showing(string name){return page==name;}
   static readonly string[] TokenPages={"Pulse","Descobrir","Investigador","Narrativas"};
   void Go(string name,int section=-1){
-   if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet();page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
+   if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
    host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
   }
   void PlaceInspector(){work.Show(inspector,Prefs.InspectorOpen&&!chartWide&&TokenPages.Contains(page));}

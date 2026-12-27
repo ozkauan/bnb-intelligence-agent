@@ -21,7 +21,12 @@ namespace BNBIntelligence {
   public double? Price, MC, Liquidity, Volume, Change, Age, Buys, Sells, Top, Bundle, Insider, Dev, BuyTax, SellTax, LP;
   public int? Honey, Mint, Blacklist, CannotSell;
   public int? Holders;
-  public DateTime Seen; public DateTime SecuritySeen;
+  // Three different moments. Origin = when the source says the price was taken (null: DEX Screener does not say). Seen = when the answer arrived.
+  // Processed = when the program judged it. FirstSeen = first arrival of this same content; NotBefore = the price was taken after this moment, if known.
+  public DateTime? Origin;public DateTime Seen,Processed,FirstSeen,NotBefore; public DateTime SecuritySeen;
+  public string Route;public DateTime Asked;public double? CacheAge;public Photo Photo; // address asked, when it was asked, seconds in an HTTP cache when the answer says it, and the judgement
+  // With trades in a 5 min window the content has to change: the same one for longer is a stopped source, even if it keeps answering.
+  public bool Frozen {get{return FirstSeen!=DateTime.MinValue&&Seen-FirstSeen>TimeSpan.FromSeconds(330)&&(Volume>0||Buys+Sells>0);}}
   // The last answer of GoPlus as received, so that every number on the screen can be traced back. No rule reads it.
   public SourceAnswer GoPlus;
   public string ManualSource, Creator, ChainEvidence, NarrativeEvidence, SecurityIssue, SecurityFields, HolderAltIssue;
@@ -37,6 +42,7 @@ namespace BNBIntelligence {
   public void CarryVolume(Token old){
    VolumeGrowth=VolumeBase=VolumeNext=null;VolumeBaseSeen=VolumeNextSeen=DateTime.MinValue;if(!string.Equals(Pair,old.Pair,StringComparison.OrdinalIgnoreCase))return;
    VolumeBase=old.VolumeBase;VolumeBaseSeen=old.VolumeBaseSeen;VolumeNext=old.VolumeNext;VolumeNextSeen=old.VolumeNextSeen;
+   if(FirstSeen!=DateTime.MinValue&&FirstSeen==old.FirstSeen){VolumeGrowth=old.VolumeGrowth;return;} // same content: it cannot be its own past
    if(VolumeNextSeen==DateTime.MinValue){VolumeNext=old.Volume;VolumeNextSeen=old.Seen;}
    if(Seen-VolumeNextSeen>=TimeSpan.FromSeconds(25)){VolumeBase=VolumeNext;VolumeBaseSeen=VolumeNextSeen;VolumeNext=old.Volume;VolumeNextSeen=old.Seen;}
    if(!Volume.HasValue)return;
@@ -47,6 +53,10 @@ namespace BNBIntelligence {
   public string Image,Site,Twitter,Telegram;public double? CurveProgress;
   public void CopyDisplay(Token t){Image=Image??t.Image;Site=Site??t.Site;Twitter=Twitter??t.Twitter;Telegram=Telegram??t.Telegram;CurveProgress=CurveProgress??t.CurveProgress;}
   public double? NarrativeScore;
+  // Why the creator share answered by GoPlus cannot be used, or null. Outside 0 to 100 it is not a percentage. Zero with one holder or none is the
+  // answer of a token that was not indexed yet. A balance of the creator read on BNB Chain replaces the doubt, because it is another reading.
+  public string DevIssue {get{return !Dev.HasValue?null:!(Dev>=0&&Dev<=100)?"fora de 0 a 100%":Dev==0&&Holders<=1&&!(HolderVerified!=null&&HolderVerified.Fresh(this)&&HolderVerified.CreatorBalance.HasValue)?"0% com "+Holders+(Holders==1?" holder":" holders"):null;}}
+  public double? KnownDev {get{return DevIssue==null?Dev:null;}}
   public bool? Migrated;
   public DateTime MigrationSeen, ChartSeen;
   public string MigrationEvidence, ChartEvidence, Structure, ChartPair;

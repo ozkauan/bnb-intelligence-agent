@@ -62,20 +62,23 @@ namespace BNBIntelligence {
   }
 
   // ---- Costs: before, during and after a simulated trade.
-  Grid costList,costSheet;FigureStrip costFigures;Label costNote;object costPick;
+  Grid costList,costSheet,viableGrid;FigureStrip costFigures;Label costNote;object costPick;
   Control BuildCosts(){
    costList=G("Momento","Token","Líquido","Bruto","Custo total").Widths(120,75,70,70,75).Right(2,3,4);costList.Empty="Nenhuma operação nesta carteira. Escolha um token no Pulse para ver a estimativa.";costSheet=G("Componente","Compra","Venda","Total","% da entrada").Widths(130,80,80,80,80).Right(1,2,3,4);costSheet.Fixed=true;costSheet.Empty="Os componentes não foram registrados para este item.";costFigures=new FigureStrip(128);costNote=L("");costNote.MaximumSize=new Size(Theme.S(760),0);
    costList.SelectionChanged+=delegate{if(costFilling||costList.SelectedRows.Count==0)return;if(!costList.Focused){costFilling=true;costList.Mark(costPick);costFilling=false;return;}costPick=costList.SelectedRows[0].Tag;ShowCosts();};
-   var body=new Deck(false,8);body.Add(Frame(costList),1,300).Add(Stack(Frame(costSheet),costFigures,Strip(costNote)),1.6,420);return body;
+   viableGrid=G("Viabilidade","Preço","Referência").Widths(150,90,200).Right(1);viableGrid.Fixed=true;viableGrid.Empty="Sem análise da entrada para este item.";var costDeck=new Deck(true,8);costDeck.Add(Frame(costSheet),1,150).Add(Frame(viableGrid),1,150);
+   var body=new Deck(false,8);body.Add(Frame(costList),1,300).Add(Stack(costDeck,costFigures,Strip(costNote)),1.6,420);return body;
   }
   bool costFilling;
+  // Before the purchase: the numbers of now. After it: the ones recorded at the entry.
+  Viability ViableFor(object tag){Token k;string a=tag as string;if(a!=null)return tokens.TryGetValue(a,out k)?Viable(k):null;var p=tag as Position;if(p!=null)return p.Facts==null?null:p.Facts.Costs;var t=tag as Trade;if(t==null||t.PositionId==null)return null;var s=sheets.FirstOrDefault(x=>x.Id==t.PositionId);if(s!=null)return s.Facts==null?null:s.Facts.Costs;p=book.Positions.FirstOrDefault(x=>x.PositionId==t.PositionId);return p==null||p.Facts==null?null:p.Facts.Costs;}
   TradeCosts CostsFor(object tag){var t=tag as Trade;if(t!=null)return CostsOf(t);var p=tag as Position;if(p!=null)return CostsOf(p);Token k;string a=tag as string;return a!=null&&tokens.TryGetValue(a,out k)?CostsBefore(k):null;}
   void RenderCosts(){
    if(costList==null)return;var rows=new List<GridRow>();Action<object,TradeCosts> add=(tag,c)=>rows.Add(new GridRow(tag,c.Moment,c.Title,Fmt.Signed(c.NetPnl),Fmt.Signed(c.GrossPnl),Fmt.Money(c.Total)).Tint(0,Theme.Text2).Tint(2,Sign(c.NetPnl)).Tint(3,Sign(c.GrossPnl)).Tip(0,c.Note));
    if(selected!=null&&tokens.ContainsKey(selected.Address))add(selected.Address,CostsBefore(selected));foreach(var p in book.Positions)add(p,CostsOf(p));foreach(var x in book.History.Where(h=>h.OutcomePnl.HasValue).Reverse().Take(200)){add(x,CostsOf(x));rows[rows.Count-1].Cells[0]=x.Time.ToString("dd/MM HH:mm");rows[rows.Count-1].Key(0,x.Time.Ticks);}
    costFilling=true;costList.Sync(rows);if(rows.Count>0&&(costPick==null||!rows.Any(r=>r.Tag.Equals(costPick))))costPick=rows[0].Tag;if(rows.Count==0)costPick=null;costList.Mark(costPick);costFilling=false;ShowCosts();
   }
-  void ShowCosts(){var c=CostsFor(costPick);costFigures.Set(CostFigures(c));costSheet.Sync(CostRows(c));costNote.Text=c==null?"Abra um token no Pulse para simular os custos antes da entrada.":c.Title+", "+c.Moment.ToLowerInvariant()+(c.Amount.HasValue?", entrada de "+Fmt.Money(c.Amount):"")+". "+(c.Note??"");}
+  void ShowCosts(){var c=CostsFor(costPick);costFigures.Set(CostFigures(c));costSheet.Sync(CostRows(c));viableGrid.Sync(ViableRows(ViableFor(costPick)));costNote.Text=c==null?"Abra um token no Pulse para simular os custos antes da entrada.":c.Title+", "+c.Moment.ToLowerInvariant()+(c.Amount.HasValue?", entrada de "+Fmt.Money(c.Amount):"")+". "+(c.Note??"");}
 
   // ---- Results of the wallet on the screen, by period, version and strategy.
   Grid resultGrid;Label resultNote;
@@ -94,12 +97,8 @@ namespace BNBIntelligence {
   void RenderResults(){resultGrid.Sync(ResultRows(book));resultNote.Text="Carteira exibida: "+Names.Label(BookName())+". O histórico e os limites de risco continuam os mesmos depois de atualizar ou reiniciar o programa. Compras e vendas são contadas no dia e na sessão em que aconteceram.";}
   // What a wallet is used for, so that its balance is not mistaken for the agent's.
   internal string WalletRole(string name){return ActiveBookNames().Contains(name)?"Agente agora":name=="Legado/manual"?"Ordens manuais":"Parada, sem uso agora";}
-  // Money of one wallet. Null when a position has no confirmed value.
-  internal double? Equity(Book b){double sum=b.Cash;foreach(var p in b.Positions){var v=MarkValue(p);if(!v.HasValue)return null;sum+=v.Value;}return sum;}
-
-  // The order screen works on the manual wallet. When it is left, the wallet that was on the screen comes back.
-  string walletBefore;int manualTrades;
-  void RestoreWallet(){if(walletBefore==null)return;string back=walletBefore;walletBefore=null;if(Convert.ToString(portfolioView.SelectedItem)=="Legado/manual"&&books["Legado/manual"].History.Count==manualTrades)portfolioView.SelectedItem=back;}
+  // Money of one wallet. Null when a position has no known value; one in quarantine counts as lost.
+  internal double? Equity(Book b){double sum=b.Cash;foreach(var p in b.Positions){var v=RiskValue(p);if(!v.HasValue)return null;sum+=v.Value;}return sum;}
 
   // ---- Health of the sources
   Grid sourceGrid;

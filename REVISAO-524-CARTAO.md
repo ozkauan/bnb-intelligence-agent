@@ -1,6 +1,6 @@
 # Revisão da build 524, parte 2: compartilhamento de PNL
 
-Base: branch `claude/524a-portfolio` (PR 9). Item 7 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
+Base: branch `claude/524a-portfolio` (PR 9), que já inclui a build 522 (PR 13). Item 7 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
 
 > **Não mesclar sozinho.** Todo merge na `main` dispara a publicação. Este PR deve entrar junto com os demais da 524, depois da 522 e com autorização do Kauan.
 
@@ -44,7 +44,7 @@ O atualizador instalado compila um arquivo só, com referências fixas. O MP4 us
 | Teste | Resultado |
 |---|---|
 | Suíte completa no Linux | Nenhuma falha |
-| Decisões comparadas com a 521 | 84.076 linhas idênticas |
+| Decisões comparadas com a 521, antes de juntar a 522 | 84.076 linhas idênticas |
 | Cartão de uma operação feita pelo próprio motor | Igual à variação do caixa |
 | Todas as opções nos extremos, nos três formatos | Faixa PAPER MODE idêntica, ponto a ponto |
 | Valores ocultos | Nenhum valor em dinheiro em nenhum texto |
