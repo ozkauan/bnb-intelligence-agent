@@ -4,6 +4,8 @@ Seção 9 e a parte do Shadow e da observabilidade da Frente B da auditoria de 2
 
 Fontes: dois diagnósticos da mesma sessão da build 521. As seções 2 e 4 usam o primeiro e a seção 3 usa o segundo, mais novo. A validação de 72 horas da 521 não terminou, então isto não é uma conclusão sobre ela. O repositório é público, por isso os dados brutos, a identificação da sessão e os dados das operações não estão aqui. A versão completa fica nos arquivos do projeto.
 
+> As regras agora são a R3: mesmas decisões, nomes novos e medidas adicionais. "Oportunidade hipotética" passou a se chamar "Oportunidade perdida". Ver [REVISAO-EVOLUCAO.md](REVISAO-EVOLUCAO.md).
+
 ## 1. Conclusão
 
 - **Os contadores 240 e 11/10 não falam do mesmo conjunto.** 240 são todos os estudos iniciados na sessão. 11 e 10 contam só os 48 estudos ainda abertos no momento da exportação. Nos 240, 92 tinham custos conhecidos no início e 68 tiveram resultado líquido em algum horizonte.

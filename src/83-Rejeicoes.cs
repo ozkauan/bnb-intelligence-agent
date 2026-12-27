@@ -19,6 +19,8 @@ namespace BNBIntelligence {
   public Dictionary<string,double?> Liquidity=new Dictionary<string,double?>();
   // R3: what happened after the refusal. The peak is a fact about the price, never a profit that could have been taken.
   public double? StartVolume,PeakGross,LowGross,PeakNet,PeakLiquidity,LowLiquidity,TopVolume,ResultNet;public DateTime? PeakAt,LowAt,ResultAt;public string ResultBy;public bool ResultGap;
+  // The same strategy with no token tax. Market filters refuse before the tax is known, so this best case is often all there is.
+  public double? FreeNet;public DateTime? FreeRun;public string FreePrint;
  }
  public enum RejectionKind {Correct,Probable,Hypothetical,Executable,Inconclusive,Extreme,Security,Missing,Uncovered,Pending}
  public sealed class RejectionVerdict {
@@ -88,7 +90,7 @@ namespace BNBIntelligence {
   // When the pool was found empty, or null. At the end of a study two separate readings are enough, since no return was seen.
   public static DateTime? Gone(ShadowStudy a){var x=a.Trace;return x.Drained??(a.Complete&&x.DrainReads>=2&&x.Last.HasValue&&(x.Last.Value-x.DrainFirst.Value).TotalSeconds>=DrainSeconds?x.DrainFirst:null);}
   // Without the price for more than 90 s, or with the same answer repeated for as long, two readings above the target are not one sequence.
-  static void Break(StudyTrace x,DateTime now){x.RunAt=null;if(x.TargetAt.HasValue&&!x.ConfirmedAt.HasValue&&!x.BrokenAt.HasValue)x.BrokenAt=now;}
+  static void Break(StudyTrace x,DateTime now){x.RunAt=x.FreeRun=null;if(x.TargetAt.HasValue&&!x.ConfirmedAt.HasValue&&!x.BrokenAt.HasValue)x.BrokenAt=now;}
   // One accepted answer about the same pair, in order of arrival. empty = the source answered and the pool has no liquidity. True = something was recorded.
   public static bool Note(ShadowStudy a,Token t,bool empty,DateTime now){
    var x=a.Trace;if(x==null||a.Complete||!Mine(a,t)||t.Seen<a.Started||x.Last.HasValue&&t.Seen<=x.Last||now-t.Seen>TimeSpan.FromSeconds(60)||t.Seen>a.Started.AddMinutes(125))return false;
@@ -103,6 +105,7 @@ namespace BNBIntelligence {
    if(!(t.Volume>0)||!(t.Buys+t.Sells>0)){x.RunAt=null;return true;}
    if(!x.PeakGross.HasValue||gross>x.PeakGross){x.PeakGross=gross;x.PeakAt=seen;x.PeakLiquidity=t.Liquidity;x.PeakNet=Net(a,t);}if(!x.LowGross.HasValue||gross<x.LowGross){x.LowGross=gross;x.LowAt=seen;}x.TopVolume=Math.Max(x.TopVolume??0,t.Volume.Value);
    double limit=Limit(a,t,gross);if(limit>=a.TP&&!x.UpAt.HasValue)x.UpAt=seen;if(limit<=-a.SL&&!x.DownAt.HasValue)x.DownAt=seen;if(!x.EndLimit.HasValue&&seen>=a.Started.AddMinutes(120))x.EndLimit=limit;
+   if(!x.FreeNet.HasValue&&!x.Light&&a.EntryLiq>0){if(limit<=-a.SL||seen>=a.Started.AddMinutes(120))x.FreeNet=limit;else if(limit<a.TP)x.FreeRun=null;else if(!x.FreeRun.HasValue){x.FreeRun=seen;x.FreePrint=print;}else if(!same&&print!=x.FreePrint&&(seen-x.FreeRun.Value).TotalSeconds>=ConfirmSeconds)x.FreeNet=limit;}
    double? net=Net(a,t);if(net.HasValue)x.Priced=true;if(net<=-a.SL&&!x.StopAt.HasValue)x.StopAt=seen;
    if(net<=-a.SL)Settle(a,"stop",net.Value,seen);else if(seen>=a.Started.AddMinutes(120)&&net.HasValue&&!x.RunAt.HasValue)Settle(a,"prazo",net.Value,seen);
    if(!(net>=a.TP)){x.RunAt=null;return true;}
@@ -154,22 +157,22 @@ namespace BNBIntelligence {
  public sealed class RejectionRecord {
   public string Id,CA,Pair,Dex,Symbol,Engine,Rules,Wallet,Reason,Gate,Experiment,Kind,Why;public bool Light,Partial,PricedAtStart;public bool? Cleared;public DateTime Started,Ended;
   public double? Score,Liquidity,Age,MC,Raw30,Raw120,Net30,Net120,Liquidity120,TargetMin,ConfirmedMin,StopMin,DrainedMin,AlertMin,SpikeMin,CrashMin,LongestGap;public int Readings;
-  public string Build,EntryViable,ExitViable,ResultBy;public double? Peak,PeakMin,Low,LowMin,PeakNet,PeakLiquidity,LowLiquidity,StartVolume,TopVolume,CostPct,ImpactPct,SlipPct,Result,ResultMin;public bool ResultGap;
+  public string Build,EntryViable,ExitViable,ResultBy;public double? Peak,PeakMin,Low,LowMin,PeakNet,PeakLiquidity,LowLiquidity,StartVolume,TopVolume,CostPct,ImpactPct,SlipPct,Result,ResultMin,Free;public bool ResultGap;
   public string Key{get{return ObservationResearch.Key(CA,Pair,Dex);}}
   public static RejectionRecord Of(ShadowStudy a,DateTime now){
    var x=a.Trace;var v=Rejections.Judge(a);Func<DateTime?,double?> min=d=>d.HasValue?(double?)Math.Round((d.Value-a.Started).TotalMinutes,2):null;Func<Dictionary<string,double?>,string,double?> at=(d,k)=>{double? n;return d.TryGetValue(k,out n)?n:null;};
    var r=new RejectionRecord{Id=a.Id,CA=a.Address,Pair=a.Pair,Dex=a.Dex,Symbol=a.Symbol,Engine=StudyRules.Version(a),Rules=x.Rules,Wallet=a.Profile,Reason=a.Reason,Gate=x.Gate,Experiment=a.Experiment??"",Kind=v.Kind.ToString(),Why=v.Why,Partial=v.Partial,Light=x.Light,Cleared=x.Cleared,PricedAtStart=a.Qty.HasValue,Started=a.Started,Ended=now,Score=x.Score,Liquidity=a.EntryLiq,Age=x.Age,MC=x.MC,
     Raw30=at(a.Raw,"30"),Raw120=at(a.Raw,"120"),Net30=at(a.Net,"30"),Net120=at(a.Net,"120"),Liquidity120=at(x.Liquidity,"120"),TargetMin=min(x.TargetAt),ConfirmedMin=min(x.ConfirmedAt),StopMin=min(x.StopAt),DrainedMin=min(Rejections.Gone(a)),AlertMin=min(x.AlertAt),SpikeMin=min(x.SpikeAt),CrashMin=min(x.CrashAt),LongestGap=x.LongestGap,Readings=x.Readings,
     Peak=x.PeakGross,PeakMin=min(x.PeakAt),Low=x.LowGross,LowMin=min(x.LowAt),PeakNet=x.PeakNet,PeakLiquidity=x.PeakLiquidity,LowLiquidity=x.LowLiquidity,StartVolume=x.StartVolume,TopVolume=x.TopVolume,Result=x.ResultNet,ResultMin=min(x.ResultAt),ResultBy=x.ResultBy,ResultGap=x.ResultGap};
-   var dry=Rejections.Gone(a);if(x.ResultBy==null&&dry.HasValue&&a.Qty.HasValue&&!x.Light){r.Result=-100;r.ResultMin=min(dry);r.ResultBy="pool esvaziado";r.ResultGap=x.GapAt<dry;}
+   var dry=Rejections.Gone(a);if(x.ResultBy==null&&dry.HasValue&&a.Qty.HasValue&&!x.Light){r.Result=-100;r.ResultMin=min(dry);r.ResultBy="pool esvaziado";r.ResultGap=x.GapAt<dry;}r.Free=x.FreeNet??(dry.HasValue&&!x.Light?-100:(double?)null);
    // Costs of going in and out at the moment of the refusal, with the price still.
    if(a.Qty.HasValue&&a.EntryLiq>0&&a.Amount>0){var buy=CostSheet.Buy(a.Amount,a.Gas,a.Fee,a.Slip,a.BuyTax,a.EntryLiq);var sell=CostSheet.Sell(buy.Net,a.Gas,a.Fee,a.Slip,a.SellTax,a.EntryLiq,false);r.CostPct=(buy.Total()+sell.Total())/a.Amount*100;r.ImpactPct=(buy.Impact+sell.Impact)/a.Amount*100;r.SlipPct=(buy.Slip+sell.Slip)/a.Amount*100;}
    r.EntryViable=x.AlertAt.HasValue&&x.AlertWhy=="na rejeição"||x.Cleared==false&&x.Gate=="Risco"?"não":a.Qty.HasValue&&x.Cleared==true?"sim":"desconhecida";
    r.ExitViable=r.ResultBy=="pool esvaziado"||x.AlertAt.HasValue?"não":r.ResultBy!=null?"sim":"desconhecida";return r;
   }
-  public const string Header="id,ca,par,dex,token,motor,regras,carteira,motivo,tipo_motivo,experimento,classificacao,explicacao,acompanhamento,parcial,seguranca_aprovada,imposto_na_rejeicao,inicio_utc,fim_utc,nota,liquidez_inicial,idade_min,mc,bruto_30m,liquido_30m,bruto_120m,liquido_120m,liquidez_120m,alvo_min,alvo_confirmado_min,stop_min,pool_esvaziado_min,alerta_min,maior_intervalo_s,leituras,alta_extrema_min,queda_extrema_min,build,filtro,filtro_de_seguranca,alta_maxima_pct,alta_maxima_min,queda_maxima_pct,queda_maxima_min,liquido_na_alta_maxima_pct,liquidez_na_alta_maxima,liquidez_minima,volume5m_inicial,volume5m_maior,entrada_viavel,saida_viavel,custo_ida_volta_pct,impacto_ida_volta_pct,desvio_ida_volta_pct,estrategia_fixa_pct,estrategia_fixa_saida,estrategia_fixa_min,estrategia_fixa_com_intervalo";
+  public const string Header="id,ca,par,dex,token,motor,regras,carteira,motivo,tipo_motivo,experimento,classificacao,explicacao,acompanhamento,parcial,seguranca_aprovada,imposto_na_rejeicao,inicio_utc,fim_utc,nota,liquidez_inicial,idade_min,mc,bruto_30m,liquido_30m,bruto_120m,liquido_120m,liquidez_120m,alvo_min,alvo_confirmado_min,stop_min,pool_esvaziado_min,alerta_min,maior_intervalo_s,leituras,alta_extrema_min,queda_extrema_min,build,filtro,filtro_de_seguranca,alta_maxima_pct,alta_maxima_min,queda_maxima_pct,queda_maxima_min,liquido_na_alta_maxima_pct,liquidez_na_alta_maxima,liquidez_minima,volume5m_inicial,volume5m_maior,entrada_viavel,saida_viavel,custo_ida_volta_pct,impacto_ida_volta_pct,desvio_ida_volta_pct,estrategia_fixa_pct,estrategia_fixa_saida,estrategia_fixa_min,estrategia_fixa_com_intervalo,estrategia_fixa_sem_imposto_pct";
   public RejectionKind Value{get{RejectionKind k;return Enum.TryParse(Kind,out k)?k:RejectionKind.Inconclusive;}}
-  public object[] Cells(){return new object[]{Id,CA,Pair,Dex,Symbol,Engine,Rules,Wallet,Reason,Gate,Experiment,Rejections.Name(Value),Why,Light?"Leve":"Completo",Partial,Cleared.HasValue?(object)Cleared.Value:"desconhecida",PricedAtStart,Started,Ended,Score,Liquidity,Age,MC,Raw30,Net30,Raw120,Net120,Liquidity120,TargetMin,ConfirmedMin,StopMin,DrainedMin,AlertMin,LongestGap,Readings,SpikeMin,CrashMin,Build,Rejections.Filter(Reason),Rejections.Protects(Reason),Peak,PeakMin,Low,LowMin,PeakNet,PeakLiquidity,LowLiquidity,StartVolume,TopVolume,EntryViable,ExitViable,CostPct,ImpactPct,SlipPct,Result,ResultBy,ResultMin,ResultBy==null?(object)null:ResultGap};}
+  public object[] Cells(){return new object[]{Id,CA,Pair,Dex,Symbol,Engine,Rules,Wallet,Reason,Gate,Experiment,Rejections.Name(Value),Why,Light?"Leve":"Completo",Partial,Cleared.HasValue?(object)Cleared.Value:"desconhecida",PricedAtStart,Started,Ended,Score,Liquidity,Age,MC,Raw30,Net30,Raw120,Net120,Liquidity120,TargetMin,ConfirmedMin,StopMin,DrainedMin,AlertMin,LongestGap,Readings,SpikeMin,CrashMin,Build,Rejections.Filter(Reason),Rejections.Protects(Reason),Peak,PeakMin,Low,LowMin,PeakNet,PeakLiquidity,LowLiquidity,StartVolume,TopVolume,EntryViable,ExitViable,CostPct,ImpactPct,SlipPct,Result,ResultBy,ResultMin,ResultBy==null?(object)null:ResultGap,Free};}
  }
  // The same pool may be studied many times. A summary counts each pool once, by its first complete study, or its first light one when there is no other.
  // Tokens with the same name are never joined: the key is the contract and the pool. A contract with two pools counts in both, so Contracts may be lower.
@@ -187,17 +190,19 @@ namespace BNBIntelligence {
  // What each filter refused and what came later. A rise alone says nothing about a filter: the reading comes from the result of the fixed strategy, after costs.
  public sealed class FilterRow {
   public const int Enough=30;
-  public string Name;public bool Protects;public int Pools,Settled,Lost,Executable,Security,Extreme,Measured,Wins;public double? Peak,PeakMin,Fall,Result;public Band Mean;
+  public string Name;public bool Protects;public int Pools,Settled,Lost,Executable,Security,Extreme,Measured,Wins;public double? Peak,PeakMin,Fall,Result;public Estimate Mean,Free;
   // Settled = pools with a known outcome. The frequency of missed opportunities is counted over them only.
   public double? LostPct{get{return Settled==0?(double?)null:100.0*Lost/Settled;}}
   public string Reading{get{
    if(Protects)return Lost>0?"Filtro de segurança: a alta posterior não é motivo para afrouxar":"Filtro de segurança";
+   if(Measured<Enough&&Free.N>=Enough&&Free.High<0)return "Evitou perdas nesta amostra, mesmo sem contar o imposto do token";if(Measured<Enough&&Free.N>=Enough)return "Sem conclusão: o imposto era desconhecido na rejeição";
    if(Measured<Enough)return "Dados insuficientes: "+Measured+" de "+Enough+" resultados";
    if(Mean.Low>0)return "Merece investigação: os rejeitados deram resultado positivo na estratégia fixa";if(Mean.High<0)return "Evitou perdas nesta amostra";return "Sem diferença conclusiva";}}
+  static Estimate Floor(Estimate e){if(e.Low<-100)e.Low=-100;return e;} // nobody loses more than was put in
   public static List<FilterRow> Of(IEnumerable<RejectionRecord> pools){
    return pools.GroupBy(r=>Rejections.Filter(r.Reason)).Select(g=>{var a=g.ToArray();Func<RejectionKind,int> n=k=>a.Count(r=>r.Value==k);var done=a.Where(r=>r.Result.HasValue).ToArray();
-    var f=new FilterRow{Name=g.Key,Protects=a.Any(r=>Rejections.Protects(r.Reason)),Pools=a.Length,Lost=n(RejectionKind.Hypothetical)+n(RejectionKind.Executable),Executable=n(RejectionKind.Executable),Security=n(RejectionKind.Security),Extreme=n(RejectionKind.Extreme),Measured=done.Length,Wins=done.Count(r=>r.Result>0),Peak=ReportMath.Median(a.Select(r=>r.Peak)),PeakMin=ReportMath.Median(a.Select(r=>r.PeakMin)),Fall=ReportMath.Median(a.Select(r=>r.Low))};
-    f.Settled=f.Lost+f.Security+n(RejectionKind.Correct)+n(RejectionKind.Probable);f.Mean=Sampling.Mean(done.Select(r=>new KeyValuePair<string,double>(r.CA,r.Result.Value)),95);f.Result=f.Mean.Value;return f;}).OrderByDescending(f=>f.Pools).ThenBy(f=>f.Name,StringComparer.Ordinal).ToList();
+    var f=new FilterRow{Name=g.Key,Protects=a.Any(r=>Rejections.Protects(r.Reason)),Pools=a.Length,Lost=n(RejectionKind.Hypothetical)+n(RejectionKind.Executable),Executable=n(RejectionKind.Executable),Security=n(RejectionKind.Security),Extreme=n(RejectionKind.Extreme),Measured=done.Length,Wins=done.Count(r=>r.Result>0),Peak=ReportMath.Median(a.Where(r=>!r.Light).Select(r=>r.Peak)),PeakMin=ReportMath.Median(a.Where(r=>!r.Light).Select(r=>r.PeakMin)),Fall=ReportMath.Median(a.Where(r=>!r.Light).Select(r=>r.Low))};
+    f.Settled=f.Lost+f.Security+n(RejectionKind.Correct)+n(RejectionKind.Probable);f.Mean=Sampling.Mean(done.Select(r=>new KeyValuePair<string,double>(r.CA,r.Result.Value)),95);f.Mean=Floor(f.Mean);f.Result=f.Mean.Value;f.Free=Floor(Sampling.Mean(a.Where(r=>r.Free.HasValue).Select(r=>new KeyValuePair<string,double>(r.CA,r.Free.Value)),95));return f;}).OrderByDescending(f=>f.Pools).ThenBy(f=>f.Name,StringComparer.Ordinal).ToList();
   }
  }
  public static class RejectionFile {
