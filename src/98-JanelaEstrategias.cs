@@ -43,11 +43,13 @@ namespace BNBIntelligence {
    string name=Convert.ToString(labBook.SelectedItem);Book b;books.TryGetValue(name,out b);
    return new LabReport.Input{Book=name,Source=Convert.ToString(labSource.SelectedItem),Key=ReplayKey(),Root=DiagnosticsLog.Root,Frames=frames.ToArray(),Settings=ReplayConfig(name),Trades=b==null?new LedgerPosition[0]:Ledger.Build(b).ToArray(),Rejected=shadows.Concat(shadowCompleted).ToArray(),Looks=LoadLooks().ToArray(),Archive=LabFolder(),FramesLost=FramesDamaged()};
   }
-  async void RunLab(){
+  void RunLab(){RunLab(false);}
+  // The risk study starts from the same comparison, so that both always describe the same operations.
+  async void RunLab(bool deep){
    if(labBusy)return;labBusy=true;labIssue=null;RenderStrategies();
    try{
-    var input=LabInput();var done=await Task.Run(()=>LabReport.Run(input,()=>closing));if(closing||IsDisposed||done==null)return;
-    lab=done;labPick=done.Chosen;labCase=null;if(done.Issue==null&&done.Chosen>0)KeepLook(done);
+    var input=LabInput();LabRisk study=null;var done=await Task.Run(()=>{var r=LabReport.Run(input,()=>closing);if(deep&&r!=null&&r.Issue==null)study=LabRisk.Of(r,()=>closing);return r;});if(closing||IsDisposed||done==null)return;
+    lab=done;labRisk=study;labPick=done.Chosen;labCase=null;if(done.Issue==null&&done.Chosen>0)KeepLook(done);
    }catch(Exception e){labIssue="A comparação falhou: "+e.Message;}
    finally{labBusy=false;}
    RenderStrategies();
@@ -58,7 +60,7 @@ namespace BNBIntelligence {
    var all=LoadLooks();if(labIssue!=null||all.Any(l=>l.Key==r.Mark&&Math.Abs((l.To-r.To).TotalSeconds)<1))return;all.Add(r.Look());if(all.Count>500)all.RemoveRange(0,all.Count-500);try{Atomic(LabPath(),js.Serialize(all));}catch(Exception e){labIssue="O registro desta validação não foi gravado: "+e.Message;}
   }
   static string Cents(double? v){return v.HasValue?Fmt.Signed(v):Fmt.None;}
-  void RenderStrategies(){RenderSizes();
+  void RenderStrategies(){RenderSizes();RenderRisk_();
    if(labVariants==null||!Showing("Laboratório")||labPages.Index!=7)return;
    var r=lab;labAdvice.ForeColor=Theme.Text2;labState.ForeColor=Theme.Text3;
    if(labBusy){labAdvice.Text="Comparando em segundo plano…";return;}if(labIssue!=null){labAdvice.Text=labIssue;labAdvice.ForeColor=Theme.Amber;}

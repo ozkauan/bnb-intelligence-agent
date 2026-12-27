@@ -48,6 +48,8 @@ namespace BNBIntelligence {
   public CostSheet In,Out;public List<LabFill> Fills;public double? BreakEven;public double Low;
   // Known at the moment of the purchase: score of the token and its place in the capture. They order purchases made at the same time.
   public double Score;public int Row;
+  // Only with an execution delay: seconds between each decision and the quote used, and how many of them were the photograph of the decision again.
+  public List<double> Lags;public int Repeats;
   // Known = it can be compared. Not entering is a known result of zero; an open position, a hole in the captures or missing data is not a result.
   public bool Known{get{return State==LabState.Closed||State==LabState.NoEntry;}}
   public string Text{get{return State==LabState.Closed?Names.Human(Why):State==LabState.NoEntry?"Não entrou: "+Names.Human(Why):State==LabState.Open?"Sem desfecho: capturas terminaram":State==LabState.Gap?"Lacuna nas capturas":"Sem dados: "+Why;}}
@@ -68,11 +70,14 @@ namespace BNBIntelligence {
   public const int Fresh=45,Hole=120,Attempts=30,Confirms=20,Fills=12;
   readonly LabCase c;readonly LabVariant v;readonly ReplaySettings s;readonly double share;readonly StoryLog stories;
   PendingPaper watch,order;bool seen,blind,held;DateTime wait=DateTime.MinValue,now,priced;Position p;bool sheets;CostSheet bought,sold;List<LabFill> fills;double kept=1;double? even;double low;MarketSample last;readonly List<MarketSample> recent=new List<MarketSample>();int thin;string refused="sem confirmação";double entryVolume,score;int row,place;DateTime entry;
+  // Execution delay. The decision stays where it was; the order only gets the first quote read after the delay. Without one, the result is unknown.
+  // The monitor reads every 5 seconds. A quote 10 seconds after the asked moment would measure another delay.
+  public const int Late=10;double delayIn,delayOut;bool going,goForced,leaving,half;DateTime ready,decided;MarketSample asked;string leave;List<double> lags;int repeats;
   LabRun(LabCase c,LabVariant v,ReplaySettings s,StoryLog stories){this.c=c;this.v=v;this.s=s;this.stories=stories;share=v.Share??.5;}
-  public static LabOutcome Of(LabCase c,LabVariant v,ReplaySettings settings,StoryLog stories,bool sheets=false){
-   var r=new LabRun(c,v,v.Apply(settings),stories){sheets=sheets};foreach(var x in c.Path){var done=r.Step(x);if(done!=null)return done;}return r.End();
+  public static LabOutcome Of(LabCase c,LabVariant v,ReplaySettings settings,StoryLog stories,bool sheets=false,double delayIn=0,double delayOut=0){
+   var r=new LabRun(c,v,v.Apply(settings),stories){sheets=sheets,delayIn=delayIn,delayOut=delayOut};if(delayIn>0||delayOut>0)r.lags=new List<double>();foreach(var x in c.Path){var done=r.Step(x);if(done!=null)return done;}return r.End();
   }
-  LabOutcome Say(LabState state,string why,double net=0){return new LabOutcome{State=state,Why=why,Net=net,Entry=entry,Exit=now,Partial=p!=null&&p.Partial,In=bought,Out=sold,Fills=fills,BreakEven=even,Low=low,Score=score,Row=place};}
+  LabOutcome Say(LabState state,string why,double net=0){return new LabOutcome{State=state,Why=why,Net=net,Entry=entry,Exit=now,Partial=p!=null&&p.Partial,In=bought,Out=sold,Fills=fills,BreakEven=even,Low=low,Score=score,Row=place,Lags=lags,Repeats=repeats};}
   LabOutcome End(){
    if(p!=null)return Say(c.Ended?LabState.Gap:LabState.Open,"");if((watch!=null||order!=null)&&!seen||c.Forced)blind=true;if(blind)return Say(LabState.NoData,"sem captura na janela da compra");
    return c.Ended?Say(LabState.NoEntry,refused):Say(LabState.Open,"");
@@ -80,7 +85,7 @@ namespace BNBIntelligence {
   LabOutcome Step(LabQuote x){
    // A capture never brings back a reading older than the one already seen, as in the replay.
    var q=last!=null&&last.Seen>x.Q.Seen?last:x.Q;last=q;now=x.Now;row=x.Row;held=x.Held;bool usable=now-q.Seen<=TimeSpan.FromSeconds(Fresh)&&q.Seen<=now;
-   if(p!=null)return usable?Hold(q):null;
+   if(p!=null)return usable?Hold(q):null;if(going)return Arrive(q,usable);
    if(now-c.Signal>TimeSpan.FromMinutes(Attempts))return blind?Say(LabState.NoData,"sem captura na janela da compra"):Say(LabState.NoEntry,refused);
    return c.Forced?Force(q,usable):Seek(q,usable,x.Tick);
   }
@@ -94,14 +99,14 @@ namespace BNBIntelligence {
    var from=v.Shift<0?c.Early.Value.AddTicks(1):v.Shift>0?c.Signal.AddSeconds(v.Shift):c.Signal.AddSeconds(-12);if(!usable||q.Seen<from)return null;
    if(q.Seen>from.AddSeconds(90))return Say(LabState.NoData,"sem cotação no momento da compra");
    if(v.Shift>0&&!Eligible(q))return Say(LabState.NoEntry,"filtros deixaram de passar");
-   return Enter(q,true);
+   return Go(q,true);
   }
   LabOutcome Seek(MarketSample q,bool usable,bool tick){
    if(order!=null){
     if(now-order.Time>TimeSpan.FromSeconds(45)){if(seen)refused="fila expirou em 45 s sem cotação nova";else blind=true;order=null;}
     else if(Recent(q,Fills)&&q.Seen>order.Time){
      // The same price with the same activity is the source repeating itself. The order waits for another reading, as in the live agent and in the replay.
-     seen=true;if(!WatchRules.SamePhoto(order,q.Price,q.Volume,q.Buys,q.Sells)){var o=order;order=null;string why=Refuse(q,o)??PaperMath.FillFailure(o.Time,now,q.Seen,o.Price,q.Price,s.Tolerance,true,false);if(why==null)return Enter(q,false);refused=why;}
+     seen=true;if(!WatchRules.SamePhoto(order,q.Price,q.Volume,q.Buys,q.Sells)){var o=order;order=null;string why=Refuse(q,o)??PaperMath.FillFailure(o.Time,now,q.Seen,o.Price,q.Price,s.Tolerance,true,false);if(why==null)return Go(q,false);refused=why;}
     }
    }
    if(watch!=null){
@@ -121,6 +126,13 @@ namespace BNBIntelligence {
    if(!tick&&watch==null&&order==null&&usable&&q.Price>0&&!q.Suspect&&!held&&Eligible(q)){if(v.Shift<0)Queue(q);else{watch=Plan(q);seen=false;}}
    return null;
   }
+  LabOutcome Go(MarketSample q,bool forced){if(delayIn<=0)return Enter(q,forced);going=true;goForced=forced;asked=q;decided=now;ready=now.AddSeconds(delayIn);return null;}
+  LabOutcome Arrive(MarketSample q,bool usable){
+   if(now>ready.AddSeconds(Late))return Say(LabState.NoData,"sem cotação logo depois do atraso");if(!usable||q.Seen<ready||q.Suspect||held||!(q.Price>0))return null;going=false;Note(q);
+   // The order carries the price of the decision, so the tolerance of the agent still applies to the later quote.
+   if(!goForced&&Math.Abs(q.Price/asked.Price-1)*100>s.Tolerance)return Say(LabState.NoEntry,"preço fugiu durante o atraso");return Enter(q,goForced);
+  }
+  void Note(MarketSample q){lags.Add((q.Seen-decided).TotalSeconds);if(q.Price==asked.Price&&q.Volume==asked.Volume&&q.Buys==asked.Buys&&q.Sells==asked.Sells)repeats++;}
   void Queue(MarketSample q){order=Plan(q);seen=false;}
   PendingPaper Plan(MarketSample q){return new PendingPaper{Address=q.Address,Pair=q.Pair,Dex=q.Dex,Strategy=q.Setup,EntryProfile=q.Profile,Time=now,QuoteSeen=q.Seen,Price=q.Price,Volume=q.Volume,Buys=q.Buys,Sells=q.Sells};}
   string Refuse(MarketSample q,PendingPaper w){return q.Suspect||held?"liquidez suspeita":!Eligible(q)?"filtros deixaram de passar":q.Setup!=w.Strategy?"setup mudou":c.Book==PortfolioRules.Shared&&q.Profile!=w.EntryProfile?"perfil mudou":null;}
@@ -149,6 +161,10 @@ namespace BNBIntelligence {
    string why=ExitRules.Close(p,net,whole,q.Liquidity,q.Alert,minutes,s.TakeProfit,s.Stop,s.Trail,s.Dynamic)??Weak(q,minutes);
    if(sheets)low=Math.Min(low,p.Proceeds+all-p.InitialCost);
    bool partial=why==null&&ExitRules.TakePartial(p,net,s.TakeProfit,s.Dynamic);if(partial&&share>=1){why="Take profit";partial=false;}
+   if(delayOut>0){
+    if(!leaving){if(why!=null||partial){leaving=true;leave=why;half=partial;asked=q;decided=now;ready=now.AddSeconds(delayOut);return null;}}
+    else if(now>ready.AddSeconds(Late))return Say(LabState.NoData,"sem cotação logo depois do atraso");else if(q.Seen<ready)return null;else{leaving=false;why=leave;partial=half;Note(q);}
+   }
    if(sheets&&(why!=null||partial&&share>0)){double part=why!=null?1:share;sold.Add(CostSheet.Sell(p.Qty*part*q.Price,s.Gas,s.Fee,s.Slip,tax,q.Liquidity,q.Blocked));fills.Add(new LabFill{Share=kept*part,Price=q.Price,Liquidity=q.Liquidity,Tax=tax,Blocked=q.Blocked});kept*=1-part;}
    if(why!=null)return Say(LabState.Closed,why,p.Proceeds+all-p.InitialCost);
    if(partial){if(share>0){double part=sell(share);p.Proceeds+=part;p.Qty*=1-share;p.Cost*=1-share;}p.Partial=true;p.PeakPnl=whole;}
@@ -297,7 +313,7 @@ namespace BNBIntelligence {
  public sealed class LabReport {
   public const int MinDevelop=60,MinValidate=30,MinGroups=10,MinChanged=10;public const double MaxMissing=.2;
   public string Book,Source,Key,Issue,Verdict,Advice;public List<LabVariant> Variants;public List<LabCase> Cases=new List<LabCase>();public LabStats[] Develop,Validate;public DateTime From,Cut,To;public int Chosen,Border,Looks,NoQuote,Stories,BadFiles;
-  public double? RecordedGap;public int RecordedPairs;public LabSizes Sizes;
+  public double? RecordedGap;public int RecordedPairs;public LabSizes Sizes;public ReplaySettings Settings;
   // Every opportunity of the source, also the ones without a usable quote. An opportunity that cannot be compared stays in the count, by reason.
   public int Total,Absent,OtherEngine,Holes;public bool FramesLost;public TimeSpan HoleTime;public readonly Dictionary<string,int> Excluded=new Dictionary<string,int>();readonly int[] lost=new int[2];
   void Exclude(string why,DateTime signal){int n;Excluded.TryGetValue(why,out n);Excluded[why]=n+1;NoQuote++;lost[signal<Cut?0:1]++;}
@@ -316,7 +332,7 @@ namespace BNBIntelligence {
   static void Keep(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){if(!q.Suspect&&!pools.ContainsKey(q.Address))return;Dictionary<string,bool> all;if(!pools.TryGetValue(q.Address,out all))pools[q.Address]=all=new Dictionary<string,bool>(1);all[(q.Pair+"|"+q.Dex).ToLowerInvariant()]=q.Suspect;}
   static bool Held(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){Dictionary<string,bool> all;return pools.TryGetValue(q.Address,out all)&&all.Values.Any(v=>v);}
   public static LabReport Run(Input x,Func<bool> stop=null){
-   var r=new LabReport{Book=x.Book,Source=x.Source,Key=x.Key,Variants=LabVariant.For(x.Settings)};var live=x.Frames.Where(f=>f.Schema==ReplayEngine.Schema&&f.Key==x.Key);
+   var r=new LabReport{Book=x.Book,Source=x.Source,Key=x.Key,Variants=LabVariant.For(x.Settings),Settings=x.Settings};var live=x.Frames.Where(f=>f.Schema==ReplayEngine.Schema&&f.Key==x.Key);
    if(x.Archive!=null)live=LabArchive.Load(x.Archive,x.Key,x.Frames.Select(f=>f.Time).DefaultIfEmpty(DateTime.MaxValue).Min(),out r.BadFiles).Concat(live);r.FramesLost=x.FramesLost;if(x.Archive!=null)r.Absent=LabArchive.Absent(x.Archive,x.Key);var frames=live.OrderBy(f=>f.Time).ToArray();int full=frames.Count(f=>!f.Tick);
    if(full<20){r.Issue="Faltam capturas: "+full+" de 20 ciclos com os parâmetros atuais.";return r;}
    r.From=frames[0].Time;r.To=frames[frames.Length-1].Time;r.Cut=frames[Math.Min(frames.Length-1,MainForm.SplitAt(frames,.7))].Time;

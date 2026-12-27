@@ -18,19 +18,25 @@ namespace BNBIntelligence {
   public static double Start(string book){return book==PortfolioRules.Shared?300:100;}
   // Purchases at the same time follow the agent: higher score first, then the order of the capture. Nothing that happens later may decide who gets the money.
   public static IEnumerable<SizedTrade> Order(IEnumerable<SizedTrade> trades){return trades.OrderBy(x=>x.Entry).ThenByDescending(x=>x.Score).ThenBy(x=>x.Signal).ThenBy(x=>x.Row).ThenBy(x=>x.Address,StringComparer.OrdinalIgnoreCase);}
+  // Only filled for the risk study: how often each limit was reached, how long the balance stayed below its peak, and whether it came back from the largest fall.
+  public bool HitDaily,HitStreak,HitFall,Recovered=true;public int Losses,Overlap,NoRoom;public TimeSpan Under;
   // scale multiplies the limits written in dollars. 1 keeps the settings in use.
-  public static SizedWallet Of(IEnumerable<SizedTrade> trades,double amount,ReplaySettings s,double start,double scale){
-   var w=new SizedWallet();var open=new List<SizedTrade>();var why=new Dictionary<string,int>();double cash=start,peak=start,dayPnl=0;int streak=0;DateTime day=DateTime.MinValue;
+  public static SizedWallet Of(IEnumerable<SizedTrade> trades,double amount,ReplaySettings s,double start,double scale){return Walk(Order(trades).ToArray(),amount,s,start,scale,true);}
+  // The trades must already be in Order.
+  public static SizedWallet Walk(IList<SizedTrade> trades,double amount,ReplaySettings s,double start,double scale,bool names){
+   var w=new SizedWallet();var open=new List<SizedTrade>();var why=new Dictionary<string,int>();double cash=start,peak=start,dayPnl=0;int streak=0,run=0;DateTime day=DateTime.MinValue,top=trades.Count==0?DateTime.MinValue:trades[0].Entry,last=top;
    Action<DateTime> roll=t=>{var d=t.ToLocalTime().Date;if(d!=day){day=d;dayPnl=0;streak=0;}};
-   Action<DateTime> close=until=>{foreach(var t in open.Where(x=>x.Exit<=until).OrderBy(x=>x.Exit).ToArray()){
-     roll(t.Exit);open.Remove(t);cash+=amount+t.Net;w.Net+=t.Net;dayPnl+=t.Net;streak=t.Net<0?streak+1:0;double equity=cash+open.Count*amount;peak=Math.Max(peak,equity);
-     w.Drawdown=Math.Max(w.Drawdown,peak-equity);if(peak>0)w.DrawdownPct=Math.Max(w.DrawdownPct,(peak-equity)/peak*100);}};
-   foreach(var t in Order(trades)){
+   Action<DateTime> close=until=>{while(true){
+     int k=-1;for(int i=0;i<open.Count;i++)if(open[i].Exit<=until&&(k<0||open[i].Exit<open[k].Exit))k=i;if(k<0)return;var t=open[k];open.RemoveAt(k);
+     roll(t.Exit);cash+=amount+t.Net;w.Net+=t.Net;dayPnl+=t.Net;streak=t.Net<0?streak+1:0;run=t.Net<0?run+1:0;w.Losses=Math.Max(w.Losses,run);double equity=cash+open.Count*amount;last=t.Exit;
+     if(equity>=peak){peak=equity;top=t.Exit;}else if(t.Exit-top>w.Under)w.Under=t.Exit-top;if(equity>=peak)w.Recovered=true;else if(peak-equity>w.Drawdown)w.Recovered=false;double pct=peak>0?(peak-equity)/peak*100:0;
+     w.Drawdown=Math.Max(w.Drawdown,peak-equity);w.DrawdownPct=Math.Max(w.DrawdownPct,pct);w.HitDaily|=dayPnl<=-s.DailyLoss*scale;w.HitStreak|=streak>=s.LossStreak;w.HitFall|=pct>=s.MaxDrawdown;}};
+   foreach(var t in trades){
     close(t.Entry);roll(t.Entry);double fall=peak>0?(1-(cash+open.Count*amount)/peak)*100:0;
     // Same order of the rules as in the agent.
     string no=dayPnl<=-s.DailyLoss*scale||streak>=s.LossStreak?SizeWallet.Daily:(open.Count+1)*amount>s.Exposure*scale?SizeWallet.Limit:fall>=s.MaxDrawdown?SizeWallet.Fall:open.Count>=s.MaxPositions?SizeWallet.Places:cash<amount?SizeWallet.Money:null;
-    if(no!=null){int n;why.TryGetValue(no,out n);why[no]=n+1;w.Refused++;continue;}
-    open.Add(t);w.Bought.Add(t.Address);cash-=amount;w.Taken++;w.Exposure=Math.Max(w.Exposure,open.Count*amount);
+    if(no!=null){w.Refused++;if(no==SizeWallet.Limit)w.NoRoom++;if(names){int n;why.TryGetValue(no,out n);why[no]=n+1;}continue;}
+    open.Add(t);if(names)w.Bought.Add(t.Address);cash-=amount;w.Taken++;w.Overlap=Math.Max(w.Overlap,open.Count);w.Exposure=Math.Max(w.Exposure,open.Count*amount);
    }
    close(DateTime.MaxValue);w.Limit=why.Count==0?null:why.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).First().Key;return w;
   }
@@ -57,7 +63,7 @@ namespace BNBIntelligence {
   public double Amount;public int Trades,Wins,Partials;public double Gross,Net,Gas,Variable,Impact,Blocked,Low;public double? BreakEven;
   // Net result when the network fee, the slippage or both double. First with the same orders, which is the effect of the cost alone. Then with the whole
   // simulation again: a higher cost brings the net stop closer, so the exit may change, for better or worse.
-  public double GasTwice,SlipTwice,BothTwice,GasAgain,SlipAgain,BothAgain;public SizedWallet Now,Scaled;public SizeWallet Agent,AgentScaled;
+  public double GasTwice,SlipTwice,BothTwice,GasAgain,SlipAgain,BothAgain;public SizedWallet Now,Scaled;public SizeWallet Agent,AgentScaled;public SizedTrade[] Operations;
   public double Cost{get{return Gas+Variable+Impact+Blocked;}}
   public double? Mean(double sum){return Trades==0?(double?)null:sum/Trades;}
   public double? Percent(double sum){return Trades==0?(double?)null:sum/Trades/Amount*100;}
@@ -99,7 +105,7 @@ namespace BNBIntelligence {
      var k=kept[n];var o=k[i][0];var a=o.In;var b=o.Out;row.Net+=o.Net;row.Gas+=a.Gas+b.Gas;row.Variable+=a.Fee+a.Tax+a.Slip+b.Fee+b.Tax+b.Slip;row.Impact+=a.Impact+b.Impact;row.Blocked+=b.Blocked;row.Gross+=o.Net+a.Total()+b.Total();
      if(o.Net>0)row.Wins++;if(o.Partial)row.Partials++;row.Low=Math.Min(row.Low,o.Low);if(o.BreakEven.HasValue)even.Add(o.BreakEven.Value);row.GasTwice+=LabFill.Net(o.Fills,plans[i][1]);row.SlipTwice+=LabFill.Net(o.Fills,plans[i][2]);row.BothTwice+=LabFill.Net(o.Fills,plans[i][3]);row.GasAgain+=k[i][1].Net;row.SlipAgain+=k[i][2].Net;row.BothAgain+=k[i][3].Net;
      trades.Add(new SizedTrade{Entry=o.Entry,Exit=o.Exit,Net=o.Net,Score=o.Score,Row=o.Row,Signal=at[n].Signal,Address=at[n].Address});}
-    row.BreakEven=ReportMath.Median(even.Select(v=>(double?)v).ToArray());row.Now=SizedWallet.Of(trades,row.Amount,s,r.Start,1);double scale=Math.Max(1,row.Amount/s.Amount);row.Scaled=scale==1?row.Now:SizedWallet.Of(trades,row.Amount,s,r.Start,scale);
+    row.Operations=trades.ToArray();row.BreakEven=ReportMath.Median(even.Select(v=>(double?)v).ToArray());row.Now=SizedWallet.Of(trades,row.Amount,s,r.Start,1);double scale=Math.Max(1,row.Amount/s.Amount);row.Scaled=scale==1?row.Now:SizedWallet.Of(trades,row.Amount,s,r.Start,scale);
     if(frames!=null){if(stop!=null&&stop())return null;row.Agent=SizeWallet.Of(frames,book,s,row.Amount,1);row.AgentScaled=scale==1?row.Agent:SizeWallet.Of(frames,book,s,row.Amount,scale);}r.Rows.Add(row);
    }
    return r;
