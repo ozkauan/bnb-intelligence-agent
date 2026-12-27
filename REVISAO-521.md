@@ -106,13 +106,14 @@ Não foram corrigidos porque alterariam quando o agente compra. Exigem decisão,
 
 ## 4. Testes
 
-Executados em Linux com Mono, com tela virtual e servidor de API simulado. O resultado do Windows aparece na verificação deste PR.
+Executados em Linux com Mono e no Windows da verificação automática, com servidor de API simulado.
 
 | Teste | Resultado |
 |---|---|
-| Suíte completa, 22 grupos | 277.750 verificações, nenhuma falha |
+| Suíte completa no Linux, 22 grupos | 277.750 verificações, nenhuma falha |
+| Suíte completa no Windows | 277.763 verificações, nenhuma falha |
 | Auto-teste do programa | Passou |
-| Decisões 520 x 521 | 84.076 linhas idênticas |
+| Decisões 520 x 521, no Linux | 84.076 linhas idênticas |
 | Capturas | 40 telas geradas |
 
 **Comparação de decisões** (`tests/Decisoes.cs`): o mesmo arquivo foi compilado com o código das duas versões e recebeu as mesmas entradas, com semente fixa. São 12.000 tokens em 4 carteiras, com 75 respostas diferentes e 344 aprovações, 20.000 cálculos de compra e venda, e 400 rodadas de operação que geraram 1.954 registros. Para repetir: `Testes.exe --decisoes saida.txt` em cada versão e comparar os arquivos.
@@ -145,6 +146,10 @@ Duas versões medidas ao mesmo tempo, na mesma máquina Linux de 4 núcleos e se
 | 500 | 18,7 | 22,5 | 41,9 | 42,9 | 244,3 | 254,2 |
 
 **A 521 não ficou mais rápida.** O tempo ficou próximo do anterior, com até 9 ms a mais por ciclo com 50 tokens e uma medição só por tamanho, então diferenças pequenas podem ser ruído. Depois de 300 trocas de tela, a memória gerenciada cresceu 559 KB (402 KB na 520) e os recursos gráficos não aumentaram.
+
+A memória não cresce sem parar: em uma medição separada, ficou em 747 KB depois de 300 trocas e em 888 KB depois de 1.500.
+
+No Windows da verificação automática, com 500 tokens, a 521 levou 13,3 ms para atualizar, 57,4 ms para pintar e 253,9 ms por ciclo. Três execuções anteriores, antes da 521, ficaram entre 9,1 e 12,8 ms, 51,9 e 92,1 ms, e 212,2 e 271,1 ms. São máquinas virtuais diferentes a cada execução, então a comparação é aproximada.
 
 Não foi medido no Ryzen 7 5700X com RTX 3060 Ti.
 
