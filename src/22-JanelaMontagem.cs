@@ -71,7 +71,7 @@ namespace BNBIntelligence {
    return base.ProcessCmdKey(ref msg,k);
   }
   protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Theme.DarkTitle(this);}
-  protected override void OnShown(EventArgs e){base.OnShown(e);if(pulseColumns.Count>0)pulseColumns[0].List.Select();}
+  protected override void OnShown(EventArgs e){base.OnShown(e);if(pulseColumns.Count>0)pulseColumns[0].List.Select();StartRivals();}
   void FocusFilter(){if(Showing("Portfólio")){historySearch.Box.Focus();return;}if(Showing("Descobrir")){search.Focus();return;}Go("Pulse");if(Prefs.TableMode){pulseSearch.Box.Focus();return;}var c=pulseColumns.FirstOrDefault(x=>!x.Settings.Hidden);if(c!=null)c.FocusSearch();}
 
   // ---- Preferences of the interface, apart from the engine settings. A bad file here never blocks the simulation.
