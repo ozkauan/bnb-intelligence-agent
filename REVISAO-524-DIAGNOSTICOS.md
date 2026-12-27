@@ -65,3 +65,18 @@ Falta para uma build futura: guardar a chave protegida pelo Windows, a tela de a
 - Os picos de CPU, memória e atraso valem para as horas cheias que o período toca.
 - A idade da cotação conta desde o recebimento. O defeito de cotação repetida, já provado na investigação da Ave, é tratado na 522.
 - Os estudos do Shadow no relatório são os 250 mais recentes concluídos na sessão.
+
+## Correção da revisão do ChatGPT (27/12/2026), ponto 5
+
+**Confirmado.** Com o controle parado no nº 28 e o par nº 29 completo, o relatório seguinte apagava o 29. O teste novo falha no código anterior por esse motivo. O teste antigo ainda tratava como certo voltar a um número já usado, e foi corrigido.
+
+| Situação | Antes | Agora |
+|---|---|---|
+| Controle válido, mas atrasado | Reutilizava o número e apagava o par | Retoma número, período, agenda e validação do último relatório da pasta |
+| Controle ausente | Recomeçava do 1 e do horário atual | Retoma do mesmo modo. As preferências da tela voltam ao padrão |
+| Controle ilegível | Número certo, período recomeçava | Período também retomado. O arquivo ilegível continua preservado |
+| Dados gravados, texto não | O par era apagado e refeito | O texto é refeito a partir dos dados, igual ao original |
+| Tentativa cortada, sem dados válidos nem texto | Substituída | Continua sendo substituída. É o único caso em que algo é apagado |
+| Número repetido por qualquer outro motivo | Apagava | A gravação recusa, e a tentativa seguinte usa o próximo número livre |
+
+Para isso, cada relatório passou a guardar o ponto de corte dos contadores e a agenda que atendeu. O teste “524 diagnostico numeracao” compara o nº 29 byte a byte em todos esses casos e confere que o nº 30 cobre só o que faltava.
