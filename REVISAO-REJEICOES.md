@@ -158,8 +158,10 @@ O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, im
 ## 6. Testes
 
 - **Linux (mono):** grupos `rejeicoes`, `522`, `524` e `interface` sem falhas depois da última mudança em cada parte.
-- **Decisões:** `--decisoes` comparado com o PR 15 em 12.000 tokens fictícios e 4 carteiras: 84.076 linhas e 1.954 operações idênticas.
-- **Windows:** a suíte completa roda na verificação deste PR; o resultado está na página do PR.
+- **Decisões:** `--decisoes` comparado com o PR 15 (98faac7) em 12.000 tokens fictícios e 4 carteiras: 84.076 linhas e 1.954 operações idênticas.
+- **Linux, suíte completa** em um só processo, já com as correções do PR 15 até 98faac7: 294.375 verificações, nenhuma falha. A gravação de MP4 só é testada no Windows.
+- **Windows, primeira rodada:** 294.265 verificações e um grupo com falha, `rejeicoes sem vaga`. O teste pedia 22 endereços de uma vez ao servidor local simulado, e o Windows recusa endereços com mais de 260 caracteres entre barras nesse servidor. O teste passou a usar cinco. O programa não mudou por isso.
+- **Windows, rodada final:** o resultado está na verificação do PR 18.
 
 ## 7. Limitações restantes
 
