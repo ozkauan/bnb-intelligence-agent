@@ -13,7 +13,9 @@ namespace BNBIntelligence {
   // ---- Strategy laboratory: the same operations with other configurations. It reads captures and records, and never writes a setting or an order.
   Grid labVariants,labOps,labSides;ComboBox labBook,labSource;Label labState,labAdvice;LabReport lab;bool labBusy;int labPick;LabCase labCase;string labIssue;
   string LabPath(){return Path.Combine(folder,"laboratorio-v1.json");}
+  Task labWork;
   Control BuildStrategies(){
+   Disposed+=delegate{Finish(labWork);};
    labVariants=G("Grupo","Configuração","Comparáveis","Sem desfecho","Acertos","Líquido médio","Diferença","Intervalo de 95%","Custos piores","Situação","Validação").Widths(105,185,78,84,56,84,72,115,84,190,110).Right(2,3,4,5,6,7,8,10);labVariants.Empty="Escolha a carteira e a origem das operações e execute a comparação.";
    labOps=G("Entrada","Token","Período","Original","Esta","Diferença","Saída da original","Saída desta").Widths(100,60,95,65,90,75,140,140).Right(3,4,5);labOps.Empty="As operações comparadas aparecem aqui.";
    labSides=G("Configuração","Líquido","Diferença","Como terminou").Widths(170,65,65,190).Right(1,2);labSides.Empty="Escolha uma operação para ver todas as configurações nela.";
@@ -31,7 +33,7 @@ namespace BNBIntelligence {
    try{
     if(labStored==DateTime.MaxValue)labStored=LabArchive.Last(LabFolder());if(frames.Count==0||frames[frames.Count-1].Time-(labStored>frames[0].Time?labStored:frames[0].Time)<TimeSpan.FromHours(3)){labStoreNext=now.AddMinutes(1);return;}
     labStoring=true;var copy=frames.ToArray();var side=shadows.Concat(shadowCompleted).ToArray();var after=labStored;string dir=LabFolder();
-    await Task.Run(()=>{LabArchive.Save(dir,copy,side,after);LabArchive.Trim(dir,now);});labStored=copy[copy.Length-1].Time;labStoreIssue=null;labStoreNext=now.AddMinutes(1);
+    labWork=Task.Run(()=>{LabArchive.Save(dir,copy,side,after);LabArchive.Trim(dir,now);});await labWork;labStored=copy[copy.Length-1].Time;labStoreIssue=null;labStoreNext=now.AddMinutes(1);
    }catch(Exception e){labStoreIssue="As capturas do laboratório não foram arquivadas: "+e.Message;labStoreNext=now.AddMinutes(10);Log(labStoreIssue);}
    finally{labStoring=false;}
   }

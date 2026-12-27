@@ -70,6 +70,7 @@ Capturas com parâmetros diferentes não se misturam: mudar uma configuração r
 | Arquivo, memória e mistura dos dois | Mesmo resultado |
 | Tamanho e tempo com 25 horas de capturas sintéticas, no Linux | 1,3 MB, 0,7 s para gravar, 0,2 s para ler e 0,6 s para comparar, fora da tela |
 | Suíte completa no Linux | Nenhuma falha |
+| As quatro partes juntas sobre a 522: suíte completa no Linux e decisões comparadas com a 522 | Nenhuma falha; 84.076 linhas idênticas |
 | Decisões comparadas com a 521, antes de juntar a 522 | 84.076 linhas idênticas |
 
 ## Limites
