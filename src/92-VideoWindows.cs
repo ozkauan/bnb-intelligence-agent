@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace BNBIntelligence {
@@ -90,9 +92,9 @@ namespace BNBIntelligence {
 
  // H.264 in MP4, with AAC sound when a rate is given. Create, use and dispose inside MediaFoundation.Run.
  sealed class VideoWriter:IDisposable {
-  readonly int width,height,fps,soundRate,soundChannels;readonly int stream,sound;MediaFoundation.ISinkWriter writer;long frames,samples;
+  readonly int width,height,soundRate,soundChannels;readonly double fps;readonly int stream,sound;MediaFoundation.ISinkWriter writer;long frames,samples;
   public const string SoundFault="Este Windows não conseguiu gravar o áudio em AAC. Marque Silenciar para exportar o vídeo sem som";
-  public VideoWriter(string path,int w,int h,int rate,int bitrate,int audioRate=0,int audioChannels=0){
+  public VideoWriter(string path,int w,int h,double rate,int bitrate,int audioRate=0,int audioChannels=0){
    width=w;height=h;fps=rate;soundRate=audioRate;soundChannels=audioChannels;MediaFoundation.Ok(MediaFoundation.MFCreateSinkWriterFromURL(path,IntPtr.Zero,null,out writer),"Arquivo MP4 não criado");MediaFoundation.IMediaType output=null,input=null,aac=null,pcm=null;
    try{
     output=MediaFoundation.Type(MediaFoundation.H264);MediaFoundation.Set(output,MediaFoundation.Bitrate,bitrate);Common(output);MediaFoundation.Ok(writer.AddStream(output,out stream),"Este Windows não tem o codificador H.264. A exportação em PNG continua funcionando");
@@ -105,9 +107,9 @@ namespace BNBIntelligence {
     MediaFoundation.Ok(writer.BeginWriting(),"Gravação do MP4 não iniciada");
    }catch{Dispose();throw;}finally{MediaFoundation.Free(output);MediaFoundation.Free(input);MediaFoundation.Free(aac);MediaFoundation.Free(pcm);}
   }
-  void Common(MediaFoundation.IMediaType t){MediaFoundation.Set(t,MediaFoundation.Interlace,2);MediaFoundation.Set(t,MediaFoundation.FrameSize,width,height);MediaFoundation.Set(t,MediaFoundation.FrameRate,fps,1);MediaFoundation.Set(t,MediaFoundation.PixelAspect,1,1);}
+  void Common(MediaFoundation.IMediaType t){MediaFoundation.Set(t,MediaFoundation.Interlace,2);MediaFoundation.Set(t,MediaFoundation.FrameSize,width,height);MediaFoundation.Set(t,MediaFoundation.FrameRate,(int)Math.Round(fps*100000),100000);MediaFoundation.Set(t,MediaFoundation.PixelAspect,1,1);}
   // Frame at the constant rate of the writer.
-  public void Add(Bitmap frame){long at=frames*10000000L/fps,next=(frames+1)*10000000L/fps;Add(frame,at,next-at);}
+  public void Add(Bitmap frame){long at=(long)Math.Round(frames*10000000.0/fps),next=(long)Math.Round((frames+1)*10000000.0/fps);Add(frame,at,next-at);}
   // Frame with its own time, so that a video keeps the times of its source.
   public void Add(Bitmap frame,long at,long duration){
    if(frame.Width!=width||frame.Height!=height)throw new ArgumentException("Tamanho do quadro");int row=width*4;
@@ -195,6 +197,21 @@ namespace BNBIntelligence {
      if(turn==90)b.RotateFlip(RotateFlipType.Rotate90FlipNone);else if(turn==180)b.RotateFlip(RotateFlipType.Rotate180FlipNone);else if(turn==270)b.RotateFlip(RotateFlipType.Rotate270FlipNone);return b;
     }finally{buffer.Unlock();}
    }finally{MediaFoundation.Free(buffer);}
+  }
+  // Frame rate to declare in a copy of this video: the writer of Windows resamples to the declared rate, so it must be the one of the source.
+  // Taken from the times of the frames themselves, read without decoding. With a variable rate it is the fastest one, so that no frame is lost. At most 60.
+  public static double Rate(string path){
+   MediaFoundation.ISourceReader source=null;var times=new List<long>();
+   try{
+    const string unread="Este Windows não consegue abrir este vídeo. Use um MP4 com H.264";MediaFoundation.Ok(MediaFoundation.MFCreateSourceReaderFromURL(path,null,out source),unread);source.SetStreamSelection(MediaFoundation.AllStreams,false);MediaFoundation.Ok(source.SetStreamSelection(MediaFoundation.FirstVideo,true),"O arquivo não tem vídeo");
+    for(int gaps=0;gaps<1000;){int stream,flags;long time;MediaFoundation.ISample sample;MediaFoundation.Ok(source.ReadSample(MediaFoundation.FirstVideo,0,out stream,out flags,out time,out sample),"Vídeo interrompido");if((flags&1)!=0)throw new VideoException("Vídeo interrompido");if(sample!=null){times.Add(time);MediaFoundation.Free(sample);gaps=0;}else gaps++;if((flags&2)!=0)break;}
+   }finally{MediaFoundation.Free(source);}
+   return RateOf(times);
+  }
+  internal static double RateOf(List<long> times){
+   var t=times.Distinct().OrderBy(x=>x).ToArray();if(t.Length<2)return 30;double average=(double)(t[t.Length-1]-t[0])/(t.Length-1);long least=long.MaxValue;bool constant=true;
+   for(int i=1;i<t.Length;i++){long d=t[i]-t[i-1];least=Math.Min(least,d);if(Math.Abs(d-average)>average*.02)constant=false;}
+   double rate=Math.Min(60,1e7/(constant?average:least));foreach(double known in new[]{24000.0/1001,24,25,30000.0/1001,30,48,50,60000.0/1001,60})if(Math.Abs(rate-known)<known*.0004)return known;return Math.Max(1,rate);
   }
   // Frame on the screen at this second. The time only moves forward. The picture belongs to the reader and lives until the next call.
   public Bitmap At(double second){

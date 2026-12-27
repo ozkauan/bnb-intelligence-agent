@@ -15,7 +15,8 @@ namespace BNBIntelligence {
   public static int Range(double percent){return percent>100?0:percent>=30?1:percent>0?2:percent>=-20?3:4;}
   public readonly ActionButton Share=new ActionButton("Compartilhar PnL geral",null,Tone.Quiet,"share");
   public PerformancePanel(){Dock=DockStyle.Fill;AccessibleName="Desempenho do período";Controls.Add(Share);}
-  protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);Share.Location=new Point(Math.Max(0,Width-Share.Width-Theme.S(8)),Theme.S(4));}
+  protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);const string full="Compartilhar PnL geral";int title=Theme.S(20)+Draw.Width("Desempenho",Theme.Ui(13,true));
+   Share.Text=full;Share.Fit();if(Width-Share.Width-Theme.S(8)<title){Share.Text="PnL geral";Share.Fit();}Share.AccessibleName=full;Share.Invalidate();Share.Location=new Point(Math.Max(0,Width-Share.Width-Theme.S(8)),Theme.S(4));}
   public void Set(BookStats p,double? unrealized,IEnumerable<double?> percents,string text){data=p;open=unrealized;returns=percents.ToArray();note=text??"";Invalidate();}
   protected override void Render(Graphics g){
    int pad=Theme.S(12),w=Width-2*pad,y=0,row=Theme.S(19);Draw.Text(g,"Desempenho",Theme.Ui(13,true),new Rectangle(pad,0,w/2,Theme.S(34)),Theme.Text);if(data==null)return;Draw.Text(g,note,Theme.Ui(11),new Rectangle(pad,Theme.S(34),w,Theme.S(16)),data.Few?Theme.Amber:Theme.Text3);y=Theme.S(52);

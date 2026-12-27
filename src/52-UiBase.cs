@@ -146,6 +146,7 @@ namespace BNBIntelligence {
   sealed class Slot {public Control Item;public double Weight;public int Size,Min;public bool Fixed;}
   readonly List<Slot> slots=new List<Slot>();readonly bool column;int gap;int drag=-1,start;Point origin;public Action Resized;public bool Locked;
   public Deck(bool vertical,int spacing=6){column=vertical;gap=spacing;DoubleBuffered=true;BackColor=Theme.Bg;Dock=DockStyle.Fill;Margin=new Padding(0);}
+  public Control Priority; // gets at least its minimum, taken from the others
   public Deck Add(Control c,double weight,int min=80){c.Dock=DockStyle.None;slots.Add(new Slot{Item=c,Weight=weight,Min=min});Controls.Add(c);return this;}
   public Deck AddFixed(Control c,int size,int min=0){c.Dock=DockStyle.None;slots.Add(new Slot{Item=c,Size=size,Min=min==0?size:min,Fixed=true});Controls.Add(c);return this;}
   public void Show(Control c,bool on){foreach(var s in slots)if(s.Item==c&&c.Visible!=on||s.Item==c&&hidden.Contains(c)==on){if(on)hidden.Remove(c);else hidden.Add(c);c.Visible=on;PerformLayout();return;}}
@@ -161,6 +162,7 @@ namespace BNBIntelligence {
    var size=new int[open.Length];double total=0;for(int i=0;i<open.Length;i++)if(open[i].Fixed){size[i]=Theme.S(open[i].Size);left-=size[i];}else total+=open[i].Weight;
    int rest=left,last=-1;for(int i=0;i<open.Length;i++)if(!open[i].Fixed){size[i]=Math.Max(0,(int)(left*open[i].Weight/total));rest-=size[i];last=i;}
    if(last>=0)size[last]=Math.Max(0,size[last]+rest);
+   for(int i=0;i<open.Length;i++)if(open[i].Item==Priority){int missing=Theme.S(open[i].Min)-size[i];for(int j=0;j<open.Length&&missing>0;j++){if(j==i||open[j].Fixed)continue;int take=Math.Min(missing,Math.Max(0,size[j]-Theme.S(open[j].Min)));size[j]-=take;size[i]+=take;missing-=take;}}
    int at=0;for(int i=0;i<open.Length;i++){open[i].Item.Bounds=column?new Rectangle(0,at,ClientSize.Width,size[i]):new Rectangle(at,0,size[i],ClientSize.Height);at+=size[i]+space;}
   }
   int Divider(Point p){if(Locked)return -1;var open=Open();int v=column?p.Y:p.X;for(int i=0;i<open.Length-1;i++){var b=open[i].Item.Bounds;int end=column?b.Bottom:b.Right;if(v>=end-1&&v<=end+Theme.S(gap)+1&&!(open[i].Fixed&&open[i].Min==open[i].Size)&&!(open[i+1].Fixed&&open[i+1].Min==open[i+1].Size))return i;}return -1;}
