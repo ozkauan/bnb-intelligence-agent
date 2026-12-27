@@ -126,7 +126,7 @@ Todos com dados simulados, no Linux com Mono. A verificação do PR repete tudo 
 | Programa | 34 | Caminho completo, reinício, sigilo do código, carteiras intactas |
 | Volume | 1 | 8.000 publicações e 1.000 tokens |
 
-As suítes anteriores também passaram: 521 (267.861 verificações), interface (7.866) e as demais (9.360).
+Sobre a 522 corrigida (`2dfd13a`), as demais suítes também passaram: 521 (268.344 verificações), 522 (3.671), interface (8.386) e resistência (9.341). As decisões do motor são idênticas às da 522, com 12.000 tokens em 4 carteiras.
 
 **Desempenho:** com 8.000 publicações e 1.000 tokens, a avaliação levou 0,3 s fora da tela, a cada 30 s. Medido neste ambiente, não no computador do Kauan.
 
@@ -166,8 +166,10 @@ As suítes anteriores também passaram: 521 (267.861 verificações), interface 
 
 Durante a investigação apareceram mais três defeitos, também corrigidos:
 
-- **Mesmo caso do ponto 1 nos estudos sociais de preço.** O acompanhamento usava a resposta da API sem passar pela verificação da 522. O teste falhava antes da correção.
+- **Mesmo caso do ponto 1 nos estudos sociais de preço.** O acompanhamento usava a resposta da API sem conferir se era antiga. Agora passa por `Measurable`, da 522. O teste falhava antes da correção.
 - **Queda marcada tarde.** A queda era gravada na hora em que foi percebida. Depois de o computador dormir, o período sem dados parecia coberto. Agora vale o último sinal de vida.
 - **Linha perdida no disco.** Se a mudança de um token não era gravada, ela não era tentada de novo.
 
-`tests/Social523.cs` traz os testes do produtor. O teste conjunto, com o produtor e o leitor reais, fica na branch de integração, porque precisa das duas builds.
+`tests/Social523.cs` traz os testes do produtor. O teste conjunto (`Integracao523524.cs`, 43 verificações) usa o produtor e o leitor reais e passou com a 524 em `8394137`. Ele fica na branch de integração, porque precisa das duas builds. Com o leitor antigo (`0460db7`), o mesmo teste falha.
+
+**O que continua sem prova:** nada disso foi visto com o J7 real. Relógio, publicações e quedas são simulados.
