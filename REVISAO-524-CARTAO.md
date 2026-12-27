@@ -58,3 +58,14 @@ O atualizador instalado compila um arquivo só, com referências fixas. O MP4 us
 - A imagem do token vem com 96 pixels, então fica um pouco suave no cartão.
 - A janela de escolha de cor e a de arquivos são as do próprio Windows, com aparência clara.
 - Vídeos longos, HEVC e arquivos de celulares variados não foram testados.
+
+## Reteste pedido na revisão do ChatGPT (27/12/2026)
+
+Nenhum defeito encontrado no portfólio nem no cartão. Os testes novos estão em “524 cartao arquivo final”.
+
+| Pedido | Verificação | Resultado |
+|---|---|---|
+| Venda parcial | Compra, parcial e venda feitas pelo motor | Aberta: igual ao caixa mais a saída estimada. Encerrada: igual à variação do caixa |
+| Carteira exibida e troca de carteira | O mesmo token em duas carteiras, ida e volta | Cartão, lista e desempenho seguem a carteira da tela. Trocar a carteira com o editor aberto não muda o arquivo |
+| PAPER MODE no arquivo salvo | Faixa lida do PNG gravado, três formatos, com e sem valores | Idêntica, ponto a ponto |
+| Valores ocultos no arquivo final | Dois resultados com o mesmo retorno e valores 1.234 vezes diferentes | Arquivos iguais, byte a byte, e o mesmo nome. Com valores visíveis, são diferentes |
