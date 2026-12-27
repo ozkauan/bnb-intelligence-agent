@@ -87,6 +87,7 @@ namespace BNBIntelligence {
   }
   static void Judge(Token t,List<FieldEvidence> list){
    var by=list.ToDictionary(x=>x.Key);Action<string,EvidenceState,string> set=(key,state,why)=>{FieldEvidence f;if(!by.TryGetValue(key,out f)||!f.Has)return;f.State=state;f.Reason=why;};
+   if(t.Frozen)foreach(var key in new[]{"preco","mc","liquidez","volume","variacao","negocios"})set(key,EvidenceState.Stale,"A fonte repete os mesmos números há "+(int)(t.Seen-t.FirstSeen).TotalMinutes+" min, com negócios na janela");
    if(t.Price.HasValue&&!(t.Price>0))set("preco",EvidenceState.Invalid,"Preço zero ou negativo");else if(t.Price.HasValue&&t.Liquidity<=0)set("preco",EvidenceState.Invalid,"O pool está sem liquidez: não há como negociar por este preço");
    if(t.Liquidity<0)set("liquidez",EvidenceState.Invalid,"Valor negativo");if(t.MC<=0)set("mc",EvidenceState.Invalid,"Valor zero ou negativo");if(t.Age<0)set("idade",EvidenceState.Invalid,"Data de criação no futuro");if(t.Volume<0)set("volume",EvidenceState.Invalid,"Valor negativo");
    if(t.EffectiveBuyTax<0||t.EffectiveBuyTax>100)set("taxa_compra",EvidenceState.Invalid,"Fora de 0 a 100%");if(t.EffectiveSellTax<0||t.EffectiveSellTax>100)set("taxa_venda",EvidenceState.Invalid,"Fora de 0 a 100%");
@@ -141,7 +142,7 @@ namespace BNBIntelligence {
   }
   public static string Untradable(Token t){
    if(!PoolIdentity.Executable(t))return PoolIdentity.Kind(t)=="Curva Four.meme"?"Ainda na curva do Four.meme, sem pool na DEX":t.Liquidity<=0?"Pool com liquidez zero":PoolIdentity.Kind(t)=="Pool ID 32 bytes"?"Pool sem endereço próprio (Uniswap v4), só pesquisa":"Sem pool ou liquidez identificados";
-   if(!ObservationResearch.MarketQuote(t))return "Preço ou liquidez não verificável";if(DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotação com mais de 2 min";
+   if(!ObservationResearch.MarketQuote(t))return "Preço ou liquidez não verificável";if(t.Frozen)return "Cotação congelada: a fonte repete os mesmos números";if(DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotação com mais de 2 min";
    if(t.EffectiveHoney==1)return "Honeypot: a venda é bloqueada";if(t.CannotSell==1)return "O contrato impede vender todo o saldo";return !t.EffectiveSellTax.HasValue?"Imposto de venda desconhecido: a saída não pode ser calculada":null;
   }
  }

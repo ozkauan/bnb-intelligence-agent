@@ -55,7 +55,7 @@ namespace BNBIntelligence {
   }
   static string Cents(double? v){return v.HasValue?Fmt.Signed(v):Fmt.None;}
   void RenderStrategies(){
-   if(labVariants==null||!Showing("Laboratório")||labPages.Index!=6)return;
+   if(labVariants==null||!Showing("Laboratório")||labPages.Index!=7)return;
    var r=lab;labAdvice.ForeColor=Theme.Text2;labState.ForeColor=Theme.Text3;
    if(labBusy){labAdvice.Text="Comparando em segundo plano…";return;}if(labIssue!=null){labAdvice.Text=labIssue;labAdvice.ForeColor=Theme.Amber;}
    if(r==null){if(labIssue==null)labAdvice.Text="Simulação sobre capturas deste PC. Sugere, mas nunca altera a estratégia.";labState.Text=LabRules;return;}

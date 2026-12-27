@@ -53,9 +53,10 @@ namespace BNBIntelligence {
    if(!pause.Reserve(DateTime.UtcNow)){DiagnosticsLog.Api("api.honeypot.is",DiagnosticsLog.Endpoint(url),DiagnosticsLog.Ids(url),"Pausa local / sem HTTP",0,0,false);throw new Exception("Honeypot.is em pausa local");}
    bool ok=false;try{var value=Download(url);ok=true;return value;}catch(WebException e){var r=e.Response as HttpWebResponse;ok=r!=null&&(r.StatusCode==HttpStatusCode.NotFound||r.StatusCode==HttpStatusCode.BadRequest);throw;}finally{pause.Finish(DateTime.UtcNow,ok);}
   }
-  static readonly object GeckoBudgetLock=new object();static readonly GeckoRate GeckoBudget=new GeckoRate();
+  static readonly object GeckoBudgetLock=new object();static GeckoRate GeckoBudget=new GeckoRate();
   sealed class GeckoCacheValue{public object Value;public DateTime Seen;}
   static readonly Dictionary<string,GeckoCacheValue> GeckoCache=new Dictionary<string,GeckoCacheValue>(StringComparer.Ordinal);
+  internal static void ResetGecko(){lock(GeckoBudgetLock){GeckoBudget=new GeckoRate();GeckoCache.Clear();}} // tests only
   static int GeckoHits,GeckoBlocked;
   public static string GeckoState(){if(!System.Threading.Monitor.TryEnter(GeckoBudgetLock))return "Gecko: consultando";try{return "Gecko: "+GeckoBudget.Limit+"/min | cache "+GeckoHits+" | locais "+GeckoBlocked+(DateTime.UtcNow<GeckoBudget.BlockedUntil?" | pausa até "+GeckoBudget.BlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"");}finally{System.Threading.Monitor.Exit(GeckoBudgetLock);}}
   static object Get(string url){DateTime stamp;return GetStamped(url,out stamp,false);}
@@ -83,9 +84,12 @@ namespace BNBIntelligence {
    if(uri.Host=="api.dexscreener.com"&&path.StartsWith("/latest/",StringComparison.Ordinal))return A(V(j,"pairs")).Count==0?"vazio":null;return null;
   }
   static object Download(string url){return Limited(url,DiagnosticsLog.Endpoint(url),()=>DownloadNow(url));}
+  // The address and the cache age of the last answer read by this thread. The rows are built right after the download, in the same thread.
+  [ThreadStatic] static string answerRoute;[ThreadStatic] static double? answerAge;[ThreadStatic] static DateTime answerAsked;
+  static double? HeaderAge(WebClient w){double age;var h=w.ResponseHeaders;return h!=null&&double.TryParse(h["Age"],NumberStyles.None,Inv,out age)?(double?)age:null;}
   static object DownloadNow(string url){
    var sw=Stopwatch.StartNew();var uri=new Uri(url);string endpoint=DiagnosticsLog.Endpoint(url),ids=DiagnosticsLog.Ids(url);
-   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;string raw=w.DownloadString(url);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
+   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api(uri.Host,endpoint,ids,DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}
   }
  }

@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   static string F0(double v){return v.ToString("F0");}
   public static List<Blocker> Market(PaperProfile p,ProfileLimits limit,Token t,string prefix=""){
    var list=new List<Blocker>();Action<BlockKind,string,string> add=(kind,text,detail)=>list.Add(new Blocker{Stage=GateStage.Market,Kind=kind,Text=prefix+text,Detail=detail});
-   if(t==null||!(t.Price>0)||DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))add(BlockKind.Pending,"Cotacao desatualizada",t==null||t.Seen==DateTime.MinValue?null:t.Price>0?Fmt.Ago(t.Seen):"sem preço");if(t==null)return list;
+   if(t==null||!(t.Price>0)||t.Frozen||DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))add(BlockKind.Pending,"Cotacao desatualizada",t!=null&&t.Frozen?"a fonte repete os mesmos números desde "+t.FirstSeen.ToLocalTime().ToString("HH:mm:ss"):t==null||t.Seen==DateTime.MinValue?null:t.Price>0?Fmt.Ago(t.Seen):"sem preço");if(t==null)return list;
    if(t.Blocked||t.Mint==1||t.Blacklist==1)add(BlockKind.Rejection,"Alerta critico contrato",TokenMetrics.ContractIssue(t));
    bool pool=PoolIdentity.Executable(t);if(!pool)add(BlockKind.Research,"Cotacao: "+PoolIdentity.Kind(t)+" (somente pesquisa)",null);
    if(pool&&t.Price>0&&!ObservationResearch.MarketQuote(t)||!pool&&!ObservationResearch.MarketQuote(t)&&t.Liquidity.HasValue&&t.Liquidity<=0)add(BlockKind.Pending,"Cotacao: preco / liquidez nao verificavel",t.Liquidity<=0?"liquidez zero":null);
@@ -51,7 +51,7 @@ namespace BNBIntelligence {
    if(rpc&&pm.Proxy&&(t.SecurityFields??"").Contains("proxy=0"))add(BlockKind.Contradiction,"Divergencia: proxy RPC / GoPlus",null);
    if(!t.RecentSecurity)return list;
    var h=t.HolderVerified;bool proof=h!=null&&h.Fresh(t);
-   if(!t.EffectiveTop.HasValue||!t.Dev.HasValue)add(BlockKind.Pending,"Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.Dev.HasValue?"creator":""),!t.EffectiveTop.HasValue&&h!=null&&!proof?"a leitura na BNB Chain falhou ("+h.Issue+")":null);
+   if(!t.EffectiveTop.HasValue||!t.KnownDev.HasValue)add(BlockKind.Pending,"Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.KnownDev.HasValue?"creator":""),t.DevIssue!=null?"criador informado com "+t.DevIssue:!t.EffectiveTop.HasValue&&h!=null&&!proof?"a leitura na BNB Chain falhou ("+h.Issue+")":null);
    bool top=t.EffectiveTop>topLimit,dev=t.Dev>devLimit;
    if(top||dev)add(!top&&DataTrace.CreatorContradiction(t)?BlockKind.Contradiction:BlockKind.Rejection,"Concentracao acima do limite",string.Join(" e ",new[]{top?"top 10 com "+Fmt.Pct(t.EffectiveTop)+", limite "+Fmt.Pct(topLimit):null,dev?"criador com "+Fmt.Pct(t.Dev)+", limite "+Fmt.Pct(devLimit):null}.Where(x=>x!=null)));
    if(proof){

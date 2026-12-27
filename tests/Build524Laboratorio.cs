@@ -143,7 +143,7 @@ namespace BNBIntelligence {
   static void LabScreen524(FakeNet net){
    string data=NewFolder();
    using(var f=Open(data)){
-    f.Show();f.Go("Laboratório",6);f.RunLab();WaitLab(f);Check(f.lab!=null&&f.lab.Issue!=null&&f.labAdvice.Text.Contains("Faltam capturas"),"sem capturas: "+f.labAdvice.Text);
+    f.Show();f.Go("Laboratório",7);f.RunLab();WaitLab(f);Check(f.lab!=null&&f.lab.Issue!=null&&f.labAdvice.Text.Contains("Faltam capturas"),"sem capturas: "+f.labAdvice.Text);
     FillLab(f);f.labBook.SelectedItem="Moderado";string key=f.ReplayKey(),state=State(f);int orders=f.queues.Count;f.RunLab();Check(f.labBusy,"roda em segundo plano");WaitLab(f);var r=f.lab;Check(f.labIssue==null&&r.Issue==null&&r.Cases.Count>0,"comparacao: "+f.labIssue+r.Issue);
     Check(f.ReplayKey()==key&&State(f)==state&&f.queues.Count==orders,"o laboratorio nao muda parametros, carteiras nem ordens");Check(f.labVariants.RowCount==r.Variants.Count&&f.labOps.RowCount==Math.Min(500,r.Cases.Count)&&f.labSides.RowCount==r.Variants.Count,"tres listas");Check(f.labState.Text.Contains("Não indica lucro futuro"),"aviso permanente");
     int hidden=Enumerable.Range(1,r.Variants.Count-1).First(i=>i!=r.Chosen);var late=r.Cases.First(c=>c.Part==1);Check(r.Chosen>0&&f.LabHidden(late,hidden)&&!f.LabHidden(late,r.Chosen)&&!f.LabHidden(late,0),"validacao das outras fica oculta");
@@ -156,8 +156,8 @@ namespace BNBIntelligence {
    string path=Path.Combine(data,"laboratorio-v1.json");File.WriteAllText(path,"[{cortado");using(var f=Open(data)){f.LoadLooks();Check(!f.storageFault,"registro danificado nao para o agente");f.closing=true;}
   }
   static void CapturesLab524(Action<string,int,int,double,Action<MainForm>> one){
-   Action<MainForm> open=f=>{FillLab(f);f.Go("Laboratório",6);f.labBook.SelectedItem="Moderado";f.lab=LabReport.Run(f.LabInput());f.labPick=f.lab.Chosen;f.RenderStrategies();};
-   one("50-laboratorio-estrategias",1920,1080,1,open);one("50-laboratorio-estrategias-1366",1366,768,1,open);one("51-laboratorio-sem-dados",1366,768,1,f=>{f.Go("Laboratório",6);f.lab=LabReport.Run(new LabReport.Input{Book="Moderado",Source=LabReport.FromCaptures,Key="x",Frames=new MarketFrame[0],Settings=new ReplaySettings(),Trades=new LedgerPosition[0],Rejected=new ShadowStudy[0]});f.RenderStrategies();});
+   Action<MainForm> open=f=>{FillLab(f);f.Go("Laboratório",7);f.labBook.SelectedItem="Moderado";f.lab=LabReport.Run(f.LabInput());f.labPick=f.lab.Chosen;f.RenderStrategies();};
+   one("50-laboratorio-estrategias",1920,1080,1,open);one("50-laboratorio-estrategias-1366",1366,768,1,open);one("51-laboratorio-sem-dados",1366,768,1,f=>{f.Go("Laboratório",7);f.lab=LabReport.Run(new LabReport.Input{Book="Moderado",Source=LabReport.FromCaptures,Key="x",Frames=new MarketFrame[0],Settings=new ReplaySettings(),Trades=new LedgerPosition[0],Rejected=new ShadowStudy[0]});f.RenderStrategies();});
   }
  }
 }

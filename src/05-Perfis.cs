@@ -49,7 +49,7 @@ namespace BNBIntelligence {
   public static readonly PaperProfile[] All={new PaperProfile("Conservador","C",10000,500,55),new PaperProfile("Moderado","M",5000,250,45),new PaperProfile("Agressivo","A",3000,150,35)};
   public static PaperProfile Find(string name){return All.FirstOrDefault(p=>p.Name==name);}
   public string MarketGate(Token t){
-   if(t==null||!(t.Price>0)||DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotacao desatualizada";
+   if(t==null||!(t.Price>0)||t.Frozen||DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotacao desatualizada";
    if(t.Blocked||t.Mint==1||t.Blacklist==1)return "Alerta critico contrato";
    if(!PoolIdentity.Executable(t))return "Cotacao: "+PoolIdentity.Kind(t)+" (somente pesquisa)";
    if(!ObservationResearch.MarketQuote(t))return "Cotacao: preco / liquidez nao verificavel";
@@ -83,7 +83,7 @@ namespace BNBIntelligence {
   // Contract checks plus the concentration limits chosen for the automatic strategies.
   public static string SecurityGate(Token t,double topLimit,double devLimit){
    string contract=KnownGate(t);if(contract!=null)return contract;
-   if(!t.EffectiveTop.HasValue||!t.Dev.HasValue)return "Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.Dev.HasValue?"creator":"");
+   if(!t.EffectiveTop.HasValue||!t.KnownDev.HasValue)return "Distribuicao insuficiente: "+(!t.EffectiveTop.HasValue?"Top EOA ":"")+(!t.KnownDev.HasValue?"creator":"");
    if(t.EffectiveTop>topLimit||t.Dev>devLimit)return "Concentracao acima do limite";
    if(t.HolderVerified!=null&&t.HolderVerified.Fresh(t)){
     if(t.Top.HasValue&&Math.Abs(t.Top.Value-t.HolderVerified.Top.Value)>5)return "Divergencia Top EOA";

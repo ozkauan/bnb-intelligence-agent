@@ -72,7 +72,7 @@ namespace BNBIntelligence {
   void RenderRisk(){
    var names=ActiveBookNames();var worst=new Gauge[4];Action<int,string,string,string,double?,string> put=(i,name,label,text,percent,help)=>{if(worst[i]!=null&&worst[i].Percent.HasValue&&(!percent.HasValue?false:percent<=worst[i].Percent))return;if(worst[i]!=null&&!percent.HasValue)return;worst[i]=new Gauge{Name=label,Text=text+(names.Length>1?"  "+Names.Label(name):""),Percent=percent,Tip=()=>new Tip(label,help).Row("Carteira",Names.Label(name)).Row("Em uso",text)};};
    foreach(var n in names)ViewBook(n,()=>{
-    double value=book.Cash,cost=0;bool known=true;foreach(var p in book.Positions){var mark=MarkValue(p);if(!mark.HasValue){known=false;continue;}value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
+    double value=book.Cash,cost=0;bool known=true;foreach(var p in book.Positions){var mark=RiskValue(p);if(!mark.HasValue){known=false;continue;}value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
     double max=(double)exposure.Value,dd=(double)ddLimit.Value,day=(double)dailyLoss.Value,streakMax=(double)lossStreak.Value,peak=Math.Max(book.HighWater,book.Cash+book.Positions.Sum(p=>p.Cost)),fall=peak>0?Math.Max(0,(1-value/peak)*100):0;
     var today=book.History.Where(h=>h.Time.ToLocalTime().Date==DateTime.Now.Date).ToArray();double lost=Math.Max(0,-(today.Sum(h=>h.Pnl??0)+OpenLoss()));int streak=today.Reverse().Where(h=>h.OutcomePnl.HasValue).TakeWhile(h=>h.OutcomePnl.Value<0).Count();
     put(0,n,"Exposição",known?Fmt.Money(cost)+" de "+Fmt.Money(max):Fmt.None,known&&max>0?cost/max*100:(double?)null,"Maior valor entre o custo e a saída estimada das posições abertas. A próxima entrada também precisa caber.");

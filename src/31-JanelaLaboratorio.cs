@@ -26,7 +26,7 @@ namespace BNBIntelligence {
    switch(labPages.Index){
     case 0:RenderLabCharts(current);var stats=new List<GridRow>();foreach(var item in books){if(current&&PaperProfile.Find(item.Key)==null&&item.Key!=PortfolioRules.Shared)continue;var b=item.Value;var trades=DashboardTrades(b,current).ToArray();var outcomes=trades.Where(x=>x.OutcomePnl.HasValue).Select(x=>x.OutcomePnl.Value).ToArray();double pnl=trades.Sum(x=>x.Pnl??0);
       stats.Add(new GridRow(item.Key,Names.Label(item.Key),Fmt.Money(b.Cash),outcomes.Length,outcomes.Length==0?"ND":P(100.0*outcomes.Count(x=>x>0)/outcomes.Length),Fmt.Signed(pnl),PaperMath.Factor(outcomes),outcomes.Length==0?"ND":Fmt.Signed(outcomes.Average()),b.Equity.Count<2?"ND":P(PaperMath.Drawdown(b.Equity.Select(x=>x.Value))),b.Positions.Count).Tint(4,Sign(pnl)));}strategyStats.Sync(stats);break;
-    case 1:RenderObservations(current);break;case 2:SetText(studyReport,StudyText());break;case 3:SetText(chainReport,"Lista local: "+watchList.Count+"\n"+string.Join("\n",watchList.Take(60))+"\n"+WalletReport());break;case 4:RenderShadow();break;case 5:RenderMcap();break;case 6:RenderStrategies();break;
+    case 1:RenderObservations(current);break;case 2:SetText(studyReport,StudyText());break;case 3:SetText(chainReport,"Lista local: "+watchList.Count+"\n"+string.Join("\n",watchList.Take(60))+"\n"+WalletReport());break;case 4:RenderShadow();break;case 5:RenderMcap();break;case 6:RenderRules();break;case 7:RenderStrategies();break;
    }
   }
   void RenderObservations(bool current){
@@ -47,9 +47,9 @@ namespace BNBIntelligence {
    }}finally{overrideMode=prev;}
    // Exits read the original pair and the renewed sell check, which may differ from the token's current row.
    foreach(var p in books.Values.SelectMany(b=>b.Positions).Where(p=>!string.IsNullOrEmpty(p.EntryPair))){
-    var pool=SuspectPool(p);bool lost=Drained(p)!=null;var t=pool!=null?pool.Last:PositionQuote(p);if(pool==null&&!Fresh(t))continue;var x=Sample(t);if(lost)x.Blocked=x.Alert=true;else x.Suspect=pool!=null;string key=ObservationResearch.Key(t);
+    var pool=SuspectPool(p);bool lost=Drained(p)!=null;var t=pool!=null?pool.Last:PositionQuote(p);if(pool==null&&!Fresh(t))continue;var x=Sample(t);if(lost)x.Blocked=x.Alert=true;else x.Suspect=pool!=null;if(x.Suspect&&p.Suspicion!=null){x.SuspectSince=p.Suspicion.Since.ToUniversalTime();var read=p.Suspicion.LastReading.ToUniversalTime();if(read>x.Seen)x.Seen=read;}string key=ObservationResearch.Key(t);
     var row=frame.Rows.FirstOrDefault(y=>ObservationResearch.Key(y.Address,y.Pair,y.Dex)==key);
-    if(row==null)frame.Rows.Add(x);else{row.Blocked|=x.Blocked;row.Alert|=x.Alert;row.Suspect=x.Suspect;if(pool!=null&&x.Seen>row.Seen)row.Seen=x.Seen;row.SellTax=x.SellTax??row.SellTax;}
+    if(row==null)frame.Rows.Add(x);else{row.Blocked|=x.Blocked;row.Alert|=x.Alert;row.Suspect=x.Suspect;row.SuspectSince=x.SuspectSince;if(pool!=null&&x.Seen>row.Seen)row.Seen=x.Seen;row.SellTax=x.SellTax??row.SellTax;}
    }
    return frame;
   }

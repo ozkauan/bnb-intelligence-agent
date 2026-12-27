@@ -33,6 +33,9 @@ namespace BNBIntelligence {
    var wrong=new Book();wrong.History.Add(Buy524(a,5,at));wrong.History.Add(Sell524(a,6,1,3,at.AddMinutes(1)));Check(Ledger.Build(wrong)[0].Issue!=null,"divergencia entre registro e operacoes e sinalizada");
    // Trades from before build 501 have no contract.
    var old=new Book();old.History.Add(new Trade{Side=Ledger.Purchase,Symbol="VELHO",Amount=5,Time=at});old.History.Add(new Trade{Side=Ledger.Sale,Symbol="VELHO",Amount=6,Time=at.AddMinutes(3)});var legacy=Ledger.Build(old);Check(legacy.Count==1&&legacy[0].Unfinished&&legacy[0].UnknownSales==1,"livro antigo sem contrato abre sem inventar resultado");
+   // With the number of build 522, two positions of the same contract at the same time stay apart, and the narrative of the purchase is kept.
+   var twin=new Book();foreach(var id in new[]{"p1","p2"}){var x=Buy524(a,5,at);x.PositionId=id;x.EntryNarrative=id=="p1"?"IA":null;twin.History.Add(x);}var y=Sell524(a,6,1,1,at.AddMinutes(2));y.PositionId="p2";twin.History.Add(y);twin.Positions.Add(new Position{Address=a,PositionId="p1",Cost=5,Qty=1});var two=Ledger.Build(twin);
+   Check(two.Count==2&&two[0].Open&&two[0].Narrative=="IA"&&!two[1].Open&&Near(two[1].Net,1),"numero da posicao separa compras do mesmo contrato");
    Check(Ledger.Build(new Book()).Count==0,"carteira vazia");
    Check(ExitGroup("Saida virtual: Stop loss (ultimo imposto conhecido)")==ExitGroup("Saida virtual: Stop loss")&&ExitGroup(null)=="Sem registro","motivo agrupado sem o detalhe");
   }
@@ -93,9 +96,9 @@ namespace BNBIntelligence {
    using(var f=Window(1600,900,1,40)){
     f.Show();Split524(f.books[W]);f.ledgerBook=null;string key=f.ReplayKey(),state=State(f);Check(BookIssue(f.books[W],300)==null,"carteira de demonstracao valida: "+BookIssue(f.books[W],300));f.Go("Portfólio");
     for(int page=0;page<f.portfolioPages.Count;page++){f.portfolioPages.Index=page;for(int n=0;n<5;n++){f.PickPeriod(n);Application.DoEvents();}}
-    f.PickPeriod(3);f.portfolioPages.Index=7;for(int i=0;i<Groups.Length;i++){f.groupBy.SelectedIndex=i;Check(f.groupGrid.RowCount>0,"agrupamento "+Groups[i]);if(i!=8)Check(f.groupGrid.Rows.Cast<DataGridViewRow>().Sum(r=>Convert.ToInt32(r.Cells[1].Value))==BookStats.Of(f.Positions(),Period.All).Closed,"grupos somam o total em "+Groups[i]);}
-    f.setupView.SelectedItem="Momentum";Check(f.setupView.SelectedIndex>0&&f.Chosen().All(p=>p.Strategy=="Momentum"),"filtro de estrategia");f.portfolioPages.Index=6;Check(f.closedGrid.Rows.Count==f.Chosen().Count(p=>!p.Open),"lista de encerradas segue o filtro");f.setupView.SelectedIndex=0;
-    f.periodFrom.Text="99/99/2026";f.ApplyPeriod();Check(f.ShownPeriod().From==Period.All.From,"data invalida nao muda o periodo");f.portfolioPages.Index=8;var day=f.calendar.Days.Keys.Max();f.calendar.Selected=day;f.RenderDay();Check(f.dayGrid.RowCount>0,"dia do calendario");f.PickDay(day);Check(Math.Abs(BookStats.Of(f.Positions(),f.ShownPeriod()).Realized-f.calendar.Days[day].Pnl)<1e-9,"o dia escolhido tem o mesmo PnL no desempenho");
+    f.PickPeriod(3);f.portfolioPages.Index=8;for(int i=0;i<Groups.Length;i++){f.groupBy.SelectedIndex=i;Check(f.groupGrid.RowCount>0,"agrupamento "+Groups[i]);if(i!=8)Check(f.groupGrid.Rows.Cast<DataGridViewRow>().Sum(r=>Convert.ToInt32(r.Cells[1].Value))==BookStats.Of(f.Positions(),Period.All).Closed,"grupos somam o total em "+Groups[i]);}
+    f.setupView.SelectedItem="Momentum";Check(f.setupView.SelectedIndex>0&&f.Chosen().All(p=>p.Strategy=="Momentum"),"filtro de estrategia");f.portfolioPages.Index=7;Check(f.closedGrid.Rows.Count==f.Chosen().Count(p=>!p.Open),"lista de encerradas segue o filtro");f.setupView.SelectedIndex=0;
+    f.periodFrom.Text="99/99/2026";f.ApplyPeriod();Check(f.ShownPeriod().From==Period.All.From,"data invalida nao muda o periodo");f.portfolioPages.Index=9;var day=f.calendar.Days.Keys.Max();f.calendar.Selected=day;f.RenderDay();Check(f.dayGrid.RowCount>0,"dia do calendario");f.PickDay(day);Check(Math.Abs(BookStats.Of(f.Positions(),f.ShownPeriod()).Realized-f.calendar.Days[day].Pnl)<1e-9,"o dia escolhido tem o mesmo PnL no desempenho");
     Check(f.ReplayKey()==key&&State(f)==state,"o portfolio nao muda parametros, carteiras nem operacoes");f.closing=true;
    }
   }
@@ -110,8 +113,8 @@ namespace BNBIntelligence {
   static void Split524(Book b){for(int i=b.History.Count-1;i>=0;i--){var s=b.History[i];if(s.Side!=Ledger.Sale||!(s.Pnl>0)||s.Costs!=null||i%3==0)continue;double half=Math.Round(s.Amount*.55,2),total=s.OutcomePnl.Value;var part=Sell524(s.Address,half,half-2.5,null,s.Time.ToUniversalTime().AddMinutes(-3),"Saida virtual: take profit parcial",s.Engine,s.Strategy);part.Symbol=s.Symbol;part.EntryProfile=s.EntryProfile;part.EntryMC=s.EntryMC;part.Pair=s.Pair;part.QuoteSource=s.QuoteSource;s.Amount-=half;s.Pnl=total-part.Pnl;s.Thesis="Saida virtual: Trailing stop";b.History.Insert(i,part);}}
   static void Captures524(Action<string,int,int,double,Action<MainForm>> one){
    Action<MainForm,int,Action> page=(f,n,more)=>{Split524(f.books[W]);f.ledgerBook=null;f.Go("Portfólio",n);if(more!=null)more();f.RenderBook();};
-   foreach(var s in new[]{new{N="",W=1920,H=1080},new{N="-1366",W=1366,H=768}}){one("41-portfolio-524"+s.N,s.W,s.H,1,f=>page(f,0,null));one("42-encerradas"+s.N,s.W,s.H,1,f=>page(f,6,null));one("43-desempenho"+s.N,s.W,s.H,1,f=>page(f,7,null));one("44-calendario"+s.N,s.W,s.H,1,f=>page(f,8,()=>{f.calendar.Days=ResultCalendar.Group(f.Positions());var d=f.calendar.Days.Keys.Max();f.calendar.Month=d;f.calendar.Selected=d;}));}
-   one("45-periodo-1366",1366,768,1,f=>page(f,7,()=>f.PickPeriod(4)));
+   foreach(var s in new[]{new{N="",W=1920,H=1080},new{N="-1366",W=1366,H=768}}){one("41-portfolio-524"+s.N,s.W,s.H,1,f=>page(f,0,null));one("42-encerradas"+s.N,s.W,s.H,1,f=>page(f,7,null));one("43-desempenho"+s.N,s.W,s.H,1,f=>page(f,8,null));one("44-calendario"+s.N,s.W,s.H,1,f=>page(f,9,()=>{f.calendar.Days=ResultCalendar.Group(f.Positions());var d=f.calendar.Days.Keys.Max();f.calendar.Month=d;f.calendar.Selected=d;}));}
+   one("45-periodo-1366",1366,768,1,f=>page(f,8,()=>f.PickPeriod(4)));
   }
  }
 }

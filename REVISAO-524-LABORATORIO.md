@@ -1,6 +1,6 @@
 # Revisão da build 524, parte 4: laboratório de estratégias
 
-Base: branch `claude/524a-portfolio` (PR 9). Item 9 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
+Base: branch `claude/524a-portfolio` (PR 9), que já inclui a build 522 (PR 13). Item 9 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
 
 > **Não mesclar sozinho.** Todo merge na `main` dispara a publicação. Este PR deve entrar junto com os demais da 524, depois da 522 e com autorização do Kauan.
 
@@ -70,7 +70,7 @@ Capturas com parâmetros diferentes não se misturam: mudar uma configuração r
 | Arquivo, memória e mistura dos dois | Mesmo resultado |
 | Tamanho e tempo com 25 horas de capturas sintéticas, no Linux | 1,3 MB, 0,7 s para gravar, 0,2 s para ler e 0,6 s para comparar, fora da tela |
 | Suíte completa no Linux | Nenhuma falha |
-| Decisões comparadas com a 521 | 84.076 linhas idênticas |
+| Decisões comparadas com a 521, antes de juntar a 522 | 84.076 linhas idênticas |
 
 ## Limites
 
@@ -78,6 +78,6 @@ Capturas com parâmetros diferentes não se misturam: mudar uma configuração r
 - Com poucas oportunidades por dia, a amostra mínima pode levar vários dias.
 - As capturas de tokens que o agente não acompanha de perto chegam a cada 20 segundos ou mais. Quedas rápidas entre duas capturas não aparecem, e por isso stops curtos podem parecer melhores do que são.
 - A cotação vale por até 45 segundos no laboratório, contra 12 a 15 no agente. Sem isso, quase nada seria comparável.
-- A hora da cotação é a do recebimento. O defeito de cotação repetida é tratado na 522. Se a 522 mudar o motor, o teste dos 600 caminhos acusa a diferença e o laboratório deve acompanhar.
+- A hora da cotação é a do recebimento. A 522 trata a cotação repetida, e os 600 caminhos foram conferidos também com o motor dela.
 - A narrativa depende do arquivo `social_tokens.csv` da 523. Sem ele, as duas linhas ficam “Sem dados”.
 - As variações mudam uma coisa por vez. Combinações não são testadas, para não multiplicar as tentativas.
