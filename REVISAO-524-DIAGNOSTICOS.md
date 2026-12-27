@@ -1,6 +1,6 @@
 # Revisão da build 524, parte 3: diagnósticos automáticos
 
-Base: branch `claude/524a-portfolio` (PR 9), que já inclui a build 522 (PR 13). Item 8 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
+Base: branch `claude/524b-compartilhar-pnl` (PR 11), que já inclui a build 522 (PR 13). Item 8 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
 
 > **Não mesclar sozinho.** Todo merge na `main` dispara a publicação. Este PR deve entrar junto com os demais da 524, depois da 522 e com autorização do Kauan.
 
