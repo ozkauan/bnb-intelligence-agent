@@ -24,6 +24,7 @@ namespace BNBIntelligence {
  }
  public class ReplaySettings {
   public double Amount=5,Gas=.06,Fee=.8,Slip=1,Tolerance=1,TakeProfit=30,Stop=20,Trail=12,Exposure=15,MaxDrawdown=15,DailyLoss=10;public int MaxPositions=1,LossStreak=3;public bool Dynamic=true;
+  public ReplaySettings Copy(){return (ReplaySettings)MemberwiseClone();}
   // Costs get worse; the price tolerance does not, otherwise stress would accept orders the agent refuses.
   public ReplaySettings Stress(){var x=(ReplaySettings)MemberwiseClone();x.Gas*=1.5;x.Fee*=1.25;x.Slip=Math.Min(99,x.Slip*2);return x;}
  }
