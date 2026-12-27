@@ -34,7 +34,7 @@ A interface está em arquivos separados: componentes em `50` a `65`, telas em `4
 | Aba INVESTIGADOR, "Consultar", dados manuais | Investigador (Evidências, Sinais, Holders, Dados manuais) e Ctrl+K |
 | Aba AXIOM / BRAVE | Descobrir › Axiom / Brave |
 | "Buscar em 4 redes" e teste isolado | Descobrir › Outras redes |
-| Aba NARRATIVAS, RSS, textos, X | Narrativas (Temas, Notícias, Textos e X; desde a 523, também Social, Contas e eventos, Desempenho social e Conexão J7) |
+| Aba NARRATIVAS, RSS, textos, X | Narrativas (Temas, Notícias, Textos e X; desde a 523, também Social, Contas e eventos, Desempenho social e Conexão J7; estudo de concorrentes: Concorrentes e Disputas) |
 | Aba PAPER TRADING, "Simular compra", "Vender 50%", "Vender tudo" | Portfólio (Visão geral, Histórico, Ordem manual) |
 | Taxas, saídas, risco e custos, limites e filtros | Agente › Limites e custos |
 | "Limites por perfil", "Prazos por setup" | Agente › Limites e custos, e Configurações |
