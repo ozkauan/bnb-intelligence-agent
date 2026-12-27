@@ -27,6 +27,8 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
 | Chave de assinatura | Secret do GitHub. Nenhum agente precisa dela |
 | Conversas e pedidos | No projeto do Kauan. As conclusões ficam nesta memória |
 
+Para comparar dois diagnósticos da mesma sessão sem reler tudo, use `Testes.exe --novidades <pacote 1 aberto> <pacote 2 aberto> <saída>`, do [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23). Leia o resumo antes dos CSVs.
+
 Se uma tarefa depender de um item que você não tem, marque o resultado como "dados insuficientes".
 
 ## Como o trabalho circula

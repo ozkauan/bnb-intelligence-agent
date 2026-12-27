@@ -36,6 +36,7 @@ Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.
 - **GoPlus sem campos de segurança** costuma ser token novo demais. O bloqueio é intencional.
 - **`eth_getLogs` com erro −32602** é, muito provavelmente, nó atrasado em relação ao bloco pedido. A 524 tenta de novo até 3 vezes e grava a mensagem. A 521 não grava.
+- **Linhas idênticas em `api_health` são legítimas:** consultas iguais feitas no mesmo instante. Não provam gravação repetida (PR 23).
 - **HTTP 200 vazio não é sucesso.** Conta como "sem conteúdo".
 - **`owner()` e `paused()` ausentes** são normais em muitos contratos.
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.

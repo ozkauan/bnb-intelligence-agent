@@ -51,4 +51,5 @@ As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18,
 - O ZIP do diagnóstico não traz as capturas do replay, então os laboratórios não rodam sobre ele.
 - As capturas ficam guardadas por 14 dias, no máximo.
 - Fora das posições, as leituras são espaçadas. Um stop curto pode parecer melhor do que é.
+- Os estudos do Shadow começam em ondas de duas horas. Queda na taxa por hora não indica defeito (PR 23).
 - Preço do Shadow não é execução. Alta depois de uma rejeição não é lucro perdido.

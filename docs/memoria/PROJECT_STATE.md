@@ -27,7 +27,7 @@ O PR 15 já foi revisado. Os outros esperam a revisão do ChatGPT e a autorizaç
 | [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Tokens concorrentes e imitadores | PR 15 | Experimental, suíte passou |
 | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Qualidade das rejeições no Shadow | PR 15 | Experimental, regras R2. Os quatro pontos da última revisão foram corrigidos em `006b09d`, suíte passou |
 | [22](https://github.com/ozkauan/bnb-intelligence-agent/pull/22) | Laboratório de posições vencedoras | PR 16 | Experimental, suíte passou. Resultado inconclusivo |
-| [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Diagnósticos incrementais e resumo sem IA | PR 15 | Independente da 524, não precisa atrasá-la |
+| [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Diagnósticos incrementais e resumo sem IA | PR 15 | Suíte passou (`614e581`). Independente da 524. A 521 não gera novidades |
 | [21](https://github.com/ozkauan/bnb-intelligence-agent/pull/21) | PRs 16 a 19 juntos sobre o PR 15 | PR 15 | **Só teste, não mesclar.** Já traz as correções do PR 15 |
 | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Proteção das saídas: medição e simulador | PR 15 | Independente da 524. O estudo ao vivo vem desligado e nunca rodou com a rede real |
 | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Esta memória e as propostas do roadmap | PR 15 | Só documentos |
