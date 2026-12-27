@@ -102,9 +102,14 @@ namespace BNBIntelligence {
   public static bool Flush(){lock(Sync)return FlushLocked()&&fault==Fault.None;}
   public static void Close(){lock(Sync){FlushLocked();foreach(var w in Writers.Values)try{w.Dispose();}catch{}Writers.Clear();}}
   // Files are read outside the lock, up to the size they had at the start: the program keeps recording during an export.
-  public static void Snapshot(string dest){
-   string from;var sizes=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);lock(Sync){FlushLocked();from=root;foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)sizes[Path.GetFullPath(f.Name)]=f.Length;}}
-   Directory.CreateDirectory(dest);if(from!=null&&Directory.Exists(from))LogArchive.Copy(from,dest,sizes);
+  // The size of each file of the current session at one moment. What is recorded later, in these files or in new parts, stays out of the copy.
+  public static LogCut Cut(){lock(Sync){
+   FlushLocked();var c=new LogCut{Root=root};if(root==null)return c;c.Folder=Path.GetFullPath(Path.Combine(root,session));
+   if(Directory.Exists(c.Folder))foreach(var f in Directory.GetFiles(c.Folder,"*",SearchOption.AllDirectories))c.Sizes[Path.GetFullPath(f)]=new FileInfo(f).Length;
+   foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)c.Sizes[Path.GetFullPath(f.Name)]=f.Length;}return c;
+  }}
+  public static void Snapshot(string dest,LogCut cut=null){
+   cut=cut??Cut();Directory.CreateDirectory(dest);if(cut.Root!=null&&Directory.Exists(cut.Root))LogArchive.Copy(cut.Root,dest,cut);
   }
   // The next line of this kind goes to the newest part of the session, even while nobody has it open.
   internal static bool IsCurrent(string path){lock(Sync){foreach(var p in Parts)if(string.Equals(Path.GetFullPath(Path.Combine(root,session,p.Key+(p.Value==1?"":"-"+p.Value)+".csv")),path,StringComparison.OrdinalIgnoreCase))return true;return false;}}
