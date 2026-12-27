@@ -221,7 +221,9 @@ namespace BNBIntelligence {
     }DiagnosticsLog.Close();}
    }finally{DiagnosticsLog.Now=clock;DiagnosticsLog.Broken=null;DiagnosticsLog.Close();}
   }
-  static List<string[]> Rows523(string dir,string file){return Directory.GetFiles(dir,file+"*.csv",SearchOption.AllDirectories).OrderBy(x=>Path.GetDirectoryName(x),StringComparer.Ordinal).ThenBy(x=>x.Length).ThenBy(x=>x,StringComparer.Ordinal).SelectMany(x=>File.ReadAllLines(x).Skip(1)).Select(x=>System.Text.RegularExpressions.Regex.Matches(x,"(?:^|,)(?:\"((?:[^\"]|\"\")*)\")?").Cast<System.Text.RegularExpressions.Match>().Select(v=>v.Groups[1].Value).ToArray()).ToList();}
+  // The program may still have the file open: Windows only lets it be read with these rights.
+  static string[] Shared523(string path){using(var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var r=new StreamReader(s,Encoding.UTF8))return r.ReadToEnd().Split(new[]{"\r\n","\n"},StringSplitOptions.RemoveEmptyEntries);}
+  static List<string[]> Rows523(string dir,string file){return Directory.GetFiles(dir,file+"*.csv",SearchOption.AllDirectories).OrderBy(x=>Path.GetDirectoryName(x),StringComparer.Ordinal).ThenBy(x=>x.Length).ThenBy(x=>x,StringComparer.Ordinal).SelectMany(x=>Shared523(x).Skip(1)).Select(x=>System.Text.RegularExpressions.Regex.Matches(x,"(?:^|,)(?:\"((?:[^\"]|\"\")*)\")?").Cast<System.Text.RegularExpressions.Match>().Select(v=>v.Groups[1].Value).ToArray()).ToList();}
   static double Minute523(string utc){return (DateTime.Parse(utc,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal)-S0).TotalMinutes;}
   static void Coverage523(FakeNet net){
    string dir=NewFolder(),a=Addr('a'),b=Addr('b'),c=Addr('c');Radar523(net,dir);var cover=Rows523(dir,"social_coverage").OrderBy(x=>x[0],StringComparer.Ordinal).ToList();var token=Rows523(dir,"social_tokens").OrderBy(x=>x[0],StringComparer.Ordinal).ToList();
@@ -252,9 +254,9 @@ namespace BNBIntelligence {
   static void Refused523(FakeNet net){
    string dir=NewFolder();net.Pools.Clear();net.Down.Clear();DiagnosticsLog.Init(Path.Combine(dir,"registros"));
    try{using(var f=Open(dir)){
-     f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"historico lido");var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);double start=pool.Price;Func<Token> read=()=>PublicApi.FetchQuoteBatch(new[]{CA}).Rows.Single(x=>x.Pair==PoolA);
+     f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"historico lido");var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);double start=pool.Price;Func<Token> read=()=>{Thread.Sleep(40);/* the clock of Windows moves in steps of up to 16 ms, and real quotes are seconds apart */return PublicApi.FetchQuoteBatch(new[]{CA}).Rows.Single(x=>x.Pair==PoolA);};
      var a=read();Check(f.Accept(a,"teste"),"cotacao A");pool.Price=start*2;Check(f.Accept(read(),"teste"),"cotacao B");Func<SocialStudy> due=()=>{var s=new SocialStudy{Narrative="x",Name="x",Stage=SocialEngine.Emerging,Version=SocialEngine.Version,Started=DateTime.UtcNow.AddMinutes(-31),Study=f.NewSocialStudy(a,"teste")};s.Study.Started=s.Study.LastQuote=s.Started;s.Study.LastAttempt=DateTime.MinValue;f.socialStudies.Clear();f.socialStudies.Add(s);return s;};
-     var study=due();pool.Price=start;string engine=State(f);Wait(f.AdvanceSocial());Check(!study.Study.Raw.ContainsKey("30")||study.Study.Raw["30"]==null,"cotacao antiga nao vira resultado");Check(study.Study.Samples==0,"nem amostra: "+study.Study.Samples);
+     var study=due();pool.Price=start;string engine=State(f);Thread.Sleep(40);Wait(f.AdvanceSocial());Check(!study.Study.Raw.ContainsKey("30")||study.Study.Raw["30"]==null,"cotacao antiga nao vira resultado");Check(study.Study.Samples==0,"nem amostra: "+study.Study.Samples);
      study.Study.LastAttempt=DateTime.MinValue;pool.Price=start*3;Wait(f.AdvanceSocial());Check(study.Study.Quality["30"]=="Bruto amostral"&&Math.Abs(study.Study.Raw["30"].Value-200)<1,"a janela esperou a cotacao util: "+study.Study.Raw["30"]);Check(State(f)==engine,"carteiras iguais");
      // A frozen source does not start a study.
      var t=Safe(Quote(PoolA,1));Check(f.SocialQuote(t),"cotacao util");t.FirstSeen=t.Seen.AddSeconds(-331);Check(!f.SocialQuote(t),"fonte congelada nao inicia estudo");f.closing=true;f.j7.Dispose();
