@@ -55,7 +55,7 @@ namespace BNBIntelligence {
   }
   // The wallets, the open positions and the size of every log are taken in one step of the screen thread, so no trade falls between them.
   DeltaInput CutNews(string stage,string raw,string kind){
-   using(ui.Step("Novidades: corte")){DiagnosticsLog.Flush();var at=DateTime.UtcNow;var files=DiagnosticsLog.Frozen();WriteAllTrades(Path.Combine(stage,"operacoes.csv"),true);File.WriteAllText(Path.Combine(stage,"estabilidade_posicoes.csv"),services.Csv(at),new UTF8Encoding(true));return NewsInput(files,HeldNow(),stage,raw,NewsBase(),kind,at);}
+   using(ui.Step("Novidades: corte")){var at=DateTime.UtcNow;var files=LogFileRef.At(DiagnosticsLog.Cut());WriteAllTrades(Path.Combine(stage,"operacoes.csv"),true);File.WriteAllText(Path.Combine(stage,"estabilidade_posicoes.csv"),services.Csv(at),new UTF8Encoding(true));return NewsInput(files,HeldNow(),stage,raw,NewsBase(),kind,at);}
   }
   internal async Task ExportNewsTo(string path){
    if(exporting)return;NewsBusy(true);string tmpRoot=Path.Combine(Path.GetTempPath(),"bnb-diagnostic-"+Guid.NewGuid().ToString("N")),stage=Path.Combine(tmpRoot,"snapshot"),tempZip=path+".tmp-"+Guid.NewGuid().ToString("N")+".zip";

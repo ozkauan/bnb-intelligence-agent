@@ -34,6 +34,12 @@ namespace BNBIntelligence {
     foreach(var f in Directory.GetFiles(dir,"*.csv.gz")){string name=s+"/"+System.IO.Path.GetFileNameWithoutExtension(f);if(!list.ContainsKey(name))list[name]=new LogFileRef{Name=name,Path=f,Length=-1};}}
    return Order(list.Values);
   }
+  // The files of a cut, without copying them. A file of the current session that the cut does not know was born after it.
+  public static LogFileRef[] At(LogCut cut){
+   Func<string,string> plain=f=>{f=System.IO.Path.GetFullPath(f);return f.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?f.Substring(0,f.Length-3):f;};var list=new List<LogFileRef>();
+   foreach(var f in In(cut.Root)){long size;if(cut.Sizes.TryGetValue(plain(f.Path),out size))f.Length=size;else if(string.Equals(System.IO.Path.GetDirectoryName(plain(f.Path)),cut.Folder,StringComparison.OrdinalIgnoreCase)&&!cut.Sizes.ContainsKey(System.IO.Path.GetFullPath(f.Path)))continue;list.Add(f);}
+   return list.ToArray();
+  }
   public static LogFileRef[] Order(IEnumerable<LogFileRef> files){return files.OrderBy(f=>f.Session,StringComparer.Ordinal).ThenBy(f=>f.Kind,StringComparer.Ordinal).ThenBy(f=>f.Part).ToArray();}
  }
 

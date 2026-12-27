@@ -111,8 +111,6 @@ namespace BNBIntelligence {
   public static void Snapshot(string dest,LogCut cut=null){
    cut=cut??Cut();Directory.CreateDirectory(dest);if(cut.Root!=null&&Directory.Exists(cut.Root))LogArchive.Copy(cut.Root,dest,cut);
   }
-  // The name and the size of every log at one instant, without copying anything. Between two calls the logs only grow.
-  internal static LogFileRef[] Frozen(){lock(Sync){FlushLocked();if(root==null||!Directory.Exists(root))return new LogFileRef[0];var list=LogFileRef.In(root);foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f==null)continue;string at=Path.GetFullPath(f.Name);foreach(var x in list)if(string.Equals(Path.GetFullPath(x.Path),at,StringComparison.OrdinalIgnoreCase))x.Length=f.Length;}return list;}}
   // The next line of this kind goes to the newest part of the session, even while nobody has it open.
   internal static bool IsCurrent(string path){lock(Sync){foreach(var p in Parts)if(string.Equals(Path.GetFullPath(Path.Combine(root,session,p.Key+(p.Value==1?"":"-"+p.Value)+".csv")),path,StringComparison.OrdinalIgnoreCase))return true;return false;}}
   internal static string[] OpenFiles(){lock(Sync)return Writers.Values.Select(w=>w.BaseStream as FileStream).Where(f=>f!=null).Select(f=>Path.GetFullPath(f.Name)).ToArray();}
