@@ -12,6 +12,8 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static Dictionary<string,Action> Revisao522(FakeNet net){return new Dictionary<string,Action>{{"522 revisao acompanhamento",()=>FollowRefused522(net)},{"522 revisao coleta do scanner",()=>Usable522(net)},{"522 revisao volta da quarentena",()=>Return522(net)},{"522 revisao divergencia do criador",()=>Split522(net)},{"522 revisao imposto no replay",Taxes522}};}
 
+  // The Windows clock moves in steps of about 15 ms. Two answers of the local server inside one step have no provable order, which never happens with real requests.
+  static void Tick522(){System.Threading.Thread.Sleep(40);}
   ShadowStudy Study522(){var t=Safe(Quote(PoolA,1));TryShadow(W,t,"Momentum nao confirmado");return shadows.Last();}
   void Follow522(){foreach(var a in shadows)a.LastAttempt=a.RetryAt=DateTime.MinValue;followAttempts.Clear();Wait(FollowObservations());}
   // Point 1: A, then B, then A again. The second A was already replaced, so it measures nothing.
@@ -33,7 +35,7 @@ namespace BNBIntelligence {
     }finally{PublicApi.Route=main;}
    }}finally{empty.Dispose();PublicApi.Route=main;}
    // The engine already has a newer quote: the follow-up may not go back to the older one.
-   pool.Price=1;pool.Buys=50;using(var f=Open(NewFolder())){f.Hold(W);f.Pass();pool.Price=1.5;pool.Buys++;f.Pass();var a=f.Study522();a.LastQuote=a.Started=a.Started.AddMinutes(-5.2);pool.Price=1;pool.Buys--;f.Follow522();Check(a.Samples==0&&f.PositionQuote(f.books[W].Positions.Single()).Price==1.5,"a cotacao nova conhecida pelo monitor vale tambem para o estudo: "+a.Samples+" "+f.PositionQuote(f.books[W].Positions.Single()).Price);f.closing=true;}
+   pool.Price=1;pool.Buys=50;using(var f=Open(NewFolder())){f.Hold(W);f.Pass();Tick522();pool.Price=1.5;pool.Buys++;f.Pass();Tick522();var a=f.Study522();a.LastQuote=a.Started=a.Started.AddMinutes(-5.2);pool.Price=1;pool.Buys--;f.Follow522();Check(a.Samples==0&&f.PositionQuote(f.books[W].Positions.Single()).Price==1.5,"a cotacao nova conhecida pelo monitor vale tambem para o estudo: "+a.Samples+" "+f.PositionQuote(f.books[W].Positions.Single()).Price);f.closing=true;}
    DiagnosticsLog.Flush();string log=string.Join("",Directory.GetFiles(data,"cotacao_integridade*.csv",SearchOption.AllDirectories).Select(ReadShared));Check(log.Contains("Acompanhamento")&&log.Contains("recusada"),"leitura bruta recusada fica registrada com o motivo");
    DiagnosticsLog.Close();Directory.Delete(data,true);net.Pools.Clear();
   }
@@ -43,7 +45,7 @@ namespace BNBIntelligence {
    net.ResetChain();net.Pools.Clear();var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);string data=NewFolder();DiagnosticsLog.Init(Path.Combine(data,"registros"));
    Action<Action<MainForm>> with=step=>{PublicApi.ResetLimits();using(var f=Open(NewFolder())){foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();f.droppedSeen=DiagnosticsLog.Dropped;f.services.Collection=f.services.MonitorPass=DateTime.UtcNow;f.HealthHeartbeat("teste");Check(f.stability.Current!=null,"validacao em andamento");step(f);f.closing=true;}};
    with(f=>{
-    Wait(f.Scan());Wait(f.Scan());pool.Price=1.1;pool.Buys++;Wait(f.Scan());var last=f.services.Collection;Check((DateTime.UtcNow-last).TotalSeconds<30,"coleta util");
+    Wait(f.Scan());Tick522();Wait(f.Scan());Tick522();pool.Price=1.1;pool.Buys++;Wait(f.Scan());Tick522();var last=f.services.Collection;Check((DateTime.UtcNow-last).TotalSeconds<30,"coleta util");
     pool.Price=1;pool.Buys--;f.services.Collection=last=DateTime.UtcNow.AddSeconds(-290);Wait(f.Scan());Check(f.tokens[CA].Price==1.1&&f.services.Collection==last&&f.stability.Current!=null,"so cotacoes ja substituidas: a resposta chega, mas nao renova a coleta");
     f.services.Collection=last=DateTime.UtcNow.AddSeconds(-301);f.services.MonitorPass=DateTime.UtcNow;Wait(f.Scan());f.services.MonitorPass=DateTime.UtcNow;f.watched=DateTime.MinValue;f.WatchServices();Check(f.stability.Current==null&&f.stability.Data.Stops.Last().Reason.StartsWith("scanner sem resposta",StringComparison.Ordinal),"depois de 300 s a validacao para: "+f.stability.Verdict);
     net.Pools.Add(new FakePool{CA=Other,Pair=PoolB});Wait(f.Scan());Check((DateTime.UtcNow-f.services.Collection).TotalSeconds<30,"lote misto com uma cotacao aceita renova");net.Pools.RemoveAt(1);});
