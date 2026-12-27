@@ -84,11 +84,25 @@ Cada estudo social inicia outro, com um token sem narrativa, de market cap entre
 
 ## 4. Registros para as próximas builds
 
-`social_tokens.csv`, no diagnóstico: uma linha nova a cada mudança, nunca sobrescrita.
+Formato combinado com a build 524, que lê os dois arquivos abaixo. **`data_utc` é a hora em que o resultado ficou disponível ao agente. `avaliado_utc` é a hora dos dados usados.** Só `data_utc` serve para saber o que valia em uma entrada.
 
-`data_utc, sessao, conhecido_utc, ca, versao, narrativa, estagio, qualidade, evidencia, contrato_citado, papel, autores_15m, autores_60m, lacuna`
+`social_tokens.csv`: uma linha nova a cada mudança, nunca sobrescrita.
 
-Para saber o que valia em uma entrada, use a última linha do contrato com `data_utc` até a hora da entrada. `Sem vinculo` encerra a ligação. Uma sessão nova recomeça o estado: não aproveite linhas de outra sessão.
+`data_utc, sessao, avaliado_utc, ca, versao, narrativa, estagio, qualidade, evidencia, contrato_citado, papel, autores_15m, autores_60m, lacuna`
+
+- `Sem vinculo`: o token foi avaliado, com a fonte entregando, e não tinha narrativa. É gravado também na primeira avaliação do token.
+- `Fora da avaliacao`: o token saiu do mercado acompanhado. Nada se sabe dele depois disso.
+- Um contrato sem linha é desconhecido, não "sem narrativa".
+
+`social_coverage.csv`: uma linha depois de cada avaliação (cerca de 30 s) e uma na hora em que a fonte conecta, cai ou o programa fecha.
+
+`data_utc, sessao, avaliado_utc, versao, estado, coberto_desde_utc, fonte_ate_utc, motivo`
+
+- `estado` é `Coberta` ou `Sem cobertura`. `fonte_ate_utc` é o último sinal de vida da fonte.
+- `Coberta` só é gravada se a fonte segue ligada no fim da avaliação, há 60 minutos sem queda, e se todas as linhas de tokens daquela avaliação foram aceitas pelo disco.
+- Depois de uma queda são 60 minutos sem cobertura, porque o motor compara horas inteiras.
+
+Para uma entrada na hora X, na mesma sessão: a última cobertura com `data_utc` até X precisa ser `Coberta` e ter no máximo 90 s. Então vale a última linha do contrato com `data_utc` até X. Qualquer outro caso é "sem dados". Assim, um programa encerrado à força não prolonga a classificação.
 
 Também há `social_narratives.csv` e `social_studies.csv`. **O texto das publicações e as contas ficam só no computador**, fora do diagnóstico. O nome do assunto, formado por um termo das publicações, aparece.
 
@@ -107,7 +121,9 @@ Todos com dados simulados, no Linux com Mono. A verificação do PR repete tudo 
 | Originais e cópias | 11 | Sinais a favor, contrários e ausentes |
 | Registro local | 9 | Linha cortada, limite de espaço, disco com falha |
 | Conexão simulada | 43 | Queda, 503, silêncio, recusa, código expirado, excesso de conexões |
-| Programa | 32 | Caminho completo, reinício, sigilo do código, carteiras intactas |
+| Cobertura | 34 | Vínculo estável por horas, avaliação lenta, queda, reinício, encerramento à força, disco com falha |
+| Cotação recusada | 9 | Cotação antiga e fonte congelada nos estudos de preço |
+| Programa | 34 | Caminho completo, reinício, sigilo do código, carteiras intactas |
 | Volume | 1 | 8.000 publicações e 1.000 tokens |
 
 As suítes anteriores também passaram: 521 (267.861 verificações), interface (7.866) e as demais (9.360).
@@ -124,7 +140,8 @@ As suítes anteriores também passaram: 521 (267.861 verificações), interface 
 - **Contrato citado não informa a rede.** Fora do radar, ele fica como "Indeterminado".
 - **Idade é a do pool**, não a do contrato.
 - **Sem J7, só o RSS entra.** Uma única fonte de notícias não forma narrativa, então não há estágio nem estudo.
-- **Preço:** `Token.Seen` é a hora de recebimento da cotação. Os estudos herdam essa limitação, tratada na 522.
+- **Queda percebida com atraso:** o servidor chama a cada 25 s e o programa espera até 45 s. Nesse intervalo o registro ainda diz `Coberta`, porque era o que o agente sabia. A queda é gravada com a hora do último sinal, e o diário local usa essa hora.
+- **Preço:** os estudos usam a verificação de cotações da 522. Cotação antiga, de ordem incerta ou congelada não vira resultado.
 - **Consultas extras:** só há consulta de preço quando existe estudo ativo, no máximo a cada 30 s.
 
 ## 7. Onde a revisão ajuda mais
@@ -133,3 +150,24 @@ As suítes anteriores também passaram: 521 (267.861 verificações), interface 
 2. O agrupamento de termos: Jaccard de 50% pode juntar ou separar assuntos demais com dados reais.
 3. A escolha do controle por market cap.
 4. O tratamento do código de acesso em `src/87` e `src/89`.
+
+## 8. Revisão do ChatGPT de 27/12/2026
+
+**Ponto 6, lado de quem grava: confirmado.** Reproduzido com o produtor desta build (`3f8536d`) e o leitor da 524 (`0460db7`), sem nenhuma alteração neles:
+
+| Caso | Antes | Depois |
+|---|---|---|
+| Vínculo sem mudanças, fonte ligada | Desconhecido depois de 61 min | Vale enquanto houver cobertura |
+| Fonte desligada e programa fechado | Continuava "orgânica" por mais 59 min | Desconhecido na hora |
+| Programa encerrado à força | Prolongava por até uma hora | Desconhecido em até 90 s |
+| Token sem narrativa | Sem linha, igual a "não avaliado" | `Sem vinculo` gravado |
+| Avaliação lenta | `conhecido_utc` trazia a hora do início | `avaliado_utc` é o início, `data_utc` é a disponibilidade |
+| Queda durante uma avaliação | Sem registro | A fonte é consultada de novo antes de gravar |
+
+Durante a investigação apareceram mais três defeitos, também corrigidos:
+
+- **Mesmo caso do ponto 1 nos estudos sociais de preço.** O acompanhamento usava a resposta da API sem passar pela verificação da 522. O teste falhava antes da correção.
+- **Queda marcada tarde.** A queda era gravada na hora em que foi percebida. Depois de o computador dormir, o período sem dados parecia coberto. Agora vale o último sinal de vida.
+- **Linha perdida no disco.** Se a mudança de um token não era gravada, ela não era tentada de novo.
+
+`tests/Social523.cs` traz os testes do produtor. O teste conjunto, com o produtor e o leitor reais, fica na branch de integração, porque precisa das duas builds.

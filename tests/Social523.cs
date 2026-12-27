@@ -43,7 +43,7 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> Social523(FakeNet net){return new Dictionary<string,Action>{{"523 leitura dos eventos",Events523},{"523 memoria e repeticoes",Memory523},{"523 sem uso do futuro",AsOf523},{"523 termos",Terms523},{"523 estagios",Stages523},{"523 engajamento artificial",Spam523},{"523 originais e copias",Copies523},{"523 registro local",Journal523},{"523 conexao simulada",Client523},{"523 cobertura",()=>Coverage523(net)},{"523 programa",()=>Program523(net)},{"523 volume",Load523}};}
+  static Dictionary<string,Action> Social523(FakeNet net){return new Dictionary<string,Action>{{"523 leitura dos eventos",Events523},{"523 memoria e repeticoes",Memory523},{"523 sem uso do futuro",AsOf523},{"523 termos",Terms523},{"523 estagios",Stages523},{"523 engajamento artificial",Spam523},{"523 originais e copias",Copies523},{"523 registro local",Journal523},{"523 conexao simulada",Client523},{"523 cobertura",()=>Coverage523(net)},{"523 cotacao recusada",()=>Refused523(net)},{"523 programa",()=>Program523(net)},{"523 volume",Load523}};}
   static readonly DateTime S0=new DateTime(2026,1,5,12,0,0,DateTimeKind.Utc);
   static readonly JavaScriptSerializer Js=new JavaScriptSerializer{MaxJsonLength=50000000};
   static object Json(string s){return ((object[])Js.DeserializeObject("["+s.Replace('\'','"')+"]"))[0];}
@@ -247,6 +247,18 @@ namespace BNBIntelligence {
    }}finally{DiagnosticsLog.Now=clock;DiagnosticsLog.Retry=retry;DiagnosticsLog.Broken=null;DiagnosticsLog.Close();}
    // The end of the delivery is the last sign of life. After a sleep the socket still looks open.
    var ends=new List<DateTime>();var wait=J7Client.Wait;try{using(var s=new FakeJ7{PingEvery=1500,PingWait=1000})using(var j=new J7Client((n,x,w)=>{},(on,w)=>{lock(ends)if(!on)ends.Add(w);})){J7Client.Local=s.Url;J7Client.Wait=n=>TimeSpan.FromSeconds(30);j.Start(Access523);Until(()=>j.State==J7State.On,"conectar");var sign=j.LastMessage;Check(!j.Silent(sign.AddSeconds(2))&&j.Silent(sign.AddSeconds(8)),"fonte sem sinal de vida");Until(()=>j.State==J7State.Waiting,"silencio");lock(ends)Check(ends.Single()==sign,"a queda vale desde o ultimo sinal");Check(!j.Silent(sign.AddHours(1)),"desligada nao e silencio");}}finally{J7Client.Local=null;J7Client.Wait=wait;}
+  }
+  // The follow-up of prices receives A, B and A again. The second A is an old copy: it is not a result, and the window waits for another quote.
+  static void Refused523(FakeNet net){
+   string dir=NewFolder();net.Pools.Clear();net.Down.Clear();DiagnosticsLog.Init(Path.Combine(dir,"registros"));
+   try{using(var f=Open(dir)){
+     f.StartSocial();f.socialTimer.Stop();Until(()=>f.socialReady,"historico lido");var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);double start=pool.Price;Func<Token> read=()=>PublicApi.FetchQuoteBatch(new[]{CA}).Rows.Single(x=>x.Pair==PoolA);
+     var a=read();Check(f.Accept(a,"teste"),"cotacao A");pool.Price=start*2;Check(f.Accept(read(),"teste"),"cotacao B");Func<SocialStudy> due=()=>{var s=new SocialStudy{Narrative="x",Name="x",Stage=SocialEngine.Emerging,Version=SocialEngine.Version,Started=DateTime.UtcNow.AddMinutes(-31),Study=f.NewSocialStudy(a,"teste")};s.Study.Started=s.Study.LastQuote=s.Started;s.Study.LastAttempt=DateTime.MinValue;f.socialStudies.Clear();f.socialStudies.Add(s);return s;};
+     var study=due();pool.Price=start;string engine=State(f);Wait(f.AdvanceSocial());Check(!study.Study.Raw.ContainsKey("30")||study.Study.Raw["30"]==null,"cotacao antiga nao vira resultado");Check(study.Study.Samples==0,"nem amostra: "+study.Study.Samples);
+     study.Study.LastAttempt=DateTime.MinValue;pool.Price=start*3;Wait(f.AdvanceSocial());Check(study.Study.Quality["30"]=="Bruto amostral"&&Math.Abs(study.Study.Raw["30"].Value-200)<1,"a janela esperou a cotacao util: "+study.Study.Raw["30"]);Check(State(f)==engine,"carteiras iguais");
+     // A frozen source does not start a study.
+     var t=Safe(Quote(PoolA,1));Check(f.SocialQuote(t),"cotacao util");t.FirstSeen=t.Seen.AddSeconds(-331);Check(!f.SocialQuote(t),"fonte congelada nao inicia estudo");f.closing=true;f.j7.Dispose();
+   }}finally{DiagnosticsLog.Close();net.Pools.Clear();}Directory.Delete(dir,true);
   }
   static void Program523(FakeNet net){
    string dir=NewFolder();net.Pools.Clear();net.Down.Clear();DiagnosticsLog.Init(Path.Combine(dir,"registros"));var wait=J7Client.Wait;

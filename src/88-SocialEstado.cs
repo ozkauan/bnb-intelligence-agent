@@ -105,7 +105,7 @@ namespace BNBIntelligence {
    return DiagnosticsLog.Write("social_tokens","avaliado_utc,ca,versao,narrativa,estagio,qualidade,evidencia,contrato_citado,papel,autores_15m,autores_60m,lacuna",time,ca,SocialEngine.Version,n==null?"":n.Id,n==null?none:n.Stage,n==null?"":n.Quality,l==null?"":l.Evidence,l==null?(object)null:l.Cited,l==null?"":l.Role,n==null?(object)null:n.A15,n==null?(object)null:n.A60,n==null?(object)null:n.Gap);
   }
 
-  bool SocialQuote(Token t){return ObservationResearch.MarketQuote(t)&&PoolIdentity.Executable(t)&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(60);}
+  bool SocialQuote(Token t){return ObservationResearch.MarketQuote(t)&&PoolIdentity.Executable(t)&&!t.Frozen&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(60);}
   ShadowStudy NewSocialStudy(Token t,string reason){return ShadowStudy.Start("Social",t,reason,SocialEngine.Version,(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,DateTime.UtcNow);}
   void StartSocialStudies(SocialReport r){
    if(socialStudiesFault||storageFault||r.Gap)return;var now=DateTime.UtcNow;bool changed=false;var related=new HashSet<string>(r.Narratives.SelectMany(n=>n.Tokens).Select(l=>l.Address),StringComparer.OrdinalIgnoreCase);
@@ -123,7 +123,9 @@ namespace BNBIntelligence {
   async Task AdvanceSocial(){
    var active=socialStudies.Where(s=>!s.Study.Complete).ToList();if(active.Count==0)return;
    var ids=active.Where(s=>DateTime.UtcNow-s.Study.LastAttempt>=TimeSpan.FromSeconds(30)).Select(s=>s.Study.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;foreach(var s in active)s.Study.LastAttempt=DateTime.UtcNow;
-   var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First());bool done=false;var now=DateTime.UtcNow;
+   var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;
+   // An old copy, a quote of uncertain order or a frozen source is not a result. The window waits for the next one.
+   foreach(var t in batch.Rows)Accept(t,"Estudo social",false);var exact=batch.Rows.Where(t=>ObservationResearch.MarketQuote(t)&&!QuoteLedger.Refused(t)&&!t.Frozen).GroupBy(ObservationResearch.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First());bool done=false;var now=DateTime.UtcNow;
    foreach(var s in active){Token t;exact.TryGetValue(ObservationResearch.Key(s.Study.Address,s.Study.Pair,s.Study.Dex),out t);s.Study.Apply(t,now);if(s.Study.Complete){done=true;WriteSocialStudy(s,"Concluido");}}
    if(done||now-socialSaved>TimeSpan.FromMinutes(2))SaveSocialStudies();
   }
