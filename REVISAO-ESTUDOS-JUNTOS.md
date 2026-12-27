@@ -22,10 +22,10 @@ Um defeito apareceu fora deles, no código comum: **a 521 aceita só duas conex�
 
 | PR | Commit | Depende de | Conflito |
 |---|---|---|---|
-| 15 | `7452ec4` | main | |
+| 15 | `a4c3482` | main | |
 | 16, custos e tamanho | `cb7e279` | 15 | Nenhum |
 | 19, risco e Monte Carlo | `2219162` | **16** | Nenhum. Contém o 16 inteiro |
-| 17, concorrentes | `7f0645e` | 15 | Só no registro dos testes |
+| 17, concorrentes | `1244321` | 15 | Só no registro dos testes |
 | 18, rejeições | `e3002d3` | 15 | Uma linha em `src/66-JanelaLaboratorio.cs`: o 16 e o 19 criam abas, e o 18 muda a tela da aba de rejeições. As duas mudanças convivem |
 
 Se um dia forem publicados, a ordem mais simples é 16, 19, 17 e 18. O arquivo único fica com 1,31 MB, abaixo do limite de 2 MB dos atualizadores instalados.
