@@ -33,9 +33,19 @@ namespace BNBIntelligence {
   }
  }
 
+ // One order of an operation: part of the tokens bought, price and pool at that moment. The first one is the purchase.
+ public struct LabFill {
+  public double Share,Price,Liquidity;public double? Tax;public bool Blocked;
+  // The same orders, at the same prices, with other costs. Unlike a new simulation, the exits stay where they were.
+  public static double Net(List<LabFill> fills,ReplaySettings s){
+   var a=fills[0];double tokens=PaperMath.Buy(s.Amount,s.Gas,s.Fee,s.Slip,a.Tax,a.Liquidity)/a.Price,back=0;foreach(var f in fills.Skip(1))back+=PaperMath.Sell(tokens*f.Share*f.Price,s.Gas,s.Fee,s.Slip,f.Tax,f.Liquidity,f.Blocked);return back-s.Amount;
+  }
+ }
  public enum LabState {Closed,NoEntry,Open,Gap,NoData}
  public sealed class LabOutcome {
   public LabState State;public double Net;public string Why;public DateTime Entry,Exit;public bool Partial;
+  // Only filled when the costs were asked for. In and Out are the money of the purchase and of all the sales; Low is the worst value seen while open.
+  public CostSheet In,Out;public List<LabFill> Fills;public double? BreakEven;public double Low;
   // Known = it can be compared. Not entering is a known result of zero; an open position, a hole in the captures or missing data is not a result.
   public bool Known{get{return State==LabState.Closed||State==LabState.NoEntry;}}
   public string Text{get{return State==LabState.Closed?Names.Human(Why):State==LabState.NoEntry?"Não entrou: "+Names.Human(Why):State==LabState.Open?"Sem desfecho: capturas terminaram":State==LabState.Gap?"Lacuna nas capturas":"Sem dados: "+Why;}}
@@ -55,12 +65,12 @@ namespace BNBIntelligence {
   // A sale accepts up to 45 seconds, because the captures follow a token that the agent did not hold less often than an open position.
   public const int Fresh=45,Hole=120,Attempts=30,Confirms=20,Fills=12;
   readonly LabCase c;readonly LabVariant v;readonly ReplaySettings s;readonly double share;readonly StoryLog stories;
-  PendingPaper watch,order;bool seen,blind,held;DateTime wait=DateTime.MinValue,now,priced;Position p;MarketSample last;readonly List<MarketSample> recent=new List<MarketSample>();int thin;string refused="sem confirmação";double entryVolume;DateTime entry;
+  PendingPaper watch,order;bool seen,blind,held;DateTime wait=DateTime.MinValue,now,priced;Position p;bool sheets;CostSheet bought,sold;List<LabFill> fills;double kept=1;double? even;double low;MarketSample last;readonly List<MarketSample> recent=new List<MarketSample>();int thin;string refused="sem confirmação";double entryVolume;DateTime entry;
   LabRun(LabCase c,LabVariant v,ReplaySettings s,StoryLog stories){this.c=c;this.v=v;this.s=s;this.stories=stories;share=v.Share??.5;}
-  public static LabOutcome Of(LabCase c,LabVariant v,ReplaySettings settings,StoryLog stories){
-   var r=new LabRun(c,v,v.Apply(settings),stories);foreach(var x in c.Path){var done=r.Step(x);if(done!=null)return done;}return r.End();
+  public static LabOutcome Of(LabCase c,LabVariant v,ReplaySettings settings,StoryLog stories,bool sheets=false){
+   var r=new LabRun(c,v,v.Apply(settings),stories){sheets=sheets};foreach(var x in c.Path){var done=r.Step(x);if(done!=null)return done;}return r.End();
   }
-  LabOutcome Say(LabState state,string why,double net=0){return new LabOutcome{State=state,Why=why,Net=net,Entry=entry,Exit=now,Partial=p!=null&&p.Partial};}
+  LabOutcome Say(LabState state,string why,double net=0){return new LabOutcome{State=state,Why=why,Net=net,Entry=entry,Exit=now,Partial=p!=null&&p.Partial,In=bought,Out=sold,Fills=fills,BreakEven=even,Low=low};}
   LabOutcome End(){
    if(p!=null)return Say(c.Ended?LabState.Gap:LabState.Open,"");if((watch!=null||order!=null)&&!seen||c.Forced)blind=true;if(blind)return Say(LabState.NoData,"sem captura na janela da compra");
    return c.Ended?Say(LabState.NoEntry,refused):Say(LabState.Open,"");
@@ -126,6 +136,7 @@ namespace BNBIntelligence {
    if(v.Story>0){var story=stories==null?Story.Unknown:stories.At(q.Address,now);if(story==Story.Unknown)return Say(LabState.NoData,"narrativa não registrada");if(story==Story.None||v.Story==2&&story!=Story.Organic)return Say(LabState.NoEntry,v.Story==2?"sem narrativa orgânica":"sem narrativa confirmada");}
    double net=q.Price>0?PaperMath.Buy(s.Amount,s.Gas,s.Fee,s.Slip,q.BuyTax,q.Liquidity):0;if(net<=0)return forced?Say(LabState.NoData,"cotação sem preço ou liquidez"):Say(LabState.NoEntry,"simulação rejeitada");
    p=new Position{Address=q.Address,EntryPair=q.Pair,EntryDex=q.Dex,Strategy=q.Setup??"Laboratório",EntryProfile=q.Profile,MaxMinutes=c.Minutes,Qty=net/q.Price,Cost=s.Amount,InitialCost=s.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity,LastSellTax=q.SellTax,Created=now};
+   if(sheets){bought=CostSheet.Buy(s.Amount,s.Gas,s.Fee,s.Slip,q.BuyTax,q.Liquidity);sold=new CostSheet();fills=new List<LabFill>{new LabFill{Share=1,Price=q.Price,Liquidity=q.Liquidity,Tax=q.BuyTax}};even=CostSheet.BreakEven(s.Amount,net,s.Gas,s.Fee,s.Slip,q.SellTax,q.Liquidity);}
    entry=priced=now;entryVolume=q.Volume??0;recent.Add(q);return null;
   }
   LabOutcome Hold(MarketSample q){
@@ -134,7 +145,9 @@ namespace BNBIntelligence {
    Func<double,double> sell=f=>PaperMath.Sell(p.Qty*f*q.Price,s.Gas,s.Fee,s.Slip,tax,q.Liquidity,q.Blocked);
    double all=sell(1),net=(all/p.Cost-1)*100,whole=ExitRules.Whole(p,all),minutes=(now-p.Created).TotalMinutes;
    string why=ExitRules.Close(p,net,whole,q.Liquidity,q.Alert,minutes,s.TakeProfit,s.Stop,s.Trail,s.Dynamic)??Weak(q,minutes);
+   if(sheets)low=Math.Min(low,p.Proceeds+all-p.InitialCost);
    bool partial=why==null&&ExitRules.TakePartial(p,net,s.TakeProfit,s.Dynamic);if(partial&&share>=1){why="Take profit";partial=false;}
+   if(sheets&&(why!=null||partial&&share>0)){double part=why!=null?1:share;sold.Add(CostSheet.Sell(p.Qty*part*q.Price,s.Gas,s.Fee,s.Slip,tax,q.Liquidity,q.Blocked));fills.Add(new LabFill{Share=kept*part,Price=q.Price,Liquidity=q.Liquidity,Tax=tax,Blocked=q.Blocked});kept*=1-part;}
    if(why!=null)return Say(LabState.Closed,why,p.Proceeds+all-p.InitialCost);
    if(partial){if(share>0){double part=sell(share);p.Proceeds+=part;p.Qty*=1-share;p.Cost*=1-share;}p.Partial=true;p.PeakPnl=whole;}
    else if(s.Dynamic&&p.Partial&&whole>p.PeakPnl)p.PeakPnl=whole;return null;
@@ -275,7 +288,7 @@ namespace BNBIntelligence {
  public sealed class LabReport {
   public const int MinDevelop=60,MinValidate=30,MinGroups=10,MinChanged=10;public const double MaxMissing=.2;
   public string Book,Source,Key,Issue,Verdict,Advice;public List<LabVariant> Variants;public List<LabCase> Cases=new List<LabCase>();public LabStats[] Develop,Validate;public DateTime From,Cut,To;public int Chosen,Border,Looks,NoQuote,Stories,BadFiles;
-  public double? RecordedGap;public int RecordedPairs;
+  public double? RecordedGap;public int RecordedPairs;public LabSizes Sizes;
   public static string Enough(LabStats s,int min){return s.Pairs+s.Unknown==0?"Sem dados":s.Pairs<min?"Amostra insuficiente: "+s.Pairs+" de "+min:s.Groups<MinGroups?"Amostra insuficiente: "+s.Groups+" de "+MinGroups+" horas distintas":s.Missing>MaxMissing?"Amostra incompleta: "+Math.Round(s.Missing*100)+"% sem desfecho":null;}
   // Reading of the development period. The limit is divided by the number of variants, because the best of many looks good by luck alone.
   public string State(int v){
@@ -313,6 +326,7 @@ namespace BNBIntelligence {
    }
    var real=r.Cases.Where(c=>c.Recorded.HasValue&&c.Base[0].State==LabState.Closed).ToArray();r.RecordedPairs=real.Length;if(real.Length>0)r.RecordedGap=real.Average(c=>Math.Abs(c.Base[0].Net-c.Recorded.Value));
    var early=r.Cases.Where(c=>c.Part==0).ToArray();var late=r.Cases.Where(c=>c.Part==1).ToArray();r.Develop=Enumerable.Range(0,r.Variants.Count).Select(v=>LabStats.Of(early,v)).ToArray();r.Validate=new LabStats[r.Variants.Count];r.Validate[0]=LabStats.Of(late,0);
+   r.Sizes=LabSizes.Of(r.Cases,x.Settings,x.Book,stories,stop);if(r.Sizes==null)return null;
    r.Judge(late,x.Looks??new LabLook[0]);return r;
   }
   // First time each token passed the filters of the wallet. Only full cycles start an observation, as in the agent.

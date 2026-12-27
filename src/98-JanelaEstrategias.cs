@@ -56,7 +56,7 @@ namespace BNBIntelligence {
    var all=LoadLooks();if(labIssue!=null||all.Any(l=>l.Key==r.Mark&&Math.Abs((l.To-r.To).TotalSeconds)<1))return;all.Add(r.Look());if(all.Count>500)all.RemoveRange(0,all.Count-500);try{Atomic(LabPath(),js.Serialize(all));}catch(Exception e){labIssue="O registro desta validação não foi gravado: "+e.Message;}
   }
   static string Cents(double? v){return v.HasValue?Fmt.Signed(v):Fmt.None;}
-  void RenderStrategies(){
+  void RenderStrategies(){RenderSizes();
    if(labVariants==null||!Showing("Laboratório")||labPages.Index!=7)return;
    var r=lab;labAdvice.ForeColor=Theme.Text2;labState.ForeColor=Theme.Text3;
    if(labBusy){labAdvice.Text="Comparando em segundo plano…";return;}if(labIssue!=null){labAdvice.Text=labIssue;labAdvice.ForeColor=Theme.Amber;}
