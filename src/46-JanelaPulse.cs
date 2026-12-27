@@ -116,7 +116,7 @@ namespace BNBIntelligence {
    if(groups.TryGetValue(v.Address,out g))text+=string.Join("\n",g.Reasons.Select(x=>Names.Label(x.Key)+": "+Names.Human(PlainReason(x.Value))));else text+="O agente ainda não avaliou este token neste ciclo.";
    Say(text+"\n\n"+StudyRules.Explanation(t),"Decisão sobre "+v.Symbol);
   }
-  void OpenTicket(){VisitManual();Go("Portfólio",2);ShowQuote();thesisField.Box.Focus();}
+  void OpenTicket(){VisitManual();Go("Portfólio",1);ShowQuote();thesisField.Box.Focus();}
 
   // ---- Side panel: the same rules, in the same order the engine applies them.
   void RenderInspector(){if(inspector==null||!work.Shown(inspector))return;inspector.Set(selected==null?null:Report(selected));}
