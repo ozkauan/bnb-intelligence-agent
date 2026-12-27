@@ -35,7 +35,7 @@ namespace BNBIntelligence {
     }finally{PublicApi.Route=main;}
    }}finally{empty.Dispose();PublicApi.Route=main;}
    // The engine already has a newer quote: the follow-up may not go back to the older one.
-   pool.Price=1;pool.Buys=50;using(var f=Open(NewFolder())){f.Hold(W);f.Pass();Tick522();pool.Price=1.5;pool.Buys++;f.Pass();Tick522();var a=f.Study522();a.LastQuote=a.Started=a.Started.AddMinutes(-5.2);pool.Price=1;pool.Buys--;f.Follow522();Check(a.Samples==0&&f.PositionQuote(f.books[W].Positions.Single()).Price==1.5,"a cotacao nova conhecida pelo monitor vale tambem para o estudo: "+a.Samples+" "+f.PositionQuote(f.books[W].Positions.Single()).Price);f.closing=true;}
+   pool.Price=1;pool.Buys=50;using(var f=Open(NewFolder())){var a=f.Study522();/* before the purchase: a token already bought gets no study */f.Hold(W);f.Pass();Tick522();pool.Price=1.5;pool.Buys++;f.Pass();Tick522();a.LastQuote=a.Started=a.Started.AddMinutes(-5.2);pool.Price=1;pool.Buys--;f.Follow522();Check(a.Samples==0&&f.PositionQuote(f.books[W].Positions.Single()).Price==1.5,"a cotacao nova conhecida pelo monitor vale tambem para o estudo: "+a.Samples+" "+f.PositionQuote(f.books[W].Positions.Single()).Price);f.closing=true;}
    DiagnosticsLog.Flush();string log=string.Join("",Directory.GetFiles(data,"cotacao_integridade*.csv",SearchOption.AllDirectories).Select(ReadShared));Check(log.Contains("Acompanhamento")&&log.Contains("recusada"),"leitura bruta recusada fica registrada com o motivo");
    DiagnosticsLog.Close();Directory.Delete(data,true);net.Pools.Clear();
   }
