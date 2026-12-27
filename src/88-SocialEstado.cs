@@ -94,7 +94,7 @@ namespace BNBIntelligence {
     string state=n.Stage+"|"+n.Quality,old;if(n.Authors>=SocialEngine.MinAuthors&&(!socialStages.TryGetValue(n.Id,out old)||old!=state)){socialStages[n.Id]=state;
      DiagnosticsLog.Write("social_narratives","avaliado_utc,versao,narrativa,estagio,qualidade,autores_15m,autores_15m_anterior,autores_60m,pico_60m,mencoes,amplificacoes,suspeitas,tokens,lacuna",r.Time,SocialEngine.Version,n.Id,n.Stage,n.Quality,n.A15,n.B15,n.A60,n.Peak60,n.Mentions,n.Amplifications,n.Suspects,n.Tokens.Count,n.Gap);}
     // A token may fit several subjects. The first in the list is the most active one.
-    foreach(var l in n.Tokens){if(!seen.Add(l.Address))continue;string link=n.Id+"|"+state+"|"+l.Evidence+"|"+l.Role;if(socialTokens.TryGetValue(l.Address,out old)&&old==link)continue;if(WriteSocialToken(r.Time,l.Address,n,l,null))socialTokens[l.Address]=link;else complete=false;}}
+    foreach(var l in n.Tokens){if(!seen.Add(l.Address))continue;string link=n.Id+"|"+state+"|"+l.Evidence+"|"+l.Role+"|"+n.Gap;if(socialTokens.TryGetValue(l.Address,out old)&&old==link)continue;if(WriteSocialToken(r.Time,l.Address,n,l,null))socialTokens[l.Address]=link;else complete=false;}}
    // The absence of a subject is also a result, but only while the source delivers. During a gap nothing is said about it.
    var here=new HashSet<string>(market.Select(t=>t.Address),StringComparer.OrdinalIgnoreCase);string last;
    if(!r.Gap)foreach(var ca in here)if(!seen.Contains(ca)&&!(socialTokens.TryGetValue(ca,out last)&&last=="")){if(WriteSocialToken(r.Time,ca,null,null,"Sem vinculo"))socialTokens[ca]="";else complete=false;}
@@ -105,7 +105,7 @@ namespace BNBIntelligence {
    return DiagnosticsLog.Write("social_tokens","avaliado_utc,ca,versao,narrativa,estagio,qualidade,evidencia,contrato_citado,papel,autores_15m,autores_60m,lacuna",time,ca,SocialEngine.Version,n==null?"":n.Id,n==null?none:n.Stage,n==null?"":n.Quality,l==null?"":l.Evidence,l==null?(object)null:l.Cited,l==null?"":l.Role,n==null?(object)null:n.A15,n==null?(object)null:n.A60,n==null?(object)null:n.Gap);
   }
 
-  bool SocialQuote(Token t){return ObservationResearch.MarketQuote(t)&&PoolIdentity.Executable(t)&&!t.Frozen&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(60);}
+  bool SocialQuote(Token t){return ObservationResearch.MarketQuote(t)&&PoolIdentity.Executable(t)&&!t.Frozen&&!QuoteLedger.Refused(t)&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(60);}
   ShadowStudy NewSocialStudy(Token t,string reason){return ShadowStudy.Start("Social",t,reason,SocialEngine.Version,(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,DateTime.UtcNow);}
   void StartSocialStudies(SocialReport r){
    if(socialStudiesFault||storageFault||r.Gap)return;var now=DateTime.UtcNow;bool changed=false;var related=new HashSet<string>(r.Narratives.SelectMany(n=>n.Tokens).Select(l=>l.Address),StringComparer.OrdinalIgnoreCase);
@@ -125,7 +125,7 @@ namespace BNBIntelligence {
    var ids=active.Where(s=>DateTime.UtcNow-s.Study.LastAttempt>=TimeSpan.FromSeconds(30)).Select(s=>s.Study.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;foreach(var s in active)s.Study.LastAttempt=DateTime.UtcNow;
    var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;
    // An old copy, a quote of uncertain order or a frozen source is not a result. The window waits for the next one.
-   foreach(var t in batch.Rows)Accept(t,"Estudo social",false);var exact=batch.Rows.Where(t=>ObservationResearch.MarketQuote(t)&&!QuoteLedger.Refused(t)&&!t.Frozen).GroupBy(ObservationResearch.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First());bool done=false;var now=DateTime.UtcNow;
+   var useful=batch.Rows.Where(t=>Measurable(t,"Estudo social")).ToList();var exact=useful.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First());bool done=false;var now=DateTime.UtcNow;
    foreach(var s in active){Token t;exact.TryGetValue(ObservationResearch.Key(s.Study.Address,s.Study.Pair,s.Study.Dex),out t);s.Study.Apply(t,now);if(s.Study.Complete){done=true;WriteSocialStudy(s,"Concluido");}}
    if(done||now-socialSaved>TimeSpan.FromMinutes(2))SaveSocialStudies();
   }
