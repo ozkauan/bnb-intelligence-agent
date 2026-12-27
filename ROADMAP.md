@@ -16,7 +16,7 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 | 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | Publicada: [REVISAO-521.md](REVISAO-521.md). Validação de 72h em andamento |
 | 522 | Integridade das cotações, quarentena, carteiras, viabilidade e fichas | Alta | 521 | Nenhum | Em revisão: [REVISAO-522.md](REVISAO-522.md) |
 | 523 | Inteligência social e narrativas, com J7 Tracker | Média | 521 | Nenhum serviço contratado; o preço do feed do J7 não está na documentação | PR 10 em revisão |
-| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | Em desenvolvimento, em PRs separados |
+| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | PRs 9, 11, 12 e 14 em revisão, juntos no PR 15 |
 | 525 | Inteligência on-chain | Alta | 522 | Grátis, com chave | Não iniciada |
 | 526 | Validação quantitativa | Alta | 522, 524 e dados reais acumulados | Nenhum | Parte adiantada na 516 e no laboratório da 524 |
 | 527 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
@@ -29,7 +29,7 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 - **Validação quantitativa** passou de 524 para **526**. O laboratório da 524 já compara configurações, mas a conclusão estatística depende de uma amostra real que ainda não existe.
 - **Validação operacional** passou de 525 para **527**. O teste de 72h da 521 continua em paralelo e não espera essa etapa.
 
-**Ordem dos merges:** 522 primeiro, porque as outras usam os campos e as correções dela. Depois 523 e 524, cada uma com o próprio número em `release-version.txt`. Os PRs foram feitos em paralelo sobre a 521, então cada um precisa ser atualizado e testado de novo sobre a `main` antes do merge.
+**Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois das 72 horas da 521, da segunda revisão do ChatGPT e da autorização do Kauan. Ver `REVISAO-INTEGRACAO.md`.
 
 Atualizar o programa durante o teste de 72h recomeça a contagem. Por isso, nada deve ser publicado antes do fim da validação da 521, prevista para 30/12/2026.
 
