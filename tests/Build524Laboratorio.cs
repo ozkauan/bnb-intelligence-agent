@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  static Dictionary<string,Action> Lab524(FakeNet net){return new Dictionary<string,Action>{{"524 lab igual ao replay",LabEngine524},{"524 lab configuracoes",LabVariants524},{"524 lab entrada e dados",LabEntry524},{"524 lab estatistica",LabJudge524},{"524 lab arquivo de capturas",LabArchive524},{"524 lab tela",()=>LabScreen524(net)}};}
+  static Dictionary<string,Action> Lab524(FakeNet net){return new Dictionary<string,Action>{{"524 lab igual ao replay",LabEngine524},{"524 lab revisao GMC",LabGmc524},{"524 lab revisao impostos",LabTaxes524},{"524 lab configuracoes",LabVariants524},{"524 lab entrada e dados",LabEntry524},{"524 lab cobertura social",LabCover524},{"524 lab estatistica",LabJudge524},{"524 lab arquivo de capturas",LabArchive524},{"524 lab tela",()=>LabScreen524(net)}};}
   static readonly DateTime Lab0=new DateTime(2026,12,1,12,0,0,DateTimeKind.Utc);
   static MarketSample Shot(string ca,DateTime at,double price,int n){return new MarketSample{Address=ca,Symbol="T"+ca.Substring(39),Pair="0x"+ca.Substring(2).ToLowerInvariant().Replace('0','f'),Dex="dex",Seen=at,Price=price,Liquidity=200000,Volume=1000,Buys=10+n%7,Sells=5+n%3,BuyTax=0,SellTax=0,Opportunity=80,Setup="Momentum",Profile="Moderado",MaxMinutes=30,Eligible=new List<string>{"Moderado"}};}
   static MarketFrame Cycle(DateTime at,bool tick,params MarketSample[] rows){return new MarketFrame{Time=at,Tick=tick,Schema=ReplayEngine.Schema,Key="k",Rows=rows.ToList()};}
@@ -27,15 +27,58 @@ namespace BNBIntelligence {
    int closed=0,none=0;var reasons=new HashSet<string>();
    for(int seed=0;seed<600;seed++){
     var dice=new Random(seed);double price=1;var list=new List<MarketFrame>();double drift=(dice.NextDouble()-.5)*.02;
-    for(int i=0;i<230;i++){if(i>1)price*=1+drift+(dice.NextDouble()-.5)*.05;var at=Lab0.AddSeconds(10*i);var q=Shot(Hash(seed+1),at,price,i);if(seed%5==0&&i==60)q.Alert=true;if(seed%7==0&&i==40)q.Blocked=true;if(seed%11==0&&i>50)q.Liquidity=60000;if(seed%13==0&&i<12)q.Eligible.Clear();if(seed%6==0)q.SellTax=i<30?3:(double?)null;list.Add(Cycle(at,i%3!=0,q));}
+    for(int i=0;i<230;i++){if(i>1)price*=1+drift+(dice.NextDouble()-.5)*.05;var at=Lab0.AddSeconds(10*i);var q=Shot(Hash(seed+1),at,price,i);if(seed%5==0&&i==60)q.Alert=true;if(seed%7==0&&i==40)q.Blocked=true;if(seed%11==0&&i>50)q.Liquidity=60000;if(seed%13==0&&i<12)q.Eligible.Clear();if(seed%6==0){q.SellTax=i<30?3:(double?)null;if(i>=30)q.Eligible.Clear();}if(seed%2==1&&i>0&&dice.Next(3)==0){var a=list[list.Count-1].Rows[0];q.Price=price=a.Price;q.Liquidity=a.Liquidity;q.Volume=a.Volume;q.Buys=a.Buys;q.Sells=a.Sells;}if(seed%9==2&&i<20&&dice.Next(2)==0)q.Seen=at.AddSeconds(-14);list.Add(Cycle(at,i%3!=0,q));}
     var s=new ReplaySettings{Dynamic=seed%4!=0,Tolerance=seed%3==0?1:5};var e=ReplayEngine.Run(list,"Moderado","teste",s);var c=CaseOf(list.SkipWhile(f=>f.Tick||f.Rows[0].Eligible.Count==0));var o=LabRun.Of(c,Same524,s,null);
     if(e.Closed==1){closed++;reasons.Add(e.Exits.Keys.First());Check(o.State==LabState.Closed&&Math.Abs(o.Net-e.Pnl)<1e-9&&e.Exits.ContainsKey(o.Why)&&o.Partial==(e.Partials==1),"caminho "+seed+": "+e.Pnl+" "+e.Exits.Keys.First()+" contra "+o.Net+" "+o.Why);}
-    else if(e.Open==1)Check(o.State==LabState.Open&&o.Entry>Lab0,"caminho "+seed+": aberta nos dois");else{none++;Check(!o.Entry.Equals(DateTime.MinValue)==false,"caminho "+seed+": sem compra nos dois");}
+    else if(e.Open==1)Check(o.State==LabState.Open&&o.Entry>Lab0,"caminho "+seed+": aberta no replay e, no laboratorio, "+o.State+" "+o.Why+" "+(o.Entry-Lab0).TotalSeconds);else{none++;Check(!o.Entry.Equals(DateTime.MinValue)==false,"caminho "+seed+": sem compra nos dois");}
    }
    Check(closed>400&&reasons.Count>=5,"caminhos variados: "+closed+" fechados, "+none+" sem compra, "+string.Join("; ",reasons));
    // Nothing ahead of the moment is used: cutting the future does not change what had already happened.
    var full=Track(1.1,1.35,1.5,1.7,1.6,1.4,1.2,1,1,1);var whole=LabRun.Of(CaseOf(full),Same524,new ReplaySettings(),null);
    for(int n=4;n<=full.Count;n++){var part=LabRun.Of(CaseOf(full.Take(n)),Same524,new ReplaySettings(),null);Check(full[n-1].Time>=whole.Exit?part.State==LabState.Closed&&part.Net==whole.Net&&part.Exit==whole.Exit:part.State==LabState.Open,"corte do futuro em "+n);}
+  }
+
+  // ChatGPT review of 2026-12-27, point 3. The numbers are the public market fields of the GMC case; address, pool and everything else are fictitious.
+  static MarketSample Gmc(string hour,double price,double liquidity,double volume,double buys,double sells){
+   var q=Shot(Hash(3),DateTime.Parse("2026-12-27T"+hour+"Z",CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal),price,0);q.Liquidity=liquidity;q.Volume=volume;q.Buys=buys;q.Sells=sells;return q;
+  }
+  static MarketSample GmcEntry(string hour){return Gmc(hour,.001096,87456.24,6946.11,53,33);}
+  static MarketSample[] GmcWalk(){return new[]{Gmc("03:43:46.003",.001289,95003.84,6718.06,66,41),Gmc("03:44:06.862",.001836,114977.39,23077.62,61,50),Gmc("03:44:11.721",.001836,114977.39,23077.62,61,50),Gmc("03:44:15.351",.001289,95003.84,6718.06,66,41)};}
+  static void LabGmc524(){
+   // The observation comes before the queue of the case, with other content, so that the queue starts exactly at the first row of the table.
+   Func<MarketSample[],List<MarketFrame>> frames=rows=>new[]{Gmc("03:23:40.000",.00109,87000,6900,50,33)}.Concat(rows).Select((q,i)=>Cycle(q.Seen,i>0,q)).ToList();var s=new ReplaySettings();
+   Action<string,MarketSample[],bool> ask=(name,rows,buys)=>{
+    var f=frames(rows);var e=ReplayEngine.Run(f,"Moderado","GMC",s);var o=LabRun.Of(CaseOf(f),Same524,s,null);Check((e.Filled==1)==buys,"replay, "+name+": "+e.Filled);Check((o.Entry!=DateTime.MinValue)==buys,"laboratorio, "+name+": "+o.State+" "+o.Why);
+    // The live queue uses the same rule on the order made from the first row.
+    var a=rows[0];var w=new PendingPaper{Address=a.Address,Pair=a.Pair,Dex=a.Dex,Time=a.Seen,QuoteSeen=a.Seen,Price=a.Price,Volume=a.Volume,Buys=a.Buys,Sells=a.Sells};var b=rows[rows.Length-1];Check(!WatchRules.SamePhoto(w,b.Price,b.Volume,b.Buys,b.Sells)==buys,"motor, "+name);};
+   var queue=GmcEntry("03:23:55.223");var again=GmcEntry("03:24:00.258");ask("confirmacao identica espera",new[]{queue,again},false);
+   var moved=GmcEntry("03:24:10.000");moved.Buys=54;ask("mesmo preco com atividade nova compra",new[]{queue,again,moved},true);
+   var end=LabRun.Of(CaseOf(frames(Enumerable.Range(0,12).Select(i=>GmcEntry("03:"+(23+(55+5*i)/60)+":"+((55+5*i)%60).ToString("00")+".223")).ToArray()),true),Same524,s,null);Check(end.State==LabState.NoEntry&&end.Why.Contains("sem cotação nova"),"sem mudanca a ordem expira em 45 s e nao e falta de captura: "+end.State+" "+end.Why);
+   // Every variant that goes through the queue obeys the same rule.
+   foreach(var v in LabVariant.For(s).Where(v=>v.Shift<=0)){var f=frames(new[]{queue,again});if(v.Shift<0)f.RemoveAt(0);Check(LabRun.Of(CaseOf(f),v,s,null).Entry==DateTime.MinValue,"variacao "+v.Id+" tambem espera");}
+   // A purchase that really happened in 521 is reproduced as recorded, whatever the queue would do today.
+   var past=CaseOf(new[]{Cycle(queue.Seen,false,queue),Cycle(again.Seen,true,again)});past.Forced=true;past.Signal=again.Seen;Check(LabRun.Of(past,Same524,s,null).Entry==queue.Seen,"compra historica forcada continua separada");
+
+   // Exit: the position is injected. The live ledger judges each answer in the order of arrival, scanner in a batch and monitor alone.
+   var walk=GmcWalk();var used=Judged(walk);Check(string.Join(",",used.Select(q=>q.Seen.ToString("mm:ss",CultureInfo.InvariantCulture)))=="43:46,44:06,44:11","a repeticao do scanner depois de 29,35 s e recusada: "+used.Length);
+   Func<MarketSample[],LabOutcome> hold=rows=>{var f=rows.Select(q=>Cycle(q.Seen,true,q)).ToList();f.Insert(0,Cycle(rows[0].Seen.AddSeconds(-5),true,GmcEntry(rows[0].Seen.AddSeconds(-5).ToString("HH:mm:ss.fff",CultureInfo.InvariantCulture))));var c=CaseOf(f);c.Forced=true;return LabRun.Of(c,Same524,s,null);};
+   var kept=hold(used);Check(kept.State==LabState.Open&&kept.Partial,"venda parcial no pico e posicao aberta: "+kept.State+" "+kept.Why);Check(hold(walk).Why=="Trailing stop","sem a recusa a foto antiga venderia, como na 521");
+   var crash=Gmc("03:44:15.351",.00121,92000,31000,70,95);var fell=Judged(walk.Take(3).Concat(new[]{crash}).ToArray());Check(fell.Length==4&&hold(fell).Why=="Trailing stop"&&hold(fell).Exit==crash.Seen,"queda rapida verdadeira vende na hora");
+   // The Shadow row, 0.8 s later, never fills a sale that was decided before it.
+   var late=hold(used.Concat(new[]{Gmc("03:44:16.119",.001442,100581.53,37983.11,98,118)}).ToArray());Check(late.State==LabState.Open||late.Exit>=DateTime.Parse("2026-12-27T03:44:16.119Z",CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal),"leitura posterior nao preenche venda anterior");
+  }
+  // What the engine would keep of these answers: rows with an even place in the case come from the scanner, the others from the monitor.
+  static MarketSample[] Judged(MarketSample[] rows){
+   var ledger=new QuoteLedger();return rows.Where((q,i)=>{var t=new Token{Address=q.Address,Pair=q.Pair,Dex=q.Dex,Price=q.Price,Liquidity=q.Liquidity,Volume=q.Volume,Buys=q.Buys,Sells=q.Sells,Seen=q.Seen,Asked=q.Seen.AddMilliseconds(-300),Route=i==0||i==3&&q.Price==rows[0].Price?"scanner":"monitor"};ledger.See(t);return !QuoteLedger.Refused(t);}).ToArray();
+  }
+
+  // Point 4: a missing tax is not a verified zero, in any variant and in any source.
+  static void LabTaxes524(){
+   var s=new ReplaySettings();Func<double?,double?,bool,LabVariant,LabOutcome> run=(buy,sell,forced,v)=>{var f=Track(1.1,1.6,1.2,.7);foreach(var x in f){x.Rows[0].BuyTax=buy;x.Rows[0].SellTax=sell;}var c=CaseOf(f);c.Forced=c.Free=forced;return LabRun.Of(c,v,s,null);};
+   foreach(bool forced in new[]{true,false})foreach(var v in LabVariant.For(s).Where(v=>v.Story==0&&v.Shift==0)){
+    string name=v.Id+(forced?", rejeitada do Shadow":", oportunidade");var no=run(null,2,forced,v);Check(no.State==LabState.NoData&&!no.Known&&no.Net==0&&no.Why.Contains("imposto"),"imposto de compra ausente e sem dados, "+name+": "+no.State+" "+no.Net);
+    Check(run(2,null,forced,v).State==LabState.NoData,"imposto de venda ausente e sem dados, "+name);Check(run(0,0,forced,v).Entry!=DateTime.MinValue,"imposto verificado em zero entra, "+name);}
+   Check(LabRun.Of(CaseOf(Track(1.1,1.6,1.2,.7)),Same524,s.Stress(),null).Known&&run(0,0,true,Same524).Net>run(3,0,true,Same524).Net,"zero verificado e imposto conhecido dao resultados diferentes");
   }
 
   static void LabVariants524(){
@@ -65,6 +108,28 @@ namespace BNBIntelligence {
 
   static string SocialRow(DateTime at,string ca,string stage,string quality){return at.ToString("o",CultureInfo.InvariantCulture)+",s,"+at.ToString("o",CultureInfo.InvariantCulture)+","+ca+",v1,\"n,1\","+stage+","+quality+",x,True,a,1,2,False";}
   const string SocialHead="data_utc,sessao,conhecido_utc,ca,versao,narrativa,estagio,qualidade,evidencia,contrato_citado,papel,autores_15m,autores_60m,lacuna";
+  const string CoverHead="data_utc,sessao,avaliado_utc,versao,estado,coberto_desde_utc,fonte_ate_utc,motivo";
+  static string CoverRow(DateTime at,string state,string session="s"){return at.ToString("o",CultureInfo.InvariantCulture)+","+session+","+at.AddSeconds(-1).ToString("o",CultureInfo.InvariantCulture)+",v1,"+state+",,,";}
+  static void Beats(StoryLog log,DateTime from,DateTime to,string session="s"){var b=new StringBuilder(CoverHead+"\n");for(var t=from;t<=to;t=t.AddSeconds(30))b.Append(CoverRow(t,StoryLog.Covered,session)+"\n");log.Read(new StringReader(b.ToString()));}
+  // Point 6 of the review, on the side of the reader. The joint test with the real producer lives with the producer.
+  static void LabCover524(){
+   string a=Hash(7),b=Hash(8);Func<string,string[],TextReader> file=(head,rows)=>new StringReader(head+"\n"+string.Join("\n",rows));Func<string,string,DateTime,string> tok=(ca,stage,at)=>SocialRow(at,ca,stage,"Mista");
+   var log=new StoryLog();log.Read(file(SocialHead,new[]{tok(a,"Acelerando",Lab0),tok(b,"Sem vinculo",Lab0)}));Check(log.At(a,Lab0.AddSeconds(5))==Story.Unknown,"sem arquivo de cobertura nada e conhecido");
+   Beats(log,Lab0,Lab0.AddHours(2));Check(log.At(a,Lab0.AddMinutes(119))==Story.Weak&&log.At(b,Lab0.AddMinutes(119))==Story.None,"vinculo estavel por duas horas continua valido");Check(log.At(Hash(9),Lab0.AddHours(1))==Story.Unknown,"token sem registro nao e token sem narrativa");
+   Check(log.At(a,Lab0.AddHours(2).AddSeconds(90))==Story.Weak&&log.At(a,Lab0.AddHours(2).AddSeconds(91))==Story.Unknown,"sessao interrompida vale por 90 s, nao por uma hora");
+   log.Read(file(SocialHead,new[]{tok(b,"Emergente",Lab0.AddMinutes(100))}));Check(log.At(a,Lab0.AddMinutes(110))==Story.Weak&&log.At(b,Lab0.AddMinutes(99))==Story.None&&log.At(b,Lab0.AddMinutes(100))==Story.Weak,"mudancas em momentos distintos nao se misturam");
+   // The source drops for 10 minutes, and the text tells the reason. Then the coverage returns.
+   var cut=new StoryLog();cut.Read(file(SocialHead,new[]{tok(a,"Acelerando",Lab0)}));Beats(cut,Lab0,Lab0.AddMinutes(10));cut.Read(file(CoverHead,new[]{CoverRow(Lab0.AddMinutes(10).AddSeconds(3),"Sem cobertura")}));Beats(cut,Lab0.AddMinutes(20),Lab0.AddMinutes(30));
+   Check(cut.At(a,Lab0.AddMinutes(10).AddSeconds(2))==Story.Weak&&cut.At(a,Lab0.AddMinutes(10).AddSeconds(3))==Story.Unknown&&cut.At(a,Lab0.AddMinutes(19))==Story.Unknown&&cut.At(a,Lab0.AddMinutes(21))==Story.Weak,"desconexao vale na hora em que foi registrada");
+   // Restart: the new session does not inherit lines from the old one, even in the same folder.
+   var next=new StoryLog();next.Read(file(SocialHead,new[]{tok(a,"Acelerando",Lab0)}));Beats(next,Lab0,Lab0.AddMinutes(5));Beats(next,Lab0.AddMinutes(6),Lab0.AddMinutes(20),"outra");Check(next.At(a,Lab0.AddMinutes(4))==Story.Weak&&next.At(a,Lab0.AddMinutes(10))==Story.Unknown,"reinicio nao herda a sessao anterior");
+   // The evaluation started at 12:00:00 and was written 40 s later: the agent did not have it before that.
+   var slow=new StoryLog();Beats(slow,Lab0.AddMinutes(-5),Lab0.AddMinutes(5));slow.Read(file(SocialHead,new[]{Lab0.AddSeconds(40).ToString("o",CultureInfo.InvariantCulture)+SocialRow(Lab0,a,"Acelerando","Mista").Substring(Lab0.ToString("o",CultureInfo.InvariantCulture).Length)}));Check(slow.At(a,Lab0.AddSeconds(39))==Story.Unknown&&slow.At(a,Lab0.AddSeconds(40))==Story.Weak,"vale a hora da gravacao, nao a da avaliacao");
+   var hole=new StoryLog();Beats(hole,Lab0,Lab0.AddMinutes(5));hole.Read(file(SocialHead,new[]{tok(a,"Acelerando",Lab0).Replace(",False",",True"),tok(b,"Fora da avaliacao",Lab0)}));Check(hole.At(a,Lab0.AddMinutes(1))==Story.Unknown&&hole.At(b,Lab0.AddMinutes(1))==Story.Unknown,"lacuna e token fora da avaliacao sao desconhecidos");
+   // Two weeks of evaluations every 30 seconds stay quick to read.
+   var big=new StoryLog();Beats(big,Lab0.AddDays(-14),Lab0);big.Read(file(SocialHead,new[]{tok(a,"Acelerando",Lab0.AddDays(-14))}));var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<20000;i++)big.At(a,Lab0.AddMinutes(-i));Check(clock.ElapsedMilliseconds<2000,"consulta rapida: "+clock.ElapsedMilliseconds+" ms");
+  }
+
   static void LabEntry524(){
    var s=new ReplaySettings();var all=LabVariant.For(s);Func<string,LabVariant> get=id=>all.Single(v=>v.Id==id);var rise=Track(Enumerable.Range(1,30).Select(i=>1+i*.004).ToArray());
    DateTime at0=LabRun.Of(CaseOf(rise),Same524,s,null).Entry,early=LabRun.Of(CaseOf(rise),get("entrada-sinal"),s,null).Entry,later=LabRun.Of(CaseOf(rise),get("entrada-30"),s,null).Entry,last=LabRun.Of(CaseOf(rise),get("entrada-120"),s,null).Entry;
@@ -75,16 +140,16 @@ namespace BNBIntelligence {
    var old=Track(.5);old[3].Rows[0].Seen=old[3].Time.AddSeconds(-46);Check(LabRun.Of(CaseOf(old),Same524,s,null).State==LabState.Open,"cotacao antiga nao vende");var suspect=Track(.1);suspect[3].Rows[0].Suspect=true;Check(LabRun.Of(CaseOf(suspect),Same524,s,null).State==LabState.Open,"liquidez suspeita nao vende");
    var blind=Track();blind.RemoveRange(1,2);Check(LabRun.Of(CaseOf(blind,true),Same524,s,null).State==LabState.NoData,"sem captura para confirmar e desconhecido, nao zero");
    // Narrative: only what had been written before the purchase counts.
-   string ca=Hash(7);Func<string[],StoryLog> log=lines=>{var x=new StoryLog();x.Read(new StringReader(SocialHead+"\n"+string.Join("\n",lines)));return x;};Func<string,StoryLog,LabState> ask=(id,x)=>LabRun.Of(CaseOf(Track(1,1)),get(id),s,x).State;
+   string ca=Hash(7);Func<string[],StoryLog> log=lines=>{var x=new StoryLog();x.Read(new StringReader(SocialHead+"\n"+string.Join("\n",lines)));Beats(x,Lab0.AddMinutes(-10),Lab0.AddMinutes(1));return x;};Func<string,StoryLog,LabState> ask=(id,x)=>LabRun.Of(CaseOf(Track(1,1)),get(id),s,x).State;
    Check(ask("narrativa",null)==LabState.NoData&&ask("narrativa",new StoryLog())==LabState.NoData,"sem registro social: sem dados");
    Check(ask("narrativa",log(new[]{SocialRow(Lab0.AddMinutes(-1),ca,"Acelerando","Mista")}))==LabState.Open&&ask("narrativa-organica",log(new[]{SocialRow(Lab0.AddMinutes(-1),ca,"Acelerando","Mista")}))==LabState.NoEntry&&ask("narrativa-organica",log(new[]{SocialRow(Lab0.AddMinutes(-1),ca,"Emergente","Orgânica provável")}))==LabState.Open,"narrativa confirmada e organica");
    Check(ask("narrativa",log(new[]{SocialRow(Lab0.AddSeconds(21),ca,"Acelerando","Mista")}))==LabState.NoData,"narrativa conhecida depois da compra nao conta");
    Check(ask("narrativa",log(new[]{SocialRow(Lab0.AddMinutes(-9),ca,"Acelerando","Mista"),SocialRow(Lab0.AddMinutes(-1),ca,"Sem vinculo","")}))==LabState.NoEntry,"vinculo encerrado");
-   Check(ask("narrativa",log(new[]{SocialRow(Lab0.AddMinutes(-1),ca,"Indeterminada","Mista")}))==LabState.NoData&&ask("narrativa",log(new[]{SocialRow(Lab0.AddHours(-3),ca,"Acelerando","Mista")}))==LabState.NoData,"indeterminada e sessao antiga sao falta de dados");
+   Check(ask("narrativa",log(new[]{SocialRow(Lab0.AddMinutes(-1),ca,"Indeterminada","Mista")}))==LabState.NoData,"indeterminada e falta de dados");
    var bad=log(new[]{"linha cortada",SocialRow(Lab0,"0x12","Acelerando","Mista")});Check(bad.Count==0&&bad.Bad==2,"linhas invalidas sao contadas");
    // Closed files are compressed by the program, and long sessions have several parts.
    string root=NewFolder(),dir=Path.Combine(root,"s1");Directory.CreateDirectory(dir);using(var f=File.Create(Path.Combine(dir,"social_tokens.csv.gz")))using(var z=new GZipStream(f,CompressionMode.Compress))using(var w=new StreamWriter(z))w.Write(SocialHead+"\r\n"+SocialRow(Lab0.AddMinutes(-9),ca,"Acelerando","Mista")+"\r\n");
-   File.WriteAllText(Path.Combine(dir,"social_tokens-2.csv"),SocialHead+"\r\n"+SocialRow(Lab0.AddMinutes(-1),ca,"Sem vinculo","")+"\r\n");var both=StoryLog.Load(root);Check(both.Count==2&&both.At(ca,Lab0.AddMinutes(-5))==Story.Weak&&both.At(ca,Lab0)==Story.None,"partes da mesma sessao em ordem");Check(StoryLog.Load(Path.Combine(root,"nada")).Count==0,"sem pasta");
+   File.WriteAllText(Path.Combine(dir,"social_tokens-2.csv"),SocialHead+"\r\n"+SocialRow(Lab0.AddMinutes(-1),ca,"Sem vinculo","")+"\r\n");File.WriteAllText(Path.Combine(dir,"social_coverage.csv"),CoverHead+"\r\n"+string.Join("\r\n",Enumerable.Range(0,20).Select(i=>CoverRow(Lab0.AddSeconds(-30*i),StoryLog.Covered)).Reverse())+"\r\n");var both=StoryLog.Load(root);Check(both.Count==2&&both.At(ca,Lab0.AddMinutes(-5))==Story.Weak&&both.At(ca,Lab0)==Story.None,"partes da mesma sessao em ordem");Check(StoryLog.Load(Path.Combine(root,"nada")).Count==0,"sem pasta");
   }
 
   // Many separate operations. shape gives the prices after the purchase, in steps of 30 seconds.

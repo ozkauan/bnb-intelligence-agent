@@ -78,7 +78,42 @@ Capturas com parâmetros diferentes não se misturam: mudar uma configuração r
 - **Só dados fictícios até aqui.** Nenhuma comparação foi feita com capturas reais, e nada aqui indica que uma variação seja melhor.
 - Com poucas oportunidades por dia, a amostra mínima pode levar vários dias.
 - As capturas de tokens que o agente não acompanha de perto chegam a cada 20 segundos ou mais. Quedas rápidas entre duas capturas não aparecem, e por isso stops curtos podem parecer melhores do que são.
-- A cotação vale por até 45 segundos no laboratório, contra 12 a 15 no agente. Sem isso, quase nada seria comparável.
+- Na saída, a cotação vale por até 45 segundos no laboratório, contra 15 no agente, porque um token sem posição aberta é capturado com menos frequência. Na compra valem os limites do Replay: 20 segundos para confirmar e 12 para preencher.
 - A hora da cotação é a do recebimento. A 522 trata a cotação repetida, e os 600 caminhos foram conferidos também com o motor dela.
-- A narrativa depende do arquivo `social_tokens.csv` da 523. Sem ele, as duas linhas ficam “Sem dados”.
+- A narrativa depende de `social_tokens.csv` e `social_coverage.csv`, da 523. Sem eles, as duas linhas ficam “Sem dados”.
 - As variações mudam uma coisa por vez. Combinações não são testadas, para não multiplicar as tentativas.
+
+## Correções da revisão do ChatGPT (27/12/2026)
+
+### Ponto 3, compra que a 522 recusaria: confirmado
+
+`LabRun.Seek` aceitava a repetição da mesma foto. Agora a ordem espera outra leitura e expira em 45 segundos, como no motor e no Replay. O teste dos 600 caminhos não via o defeito porque a atividade sempre mudava. Ele passou a ter fotos repetidas e leituras atrasadas, e com isso mostrou mais três diferenças, também corrigidas: a compra aceitava leitura com mais de 12 segundos, uma captura podia trazer de volta uma leitura mais antiga, e a suspeita em outro par do mesmo token não impedia a compra.
+
+| Caso GMC | Antes | Agora |
+|---|---|---|
+| Fila 03:23:55.223 e confirmação idêntica 03:24:00.258 | Laboratório comprava | Laboratório, Replay e regra do motor esperam |
+| Mesmo preço, atividade nova | Comprava | Os três compram |
+| Nenhuma mudança por 45 s | Comprava | Expira, com o motivo |
+| Compra histórica forçada | Reproduzida | Reproduzida, sem mudança |
+| Saída com posição injetada: foto do scanner repetida depois de 29,35 s | Trailing, se a foto chegar ao laboratório | O registro de cotações da 522 recusa a foto e a posição continua aberta |
+| Queda rápida verdadeira no mesmo instante | Vende | Vende na hora |
+| Linha do Shadow às 03:44:16.119 | Não era usada para trás | Nunca preenche uma venda anterior |
+
+O contrato e o par dos testes são fictícios. Só os números de mercado da tabela foram usados. A recusa na saída acontece na entrada das cotações, antes da captura. Capturas da 521 não entram, porque a coorte do motor é outra.
+
+### Ponto 4, imposto desconhecido como zero: confirmado
+
+Uma rejeitada sem imposto de compra virava operação fechada com lucro. Agora falta de imposto de compra ou de venda é “sem dados” em todas as variações, forçadas ou não. Zero verificado continua entrando.
+
+### Ponto 6, cobertura da narrativa: confirmado, lado da leitura
+
+O fim do último estado era a última mudança de qualquer token mais uma hora. Agora a 523 grava `social_coverage.csv` a cada avaliação, e a leitura exige, na mesma sessão, uma linha “Coberta” com até 90 segundos. Só vale o que foi gravado até o momento da compra (`data_utc`).
+
+| Situação | Resposta |
+|---|---|
+| Vínculo sem mudança por duas horas, fonte ligada | Continua válido |
+| Desconexão, sessão encerrada, lacuna, reinício | Desconhecido |
+| Token sem registro | Desconhecido, diferente de “sem narrativa” |
+| Avaliação às 12:00:00 gravada às 12:00:40 | Só vale a partir de 12:00:40 |
+
+O teste conjunto, com o produtor real da 523, fica na branch de integração.

@@ -46,28 +46,33 @@ namespace BNBIntelligence {
   public string Address,Symbol,Pair,Dex,Book;public DateTime Signal;public DateTime? Early;public bool Forced,Free;public double? Recorded;public LabOutcome[] Base,Worse;
   public readonly List<LabQuote> Path=new List<LabQuote>();public int Minutes;public DateTime Until;public bool Ended;public int Part;
  }
- public struct LabQuote {public DateTime Now;public bool Tick;public MarketSample Q;}
+ // Held: another pool of the same token was under suspicion, which also stops a purchase in the live agent.
+ public struct LabQuote {public DateTime Now;public bool Tick,Held;public MarketSample Q;}
 
  // Follows one operation with one configuration, with the same calculations of the live agent. A decision only uses quotes already seen.
  public sealed class LabRun {
-  public const int Fresh=45,Hole=120,Attempts=30;
+  // The limits of a purchase are the ones of the replay: a reading of up to 20 seconds confirms and one of up to 12 seconds fills.
+  // A sale accepts up to 45 seconds, because the captures follow a token that the agent did not hold less often than an open position.
+  public const int Fresh=45,Hole=120,Attempts=30,Confirms=20,Fills=12;
   readonly LabCase c;readonly LabVariant v;readonly ReplaySettings s;readonly double share;readonly StoryLog stories;
-  PendingPaper watch,order;bool seen,blind;DateTime wait=DateTime.MinValue,now,priced;Position p;readonly List<MarketSample> recent=new List<MarketSample>();int thin;string refused="sem confirmação";double entryVolume;DateTime entry;
+  PendingPaper watch,order;bool seen,blind,held;DateTime wait=DateTime.MinValue,now,priced;Position p;MarketSample last;readonly List<MarketSample> recent=new List<MarketSample>();int thin;string refused="sem confirmação";double entryVolume;DateTime entry;
   LabRun(LabCase c,LabVariant v,ReplaySettings s,StoryLog stories){this.c=c;this.v=v;this.s=s;this.stories=stories;share=v.Share??.5;}
   public static LabOutcome Of(LabCase c,LabVariant v,ReplaySettings settings,StoryLog stories){
-   var r=new LabRun(c,v,v.Apply(settings),stories);foreach(var x in c.Path){var done=r.Step(x.Now,x.Q,x.Tick);if(done!=null)return done;}return r.End();
+   var r=new LabRun(c,v,v.Apply(settings),stories);foreach(var x in c.Path){var done=r.Step(x);if(done!=null)return done;}return r.End();
   }
   LabOutcome Say(LabState state,string why,double net=0){return new LabOutcome{State=state,Why=why,Net=net,Entry=entry,Exit=now,Partial=p!=null&&p.Partial};}
   LabOutcome End(){
    if(p!=null)return Say(c.Ended?LabState.Gap:LabState.Open,"");if((watch!=null||order!=null)&&!seen||c.Forced)blind=true;if(blind)return Say(LabState.NoData,"sem captura na janela da compra");
    return c.Ended?Say(LabState.NoEntry,refused):Say(LabState.Open,"");
   }
-  LabOutcome Step(DateTime at,MarketSample q,bool tick){
-   now=at;bool usable=now-q.Seen<=TimeSpan.FromSeconds(Fresh)&&q.Seen<=now;
+  LabOutcome Step(LabQuote x){
+   // A capture never brings back a reading older than the one already seen, as in the replay.
+   var q=last!=null&&last.Seen>x.Q.Seen?last:x.Q;last=q;now=x.Now;held=x.Held;bool usable=now-q.Seen<=TimeSpan.FromSeconds(Fresh)&&q.Seen<=now;
    if(p!=null)return usable?Hold(q):null;
    if(now-c.Signal>TimeSpan.FromMinutes(Attempts))return blind?Say(LabState.NoData,"sem captura na janela da compra"):Say(LabState.NoEntry,refused);
-   return c.Forced?Force(q,usable):Seek(q,usable,tick);
+   return c.Forced?Force(q,usable):Seek(q,usable,x.Tick);
   }
+  bool Recent(MarketSample q,int seconds){return q.Seen<=now&&now-q.Seen<=TimeSpan.FromSeconds(seconds);}
   bool Eligible(MarketSample q){return c.Free||q.Eligible.Contains(c.Book);}
 
   // The trade already has its moment. Only the shift changes it.
@@ -81,30 +86,32 @@ namespace BNBIntelligence {
   }
   LabOutcome Seek(MarketSample q,bool usable,bool tick){
    if(order!=null){
-    if(now-order.Time>TimeSpan.FromSeconds(45)){blind|=!seen;order=null;}
-    else if(usable&&q.Seen>order.Time){
-     seen=true;var o=order;order=null;string why=Refuse(q,o)??PaperMath.FillFailure(o.Time,now,q.Seen,o.Price,q.Price,s.Tolerance,true,false);if(why==null)return Enter(q,false);refused=why;}
+    if(now-order.Time>TimeSpan.FromSeconds(45)){if(seen)refused="fila expirou em 45 s sem cotação nova";else blind=true;order=null;}
+    else if(Recent(q,Fills)&&q.Seen>order.Time){
+     // The same price with the same activity is the source repeating itself. The order waits for another reading, as in the live agent and in the replay.
+     seen=true;if(!WatchRules.SamePhoto(order,q.Price,q.Volume,q.Buys,q.Sells)){var o=order;order=null;string why=Refuse(q,o)??PaperMath.FillFailure(o.Time,now,q.Seen,o.Price,q.Price,s.Tolerance,true,false);if(why==null)return Enter(q,false);refused=why;}
+    }
    }
    if(watch!=null){
     var t=new Token{Address=q.Address,Pair=q.Pair,Dex=q.Dex,Source="Captura",Price=q.Price,Liquidity=q.Liquidity,Volume=q.Volume,Buys=q.Buys,Sells=q.Sells,Seen=q.Seen};
     if(wait!=DateTime.MinValue){
      if(now>wait.AddSeconds(90)){blind=true;watch=null;wait=DateTime.MinValue;}
-     else if(q.Seen>=wait&&usable){string why=Refuse(q,watch);watch=null;wait=DateTime.MinValue;if(why!=null)refused=why;else Queue(q);return null;}
+     else if(q.Seen>=wait&&Recent(q,Confirms)){string why=Refuse(q,watch);watch=null;wait=DateTime.MinValue;if(why!=null)refused=why;else Queue(q);return null;}
     }else{
      string state=WatchRules.Check(watch,t,now);
      if(state=="Observacao expirada"){if(seen)refused="observação expirou em 90 s";else blind=true;watch=null;}
      else{
-      if(usable&&q.Seen>watch.Time)seen=true;
+      if(Recent(q,Confirms)&&q.Seen>watch.Time)seen=true;
       if(state=="Confirmada"){string why=Refuse(q,watch);if(why!=null){refused=why;watch=null;}else if(v.Shift>0)wait=now.AddSeconds(v.Shift);else{watch=null;Queue(q);}return null;}
      }
     }
    }
-   if(!tick&&watch==null&&order==null&&usable&&q.Price>0&&!q.Suspect&&Eligible(q)){if(v.Shift<0)Queue(q);else{watch=Plan(q);seen=false;}}
+   if(!tick&&watch==null&&order==null&&usable&&q.Price>0&&!q.Suspect&&!held&&Eligible(q)){if(v.Shift<0)Queue(q);else{watch=Plan(q);seen=false;}}
    return null;
   }
   void Queue(MarketSample q){order=Plan(q);seen=false;}
   PendingPaper Plan(MarketSample q){return new PendingPaper{Address=q.Address,Pair=q.Pair,Dex=q.Dex,Strategy=q.Setup,EntryProfile=q.Profile,Time=now,QuoteSeen=q.Seen,Price=q.Price,Volume=q.Volume,Buys=q.Buys,Sells=q.Sells};}
-  string Refuse(MarketSample q,PendingPaper w){return q.Suspect?"liquidez suspeita":!Eligible(q)?"filtros deixaram de passar":q.Setup!=w.Strategy?"setup mudou":c.Book==PortfolioRules.Shared&&q.Profile!=w.EntryProfile?"perfil mudou":null;}
+  string Refuse(MarketSample q,PendingPaper w){return q.Suspect||held?"liquidez suspeita":!Eligible(q)?"filtros deixaram de passar":q.Setup!=w.Strategy?"setup mudou":c.Book==PortfolioRules.Shared&&q.Profile!=w.EntryProfile?"perfil mudou":null;}
 
   // Cost of buying and selling at once, at the same price: the move the token must make just to return to zero. Null when a tax is unknown.
   public static double? RoundTrip(ReplaySettings s,MarketSample q){
@@ -112,7 +119,9 @@ namespace BNBIntelligence {
    return (1-PaperMath.Sell(net,s.Gas,s.Fee,s.Slip,q.SellTax,q.Liquidity,q.Blocked)/s.Amount)*100;
   }
   LabOutcome Enter(MarketSample q,bool forced){
-   if(v.MaxCost>0){var cost=RoundTrip(s,q);if(!cost.HasValue)return Say(LabState.NoData,"imposto desconhecido");if(cost>v.MaxCost)return Say(LabState.NoEntry,"custo de "+cost.Value.ToString("0.0",CultureInfo.GetCultureInfo("pt-BR"))+"% acima do limite");}
+   // PaperMath reads a missing tax as zero. Here a missing tax means that the result is unknown; only a verified zero is zero.
+   if(!q.BuyTax.HasValue||!q.SellTax.HasValue)return Say(LabState.NoData,q.BuyTax.HasValue?"imposto de venda desconhecido":q.SellTax.HasValue?"imposto de compra desconhecido":"impostos desconhecidos");
+   if(v.MaxCost>0){var cost=RoundTrip(s,q);if(!cost.HasValue)return Say(LabState.NoData,"cotação sem preço ou liquidez");if(cost>v.MaxCost)return Say(LabState.NoEntry,"custo de "+cost.Value.ToString("0.0",CultureInfo.GetCultureInfo("pt-BR"))+"% acima do limite");}
    if(v.MinLiquidity>0&&q.Liquidity<v.MinLiquidity)return Say(LabState.NoEntry,"liquidez abaixo do limite");
    if(v.Story>0){var story=stories==null?Story.Unknown:stories.At(q.Address,now);if(story==Story.Unknown)return Say(LabState.NoData,"narrativa não registrada");if(story==Story.None||v.Story==2&&story!=Story.Organic)return Say(LabState.NoEntry,v.Story==2?"sem narrativa orgânica":"sem narrativa confirmada");}
    double net=q.Price>0?PaperMath.Buy(s.Amount,s.Gas,s.Fee,s.Slip,q.BuyTax,q.Liquidity):0;if(net<=0)return forced?Say(LabState.NoData,"cotação sem preço ou liquidez"):Say(LabState.NoEntry,"simulação rejeitada");
@@ -139,34 +148,46 @@ namespace BNBIntelligence {
   }
  }
 
- // What the social radar knew about a token at a time. It comes from social_tokens.csv, written by the narratives build. Without the file every answer is unknown.
+ // What the social radar knew about a token at a time, from the files that the narratives build writes in each session:
+ // social_tokens.csv has one line for each change of a token, and social_coverage.csv has one line for each evaluation (about 30 seconds).
+ // An unchanged token has no new line, so only the coverage tells whether its last line is still true. Without coverage every answer is unknown.
+ // data_utc is when the line was written, the first moment the agent could have used it. Nothing written later counts.
  public enum Story {Unknown,None,Weak,Organic}
  public sealed class StoryLog {
-  sealed class Line {public DateTime At,End;public Story Value;}
-  readonly Dictionary<string,List<Line>> rows=new Dictionary<string,List<Line>>(StringComparer.OrdinalIgnoreCase);public int Count,Bad;
+  public const int Alive=90;public const string Covered="Coberta";
+  sealed class Line {public DateTime At;public Story Value;public bool On;}
+  sealed class Session {public readonly List<Line> Beats=new List<Line>();public readonly Dictionary<string,List<Line>> Rows=new Dictionary<string,List<Line>>(StringComparer.OrdinalIgnoreCase);}
+  readonly Dictionary<string,Session> sessions=new Dictionary<string,Session>(StringComparer.Ordinal);bool sorted;public int Count,Beats,Bad;
   public static Story Of(string stage,string quality){
    if(stage=="Sem vinculo"||stage=="Sem amostra")return Story.None;if(stage!="Emergente"&&stage!="Acelerando"&&stage!="Consolidada"&&stage!="Saturada"&&stage!="Decadente")return Story.Unknown;return quality=="Orgânica provável"?Story.Organic:Story.Weak;
   }
-  // A session says nothing after its last line of any token plus one hour: the program may have been closed.
-  public void Read(TextReader text){
-   var mine=new List<KeyValuePair<string,Line>>();DateTime last=DateTime.MinValue;var head=(text.ReadLine()??"").TrimStart('\uFEFF').Split(',');int at=Array.IndexOf(head,"data_utc"),ca=Array.IndexOf(head,"ca"),stage=Array.IndexOf(head,"estagio"),quality=Array.IndexOf(head,"qualidade");if(at<0||ca<0||stage<0||quality<0){Bad++;return;}
+  // One file. The columns are found by name, and lines of different sessions never complete each other.
+  public void Read(TextReader text,string place=""){
+   var head=(text.ReadLine()??"").TrimStart('\uFEFF').Split(',');Func<string,int> col=n=>Array.IndexOf(head,n);int at=col("data_utc"),session=col("sessao"),ca=col("ca"),stage=col("estagio"),quality=col("qualidade"),gap=col("lacuna"),state=col("estado");
+   bool beats=ca<0&&state>=0;if(at<0||session<0||!beats&&(ca<0||stage<0||quality<0)){Bad++;return;}sorted=false;
    string row;while((row=text.ReadLine())!=null){
-    var x=Split(row);DateTime when;if(x.Count!=head.Length||!DateTime.TryParse(x[at],CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out when)||!PublicApi.IsAddress(x[ca])){Bad++;continue;}
-    mine.Add(new KeyValuePair<string,Line>(x[ca],new Line{At=when,Value=Of(x[stage],x[quality])}));if(when>last)last=when;Count++;}
-   foreach(var g in mine.GroupBy(m=>m.Key,StringComparer.OrdinalIgnoreCase)){var a=g.Select(m=>m.Value).OrderBy(l=>l.At).ToArray();for(int i=0;i<a.Length;i++)a[i].End=i+1<a.Length?a[i+1].At:last.AddHours(1);List<Line> old;if(!rows.TryGetValue(g.Key,out old))rows[g.Key]=old=new List<Line>();old.AddRange(a);}
+    var x=Split(row);DateTime when;if(x.Count!=head.Length||!DateTime.TryParse(x[at],CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out when)||!beats&&!PublicApi.IsAddress(x[ca])){Bad++;continue;}
+    Session s;string key=place+"|"+x[session];if(!sessions.TryGetValue(key,out s))sessions[key]=s=new Session();
+    if(beats){s.Beats.Add(new Line{At=when,On=x[state]==Covered});Beats++;continue;}
+    List<Line> list;if(!s.Rows.TryGetValue(x[ca],out list))s.Rows[x[ca]]=list=new List<Line>();list.Add(new Line{At=when,Value=gap>=0&&x[gap].Equals("True",StringComparison.OrdinalIgnoreCase)?Story.Unknown:Of(x[stage],x[quality])});Count++;}
   }
   static List<string> Split(string line){
    var x=new List<string>();var s=new StringBuilder();bool quoted=false;for(int i=0;i<line.Length;i++){char ch=line[i];if(quoted){if(ch!='"')s.Append(ch);else if(i+1<line.Length&&line[i+1]=='"'){s.Append('"');i++;}else quoted=false;}else if(ch=='"')quoted=true;else if(ch==','){x.Add(s.ToString());s.Clear();}else s.Append(ch);}x.Add(s.ToString());return x;
   }
-  public Story At(string address,DateTime when){List<Line> a;if(!rows.TryGetValue(address,out a))return Story.Unknown;var x=a.Where(l=>l.At<=when&&when<l.End).OrderByDescending(l=>l.At).FirstOrDefault();return x==null?Story.Unknown:x.Value;}
+  static Line Last(List<Line> a,DateTime when){int lo=0,hi=a.Count;while(lo<hi){int m=(lo+hi)/2;if(a[m].At<=when)lo=m+1;else hi=m;}return lo==0?null:a[lo-1];}
+  static void Sort(List<Line> a){var b=a.OrderBy(l=>l.At).ToArray();a.Clear();a.AddRange(b);}
+  public Story At(string address,DateTime when){
+   if(!sorted){foreach(var s in sessions.Values){Sort(s.Beats);foreach(var a in s.Rows.Values)Sort(a);}sorted=true;}
+   Line beat=null;Session now=null;foreach(var s in sessions.Values){var b=Last(s.Beats,when);if(b!=null&&(beat==null||b.At>beat.At)){beat=b;now=s;}}
+   if(beat==null||!beat.On||when-beat.At>TimeSpan.FromSeconds(Alive))return Story.Unknown;
+   List<Line> rows;var x=now.Rows.TryGetValue(address,out rows)?Last(rows,when):null;return x==null?Story.Unknown:x.Value;
+  }
   // Every part of a session is read together. A file that cannot be read is skipped and counted.
   public static StoryLog Load(string root){
    var log=new StoryLog();if(root==null||!Directory.Exists(root))return log;
-   foreach(var dir in Directory.GetDirectories(root)){
-    var all=new StringBuilder();foreach(var f in Directory.GetFiles(dir,"social_tokens*.csv*").Where(f=>f.EndsWith(".csv",StringComparison.OrdinalIgnoreCase)||f.EndsWith(".csv.gz",StringComparison.OrdinalIgnoreCase)&&!File.Exists(f.Substring(0,f.Length-3)))){
-     try{using(var s=new FileStream(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var z=f.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?new GZipStream(s,CompressionMode.Decompress):(Stream)s)using(var r=new StreamReader(z,Encoding.UTF8)){string head=r.ReadLine(),body=r.ReadToEnd();if(head==null)continue;if(all.Length==0)all.AppendLine(head);all.Append(body);if(body.Length>0&&!body.EndsWith("\n",StringComparison.Ordinal))all.AppendLine();}}catch(Exception){log.Bad++;}}
-    if(all.Length>0)using(var r=new StringReader(all.ToString()))log.Read(r);
-   }return log;
+   foreach(var dir in Directory.GetDirectories(root))foreach(var kind in new[]{"social_tokens","social_coverage"})foreach(var f in Directory.GetFiles(dir,kind+"*.csv*").Where(f=>f.EndsWith(".csv",StringComparison.OrdinalIgnoreCase)||f.EndsWith(".csv.gz",StringComparison.OrdinalIgnoreCase)&&!File.Exists(f.Substring(0,f.Length-3))).OrderBy(f=>f.Length).ThenBy(f=>f,StringComparer.Ordinal)){
+    try{using(var s=new FileStream(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var z=f.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?new GZipStream(s,CompressionMode.Decompress):(Stream)s)using(var r=new StreamReader(z,Encoding.UTF8))log.Read(r,dir);}catch(Exception){log.Bad++;}}
+   return log;
   }
  }
 
@@ -266,12 +287,15 @@ namespace BNBIntelligence {
   public sealed class Input {public string Book,Source,Key,Root;public MarketFrame[] Frames;public ReplaySettings Settings;public LedgerPosition[] Trades;public ShadowStudy[] Rejected;public LabLook[] Looks;public string Archive;}
   public const string FromCaptures="Oportunidades das capturas",FromTrades="Operações encerradas",FromShadow="Rejeitadas do Shadow";
   static string Id(string address,string pair){return (address+"|"+pair).ToLowerInvariant();}
+  // Last known suspicion of each pool of a token, as the replay keeps it.
+  static void Keep(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){if(!q.Suspect&&!pools.ContainsKey(q.Address))return;Dictionary<string,bool> all;if(!pools.TryGetValue(q.Address,out all))pools[q.Address]=all=new Dictionary<string,bool>(1);all[(q.Pair+"|"+q.Dex).ToLowerInvariant()]=q.Suspect;}
+  static bool Held(Dictionary<string,Dictionary<string,bool>> pools,MarketSample q){Dictionary<string,bool> all;return pools.TryGetValue(q.Address,out all)&&all.Values.Any(v=>v);}
   public static LabReport Run(Input x,Func<bool> stop=null){
    var r=new LabReport{Book=x.Book,Source=x.Source,Key=x.Key,Variants=LabVariant.For(x.Settings)};var live=x.Frames.Where(f=>f.Schema==ReplayEngine.Schema&&f.Key==x.Key);
    if(x.Archive!=null)live=LabArchive.Load(x.Archive,x.Key,x.Frames.Select(f=>f.Time).DefaultIfEmpty(DateTime.MaxValue).Min(),out r.BadFiles).Concat(live);var frames=live.OrderBy(f=>f.Time).ToArray();int full=frames.Count(f=>!f.Tick);
    if(full<20){r.Issue="Faltam capturas: "+full+" de 20 ciclos com os parâmetros atuais.";return r;}
    r.From=frames[0].Time;r.To=frames[frames.Length-1].Time;r.Cut=frames[Math.Min(frames.Length-1,MainForm.SplitAt(frames,.7))].Time;
-   var paths=new Dictionary<string,List<LabQuote>>();foreach(var f in frames)foreach(var q in f.Rows){if(string.IsNullOrEmpty(q.Pair))continue;List<LabQuote> list;string id=Id(q.Address,q.Pair);if(!paths.TryGetValue(id,out list))paths[id]=list=new List<LabQuote>();list.Add(new LabQuote{Now=f.Time,Tick=f.Tick,Q=q});}
+   var paths=new Dictionary<string,List<LabQuote>>();var pools=new Dictionary<string,Dictionary<string,bool>>(StringComparer.OrdinalIgnoreCase);foreach(var f in frames){foreach(var q in f.Rows)Keep(pools,q);foreach(var q in f.Rows){if(string.IsNullOrEmpty(q.Pair))continue;List<LabQuote> list;string id=Id(q.Address,q.Pair);if(!paths.TryGetValue(id,out list))paths[id]=list=new List<LabQuote>();list.Add(new LabQuote{Now=f.Time,Tick=f.Tick,Q=q,Held=Held(pools,q)});}}
    if(x.Source==FromCaptures)r.Signals(frames);
    else if(x.Source==FromTrades)foreach(var t in x.Trades.Where(t=>t.Done&&!t.NoEntry&&t.Registered.HasValue&&t.Engine==ObservationResearch.CurrentEngine&&!string.IsNullOrEmpty(t.Pair)))r.Cases.Add(new LabCase{Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Signal=t.Opened,Forced=true,Recorded=t.Registered});
    else foreach(var g in x.Rejected.Where(a=>!string.IsNullOrEmpty(a.Pair)&&(x.Book==PortfolioRules.Shared||a.Profile==x.Book)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase)){var a=g.OrderBy(y=>y.Started).First();r.Cases.Add(new LabCase{Address=a.Address,Symbol=a.Symbol,Pair=a.Pair,Signal=a.Started.ToUniversalTime(),Forced=true,Free=true});}
