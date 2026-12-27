@@ -80,3 +80,7 @@ Falta para uma build futura: guardar a chave protegida pelo Windows, a tela de a
 | Número repetido por qualquer outro motivo | Apagava | A gravação recusa, e a tentativa seguinte usa o próximo número livre |
 
 Para isso, cada relatório passou a guardar o ponto de corte dos contadores e a agenda que atendeu. O teste “524 diagnostico numeracao” compara o nº 29 byte a byte em todos esses casos e confere que o nº 30 cobre só o que faltava.
+
+## Divergência entre GoPlus e RPC
+
+Os tokens bloqueados por divergência, que a 522 passou a registrar no Shadow, têm uma seção própria no relatório. Não entram na conta das rejeições comuns, porque o mesmo token pode ter os dois estudos.
