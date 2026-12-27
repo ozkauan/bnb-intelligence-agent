@@ -38,7 +38,8 @@ namespace BNBIntelligence {
 
   // How many tokens reach each of the engine's steps, and the first rule that stopped the others.
   static readonly string[] StageNames={"Radar","Mercado","Contrato","RPC","Gráfico","Transferências","Setup e custo","2ª cotação","Carteira"};
-  void RenderFunnel(){
+  void RenderFunnel(){using(ui.Step("Funil"))RenderFunnelNow();}
+  void RenderFunnelNow(){
    if(funnelGrid==null||funnelBlocks==null||strategyMode==null||!Showing("Agente")||agentPages==null)return;if(agentPages.Index==1){RenderCycleFunnel(true);return;}if(agentPages.Index==2)return;
    var rows=new List<GridRow>();var blocks=new List<GridRow>();var summary=new List<string>();var total=new int[9];var stopped=Enumerable.Range(0,9).Select(i=>new Dictionary<string,int>()).ToArray();var names=ActiveBookNames();
    foreach(var name in names)ViewBook(name,()=>{
@@ -56,7 +57,8 @@ namespace BNBIntelligence {
    list.Add(new PipeStage{Name="Observação",Count=watches.Count,Waiting=true,Note="confirmam cotação"});list.Add(new PipeStage{Name="Fila",Count=queues.Count,Waiting=true,Note="aguardam preço novo"});list.Add(new PipeStage{Name="Posições",Count=names.Sum(n=>books[n].Positions.Count),Waiting=true,Note="abertas neste modo"});
    pipeline.Set("Fluxo de decisão",names.Length>1?"Soma de "+names.Length+" perfis, cada um avalia todos os tokens":"Cada etapa só recebe quem passou na anterior",list);
   }
-  void RenderAgent(){
+  void RenderAgent(){using(ui.Step("Agente"))RenderAgentNow();}
+  void RenderAgentNow(){
    if(agentFigures==null||!Showing("Agente")||agentPages.Index!=0)return;RenderAgentState();
    var names=ActiveBookNames();var today=names.SelectMany(n=>books[n].History).Where(h=>h.Time.ToLocalTime().Date==DateTime.Now.Date).ToArray();int bought=today.Count(h=>h.Side=="Compra virtual"),sold=today.Length-bought,down=shell.Sources.Count(s=>s.State==SourceState.Down||s.State==SourceState.Limited);
    var f=CurrentFunnel(false);if(f==null)return;Func<string,FunnelGroup,string> tip=(text,g)=>text+"\n"+string.Join("\n",FunnelClass.All.Where(c=>c.Group==g&&f.Count(c.Key)>0).Select(c=>c.Name+": "+f.Count(c.Key)));
@@ -72,7 +74,7 @@ namespace BNBIntelligence {
   void RenderRisk(){
    var names=ActiveBookNames();var worst=new Gauge[4];Action<int,string,string,string,double?,string> put=(i,name,label,text,percent,help)=>{if(worst[i]!=null&&worst[i].Percent.HasValue&&(!percent.HasValue?false:percent<=worst[i].Percent))return;if(worst[i]!=null&&!percent.HasValue)return;worst[i]=new Gauge{Name=label,Text=text+(names.Length>1?"  "+Names.Label(name):""),Percent=percent,Tip=()=>new Tip(label,help).Row("Carteira",Names.Label(name)).Row("Em uso",text)};};
    foreach(var n in names)ViewBook(n,()=>{
-    double value=book.Cash,cost=0;bool known=true;foreach(var p in book.Positions){var mark=MarkValue(p);if(!mark.HasValue){known=false;continue;}value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
+    double value=book.Cash,cost=0;bool known=true;foreach(var p in book.Positions){var mark=RiskValue(p);if(!mark.HasValue){known=false;continue;}value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
     double max=(double)exposure.Value,dd=(double)ddLimit.Value,day=(double)dailyLoss.Value,streakMax=(double)lossStreak.Value,peak=Math.Max(book.HighWater,book.Cash+book.Positions.Sum(p=>p.Cost)),fall=peak>0?Math.Max(0,(1-value/peak)*100):0;
     var today=book.History.Where(h=>h.Time.ToLocalTime().Date==DateTime.Now.Date).ToArray();double lost=Math.Max(0,-(today.Sum(h=>h.Pnl??0)+OpenLoss()));int streak=today.Reverse().Where(h=>h.OutcomePnl.HasValue).TakeWhile(h=>h.OutcomePnl.Value<0).Count();
     put(0,n,"Exposição",known?Fmt.Money(cost)+" de "+Fmt.Money(max):Fmt.None,known&&max>0?cost/max*100:(double?)null,"Maior valor entre o custo e a saída estimada das posições abertas. A próxima entrada também precisa caber.");

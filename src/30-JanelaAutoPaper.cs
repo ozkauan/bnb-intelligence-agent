@@ -24,7 +24,7 @@ namespace BNBIntelligence {
     double ch=(NetSell(p,t,1)/p.Cost-1)*100;double whole=ExitRules.Whole(p,NetSell(p,t,1));
     string why=ExitRules.Close(p,ch,whole,t.Liquidity,t.Blocked||t.Mint==1||t.Blacklist==1,(DateTime.UtcNow-p.Created).TotalMinutes,(double)autoTP.Value,(double)autoSL.Value,(double)trailGap.Value,dynamicExit.Checked);
     Assessed(p,t.Seen);
-    double? gross=p.EntryPrice>0?(t.Price/p.EntryPrice-1)*100:null;Observe(p,whole,gross);
+    double? gross=p.EntryPrice>0?(t.Price/p.EntryPrice-1)*100:null;Guard("Registro da posicao",()=>Observe(p,whole,gross,t));
     DiagnosticsLog.Write("position_monitor","ca,par,token,entrada_utc,perfil,setup,prazo_min,preco_inicial,preco,liq_inicial,liq,vol5_inicial,vol5,top_inicial,top,bruto_pct,liquido_restante_pct,diferenca_pp,custo_restante_usd,saida_est_usd,resultado_total_pct,motivo",
      p.Address,p.EntryPair,p.Symbol,p.Created,p.EntryProfile,p.Strategy,StudyRules.Duration(p.MaxMinutes),p.EntryPrice,t.Price,p.EntryLiquidity,t.Liquidity,p.EntryVolume,t.Volume,p.EntryTop,t.RecentSecurity?t.EffectiveTop:null,gross,ch,gross-ch,p.Cost,NetSell(p,t,1),whole,why);
     if(why!=null){SellCore(p,t,1,"Saida virtual: "+why+(t.FallbackSellTax.HasValue?" (ultimo imposto conhecido)":""),true);continue;}
@@ -52,7 +52,7 @@ namespace BNBIntelligence {
     else if(w!=null&&w.Address==t.Address)reason="Observando: nova cotacao e atividade";
     else if(reason==null&&w==null&&pending==null){w=MakePending(t,strategy);watches[name]=w;reason="Observando: nova cotacao e atividade";RecordOrder(w,reason,"Observacao previa");}
     else if(reason==null)reason="Aguardando vaga de observacao";
-    DecisionRow(t,reason);CaptureDecision(t,name,reason);RecordObservation(t,reason,strategy,recent);if(rejected!=null)TryShadow(name,t,rejected);
+    DecisionRow(t,reason);CaptureDecision(t,name,reason);RecordObservation(t,reason,strategy,recent);if(rejected!=null){TryShadow(name,t,rejected);TrySplit(name,t,rejected);}
    }
    SaveBook();
   }
@@ -61,9 +61,9 @@ namespace BNBIntelligence {
    book.Observations.Add(new Observation{Address=t.Address,Symbol=t.Symbol,Pair=t.Pair,Dex=t.Dex,Source=t.Source,Engine=ObservationResearch.CurrentEngine,Kind="Observacao",Category=ObservationResearch.Category(reason),Time=DateTime.UtcNow,DecisionTime=DateTime.UtcNow,QuoteSeen=t.Seen,Reason=reason,Strategy=strategy??"Sem setup",Price=t.Price.Value,Opportunity=t.Opportunity,Risk=t.Risk,Narrative=t.NarrativeScore,Liquidity=t.Liquidity,Volume=t.Volume,MarketCap=t.MC,PoolAge=t.Age,PoolKind=PoolIdentity.Kind(t),SecurityDetail=t.SecurityFields});
   }
   void RecordEquity(){
-   if(book==null)return;double eq=book.Cash;foreach(var p in book.Positions){Token t=PositionQuote(p);if(!Timely(t,15)||!Priced(t))return;eq+=NetSell(p,t,1);}
+   if(book==null)return;double eq=book.Cash,pending=0;foreach(var p in book.Positions){var value=RiskValue(p);if(!value.HasValue)return;if(value==0&&Isolated(p))pending+=p.Cost;eq+=value.Value;}
    if(book.Equity.Count>0&&DateTime.UtcNow-book.Equity.Last().Time<TimeSpan.FromSeconds(7))return;
-   book.HighWater=Math.Max(book.HighWater,eq);book.Equity.Add(new EquityPoint{Time=DateTime.UtcNow,Value=eq});if(book.Equity.Count>10000)book.Equity.RemoveRange(0,book.Equity.Count-10000);
+   book.HighWater=Math.Max(book.HighWater,eq);book.Equity.Add(new EquityPoint{Time=DateTime.UtcNow,Value=eq,Pending=pending>0?(double?)pending:null});if(book.Equity.Count>10000)book.Equity.RemoveRange(0,book.Equity.Count-10000);
   }
  }
 }

@@ -50,6 +50,7 @@ namespace BNBIntelligence {
    if(t.Dev<0||t.Dev>100)list.Add(new Contradiction("creator",true,"GoPlus informou o criador com "+Fmt.Pct(t.Dev)+", fora de 0 a 100%"));
    else if(t.Dev>=99.9&&Trading(t))list.Add(new Contradiction("creator",false,"GoPlus informa o criador com "+Fmt.Pct(t.Dev)+" da oferta, mas "+(PoolIdentity.Executable(t)?"há um pool com "+Fmt.Usd(t.Liquidity)+" de liquidez":"houve "+Fmt.Count(t.Buys)+" compras em 5 min")+". Pode ser uma leitura antiga; a fonte não informa a data dela"));
    if(Rpc(t)&&t.Dev.HasValue&&t.HolderVerified.CreatorBalance.HasValue&&Math.Abs(t.Dev.Value-t.HolderVerified.CreatorBalance.Value)>2)list.Add(new Contradiction("creator",true,"GoPlus informa o criador com "+Fmt.Pct(t.Dev)+" e o saldo lido na BNB Chain é "+Fmt.Pct(t.HolderVerified.CreatorBalance)+", bloco "+Block(t.HolderVerified.Block)));
+   else{var split=CreatorSplit.Of(t);if(split!=null)list.Add(new Contradiction("creator",true,"GoPlus informa o criador com "+Fmt.Pct(split.GoPlus)+" e o saldo lido na BNB Chain é "+Fmt.Pct(split.Chain)+", bloco "+Block(split.Block)+". O bloqueio continua e o caso segue no Shadow"));}
    bool wallets=Rpc(t)&&t.HolderVerified.EOAs>=10;if(t.Holders.HasValue&&t.Holders<=2&&(t.Buys>=10||wallets))list.Add(new Contradiction("holders",wallets,"GoPlus informa "+t.Holders+(t.Holders==1?" holder":" holders")+(wallets?", mas "+t.HolderVerified.EOAs+" carteiras com saldo foram lidas na BNB Chain":" e houve "+Fmt.Count(t.Buys)+" compras em 5 min. Compras podem vir da mesma carteira, então isto é só um indício")));
    return list;
   }
@@ -87,6 +88,7 @@ namespace BNBIntelligence {
   }
   static void Judge(Token t,List<FieldEvidence> list){
    var by=list.ToDictionary(x=>x.Key);Action<string,EvidenceState,string> set=(key,state,why)=>{FieldEvidence f;if(!by.TryGetValue(key,out f)||!f.Has)return;f.State=state;f.Reason=why;};
+   if(t.Frozen)foreach(var key in new[]{"preco","mc","liquidez","volume","variacao","negocios"})set(key,EvidenceState.Stale,"A fonte repete os mesmos números há "+(int)(t.Seen-t.FirstSeen).TotalMinutes+" min, com negócios na janela");
    if(t.Price.HasValue&&!(t.Price>0))set("preco",EvidenceState.Invalid,"Preço zero ou negativo");else if(t.Price.HasValue&&t.Liquidity<=0)set("preco",EvidenceState.Invalid,"O pool está sem liquidez: não há como negociar por este preço");
    if(t.Liquidity<0)set("liquidez",EvidenceState.Invalid,"Valor negativo");if(t.MC<=0)set("mc",EvidenceState.Invalid,"Valor zero ou negativo");if(t.Age<0)set("idade",EvidenceState.Invalid,"Data de criação no futuro");if(t.Volume<0)set("volume",EvidenceState.Invalid,"Valor negativo");
    if(t.EffectiveBuyTax<0||t.EffectiveBuyTax>100)set("taxa_compra",EvidenceState.Invalid,"Fora de 0 a 100%");if(t.EffectiveSellTax<0||t.EffectiveSellTax>100)set("taxa_venda",EvidenceState.Invalid,"Fora de 0 a 100%");
@@ -109,7 +111,7 @@ namespace BNBIntelligence {
    add("Imposto de compra","GoPlus",go?t.BuyTax:null,"Honeypot.is",alt?t.AltBuyTax:null,(x,y)=>Math.Abs(x-y)<=1,pct,"Diferença aceita: 1 ponto. O motor usa o maior");
    add("Imposto de venda","GoPlus",go?t.SellTax:null,"Honeypot.is",alt?t.AltSellTax:null,(x,y)=>Math.Abs(x-y)<=1,pct,"Diferença aceita: 1 ponto. O motor usa o maior");
    add("Top 10 carteiras",t.Top.HasValue?"GoPlus":"Honeypot.is",t.Top.HasValue?go?t.Top:null:rpc?t.HolderVerified.ProviderTop:null,"RPC BNB",rpc?t.HolderVerified.Top:null,(x,y)=>Math.Abs(x-y)<=5,pct,"Diferença aceita: 5 pontos. O motor usa o maior");
-   add("Saldo do criador","GoPlus",go?t.Dev:null,"RPC BNB",rpc?t.HolderVerified.CreatorBalance:null,(x,y)=>Math.Abs(x-y)<=2,pct,"Diferença aceita: 2 pontos. Acima disso a entrada fica bloqueada");
+   add("Saldo do criador","GoPlus",go?t.Dev:null,"RPC BNB",rpc?t.HolderVerified.CreatorBalance:t.CreatorRead!=null&&DateTime.UtcNow-t.CreatorRead.Seen<=TimeSpan.FromMinutes(5)?t.CreatorRead.Share:null,(x,y)=>Math.Abs(x-y)<=2,pct,"Diferença aceita: 2 pontos. Acima disso a entrada fica bloqueada");
    var q=t.ConfirmedPrice;bool second=q!=null&&q.Recent(t);
    add("Preço","DEX Screener",second?q.Primary:null,"GeckoTerminal",second?q.Secondary:null,(x,y)=>y>0&&Math.Abs(x/y-1)<=.15,v=>Fmt.Price(v),"Diferença aceita: 15%");
    add("Liquidez","DEX Screener",second?q.PrimaryLiq:null,"GeckoTerminal",second?q.SecondaryLiq:null,(x,y)=>y>0&&x/y>=.5&&x/y<=2,v=>Fmt.Usd(v),"Uma não pode passar do dobro da outra");
@@ -141,7 +143,7 @@ namespace BNBIntelligence {
   }
   public static string Untradable(Token t){
    if(!PoolIdentity.Executable(t))return PoolIdentity.Kind(t)=="Curva Four.meme"?"Ainda na curva do Four.meme, sem pool na DEX":t.Liquidity<=0?"Pool com liquidez zero":PoolIdentity.Kind(t)=="Pool ID 32 bytes"?"Pool sem endereço próprio (Uniswap v4), só pesquisa":"Sem pool ou liquidez identificados";
-   if(!ObservationResearch.MarketQuote(t))return "Preço ou liquidez não verificável";if(DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotação com mais de 2 min";
+   if(!ObservationResearch.MarketQuote(t))return "Preço ou liquidez não verificável";if(t.Frozen)return "Cotação congelada: a fonte repete os mesmos números";if(DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2))return "Cotação com mais de 2 min";
    if(t.EffectiveHoney==1)return "Honeypot: a venda é bloqueada";if(t.CannotSell==1)return "O contrato impede vender todo o saldo";return !t.EffectiveSellTax.HasValue?"Imposto de venda desconhecido: a saída não pode ser calculada":null;
   }
  }

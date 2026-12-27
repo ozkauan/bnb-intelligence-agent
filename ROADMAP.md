@@ -6,26 +6,34 @@ Atualizado em 27/12/2026.
 
 ## Etapas
 
-Ordem pedida pelo Kauan em 26/12/2026. Os números são os previstos: se uma correção urgente usar um deles, os seguintes andam.
+Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525, a ordem é uma proposta e depende da aprovação dele.
 
 | Build | Etapa | Prioridade | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
 | 518 | Estabilidade, correções e testes | | | | Publicada: [REVISAO-518.md](REVISAO-518.md) |
 | 519 | Divisão e organização do código | | | | Publicada |
 | 520 | Interface nova | | | | Publicada: [UI-REDESIGN.md](UI-REDESIGN.md) |
-| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | PR em revisão: [REVISAO-521.md](REVISAO-521.md) |
-| Próxima | Quarentena de liquidez e regras de entrada | Alta | 521 | Nenhum | Desenho abaixo, não iniciada |
-| 522 | Inteligência on-chain | Alta | 521 | Grátis, com chave | Não iniciada |
-| 523 | Narrativas | Média | 521 | X é pago | Não iniciada |
-| 524 | Validação quantitativa | Alta | 521 e dados reais acumulados | Nenhum | Replay adiantado no PR 4 |
-| 525 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
-| Depois da 525 | Pontuação integrada | Baixa | 524 | | Não iniciada |
+| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | Publicada: [REVISAO-521.md](REVISAO-521.md). Validação de 72h em andamento |
+| 522 | Integridade das cotações, quarentena, carteiras, viabilidade e fichas | Alta | 521 | Nenhum | Em revisão: [REVISAO-522.md](REVISAO-522.md) |
+| 523 | Inteligência social e narrativas, com J7 Tracker | Média | 521 | Nenhum serviço contratado; o preço do feed do J7 não está na documentação | PR 10 em revisão |
+| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | PRs 9, 11, 12 e 14 em revisão, juntos no PR 15 |
+| 525 | Inteligência on-chain | Alta | 522 | Grátis, com chave | Não iniciada |
+| 526 | Validação quantitativa | Alta | 522, 524 e dados reais acumulados | Nenhum | Parte adiantada na 516 e no laboratório da 524 |
+| 527 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
+| Depois da 527 | Pontuação integrada | Baixa | 526 | | Não iniciada |
 
-**Lugar da quarentena.** Ela seria a 521, número que passou para esta auditoria. O Kauan decidiu em 27/12/2026 que ela vem **logo depois da 521**, junto com os defeitos que mudam decisões, listados na seção 3 da REVISAO-521. Os dois exigem coorte nova, e trocar a coorte cedo evita descartar resultados acumulados antes da 524. Se ela usar o número 522, as etapas seguintes andam um.
+**O que mudou na ordem, e por quê**
 
-O teste de 72h corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem, então o ideal é rodá-lo na 521 antes de publicar outra versão.
+- **Quarentena e regras de entrada** entraram na 522. Elas e a confirmação de compra mudam quando o agente compra e exigem coorte nova. Fazer as três juntas troca a coorte uma vez só, antes de acumular resultados.
+- **Inteligência on-chain** era a 522 e passou para a **525**. O plano novo não a inclui, mas ela não foi cancelada. Vem depois da 524 porque precisa de cotações confiáveis e das fichas de operação para ser avaliada, e antes da validação quantitativa porque um sinal só pode ser medido a partir do dia em que começa a ser gravado.
+- **Validação quantitativa** passou de 524 para **526**. O laboratório da 524 já compara configurações, mas a conclusão estatística depende de uma amostra real que ainda não existe.
+- **Validação operacional** passou de 525 para **527**. O teste de 72h da 521 continua em paralelo e não espera essa etapa.
 
-Como a validação estatística vem na 524, os sinais das builds 522 e 523 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
+**Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois da revisão do ChatGPT e da autorização do Kauan. A recomendação atual é interromper a 521 antes das 72 horas, sem dar a validação dela como concluída, e fazer as 72 horas completas na 524. Ver `REVISAO-INTEGRACAO.md`.
+
+Atualizar o programa durante o teste de 72h recomeça a contagem. Por isso, nada deve ser publicado antes do fim da validação da 521, prevista para 30/12/2026.
+
+Como a validação estatística vem na 526, os sinais novos entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
 
 ## Regras para toda versão
 
@@ -69,12 +77,29 @@ Concluída quando:
 - [x] Diagnóstico completo, conferido antes da exportação
 - [x] Decisões idênticas às da 520 com as mesmas entradas
 - [x] Pontos das duas revisões do PR 8 corrigidos e cobertos por teste
-- [ ] PR revisado e mesclado
+- [x] PR revisado e mesclado
 - [ ] 72h seguidas no Windows com APIs reais, comprovadas pelo relatório de estabilidade
 
-## Próxima build: quarentena de liquidez e regras de entrada
+## Build 522: integridade das cotações e qualidade das decisões
 
-Na 518, uma posição com liquidez suspeita e sem confirmação bloqueia novas compras na mesma carteira por tempo indeterminado. É seguro, mas uma posição de US$ 5 pode parar a coleta de resultados por dias. A quarentena ficou para esta versão porque muda o arquivo das carteiras, os limites de risco, o replay e as estatísticas ao mesmo tempo.
+Detalhes, evidências e limites em [REVISAO-522.md](REVISAO-522.md). Coorte nova: **V7.4**.
+
+Todos os itens marcados foram testados **só com dados fictícios** e servidor simulado:
+
+- [x] Uma cotação antiga não substitui uma mais nova, em nenhum fluxo
+- [x] Origem, recebimento e processamento separados; repetição e cotação congelada identificadas
+- [x] Observação e compra exigem uma cotação que não existia na decisão anterior, também no replay
+- [x] Carteira exibida acompanha a do agente, e trocar só a exibição não muda quem compra
+- [x] Viabilidade econômica na tela e no diagnóstico, com critérios em Shadow
+- [x] Ficha de cada operação encerrada, com fatos, hipóteses e dados indisponíveis separados
+- [x] Verificação automática no Windows
+- [ ] PR revisado e mesclado
+- [ ] Comportamento conferido com as fontes reais, depois da publicação
+- [ ] Critérios em teste com 30 operações reais em cada grupo, antes de propor qualquer filtro
+
+### Quarentena de liquidez
+
+Até a 521, uma posição com liquidez suspeita e sem confirmação bloqueava novas compras na mesma carteira por tempo indeterminado. Era seguro, mas uma posição de US$ 5 podia parar a coleta de resultados por dias.
 
 | Tempo sem confirmação | Comportamento |
 |---|---|
@@ -91,23 +116,58 @@ Os prazos são iniciais e experimentais.
 - **Estatísticas:** não conta como venda, vitória nem derrota até a confirmação. Aparece em separado, para que as pendências não melhorem os resultados.
 - **Persistência:** início da suspeita, última leitura e motivo ficam salvos na carteira e sobrevivem ao reinício.
 - **Tela:** patrimônio confirmado, patrimônio conservador, capital em quarentena, posições pendentes e tempo de investigação.
+- **Leitura atual:** a quarentena só libera outras compras enquanto a fonte respondeu há menos de 5 min. Sem isso, a carteira volta a bloquear.
+- **Volta ao normal:** exige três observações diferentes em pelo menos 10 s e saldo no pool confirmado na blockchain há menos de 60 s. Cópias não contam e conteúdo congelado não prova nada. Em pool sem negociações, a mesma resposta só conta com outra prova da blockchain.
 - **Mesma regra** nas carteiras automáticas, na manual e no replay.
 - **Coorte nova**, porque muda quando o agente pode comprar.
 
 Concluída quando estes testes passarem:
 
-- [ ] Reinício durante a investigação e durante a quarentena preserva estado e tempo
-- [ ] Liquidez que volta depois da quarentena libera a posição sem registrar perda
-- [ ] Quarentena que ultrapassa o limite diário no pior cenário mantém as compras bloqueadas
-- [ ] Outras compras voltam após 30 min só dentro de todos os limites
-- [ ] Compra manual e automática seguem a mesma regra
-- [ ] Replay e agente chegam às mesmas decisões com a mesma sequência
-- [ ] Carteiras da 518 abrem sem perda de dados
-- [ ] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
-- [ ] Percentual do criador fora de 0 a 100 é tratado como desconhecido pelo motor
-- [ ] Definido, com aprovação, se uma leitura comprovada no RPC pode desfazer a contradição da GoPlus
+- [x] Reinício durante a investigação e durante a quarentena preserva estado e tempo
+- [x] Liquidez que volta depois da quarentena libera a posição sem registrar perda
+- [x] Quarentena que ultrapassa o limite diário no pior cenário mantém as compras bloqueadas
+- [x] Outras compras voltam após 30 min só dentro de todos os limites
+- [x] Compra manual e automática seguem a mesma regra
+- [x] Replay e agente chegam às mesmas decisões com a mesma sequência
+- [x] Carteiras da 518 abrem sem perda de dados
+- [x] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
+- [x] Percentual do criador fora de 0 a 100 é tratado como desconhecido pelo motor
+- [x] Definido pelo Kauan: uma leitura do RPC não desfaz a contradição da GoPlus. O bloqueio continua, e os casos são medidos no Shadow
 
-## Build 522: inteligência on-chain
+## Build 523: narrativas e inteligência social
+
+**Situação:** [PR 10](https://github.com/ozkauan/bnb-intelligence-agent/pull/10) em revisão, com o relatório `REVISAO-523.md` dentro dele. Nenhum serviço contratado, e a documentação do J7 não informa o preço do feed.
+
+- **Feito, em observação:** agrupamento por assunto, cinco estágios (versão S1), sinais de spam, possíveis originais e cópias, registro da hora de recebimento, estudos de preço com controle e conexão com o J7 desligada por padrão.
+- **Pendente:** teste com o J7 real, que depende de uma conta do Kauan; renovação automática do acesso de 12 horas; ajuste dos limites só com dados reais e versão nova. X e Telegram diretos não estão incluídos.
+
+O planejamento original da etapa continua abaixo como referência.
+
+- **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
+- **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
+- **Estágio:** Emergente, Acelerando, Consolidada, Saturada ou Decadente.
+
+- **Influenciadores:** quem mencionou primeiro, alcance e histórico dos tokens que mencionou antes.
+- **Engajamento artificial:** contas novas, textos repetidos e crescimento sem autores diferentes. Também é heurística.
+- **Eventos:** relação entre notícias e tokens do mesmo tema, com a hora de cada um.
+
+**Viabilidade:** parcial sem gastar. Tendências do DEX Screener, Four.meme e notícias são gratuitas. No X, a contagem de menções recentes custa US$ 0,005 por consulta e cada post lido custa US$ 0,005. Contar as menções de 50 tokens por dia, quatro vezes cada, dá cerca de US$ 30 por mês; ler os posts custa bem mais. **Ordem sugerida:** começar pelas fontes gratuitas e só propor o X se elas mostrarem sinal na 526.
+
+Concluída quando:
+
+- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
+- [x] Cada sinal é gravado com hora e versão, para a build 526 compará-lo com operações sem o sinal (PR 10, só com teste simulado)
+- [x] O agente funciona normalmente sem nenhuma fonte social (PR 10, só com teste simulado)
+
+## Build 524: portfólio, inteligência analítica e automação
+
+Depende das correções da 522, porque portfólio, fichas e comparações usam as mesmas cotações e carteiras. É dividida em PRs menores: portfólio avançado, compartilhamento de PNL em PNG e MP4, diagnósticos automáticos e laboratório de estratégias alternativas. A situação de cada parte está no respectivo PR.
+
+- O laboratório só compara. Ele pode sugerir, mas **nunca altera a estratégia operacional sozinho**.
+- O envio de dados a serviços externos nasce desligado.
+- Todo resultado compartilhado leva a identificação PAPER MODE.
+
+## Build 525: inteligência on-chain
 
 - **Reservas do pool lidas na blockchain.** A 518 usa essa leitura, em dois nós, para confirmar pool vazio. Falta usá-la quando o par some da API e em pools sem contrato próprio.
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
@@ -128,27 +188,9 @@ Concluída quando:
 - [ ] Sem dado suficiente, mostra "desconhecido" e nunca reduz o risco
 - [ ] Resultado conferido à mão contra um explorador em pelo menos 30 tokens, com acertos e erros documentados
 - [ ] Reinício não repete consultas já feitas, e o limite do RPC não atrasa a gestão de posições
-- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 524 e coorte nova
+- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 526 e coorte nova
 
-## Build 523: narrativas e inteligência social
-
-- **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
-- **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
-- **Estágio:** Emergente, Acelerando, Consolidada, Saturada ou Decadente.
-
-- **Influenciadores:** quem mencionou primeiro, alcance e histórico dos tokens que mencionou antes.
-- **Engajamento artificial:** contas novas, textos repetidos e crescimento sem autores diferentes. Também é heurística.
-- **Eventos:** relação entre notícias e tokens do mesmo tema, com a hora de cada um.
-
-**Viabilidade:** parcial sem gastar. Tendências do DEX Screener, Four.meme e notícias são gratuitas. No X, a contagem de menções recentes custa US$ 0,005 por consulta e cada post lido custa US$ 0,005. Contar as menções de 50 tokens por dia, quatro vezes cada, dá cerca de US$ 30 por mês; ler os posts custa bem mais. **Ordem sugerida:** começar pelas fontes gratuitas e só propor o X se elas mostrarem sinal na 524.
-
-Concluída quando:
-
-- [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
-- [ ] O agente funciona normalmente sem nenhuma fonte social
-
-## Build 524: backtesting, estatística e validação
+## Build 526: backtesting, estatística e validação
 
 O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites de risco, dia local e último imposto conhecido. Falta:
 
@@ -179,7 +221,7 @@ Concluída quando:
 - [ ] Amostra pequena aparece como "insuficiente", não como resultado
 - [ ] Relatório de validação feito com dados reais e as quatro regras acima
 
-## Build 525: validação operacional
+## Build 527: validação operacional
 
 - **Testes longos:** 72h seguidas e depois 7 dias, com o relatório de estabilidade da 521 como prova.
 - **Integridade:** conferência diária das carteiras, configurações e registros.
@@ -198,7 +240,7 @@ Concluída quando:
 
 ## Sem número: smart money
 
-Não está na lista de 522 a 525. Continua planejado, depois da inteligência on-chain, porque usa as mesmas consultas de carteiras.
+Não está na lista de 522 a 527. Continua planejado, depois da inteligência on-chain, porque usa as mesmas consultas de carteiras.
 
 - **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
 - **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
@@ -206,10 +248,10 @@ Não está na lista de 522 a 525. Continua planejado, depois da inteligência on
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] Cada sinal é gravado com hora e versão, para a build 526 compará-lo com operações sem o sinal
 - [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
 
-## Depois da 525: pontuação integrada e interface
+## Depois da 527: pontuação integrada e interface
 
 Pesos iniciais, experimentais:
 

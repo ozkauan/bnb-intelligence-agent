@@ -166,6 +166,12 @@ namespace BNBIntelligence {
    protected override void OnMouseUp(MouseEventArgs e){grab=-1;Invalidate();}
   }
   readonly Bar bar;public string Empty="Sem registros";
+  // Column whose cells work as a button. Empty cells of it do nothing.
+  int linkColumn=-1;Action<object> linkClick;public Grid Link(int column,Action<object> click){linkColumn=column;linkClick=click;return this;}
+  bool IsLink(int row,int column){return linkClick!=null&&row>=0&&column==linkColumn&&Convert.ToString(Rows[row].Cells[column].Value).Length>0;}
+  protected override void OnCellMouseClick(DataGridViewCellMouseEventArgs e){base.OnCellMouseClick(e);if(e.Button==MouseButtons.Left&&IsLink(e.RowIndex,e.ColumnIndex)){object tag=Rows[e.RowIndex].Tag;Ui.Try(()=>linkClick(tag));}}
+  protected override void OnCellMouseDoubleClick(DataGridViewCellMouseEventArgs e){if(!IsLink(e.RowIndex,e.ColumnIndex))base.OnCellMouseDoubleClick(e);}
+  protected override void OnCellDoubleClick(DataGridViewCellEventArgs e){if(!IsLink(e.RowIndex,e.ColumnIndex))base.OnCellDoubleClick(e);}
   // Click on a header: descending, ascending, original order. Fixed = the order of the rows has a meaning and does not change.
   public bool Fixed;int sortColumn=-1;bool sortUp;IList<GridRow> source;public int SortedBy{get{return sortColumn;}}
   public Grid(params string[] cols){
@@ -181,7 +187,7 @@ namespace BNBIntelligence {
   void Mark(){if(bar!=null)bar.Invalidate();}
   public void SortBy(int column){if(Fixed||source==null||column<0||column>=Columns.Count)return;if(sortColumn!=column){sortColumn=column;sortUp=false;}else if(!sortUp)sortUp=true;else sortColumn=-1;Sync(source);Invalidate();}
   protected override void OnColumnHeaderMouseClick(DataGridViewCellMouseEventArgs e){base.OnColumnHeaderMouseClick(e);if(e.Button==MouseButtons.Left)SortBy(e.ColumnIndex);}
-  protected override void OnCellMouseEnter(DataGridViewCellEventArgs e){base.OnCellMouseEnter(e);Cursor=e.RowIndex<0&&e.ColumnIndex>=0&&!Fixed&&source!=null?Cursors.Hand:Cursors.Default;}
+  protected override void OnCellMouseEnter(DataGridViewCellEventArgs e){base.OnCellMouseEnter(e);Cursor=IsLink(e.RowIndex,e.ColumnIndex)||e.RowIndex<0&&e.ColumnIndex>=0&&!Fixed&&source!=null?Cursors.Hand:Cursors.Default;}
   protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Cursor=Cursors.Default;}
   static readonly System.Text.RegularExpressions.Regex Figure=new System.Text.RegularExpressions.Regex(@"^(?:há )?([+-]?)(?:US?\$|\$)?([+-]?\d[\d,]*(?:\.\d+)?)\s*(K|M|B|%|ms|MB|GB|s|min|m|h|d|mo|a|×)?(?=$|[\s,/|])",System.Text.RegularExpressions.RegexOptions.Compiled);
   // Number behind a formatted text. Null for a text or an unknown value.

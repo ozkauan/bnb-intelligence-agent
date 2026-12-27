@@ -34,7 +34,7 @@ A interface está em arquivos separados: componentes em `50` a `65`, telas em `4
 | Aba INVESTIGADOR, "Consultar", dados manuais | Investigador (Evidências, Sinais, Holders, Dados manuais) e Ctrl+K |
 | Aba AXIOM / BRAVE | Descobrir › Axiom / Brave |
 | "Buscar em 4 redes" e teste isolado | Descobrir › Outras redes |
-| Aba NARRATIVAS, RSS, textos, X | Narrativas (Temas, Notícias, Textos e X) |
+| Aba NARRATIVAS, RSS, textos, X | Narrativas (Temas, Notícias, Textos e X; desde a 523, também Social, Contas e eventos, Desempenho social e Conexão J7) |
 | Aba PAPER TRADING, "Simular compra", "Vender 50%", "Vender tudo" | Portfólio (Visão geral, Histórico, Ordem manual) |
 | Taxas, saídas, risco e custos, limites e filtros | Agente › Limites e custos |
 | "Limites por perfil", "Prazos por setup" | Agente › Limites e custos, e Configurações |
@@ -59,6 +59,20 @@ A interface está em arquivos separados: componentes em `50` a `65`, telas em `4
 | Relatório do teste de 72 horas | Diagnósticos › Estabilidade |
 
 As tabelas ordenam com um clique no cabeçalho: maior primeiro, menor primeiro e ordem original. Dados desconhecidos ficam sempre no fim. Nos cards, vários `ND` seguidos viraram um só aviso com a quantidade de dados que faltam. Detalhes em [REVISAO-521.md](REVISAO-521.md).
+
+## Acréscimos da build 522
+
+| Informação | Onde está |
+|---|---|
+| Carteira exibida acompanhando a do agente, ligada por padrão | Portfólio › Acompanhar o agente, e menu da carteira no cabeçalho |
+| Aviso de que a carteira exibida não é a do agente | Cabeçalho em âmbar com "Agente: X", barra inferior e Portfólio |
+| Capital em posição com liquidez suspeita | Portfólio › Liquidez pendente, e coluna Liquidez |
+| Alta necessária para empatar e para ganhar 5%, 10%, 20% e 30% | Portfólio › Custos e Investigador › Evidências técnicas |
+| Ficha de cada operação encerrada | Portfólio › Fichas |
+| Critérios econômicos em Shadow | Laboratório › Critérios em teste |
+| Cotações novas, repetidas, recusadas e congeladas | Diagnósticos, linha do monitor |
+
+Detalhes em [REVISAO-522.md](REVISAO-522.md).
 
 ## O que é novo
 

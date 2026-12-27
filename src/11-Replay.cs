@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   public const int Schema=2;
   readonly ReplaySettings cfg;readonly string name;readonly ReplayResult r;
   readonly List<Position> positions=new List<Position>();readonly HashSet<string> traded=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-  readonly Dictionary<string,List<MarketSample>> quotes=new Dictionary<string,List<MarketSample>>(StringComparer.OrdinalIgnoreCase);readonly Dictionary<Position,DateTime> priced=new Dictionary<Position,DateTime>();
+  readonly Dictionary<string,List<MarketSample>> quotes=new Dictionary<string,List<MarketSample>>(StringComparer.OrdinalIgnoreCase);readonly Dictionary<Position,DateTime> priced=new Dictionary<Position,DateTime>(),suspects=new Dictionary<Position,DateTime>();
   PendingPaper watch,order;bool watchSeen,orderSeen;double cash,highWater,dayPnl;int streak;DateTime now,day=DateTime.MinValue;
   ReplayEngine(string strategy,string period,ReplaySettings settings){name=strategy;cfg=settings;cash=highWater=strategy==PortfolioRules.Shared?300:100;r=new ReplayResult{Strategy=strategy,Period=period,Equity=cash,Initial=cash};}
   public static ReplayResult Run(IEnumerable<MarketFrame> input,string strategy,string period,ReplaySettings settings){
@@ -29,7 +29,7 @@ namespace BNBIntelligence {
   void Step(MarketFrame frame){
    now=frame.Time;var local=now.ToLocalTime().Date;if(local!=day){day=local;dayPnl=0;streak=0;}
    foreach(var q in frame.Rows)if(q.Price>0||q.Suspect||q.Blocked)Keep(q);
-   Exits();Fill();Confirm();if(!frame.Tick)Watch(frame);MarkEquity();
+   TrackSuspects();Exits();Fill();Confirm();if(!frame.Tick)Watch(frame);MarkEquity();
   }
   bool Recent(MarketSample q,int seconds){return q!=null&&q.Seen<=now&&now-q.Seen<=TimeSpan.FromSeconds(seconds);}
   static bool Same(MarketSample q,string pair,string dex){return string.Equals(q.Pair,pair,StringComparison.OrdinalIgnoreCase)&&string.Equals(q.Dex,dex,StringComparison.OrdinalIgnoreCase);}
@@ -44,6 +44,10 @@ namespace BNBIntelligence {
   static double? Tax(Position p,MarketSample q){return q.SellTax??p.LastSellTax;}
   MarketSample Quote(Position p){var q=Find(p.Address,p.EntryPair,p.EntryDex);return Recent(q,15)&&!q.Suspect&&(q.Blocked||q.Liquidity>0&&Tax(p,q).HasValue)?q:null;}
   double Sell(Position p,MarketSample q,double fraction){return PaperMath.Sell(p.Qty*fraction*q.Price,cfg.Gas,cfg.Fee,cfg.Slip,Tax(p,q),q.Liquidity,q.Blocked);}
+  // Same times as the live quarantine: 30 minutes of suspicion with a current reading isolate the position, which is worth nothing in the limits.
+  bool Isolated(Position p){var q=Find(p.Address,p.EntryPair,p.EntryDex);DateTime since;return q!=null&&q.Suspect&&suspects.TryGetValue(p,out since)&&QuarantineRules.Isolated(since,q.Seen,now);}
+  void TrackSuspects(){foreach(var p in positions){var q=Find(p.Address,p.EntryPair,p.EntryDex);if(q==null)continue;if(!q.Suspect)suspects.Remove(p);else if(q.SuspectSince.HasValue)suspects[p]=q.SuspectSince.Value.ToUniversalTime();else if(!suspects.ContainsKey(p))suspects[p]=q.Seen;}}
+  double? RiskValue(Position p){return Mark(p)??(Isolated(p)?(double?)0:null);}
   double? Mark(Position p){var q=Quote(p);return q==null?(double?)null:Sell(p,q,1);}
   void Exits(){
    foreach(var p in positions.ToArray()){
@@ -53,7 +57,7 @@ namespace BNBIntelligence {
     string why=ExitRules.Close(p,net,whole,q.Liquidity,q.Alert,(now-p.Created).TotalMinutes,cfg.TakeProfit,cfg.Stop,cfg.Trail,cfg.Dynamic);
     if(why!=null){
      cash+=all;p.Proceeds+=all;dayPnl+=all-p.Cost;double total=p.Proceeds-p.InitialCost;streak=total<0?streak+1:0;
-     r.Outcomes.Add(total);Count(r.Exits,why);positions.Remove(p);priced.Remove(p);continue;
+     r.Outcomes.Add(total);Count(r.Exits,why);positions.Remove(p);priced.Remove(p);suspects.Remove(p);continue;
     }
     if(ExitRules.TakePartial(p,net,cfg.TakeProfit,cfg.Dynamic)){double half=Sell(p,q,.5);cash+=half;p.Proceeds+=half;dayPnl+=half-p.Cost*.5;p.Qty*=.5;p.Cost*=.5;p.Partial=true;p.PeakPnl=whole;r.Partials++;}
     else if(cfg.Dynamic&&p.Partial&&whole>p.PeakPnl)p.PeakPnl=whole;
@@ -61,14 +65,14 @@ namespace BNBIntelligence {
   }
   // Same order as the live RiskStop: unpriced position, daily limit, exposure, drawdown.
   string Risk(){
-   double value=cash,cost=0,loss=0;foreach(var p in positions){var mark=Mark(p);if(!mark.HasValue)return "Posicao sem cotacao recente";value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);loss+=Math.Min(0,mark.Value-p.Cost);}
+   double value=cash,cost=0,loss=0;foreach(var p in positions){var mark=RiskValue(p);if(!mark.HasValue)return "Posicao sem cotacao recente";value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);loss+=Math.Min(0,mark.Value-p.Cost);}
    if(dayPnl+loss<=-cfg.DailyLoss||streak>=cfg.LossStreak)return "Limite diario ou sequencia de perdas";
    if(cost+cfg.Amount>cfg.Exposure)return "Limite de exposicao";
    double peak=Math.Max(highWater,cash+positions.Sum(p=>p.Cost));if(peak>0&&(1-value/peak)*100>=cfg.MaxDrawdown)return "Drawdown maximo";
    return null;
   }
   string Reject(MarketSample q){
-   if(q.Suspect)return "Liquidez suspeita";if(!q.Eligible.Contains(name))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
+   if(quotes[q.Address].Any(x=>x.Suspect))return "Liquidez suspeita";if(!q.Eligible.Contains(name))return "Filtros deixaram de passar";if(!Recent(q,45))return "Preco antigo para entrada";
    string risk=Risk();if(risk!=null)return risk;
    return traded.Contains(q.Address)?"Ja operado neste livro":positions.Count>=cfg.MaxPositions?"Limite de posicoes":cash<cfg.Amount?"Saldo virtual insuficiente":null;
   }
@@ -82,9 +86,9 @@ namespace BNBIntelligence {
    if(order==null)return;
    if(now-order.Time>TimeSpan.FromSeconds(45)){Lose("Fila","expirou em 45s",orderSeen);order=null;return;}
    var q=Find(order.Address,order.Pair,order.Dex);if(q==null||q.Seen<=order.Time||!Recent(q,12))return;
-   orderSeen=true;var w=order;order=null;
+   orderSeen=true;if(WatchRules.SamePhoto(order,q.Price,q.Volume,q.Buys,q.Sells))return;var w=order;order=null;
    string failure=Reject(q)??Changed(w,q)??PaperMath.FillFailure(w.Time,now,q.Seen,w.Price,q.Price,cfg.Tolerance,true,false);
-   double net=PaperMath.Buy(cfg.Amount,cfg.Gas,cfg.Fee,cfg.Slip,q.BuyTax,q.Liquidity);if(failure==null&&net<=0)failure="Simulacao rejeitada";
+   double net=PaperMath.Buy(cfg.Amount,cfg.Gas,cfg.Fee,cfg.Slip,q.BuyTax,q.Liquidity);if(failure==null&&(!q.BuyTax.HasValue||!q.SellTax.HasValue))failure="Impostos nao verificados";if(failure==null&&net<=0)failure="Simulacao rejeitada"; // an unknown tax is not a zero tax
    if(failure!=null){Lose("Fila",failure,true);return;}
    cash-=cfg.Amount;r.Filled++;traded.Add(q.Address);
    var p=new Position{Address=q.Address,EntryPair=q.Pair,EntryDex=q.Dex,Strategy=q.Setup,EntryProfile=w.EntryProfile,MaxMinutes=q.MaxMinutes,Qty=net/q.Price,Cost=cfg.Amount,InitialCost=cfg.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity,LastSellTax=q.SellTax,Created=now};
@@ -105,7 +109,7 @@ namespace BNBIntelligence {
    watch=Plan(q);watchSeen=false;r.Watched++;
   }
   void MarkEquity(){
-   double value=cash;r.Complete=true;foreach(var p in positions){var mark=Mark(p);if(!mark.HasValue){r.Complete=false;return;}value+=mark.Value;}
+   double value=cash;r.Complete=true;foreach(var p in positions){var mark=RiskValue(p);if(!mark.HasValue){r.Complete=false;return;}if(Isolated(p))r.Complete=false;value+=mark.Value;}
    r.Equity=value;highWater=Math.Max(highWater,value);if(highWater>0)r.Drawdown=Math.Max(r.Drawdown,(highWater-value)/highWater*100);
   }
   ReplayResult Finish(){

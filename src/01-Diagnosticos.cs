@@ -17,14 +17,17 @@ namespace BNBIntelligence {
  // Local telemetry: only structured public market fields; never request bodies, headers, credentials or desktop data.
  public sealed class ApiHealthRow {public string Provider,Endpoint,LastStatus;public int Calls,Failures,Limited,Empty,Http;public double TotalMs,LastMs;public DateTime Last;
   // What came back, separated from whether something came back. Samples = the last 512 times of this endpoint, for the median and the 95th percentile.
-  public int Sent,Answered,Usable,Partial,Insufficient,HttpErrors,Timeouts,NoAnswer,Cached,Avoided,OptionalGaps,NoEvents;public long Bytes;public DateTime LastValid;public Queue<float> Samples=new Queue<float>();
+  public int Sent,Answered,Usable,Partial,Insufficient,HttpErrors,Timeouts,NoAnswer,Cached,Avoided,OptionalGaps,NoEvents,BadRequests,ProviderErrors,Dns;public long Bytes;public DateTime LastValid;public Queue<float> Samples=new Queue<float>();
   public void Take(ApiOutcome o,long ms,int size,DateTime now){
    if(o==ApiOutcome.Cache){Cached++;return;}if(o==ApiOutcome.Avoided){Avoided++;return;}Sent++;Bytes+=size;Samples.Enqueue(ms);if(Samples.Count>512)Samples.Dequeue();
-   if(o==ApiOutcome.HttpError){HttpErrors++;return;}if(o==ApiOutcome.Timeout){Timeouts++;return;}if(o==ApiOutcome.NoAnswer){NoAnswer++;return;}Answered++;
-   if(o==ApiOutcome.Usable){Usable++;LastValid=now;}else if(o==ApiOutcome.Partial)Partial++;else if(o==ApiOutcome.Insufficient)Insufficient++;
+   if(o==ApiOutcome.HttpError||o==ApiOutcome.RateLimit){HttpErrors++;return;}if(o==ApiOutcome.Dns){Dns++;NoAnswer++;return;}if(o==ApiOutcome.Timeout){Timeouts++;return;}if(o==ApiOutcome.NoAnswer){NoAnswer++;return;}Answered++;
+   // The node answered, and what it said is a refusal: it is counted with the failures, never with the answers that came with little content.
+   if(o==ApiOutcome.BadRequest){BadRequests++;return;}if(o==ApiOutcome.ProviderError){ProviderErrors++;return;}
+   if(o==ApiOutcome.Usable||o==ApiOutcome.NoEvents){Usable++;LastValid=now;}else if(o==ApiOutcome.Partial)Partial++;else if(o==ApiOutcome.Insufficient)Insufficient++;
   }
  }
- public enum ApiOutcome {Usable,Partial,Empty,Insufficient,HttpError,Timeout,NoAnswer,Cache,Avoided}
+ // NoEvents = a complete answer that says nothing happened. BadRequest and ProviderError = refusals inside a delivered answer. Dns = the name was not found, so nothing left the computer.
+ public enum ApiOutcome {Usable,Partial,Empty,Insufficient,HttpError,Timeout,NoAnswer,Cache,Avoided,NoEvents,BadRequest,ProviderError,RateLimit,Dns}
  public static class DiagnosticsLog {
   static readonly object Sync=new object();
   // 1 GiB for the whole history. Closed files are compressed without loss, so the same space holds several times more.
@@ -59,11 +62,12 @@ namespace BNBIntelligence {
   public static string Cell(object value){if(value==null)return "";var full=value as FullText;string s=full!=null?full.Text:value is DateTime?(((DateTime)value)==DateTime.MinValue?"":((DateTime)value).ToUniversalTime().ToString("o",CultureInfo.InvariantCulture)):Convert.ToString(value,CultureInfo.InvariantCulture);if(full==null&&s.Length>CellLimit)s=s.Substring(0,CellLimit)+" [cortado: "+(s.Length-CellLimit)+" caracteres]";s=s.Replace("\r"," ").Replace("\n"," ");if(Formula(s)&&!(value is double||value is int||value is long||value is decimal))s="'"+s;return "\""+s.Replace("\"","\"\"")+"\"";}
   // A sheet runs a cell that starts with one of these, even after spaces.
   public static bool Formula(string s){int i=0;while(i<s.Length&&(char.IsWhiteSpace(s[i])||char.IsControl(s[i])||s[i]=='\uFEFF'))i++;return i<s.Length&&"=+@-".IndexOf(s[i])>=0||s.Length>0&&(s[0]=='\t'||s[0]=='\r');}
+  internal static Func<DateTime> Now=()=>DateTime.UtcNow; // the time of a line; only the tests change it
   // True only when the line was accepted. The disk confirms it on the next Flush.
   public static bool Write(string file,string header,params object[] values){lock(Sync){
    if(root==null)return false;if(!Ready()){dropped++;gapLost++;return false;}
    try{
-    string line=string.Join(",",new[]{Cell(DateTime.UtcNow),Cell(session)}.Concat(values.Select(Cell)));
+    string line=string.Join(",",new[]{Cell(Now()),Cell(session)}.Concat(values.Select(Cell)));
     long length=Encoding.UTF8.GetByteCount(line)+2;
     if(bytes+length>Quota){Fail(Fault.Full,1);return false;}
     StreamWriter w;int part=Parts.ContainsKey(file)?Parts[file]:1;
@@ -98,28 +102,35 @@ namespace BNBIntelligence {
   public static bool Flush(){lock(Sync)return FlushLocked()&&fault==Fault.None;}
   public static void Close(){lock(Sync){FlushLocked();foreach(var w in Writers.Values)try{w.Dispose();}catch{}Writers.Clear();}}
   // Files are read outside the lock, up to the size they had at the start: the program keeps recording during an export.
-  public static void Snapshot(string dest){
-   string from;var sizes=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);lock(Sync){FlushLocked();from=root;foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)sizes[Path.GetFullPath(f.Name)]=f.Length;}}
-   Directory.CreateDirectory(dest);if(from!=null&&Directory.Exists(from))LogArchive.Copy(from,dest,sizes);
+  // The size of each file of the current session at one moment. What is recorded later, in these files or in new parts, stays out of the copy.
+  public static LogCut Cut(){lock(Sync){
+   FlushLocked();var c=new LogCut{Root=root};if(root==null)return c;c.Folder=Path.GetFullPath(Path.Combine(root,session));
+   if(Directory.Exists(c.Folder))foreach(var f in Directory.GetFiles(c.Folder,"*",SearchOption.AllDirectories))c.Sizes[Path.GetFullPath(f)]=new FileInfo(f).Length;
+   foreach(var w in Writers.Values){var f=w.BaseStream as FileStream;if(f!=null)c.Sizes[Path.GetFullPath(f.Name)]=f.Length;}return c;
+  }}
+  public static void Snapshot(string dest,LogCut cut=null){
+   cut=cut??Cut();Directory.CreateDirectory(dest);if(cut.Root!=null&&Directory.Exists(cut.Root))LogArchive.Copy(cut.Root,dest,cut);
   }
   // The next line of this kind goes to the newest part of the session, even while nobody has it open.
   internal static bool IsCurrent(string path){lock(Sync){foreach(var p in Parts)if(string.Equals(Path.GetFullPath(Path.Combine(root,session,p.Key+(p.Value==1?"":"-"+p.Value)+".csv")),path,StringComparison.OrdinalIgnoreCase))return true;return false;}}
   internal static string[] OpenFiles(){lock(Sync)return Writers.Values.Select(w=>w.BaseStream as FileStream).Where(f=>f!=null).Select(f=>Path.GetFullPath(f.Name)).ToArray();}
   public static string Endpoint(string url){Uri u; if(!Uri.TryCreate(url,UriKind.Absolute,out u))return "ND";return Regex.Replace(u.AbsolutePath,@"0x[0-9a-fA-F]{40,64}(,0x[0-9a-fA-F]{40,64})*","{id}");}
   public static string Ids(string url){Uri u;if(!Uri.TryCreate(url,UriKind.Absolute,out u))return "";var safe=u.AbsolutePath+" "+string.Join(" ",u.Query.TrimStart('?').Split('&').Where(x=>x.StartsWith("contract_addresses=",StringComparison.Ordinal)||x.StartsWith("address=",StringComparison.Ordinal)));return string.Join("|",Regex.Matches(safe,@"0x[0-9a-fA-F]{40,64}").Cast<Match>().Select(m=>m.Value).Take(30));}
-  public static string ErrorCode(Exception e){var w=e as WebException;if(w!=null){var h=w.Response as HttpWebResponse;if(h!=null)return "HTTP "+(int)h.StatusCode;return w.Status.ToString();}return e.GetType().Name;}
+  public static string ErrorCode(Exception e){var r=e as RpcException;if(r!=null)return "RPC "+(r.Code.HasValue?"erro "+r.Code.Value.ToString(CultureInfo.InvariantCulture):"sem resultado");var w=e as WebException;if(w!=null){var h=w.Response as HttpWebResponse;if(h!=null)return "HTTP "+(int)h.StatusCode;return w.Status.ToString();}return e.GetType().Name;}
   public static void Api(string provider,string endpoint,string ids,string status,long ms,int size,bool error,bool empty=false){lock(Sync){
    string key=provider+"|"+endpoint;ApiHealthRow h;if(!Health.TryGetValue(key,out h)){h=new ApiHealthRow{Provider=provider,Endpoint=endpoint};Health[key]=h;}
-   h.Calls++;if(error)h.Failures++;if(status=="HTTP 429")h.Limited++;if(empty)h.Empty++;h.TotalMs+=ms;if(ms>0){h.Http++;h.LastMs=ms;}h.Last=DateTime.UtcNow;h.LastStatus=status;var outcome=Outcome(status,error,empty);h.Take(outcome,ms,size,h.Last);if(status=="RPC OK / campo opcional ausente")h.OptionalGaps++;if(status=="RPC OK / sem eventos")h.NoEvents++;
+   h.Calls++;if(error)h.Failures++;if(Outcome(status,error,empty)==ApiOutcome.RateLimit)h.Limited++;if(empty)h.Empty++;h.TotalMs+=ms;if(ms>0){h.Http++;h.LastMs=ms;}h.Last=DateTime.UtcNow;h.LastStatus=status;var outcome=Outcome(status,error,empty);h.Take(outcome,ms,size,h.Last);if(status=="RPC OK / campo opcional ausente")h.OptionalGaps++;if(status=="RPC OK / sem eventos")h.NoEvents++;
    Write("api_health","fonte,endpoint,ids_publicos,status,latencia_ms,tamanho_resposta,erro,resposta_vazia,resultado",provider,endpoint,ids,status,ms,size,error,empty,OutcomeName(outcome));
   }}
   public static ApiOutcome Outcome(string status,bool error,bool empty){
    status=status??"";if(status.StartsWith("Cache",StringComparison.Ordinal))return ApiOutcome.Cache;if(status.Contains("sem HTTP"))return ApiOutcome.Avoided;
+   if(status.StartsWith("RPC erro ",StringComparison.Ordinal)){int code;int.TryParse(status.Substring(9),NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out code);return code==-32005||code==-32016||code==429?ApiOutcome.RateLimit:code<=-32600&&code>=-32602||code==-32700?ApiOutcome.BadRequest:ApiOutcome.ProviderError;}
+   if(status=="RPC sem resultado")return ApiOutcome.ProviderError;if(status=="HTTP 429"||status.EndsWith(": codigo 4029",StringComparison.Ordinal))return ApiOutcome.RateLimit;if(status=="NameResolutionFailure"||status=="ProxyNameResolutionFailure")return ApiOutcome.Dns;
    if(error)return status.StartsWith("HTTP ",StringComparison.Ordinal)?ApiOutcome.HttpError:status=="Timeout"||status=="RequestCanceled"?ApiOutcome.Timeout:status=="ArgumentException"||status=="FormatException"||status=="Exception"||status=="InvalidOperationException"?ApiOutcome.Insufficient:ApiOutcome.NoAnswer;
-   if(status=="RPC parcial")return empty?ApiOutcome.Empty:ApiOutcome.Partial;if(status=="RPC OK / sem eventos")return ApiOutcome.Usable;if(status.Contains("conteudo insuficiente"))return ApiOutcome.Insufficient;return empty?ApiOutcome.Empty:ApiOutcome.Usable;
+   if(status=="RPC parcial")return empty?ApiOutcome.Empty:ApiOutcome.Partial;if(status=="RPC OK / sem eventos")return ApiOutcome.NoEvents;if(status.Contains("conteudo insuficiente"))return ApiOutcome.Insufficient;return empty?ApiOutcome.Empty:ApiOutcome.Usable;
   }
-  public static string OutcomeName(ApiOutcome o){switch(o){case ApiOutcome.Usable:return "util";case ApiOutcome.Partial:return "parcial";case ApiOutcome.Empty:return "vazia";case ApiOutcome.Insufficient:return "conteudo insuficiente";case ApiOutcome.HttpError:return "erro HTTP";case ApiOutcome.Timeout:return "tempo esgotado";case ApiOutcome.NoAnswer:return "sem resposta";case ApiOutcome.Cache:return "cache";default:return "evitada";}}
-  public static ApiHealthRow[] ApiRows(){lock(Sync)return Health.Values.Select(h=>new ApiHealthRow{Provider=h.Provider,Endpoint=h.Endpoint,Calls=h.Calls,Failures=h.Failures,Limited=h.Limited,Empty=h.Empty,TotalMs=h.TotalMs,Http=h.Http,LastMs=h.LastMs,Last=h.Last,LastStatus=h.LastStatus,Sent=h.Sent,Answered=h.Answered,Usable=h.Usable,Partial=h.Partial,Insufficient=h.Insufficient,HttpErrors=h.HttpErrors,Timeouts=h.Timeouts,NoAnswer=h.NoAnswer,Cached=h.Cached,Avoided=h.Avoided,OptionalGaps=h.OptionalGaps,NoEvents=h.NoEvents,Bytes=h.Bytes,LastValid=h.LastValid,Samples=new Queue<float>(h.Samples)}).OrderByDescending(h=>h.Failures).ThenByDescending(h=>h.Calls).ToArray();}
+  public static string OutcomeName(ApiOutcome o){switch(o){case ApiOutcome.Usable:return "util";case ApiOutcome.Partial:return "parcial";case ApiOutcome.Empty:return "vazia";case ApiOutcome.Insufficient:return "conteudo insuficiente";case ApiOutcome.HttpError:return "erro HTTP";case ApiOutcome.Timeout:return "tempo esgotado";case ApiOutcome.NoAnswer:return "sem resposta";case ApiOutcome.Cache:return "cache";case ApiOutcome.NoEvents:return "valida sem eventos";case ApiOutcome.BadRequest:return "erro de parametros";case ApiOutcome.ProviderError:return "erro do provedor";case ApiOutcome.RateLimit:return "limite de requisicoes";case ApiOutcome.Dns:return "falha de DNS";default:return "evitada";}}
+  public static ApiHealthRow[] ApiRows(){lock(Sync)return Health.Values.Select(h=>new ApiHealthRow{Provider=h.Provider,Endpoint=h.Endpoint,Calls=h.Calls,Failures=h.Failures,Limited=h.Limited,Empty=h.Empty,TotalMs=h.TotalMs,Http=h.Http,LastMs=h.LastMs,Last=h.Last,LastStatus=h.LastStatus,Sent=h.Sent,Answered=h.Answered,Usable=h.Usable,Partial=h.Partial,Insufficient=h.Insufficient,HttpErrors=h.HttpErrors,Timeouts=h.Timeouts,NoAnswer=h.NoAnswer,Cached=h.Cached,Avoided=h.Avoided,OptionalGaps=h.OptionalGaps,NoEvents=h.NoEvents,BadRequests=h.BadRequests,ProviderErrors=h.ProviderErrors,Dns=h.Dns,Bytes=h.Bytes,LastValid=h.LastValid,Samples=new Queue<float>(h.Samples)}).OrderByDescending(h=>h.Failures).ThenByDescending(h=>h.Calls).ToArray();}
   public static void Quote(Token t,string context){Write("quotes","contexto,ca,par,dex,fonte,cotacao_utc,preco,mc,liquidez,vol5m,buy5m,sell5m,variacao5m,tipo_pool,identidade_valida",context,t.Address,t.Pair,t.Dex,t.Source,t.Seen,t.Price,t.MC,t.Liquidity,t.Volume,t.Buys,t.Sells,t.Change,PoolIdentity.Kind(t),ObservationResearch.MarketQuote(t));}
   public static void Audit(Token t,string kind){Write("security_audit","tipo,ca,par,dex,consulta_goplus_utc,honeypot,mint,blacklist,cannot_sell_all,buy_tax,sell_tax,holders,top_eoa,dev,lp,campos,consulta_alt_utc,alt_ok,alt_honeypot,alt_buy_tax,alt_sell_tax,alt_critical,holders_alt_utc,holders_alt_top,goplus_status,alt_status,holders_alt_status,chain_utc,transferencias,recipients,creator_overlap,peak_block,chart_utc,candles,estrutura,goplus_recebido,contradicoes",kind,t.Address,t.Pair,t.Dex,t.SecuritySeen,t.Honey,t.Mint,t.Blacklist,t.CannotSell,t.BuyTax,t.SellTax,t.Holders,t.Top,t.Dev,t.LP,t.SecurityFields,t.AltSeen,t.RecentAlt,t.AltHoney,t.AltBuyTax,t.AltSellTax,t.AltCritical,t.HolderAltSeen,t.HolderAltTop,t.RecentSecurity?"Recente":string.IsNullOrEmpty(t.SecurityIssue)?"ND":"Falha",t.RecentAlt?"Simulacao recente":t.AltSeen==DateTime.MinValue?"ND":"Incompleta",t.HolderAltTop.HasValue?"Amostra":"ND",t.ChainSeen,t.TransferEvents,t.RecentRecipients,t.CreatorOverlap,t.PeakBlockShare,t.ChartSeen,t.CandleCount,t.Structure,t.GoPlus==null?null:t.GoPlus.ToString(),string.Join(" | ",DataTrace.Contradictions(t).Select(c=>c.Text)));}
  }

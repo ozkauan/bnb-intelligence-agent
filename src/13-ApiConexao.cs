@@ -14,8 +14,18 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
+ // What the node said when it refused a request. The text of the provider is kept without addresses, because the code alone does not tell the cause.
+ public sealed class RpcException:Exception {
+  public readonly int? Code;public readonly string Text;
+  public RpcException(int? code,string text):base("RPC recusou a consulta"+(code.HasValue?" ("+code.Value.ToString(CultureInfo.InvariantCulture)+")":"")+(string.IsNullOrEmpty(text)?"":": "+text)){Code=code;Text=text;}
+  // Asking the same thing again can solve it: the node does not have the block yet. -32602 is what the public address of BSC answers in that case for a range of blocks.
+  public bool Behind{get{return Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase);}}
+  public static RpcException Of(int? code,string text){text=Regex.Replace(text??"","0x[0-9a-fA-F]{16,}","{id}");text=Regex.Replace(text,@"\s+"," ").Trim();return new RpcException(code,text.Length>160?text.Substring(0,160):text);}
+ }
  public static partial class PublicApi {
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
+  // .NET allows two requests at a time to each server. Two slow studies could hold the quote of an open position until they ended. It does not add requests.
+  public const int Connections=8;
   static JavaScriptSerializer Serializer(){return new JavaScriptSerializer {MaxJsonLength=16000000,RecursionLimit=50};}
   public static bool IsAddress(string s){return s!=null&&Regex.IsMatch(s,@"^0x[0-9a-fA-F]{40}$");}
   static Dictionary<string,object> D(object x){return x as Dictionary<string,object>??new Dictionary<string,object>();}
@@ -31,7 +41,7 @@ namespace BNBIntelligence {
   static double? RetryAfter(WebException ex){
    var response=ex.Response as HttpWebResponse;if(response==null||(int)response.StatusCode!=429)return null;
    double wait;var raw=response.Headers["Retry-After"];if(double.TryParse(raw,NumberStyles.Float,Inv,out wait))return double.IsNaN(wait)||double.IsInfinity(wait)?0:wait;
-   DateTime retry;return DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-DateTime.UtcNow).TotalSeconds:0;
+   DateTime retry;return DateTime.TryParse(raw,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out retry)?(retry-WorldClock.Now).TotalSeconds:0;
   }
   // GeckoTerminal and Honeypot.is have their own budgets. Everyone else shares one pause per provider quota.
   static readonly Dictionary<string,LimitPause> Limits=new Dictionary<string,LimitPause>();
@@ -53,9 +63,10 @@ namespace BNBIntelligence {
    if(!pause.Reserve(DateTime.UtcNow)){DiagnosticsLog.Api("api.honeypot.is",DiagnosticsLog.Endpoint(url),DiagnosticsLog.Ids(url),"Pausa local / sem HTTP",0,0,false);throw new Exception("Honeypot.is em pausa local");}
    bool ok=false;try{var value=Download(url);ok=true;return value;}catch(WebException e){var r=e.Response as HttpWebResponse;ok=r!=null&&(r.StatusCode==HttpStatusCode.NotFound||r.StatusCode==HttpStatusCode.BadRequest);throw;}finally{pause.Finish(DateTime.UtcNow,ok);}
   }
-  static readonly object GeckoBudgetLock=new object();static readonly GeckoRate GeckoBudget=new GeckoRate();
+  static readonly object GeckoBudgetLock=new object();static GeckoRate GeckoBudget=new GeckoRate();
   sealed class GeckoCacheValue{public object Value;public DateTime Seen;}
   static readonly Dictionary<string,GeckoCacheValue> GeckoCache=new Dictionary<string,GeckoCacheValue>(StringComparer.Ordinal);
+  internal static void ResetGecko(){lock(GeckoBudgetLock){GeckoBudget=new GeckoRate();GeckoCache.Clear();}} // tests only
   static int GeckoHits,GeckoBlocked;
   public static string GeckoState(){if(!System.Threading.Monitor.TryEnter(GeckoBudgetLock))return "Gecko: consultando";try{return "Gecko: "+GeckoBudget.Limit+"/min | cache "+GeckoHits+" | locais "+GeckoBlocked+(DateTime.UtcNow<GeckoBudget.BlockedUntil?" | pausa até "+GeckoBudget.BlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"");}finally{System.Threading.Monitor.Exit(GeckoBudgetLock);}}
   static object Get(string url){DateTime stamp;return GetStamped(url,out stamp,false);}
@@ -83,9 +94,13 @@ namespace BNBIntelligence {
    if(uri.Host=="api.dexscreener.com"&&path.StartsWith("/latest/",StringComparison.Ordinal))return A(V(j,"pairs")).Count==0?"vazio":null;return null;
   }
   static object Download(string url){return Limited(url,DiagnosticsLog.Endpoint(url),()=>DownloadNow(url));}
+  // The address and the cache age of the last answer read by this thread. The rows are built right after the download, in the same thread.
+  [ThreadStatic] static string answerRoute;[ThreadStatic] static double? answerAge;[ThreadStatic] static DateTime answerAsked;
+  static double? HeaderAge(WebClient w){double age;var h=w.ResponseHeaders;return h!=null&&double.TryParse(h["Age"],NumberStyles.None,Inv,out age)?(double?)age:null;}
+  static void Clock(WebClient w,string host,DateTime asked){var h=w.ResponseHeaders;if(h!=null)WorldClock.Observe(host,h["Date"],HeaderAge(w),DateTime.UtcNow-asked);}
   static object DownloadNow(string url){
    var sw=Stopwatch.StartNew();var uri=new Uri(url);string endpoint=DiagnosticsLog.Endpoint(url),ids=DiagnosticsLog.Ids(url);
-   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;string raw=w.DownloadString(url);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
+   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);Clock(w,uri.Host,asked);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api(uri.Host,endpoint,ids,DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}
   }
  }

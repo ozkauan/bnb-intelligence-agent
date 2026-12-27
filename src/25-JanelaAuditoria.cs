@@ -42,6 +42,9 @@ namespace BNBIntelligence {
    now=DateTime.UtcNow;
    var holderJobs=tokens.Values.Where(t=>Fresh(t)&&AnyProfileMarket(t)&&PublicApi.HoneyReady(true)&&HolderCandidateReady(t)&&(!t.EffectiveTop.HasValue||t.HolderVerified==null||!t.HolderVerified.Fresh(t))&&CanAttempt(holderAttempts,EvidenceKey(t),now,150)).OrderByDescending(t=>t.FreshChart&&t.RecentChain&&ChartGate(t)==null&&BscGate(t)==null).ThenByDescending(t=>!t.EffectiveTop.HasValue).ThenBy(t=>holderAttempts.ContainsKey(EvidenceKey(t))?holderAttempts[EvidenceKey(t)]:DateTime.MinValue).ThenByDescending(t=>t.Opportunity).Take(1).Select(t=>t.Copy()).ToArray();
    if(holderJobs.Length>0){SetScanPhase("Holders: cruzando amostra e saldos RPC");foreach(var t in holderJobs)holderAttempts[EvidenceKey(t)]=DateTime.UtcNow;holderRunning=EvidenceKey(holderJobs[0]);RenderInspector();Token[] hr;try{hr=await Task.WhenAll(holderJobs.Select(t=>Task.Run(()=>PublicApi.VerifyHolders(t))));}finally{holderRunning=null;}if(closing)return;foreach(var t in hr){var current=CurrentExact(t);if(current!=null&&MultiEvidence.AddressEquals(current.Creator,t.Creator)){current.CopyHolderAlt(t);DiagnosticsLog.Audit(current,"Holders RPC");Log("Holders "+t.Symbol+": "+t.HolderAltIssue);}}}
+   // One balance per cycle, for a token whose GoPlus reading of the creator is above the limit or cannot be trusted: the holder check does not run for these.
+   var doubt=tokens.Values.Where(t=>Fresh(t)&&AnyProfileMarket(t)&&PoolIdentity.Executable(t)&&t.RecentSecurity&&PaperProfile.KnownGate(t)==null&&PublicApi.IsAddress(t.Creator)&&(t.Dev>(double)agentDev.Value||t.DevIssue!=null)&&CanAttempt(creatorAttempts,t.Address,now,240)).OrderByDescending(t=>t.Opportunity).Select(t=>t.Copy()).FirstOrDefault();PruneAttempts(creatorAttempts,now);
+   if(doubt!=null){creatorAttempts[doubt.Address]=DateTime.UtcNow;var read=await Task.Run(()=>PublicApi.ReadCreator(doubt));if(closing)return;Token current;if(read.Share.HasValue&&tokens.TryGetValue(doubt.Address,out current)&&MultiEvidence.AddressEquals(current.Creator,read.Creator))current.CreatorRead=read;}
    var details=await deepTask;if(closing)return;foreach(var t in details)ApplyResearch(t);
    var permissions=await permissionTask;if(closing)return;foreach(var t in permissions){Token current;if(tokens.TryGetValue(t.Address,out current)){current.Permission=PermissionProof.Newest(current.Permission,t.Permission);Log("Permissoes RPC "+t.Symbol+": "+t.Permission.Issue);}}
    // Independent exact-pool check is required on an actual auto-paper entry; candidates may be researched while pending.
@@ -55,9 +58,11 @@ namespace BNBIntelligence {
     foreach(var old in refresh){var exact=batch.Rows.Where(t=>string.Equals(t.Address,old.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(old.Pair,old.Dex,t)).OrderByDescending(t=>t.Seen).FirstOrDefault();if(exact!=null)Merge(exact);}
    }
   }
-  string FollowIssue(QuoteBatch batch,Observation o){
+  readonly Dictionary<string,DateTime> creatorAttempts=new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase);
+  string FollowIssue(QuoteBatch batch,Observation o,HashSet<string> refused=null){
    if(batch==null||!batch.Requested.Contains(o.Address))return null;
    if(batch.Failed.Contains(o.Address))return "falha API DEX Screener";
+   if(refused!=null&&refused.Contains(ObservationResearch.Key(o.Address,o.Pair,o.Dex)))return "cotacao recusada: antiga, congelada ou de ordem incerta";
    return "par original ausente, sem liquidez ou cotacao fora da janela";
   }
   async Task FollowObservations(){
@@ -67,20 +72,21 @@ namespace BNBIntelligence {
    var ids=pendingRows.GroupBy(o=>o.Address,StringComparer.OrdinalIgnoreCase).Where(g=>CanAttempt(followAttempts,g.Key,now,20)).OrderBy(g=>followAttempts.ContainsKey(g.Key)?followAttempts[g.Key]:DateTime.MinValue).ThenBy(g=>g.Min(o=>ObservationResearch.Deadline(o,now))).ThenByDescending(g=>g.Max(o=>o.Opportunity)).Take(90).Select(g=>g.Key).ToArray();
    foreach(var ca in ids)followAttempts[ca]=now;
    if(ids.Length>0)followState="Acompanhando "+ids.Length+" CAs";
-   var studyIds=ShadowIds(now);var allIds=ids.Concat(studyIds).Concat(studies.Where(x=>!x.Done&&now>=x.Time.AddMinutes(30)&&now<=x.Time.AddMinutes(32)).Select(x=>x.CA).Distinct().Take(60)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+   var studyIds=ShadowIds(now);var allIds=ids.Concat(studyIds).Concat(studies.Where(x=>!x.Done&&now>=x.Time.AddMinutes(30)&&now<=x.Time.AddMinutes(32)).Select(x=>x.CA).Distinct().Take(60)).Concat(SheetIds(now)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    var batch=allIds.Length==0?new QuoteBatch():await Task.Run(()=>PublicApi.FetchQuoteBatch(allIds));if(closing)return;
-   foreach(var t in batch.Rows)DiagnosticsLog.Quote(t,"Acompanhamento / shadow");
-   var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
+   // A quote that was already replaced measures nothing: the window waits for the next useful one.
+   var usable=batch.Rows.Where(t=>Measurable(t,"Acompanhamento / shadow")).ToArray();var refused=new HashSet<string>(batch.Rows.Except(usable).Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);
+   var exact=usable.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
    // When the token endpoint no longer includes the original pair, ask for that pair only. Never replace the pair.
    var missing=shadows.Where(a=>batch.Requested.Contains(a.Address)&&!exact.ContainsKey(ObservationResearch.Key(a.Address,a.Pair,a.Dex))&&now>=a.RetryAt&&PublicApi.IsAddress(a.Pair)).GroupBy(a=>ObservationResearch.Key(a.Address,a.Pair,a.Dex)).Select(g=>g.First()).OrderBy(a=>a.LastDirect).ThenBy(a=>a.LastQuote).Take(2).ToArray();
    if(missing.Length>0){foreach(var x in missing)x.LastDirect=DateTime.UtcNow;var recover=await Task.WhenAll(missing.Select(a=>Task.Run(()=>PublicApi.ExactPool(a.Address,a.Pair,a.Dex))));if(closing)return;
-    for(int i=0;i<missing.Length;i++){var a=missing[i];var t=recover[i];DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,t==null?"ND":"Par exato confirmado");if(t!=null){exact[ObservationResearch.Key(t)]=t;DiagnosticsLog.Quote(t,"Shadow / fallback par exato");}}
+    for(int i=0;i<missing.Length;i++){var a=missing[i];var t=recover[i];DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,t==null?"ND":"Par exato respondeu");if(t==null)continue;string key=ObservationResearch.Key(t);if(Measurable(t,"Shadow / fallback par exato")){exact[key]=t;refused.Remove(key);}else refused.Add(key);}
    }
-   AdvanceShadows(exact,batch.Requested,DateTime.UtcNow);FinishStudies(exact);
+   AdvanceShadows(exact,batch.Requested,DateTime.UtcNow,refused);AdvanceSheets(exact,batch.Empty.Concat(usable.Where(x=>x.Liquidity==0)),DateTime.UtcNow);FinishStudies(exact);
    int completed=0;now=DateTime.UtcNow;foreach(var b in books.Values)foreach(var o in b.Observations){
     Token t=null;exact.TryGetValue(ObservationResearch.Key(o.Address,o.Pair,o.Dex),out t);
     bool before30=o.Return30.HasValue,before120=o.Return120.HasValue;
-    string issue=FollowIssue(batch,o);
+    string issue=FollowIssue(batch,o,refused);
     ObservationResearch.Attempt(o,30,now,t,issue);ObservationResearch.Attempt(o,120,now,t,issue);
     if(!before30&&o.Return30.HasValue)completed++;if(!before120&&o.Return120.HasValue)completed++;
    }
@@ -104,7 +110,7 @@ namespace BNBIntelligence {
    CaptureConfiguration();
    var tracked=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(queues.Values.Select(q=>q.Address)).Concat(watches.Values.Select(q=>q.Address)).Concat(selected==null?new string[0]:new[]{selected.Address}).Concat(tokens.Values.Where(t=>Fresh(t)&&AnyProfileMarket(t)&&HolderCandidateReady(t)).OrderByDescending(t=>SecurityGate(t)==null).ThenByDescending(t=>t.Opportunity).Take(8).Select(t=>t.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    // Follow-up CAs are not injected into discovery slots.
-   var rows=await Task.Run(()=>PublicApi.Scan(tracked));if(closing)return;QuotesCollected(rows);TrackQuotes(rows,"Scanner");foreach(var t in rows)Merge(t);
+   var rows=await Task.Run(()=>PublicApi.Scan(tracked));if(closing)return;TrackQuotes(rows,"Scanner");QuotesCollected(rows);foreach(var t in rows)Merge(t);
    var keep=new HashSet<string>(rows.Select(x=>x.Address).Concat(tracked),StringComparer.OrdinalIgnoreCase);
    foreach(var key in tokens.Keys.ToArray()){if(!keep.Contains(key))tokens.Remove(key);else if(!rows.Any(x=>x.Address.Equals(key,StringComparison.OrdinalIgnoreCase))&&!Held(key))tokens[key].Seen=DateTime.MinValue;}
    status.Text="DEX Screener • "+rows.Count+" tokens • "+DateTime.Now.ToString("HH:mm:ss")+" • PAPER ONLY";RenderGrid();
