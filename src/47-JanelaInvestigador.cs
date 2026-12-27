@@ -118,13 +118,13 @@ namespace BNBIntelligence {
     if(!Confirm("Enviar a consulta à API do X? Seu plano pode cobrar por esta busca.","X, acesso opcional","Enviar consulta"))return;
     try{var text=await System.Threading.Tasks.Task.Run(()=>PublicApi.Social(q));if(!closing)socialReport.Text=text;}catch(Exception){if(!closing)socialReport.Text="X indisponível. Confira permissão, saldo e limite de acesso.";}
    };
-   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"},Stack(Frame(themes),Strip(L("Agrupamento local pelo nome e ticker. Mede atividade no radar, não viralidade. Clique duas vezes para abrir o líder."))),Stack(Frame(newsGrid),Strip(newsLabel)),
-    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder));narrativePages.Changed=i=>RenderNarratives();return narrativePages;
+   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"}.Concat(SocialTabs).ToArray(),new Control[]{Stack(Frame(themes),Strip(L("Agrupamento local pelo nome e ticker. Mede atividade no radar, não viralidade. Clique duas vezes para abrir o líder."))),Stack(Frame(newsGrid),Strip(newsLabel)),
+    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder)}.Concat(SocialPages()).ToArray());narrativePages.Changed=i=>RenderNarratives();return narrativePages;
   }
   void RenderNarratives(){
    if(themes==null||!Showing("Narrativas"))return;var list=tokens.Values.Where(t=>Fresh(t)).ToArray();double total=list.Sum(t=>t.Volume??0);
    themes.Sync(list.GroupBy(t=>t.Narrative??"Nao classificado").OrderByDescending(g=>g.Sum(t=>t.Volume??0)).Select(g=>{var lead=g.OrderByDescending(t=>t.Volume??0).First();var score=g.Where(t=>t.NarrativeScore.HasValue).Select(t=>t.NarrativeScore).DefaultIfEmpty(null).Average();double volume=g.Sum(t=>t.Volume??0);return new GridRow(g.Key,Names.Label(g.Key),g.Count(),Fmt.Usd(volume),total>0?Fmt.Pct(100*volume/total,0):Fmt.None,Fmt.Score(score),g.Count(t=>t.Change>0)+" de "+g.Count(t=>t.Change.HasValue),lead.Symbol,Fmt.Usd(lead.MC)).Tint(4,score.HasValue?Theme.Purple:Theme.Text3);}).ToArray());
-   newsLabel.Text=Names.Human(newsState)+". Contexto, não comprova narrativa.";newsGrid.Sync(newsHeadlines.Select(h=>new GridRow(h,Names.Label(PublicApi.Classify(h)),h)).ToArray());
+   newsLabel.Text=Names.Human(newsState)+". Contexto, não comprova narrativa.";newsGrid.Sync(newsHeadlines.Select(h=>new GridRow(h,Names.Label(PublicApi.Classify(h)),h)).ToArray());RenderSocial();
   }
   void ShowThemes(){
    var b=new StringBuilder("Termos locais e títulos RSS disponíveis\n");var list=tokens.Values.Where(t=>Fresh(t)).ToArray();
