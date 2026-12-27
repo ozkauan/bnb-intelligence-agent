@@ -234,7 +234,7 @@ namespace BNBIntelligence {
     net.Down.Add("dexscreener");PublicApi.ResetLimits();s.Closed=s.Closed.AddMinutes(-15);Wait(f.FollowObservations());Check(!s.After.ContainsKey("30")&&!s.Complete,"fonte fora: continua tentando dentro da janela");net.Down.Clear();PublicApi.ResetLimits();
     pool.Liquidity=0;Wait(f.FollowObservations());Check(s.After["30"].Quality=="Sem liquidez na fonte"&&!s.After["30"].Change.HasValue,"pool sem liquidez nao vira preco");s.Closed=s.Closed.AddMinutes(-60);Wait(f.FollowObservations());Check(s.Complete&&s.After.Count==4,"concluida");f.closing=true;}
    using(var f=Open(data)){Check(f.sheets.Count==1&&f.sheets[0].Complete&&f.sheets[0].After.Count==4&&f.js.Deserialize<List<TradeSheet>>(File.ReadAllText(f.OpenSheetsPath())).Count==0,"ficha concluida lida do arquivo");
-    f.portfolioView.SelectedItem=W;f.Go("Portfólio",6);Check(f.sheetList.RowCount==1&&f.sheetDetail.RowCount>20,"tela das fichas");string csv=Path.Combine(data,"f.csv");f.WriteSheets(csv);Check(CsvFile.Rows(new StringReader(File.ReadAllText(csv))).Select(r=>r.Length).Distinct().Count()==1,"csv alinhado");f.WriteRules(csv);f.closing=true;}
+    f.portfolioView.SelectedItem=W;f.Go("Portfólio",5);Check(f.sheetList.RowCount==1&&f.sheetDetail.RowCount>20,"tela das fichas");string csv=Path.Combine(data,"f.csv");f.WriteSheets(csv);Check(CsvFile.Rows(new StringReader(File.ReadAllText(csv))).Select(r=>r.Length).Distinct().Count()==1,"csv alinhado");f.WriteRules(csv);f.closing=true;}
    Directory.Delete(data,true);net.Pools.Clear();
   }
 
