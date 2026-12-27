@@ -101,14 +101,16 @@ namespace BNBIntelligence {
   }
   static bool Same(string path){try{string a,b;using(var s=File.OpenRead(path))a=Sum(s);using(var i=File.OpenRead(path+".gz"))using(var z=new GZipStream(i,CompressionMode.Decompress))b=Sum(z);return a==b;}catch{return false;}}
   // Copies every session as plain CSV. A file still being written is copied up to the size it had when the export started.
-  public static void Copy(string root,string dest,Dictionary<string,long> open){
+  public static void Copy(string root,string dest,LogCut cut){
    lock(Files)foreach(var dir in Directory.GetDirectories(root)){
-    var sub=Path.Combine(dest,Path.GetFileName(dir));Directory.CreateDirectory(sub);
-    foreach(var f in Directory.GetFiles(dir,"*.csv")){long size;using(var s=new FileStream(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var o=File.Create(Path.Combine(sub,Path.GetFileName(f)))){if(!open.TryGetValue(Path.GetFullPath(f),out size)){s.CopyTo(o,65536);continue;}var b=new byte[65536];while(size>0){int n=s.Read(b,0,(int)Math.Min(b.Length,size));if(n<=0)break;o.Write(b,0,n);size-=n;}}}
-    foreach(var f in Directory.GetFiles(dir,"*.csv.gz")){string to=Path.Combine(sub,Path.GetFileNameWithoutExtension(f));if(File.Exists(to))continue;using(var i=File.OpenRead(f))using(var z=new GZipStream(i,CompressionMode.Decompress))using(var o=File.Create(to))z.CopyTo(o,65536);}
+    var sub=Path.Combine(dest,Path.GetFileName(dir));Directory.CreateDirectory(sub);bool current=cut.Folder!=null&&string.Equals(Path.GetFullPath(dir),cut.Folder,StringComparison.OrdinalIgnoreCase);
+    foreach(var f in Directory.GetFiles(dir,"*.csv")){long size;bool known=cut.Sizes.TryGetValue(Path.GetFullPath(f),out size);if(current&&!known)continue;using(var s=new FileStream(f,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var o=File.Create(Path.Combine(sub,Path.GetFileName(f))))Take(s,o,known?size:long.MaxValue);}
+    foreach(var f in Directory.GetFiles(dir,"*.csv.gz")){string to=Path.Combine(sub,Path.GetFileNameWithoutExtension(f));if(File.Exists(to))continue;long size;string plain=Path.GetFullPath(f.Substring(0,f.Length-3));bool known=cut.Sizes.TryGetValue(plain,out size);if(current&&!known&&!cut.Sizes.ContainsKey(Path.GetFullPath(f)))continue;using(var i=File.OpenRead(f))using(var z=new GZipStream(i,CompressionMode.Decompress))using(var o=File.Create(to))Take(z,o,known?size:long.MaxValue);}
    }
   }
+  static void Take(Stream from,Stream to,long size){var b=new byte[65536];while(size>0){int n=from.Read(b,0,(int)Math.Min(b.Length,size));if(n<=0)return;to.Write(b,0,n);size-=n;}}
  }
+ public sealed class LogCut {public string Root,Folder;public readonly Dictionary<string,long> Sizes=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);}
 
  // Cleans the copy that goes to the ZIP. The originals are never opened for writing. It keeps counts and file names, never the value it found.
  public sealed class ExportCleaner {
