@@ -11,12 +11,42 @@
 
 **Recomendação:** não ligar nenhuma venda por essa leitura ainda. Primeiro, medir em uso real com o estudo que este PR traz desligado. A mudança do motor seria outra versão, com autorização própria.
 
+**Divergência persistente, apontada pela revisão independente: confirmada.** A espera por ordem incerta não tem teto. Uma queda real pode ficar incerta enquanto o endereço em uso repetir a cópia antiga. Os detalhes estão na próxima seção.
+
+## Divergência persistente no QuoteLedger
+
+| Item | Resultado |
+|---|---|
+| **Conclusão** | **Confirmado.** Os 30 s são o tempo normal de uma cópia, não um limite |
+| **Evidência** | Com o `QuoteLedger` real, uma queda de 50% ficou incerta durante 60, 120 e 300 s. Na janela real do programa, a posição foi mantida por quase 60 s e vendida assim que o endereço em uso mudou |
+| **Causa raiz** | A cotação em uso só perde a preferência depois de 15 s sem confirmação. Cada repetição da mesma cópia conta como confirmação. A queda chega por outro endereço, sem prova de ordem. O scanner costuma usar um endereço novo a cada ciclo, então nem um conteúdo diferente a cada 30 s prova a ordem |
+| **Quando termina** | O endereço em uso mostra outro conteúdo, ou para de responder por mais de 15 s, ou o mesmo endereço da queda muda de conteúdo |
+| **Impacto** | Só ocorre se o cache do endereço em uso travar além do normal. Nesse caso a 524 espera mais que a 521, que aceitava a última resposta recebida |
+| **Frequência** | Em 534 cópias acompanhadas pelo monitor nos registros, 523 duraram até 35 s, 1 até 45 s e 10 entre 45 e 60 s. Nenhuma passou de cerca de 60 s, e nas 10 mais longas o scanner não mostrava preço diferente em mais de 0,2%. **Nunca foi visto custando uma saída, mas a amostra é pequena** |
+| **Correção no motor** | Nenhuma, como pedido |
+| **Regressão** | Grupo `saidas: divergencia persistente`, com 264 verificações |
+| **Limitação** | Pelo código, após 5,5 min sem mudança e com negócios a cotação vira "congelada". A posição fica sem avaliação e novas compras param, mas ela também não é vendida |
+
+Comparação no simulador, com queda de 50% em 10 s e cache travado. **Mediana / máximo até vender, em segundos:**
+
+| Situação | 521 | 524 original | Prazo de 35 s | BNB Chain no alarme | BNB Chain contínua |
+|---|---|---|---|---|---|
+| Cache congelado por 60 s | 27,6 / 47,6 | 59,9 / 62,6 | 58,7 / 62,6 | 27,7 / 47,8 | 3,4 / 7,7 |
+| Cache congelado por 120 s | 27,6 / 47,6 | 119,9 / 122,5 | 64,5 / 90,7 | 27,7 / 47,8 | 3,4 / 7,7 |
+| Cache congelado por 300 s | 27,6 / 47,6 | 299,8 / 302,5 | 64,5 / 90,7 | 27,7 / 47,8 | 3,4 / 7,7 |
+| Cache congelado por 120 s e cotação errada por 70 s | 600 vendas falsas em 600 | 3 vendas falsas em 600 | 395 vendas falsas em 600 | 3 vendas falsas em 600 | 3 vendas falsas em 600 |
+
+- **Prazo de 35 s** é uma regra sem consulta extra: aceita a queda depois de duas cotações incertas, se a cópia em uso já passou da vida normal. Ela limita a espera, mas vende em falso quando a cotação errada persiste.
+- **A leitura da BNB Chain no alarme** encerra a divergência mais cedo e não criou nenhuma venda falsa além das 3 que a 524 já faria.
+
+**Recomendação para uma versão futura, com autorização própria:** quando a queda ficar incerta, confirmar pela BNB Chain. O prazo sozinho não é seguro. Até lá, o estudo ligado passa a gravar `estudo_divergencias.csv`, com cada divergência que durar mais que uma cópia normal.
+
 ## O que há no PR
 
 | Parte | Onde | Muda o agente? |
 |---|---|---|
 | Leitura do pool exato na BNB Chain e regra de confirmação | `src/69-ProtecaoSaidas.cs` | Não |
-| Estudo ao vivo, **desligado por padrão**, em Configurações: "Estudo das saídas (só mede, não vende)" | `src/69`, com duas chamadas em `src/24` | Não vende, não compra e não altera cotação, carteira ou limite. Ligado, faz consultas a mais |
+| Estudo ao vivo, **desligado por padrão**, em Configurações: "Estudo das saídas (só mede, não vende)" | `src/69`, com três ligações: duas em `src/24` e a opção em `src/67` | Não vende, não compra e não altera cotação, carteira ou limite. Ligado, faz consultas a mais |
 | Simulador de quedas e testes | `tests/ProtecaoSaidas.cs` | Não vai para o programa |
 
 Regra de confirmação: são precisas **duas evidências**. Uma é a leitura do pool na BNB Chain, com bloco de até 15 s. A outra é a própria cotação incerta ou um segundo nó. Se a cadeia nega a queda, o alerta é descartado. Sem leitura, nada é decidido. Um pool cujo preço a leitura não reproduz (diferença acima de 15% em repouso) fica de fora. O Shadow não participa.
@@ -31,7 +61,7 @@ São 284 cotações de ordem incerta, dos registros já existentes, julgadas pel
 | O mesmo, no simulador em mercado calmo | 11,9 s | 24,5 s | 26,8 s | 29,8 s | 33,8 s |
 
 - O máximo de 56,1 s é de um pool que o monitor deixou de acompanhar. Outra cotação ficou **sem confirmação** até o fim do registro.
-- O P90 não é um limite, como a revisão anterior já dizia.
+- Nenhum desses valores é um limite. A espera pode durar mais, como mostra a seção anterior.
 - Os registros são da 521 e de versões anteriores. O endereço consultado foi reconstruído. Onde isso não foi possível (cerca de 22% das linhas, quase todas da busca e do Shadow), a cotação foi tratada como de outro endereço.
 - O simulador espera um pouco menos que a realidade, então seus atrasos da 524 podem estar subestimados.
 
@@ -57,7 +87,7 @@ Uma sessão de 11 minutos em um único pool, só com consultas públicas:
 
 ## Quedas simuladas
 
-São 300 simulações por célula, com fases sorteadas. Posição de US$ 5 com custos, stop de 20% e trailing de 12 pontos, que são os padrões do agente. Cada célula traz **mediana do atraso / máximo do atraso, em segundos / perda média entre o cruzamento da regra e a venda, em pontos do valor da posição**. A tabela completa, com P90, P95, P99, trailing e as sete políticas, está em `protecao-saidas/quedas.csv`, nos arquivos do projeto.
+São 300 simulações por célula, com fases sorteadas. Posição de US$ 5 com custos, stop de 20% e trailing de 12 pontos, que são os padrões do agente. Cada célula traz **mediana do atraso / máximo do atraso, em segundos / perda média entre o cruzamento da regra e a venda, em pontos do valor da posição**. A tabela completa, com P90, P95, P99, trailing e as oito políticas, está em `protecao-saidas/quedas.csv`, nos arquivos do projeto.
 
 "Durante N segundos" pode ser lido de dois jeitos, e os dois foram testados.
 
@@ -139,13 +169,14 @@ A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por min
 
 ## Testes de regressão
 
-Seis grupos novos, com 137 verificações, rodam em todo PR:
+Sete grupos novos, com 403 verificações, rodam em todo PR:
 
 - quedas, falhas, cotação errada e nó errado no simulador;
 - **12 quedas repetidas na janela real do programa**, com a mesma venda, no mesmo passo, pelo mesmo valor;
 - leitura de pools V2 e V3, em BNB e USDT, com nó atrasado, sem resposta e em limite;
 - duas evidências, dado ausente e cópia da posição;
 - o agente faz a mesma venda com o estudo ligado e desligado;
+- divergência persistente de 60, 120 e 300 s, no `QuoteLedger` e na janela real;
 - conexões separadas.
 
 Para repetir a tabela: `Testes.exe --quedas <pasta> 300`.

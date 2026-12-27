@@ -22,7 +22,7 @@ namespace BNBIntelligence {
   sealed class Copy {public double Made,Until,From;public bool Bad,Served;}
   readonly Dictionary<string,Copy> copies=new Dictionary<string,Copy>(StringComparer.Ordinal);readonly Dictionary<string,Random> dice=new Dictionary<string,Random>(StringComparer.Ordinal);
   public FallWorld(FallCase c,int seed){
-   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+End;MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
+   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+Math.Max(End,c.Frozen+60);MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
    // Trades about every 4 seconds, each leaving the price less than 1% from the reference.
    var t=new List<double>{0};var n=new List<double>{1};double x=0,now=0;while(now<Horizon){now+=-4*Math.Log(1-r.NextDouble());x=x*.8+(r.NextDouble()-.5)*.012;t.Add(now);n.Add(Math.Exp(x));}at=t.ToArray();noise=n.ToArray();
   }
@@ -37,7 +37,7 @@ namespace BNBIntelligence {
   public Token Dex(string address,double t){
    if(In(t,C.DexDown))return null;var d=Dice(address);Copy c;
    if(!copies.TryGetValue(address,out c)||t>=c.Until&&!In(t,C.Frozen)){double early=c==null&&address=="monitor"?d.NextDouble()*30:d.NextDouble()<.6?0:d.NextDouble()*4,k=d.NextDouble(),keep=k<.17?25:k<.94?30:35;copies[address]=c=new Copy{Made=t-early,Until=t-early+keep};
-    c.From=c.Made-Behind-4*Math.Sin(phase+c.Made/20);if(address.StartsWith("scanner",StringComparison.Ordinal)&&C.Fault=="cotacao errada"&&t>=Start&&t<Start+30)c.Bad=true;}
+    c.From=c.Made-Behind-4*Math.Sin(phase+c.Made/20);if(address.StartsWith("scanner",StringComparison.Ordinal)&&C.Fault=="cotacao errada"&&t>=Start&&t<Start+Math.Max(30,C.Seconds))c.Bad=true;}
    double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;
    double price=Price(c.From)*(c.Bad?.5:1);int n=Trade(c.From);
    return new Token{Address="0x"+new string('1',40),Pair="0x"+new string('a',40),Dex="pancakeswap",Symbol="SIM",Source="DEX Screener (publico)",Price=price,Liquidity=Liquidity(c.From),Volume=n*10,Buys=n/2,Sells=n-n/2,MC=price*1e6,Seen=Zero.AddSeconds(t),Asked=Zero.AddSeconds(t-.18),Route=address,CacheAge=age};
@@ -51,7 +51,7 @@ namespace BNBIntelligence {
  }
 
  // What each policy does with the same market. Each one starts from the rules of 524 (Original only accepts by the time of arrival, as 521 did).
- public enum FallPolicy {Original521,Original524,Idade,Cadeia,Combinada,Continua,ContinuaDupla}
+ public enum FallPolicy {Original521,Original524,Idade,Cadeia,Combinada,Continua,ContinuaDupla,Prazo}
  public sealed class FallResult {
   public double? Cross,Sold;public double Before,AtCross,Real,Paper,After;public string Why;public bool False,Recovered;public int DexCalls,ChainCalls;
   public double? Delay{get{return Cross.HasValue&&Sold.HasValue&&!False?(double?)Math.Max(0,Sold.Value-Cross.Value):null;}}
@@ -62,7 +62,7 @@ namespace BNBIntelligence {
  static class FallLab {
   public static readonly double[] Depths={10,20,30,50,80,95},Durations={1,3,5,10,15,30,60};
   public static readonly FallPolicy[] Policies=(FallPolicy[])Enum.GetValues(typeof(FallPolicy));
-  static readonly string[] names={"521","524 original","Idade da cópia","BNB Chain no alarme","Alarme combinado","BNB Chain contínua","Contínua com 2ª leitura"};
+  static readonly string[] names={"521","524 original","Idade da cópia","BNB Chain no alarme","Alarme combinado","BNB Chain contínua","Contínua com 2ª leitura","Prazo de 35 s"};
   public static string Name(FallPolicy p){return names[(int)p];}
   public static readonly GuardRules Rules=new GuardRules();public const double Tax=1;
   public static Position Held(bool trail){
@@ -75,9 +75,9 @@ namespace BNBIntelligence {
    var w=new FallWorld(c,seed);var r=new FallResult();var twin=new GuardTwin(Held(c.Trail));var start=new GuardTwin(Held(c.Trail));var ledger=new QuoteLedger();
    Func<double,double> worth=t=>start.Sell(Rules,w.Price(t),w.Liquidity(t),Tax);Func<double,bool> crossing=t=>start.Crossing(Rules,w.Price(t),w.Liquidity(t),Tax)!=null;
    r.Before=worth(w.Start-.01);for(double t=w.Start;t<w.Horizon;t+=.1)if(crossing(t)){r.Cross=t;r.AtCross=worth(t);break;}r.After=worth(w.Horizon);
-   Token used=null,last=null,hint=null;bool alarm=false;double? gap=null;
+   Token used=null,last=null,hint=null,before=null;bool alarm=false;double? gap=null;
    Action<double,string> sold=(t,why)=>{r.Sold=t;r.Why=why;r.Real=worth(t);r.Paper=twin.P.Proceeds-start.P.Proceeds;r.Recovered=!crossing(t);r.False=!r.Cross.HasValue||t<r.Cross||!crossing(t)&&!crossing(t-20);};
-   bool chain=policy>=FallPolicy.Cadeia,always=policy>=FallPolicy.Continua;int exact=0;
+   bool chain=policy>=FallPolicy.Cadeia&&policy!=FallPolicy.Prazo,always=policy==FallPolicy.Continua||policy==FallPolicy.ContinuaDupla;int exact=0;
    Func<int,double,ChainReading> read=(n,t)=>{r.ChainCalls++;return w.Chain(n,t);};var verdict=GuardVerdict.Unknown;
    // The reading of BNB Chain that a priority alarm asks for. True = sold.
    Func<double,bool> onChain=t=>{
@@ -93,9 +93,9 @@ namespace BNBIntelligence {
     if(twin.Crossing(Rules,x.Price.Value,x.Liquidity,Tax)==null)return false;var at=x.Seen.AddSeconds(.2);var why=twin.Take(Rules,x.Price.Value,x.Liquidity,Tax,at);if(why==null)return false;sold((at-FallWorld.Zero).TotalSeconds,why);return true;};
    Func<Token,double,bool> receive=(t,at)=>{
     if(seen!=null)seen(at,t);if(t==null){if(last!=null)hint=null;return true;}last=t;var photo=ledger.See(t);
-    if(policy==FallPolicy.Original521||!QuoteLedger.Refused(t)){used=t;if(photo==Photo.New||policy==FallPolicy.Original521){alarm=false;hint=null;}return false;}
-    if(photo==Photo.Unsure&&twin.Crossing(Rules,t.Price.Value,t.Liquidity,Tax,GuardRules.Margin)!=null){alarm=true;hint=t;}return false;};
-   Func<double,bool> decide=t=>{if(used==null||t-(used.Seen-FallWorld.Zero).TotalSeconds>15)return false;var why=twin.Take(Rules,used.Price.Value,used.Liquidity,Tax,FallWorld.Zero.AddSeconds(t));if(why==null)return false;sold(t,why);return true;};
+    if(policy==FallPolicy.Original521||!QuoteLedger.Refused(t)){used=t;if(photo==Photo.New||policy==FallPolicy.Original521){alarm=false;hint=before=null;}return false;}
+    if(photo==Photo.Unsure&&twin.Crossing(Rules,t.Price.Value,t.Liquidity,Tax,GuardRules.Margin)!=null){alarm=true;before=hint;hint=t;}return false;};
+   Func<double,bool> decide=t=>{if(used==null||used.Frozen||t-(used.Seen-FallWorld.Zero).TotalSeconds>15)return false;var why=twin.Take(Rules,used.Price.Value,used.Liquidity,Tax,FallWorld.Zero.AddSeconds(t));if(why==null)return false;sold(t,why);return true;};
    double monitor=w.MonitorPhase,scan=w.ScanPhase;int scans=0;
    while(true){
     double t=Math.Min(monitor,scan);if(t>=w.Horizon)break;bool silent;
@@ -103,6 +103,7 @@ namespace BNBIntelligence {
     else{scan+=30.3;scans++;silent=receive(w.Dex("scanner"+scans,t),t);}
     if(decide(t))break;if(policy<FallPolicy.Idade)continue;
     if(chain&&!gap.HasValue&&t>20&&used!=null){gap=ExitGuard.GapOf(read(0,t).Price,used.Price);}
+    if(policy==FallPolicy.Prazo){if(alarm&&ExitGuard.Overdue(used,before,hint)&&hint.Seen==FallWorld.Zero.AddSeconds(t)){var late=twin.Take(Rules,hint.Price.Value,hint.Liquidity,Tax,hint.Seen);if(late!=null){sold(t,late);break;}}continue;}
     if(!always&&!alarm&&!silent)continue;
     if(chain&&onChain(t))break;if((policy==FallPolicy.Idade||policy==FallPolicy.Combinada&&verdict==GuardVerdict.Unknown)&&alarm&&onAge(t))break;
    }
@@ -117,13 +118,16 @@ namespace BNBIntelligence {
     case "DNS: nenhuma fonte responde por 60 s":return new FallCase{Depth=50,Seconds=10,DexDown=60,ChainDown=60};
     case "BNB Chain sem resposta por 60 s":return new FallCase{Depth=50,Seconds=10,ChainDown=60};
     case "Cache congelado por 120 s":return new FallCase{Depth=50,Seconds=10,Frozen=120};
+    case "Cache congelado por 60 s":return new FallCase{Depth=50,Seconds=10,Frozen=60};
+    case "Cache congelado por 300 s":return new FallCase{Depth=50,Seconds=10,Frozen=300};
+    case "Cache congelado por 120 s e cotação errada por 70 s":return new FallCase{Depth=50,Seconds=70,Fault="cotacao errada",Frozen=120};
     case "Monitor a cada 12 s":return new FallCase{Depth=50,Seconds=10,Fault="monitor atrasado"};
     case "90% da liquidez retirada":return new FallCase{Seconds=1,Fault="liquidez retirada"};
     case "Cotação errada de -50% no scanner":return new FallCase{Depth=50,Seconds=1,Fault="cotacao errada"};
     case "Primeiro nó errado, -50%":return new FallCase{Depth=50,Seconds=1,Fault="no errado"};
    }throw new ArgumentException(name);
   }
-  public static readonly string[] Faults={"Queda de 50% em 10 s, sem falhas","DEX Screener sem resposta por 60 s","DNS: nenhuma fonte responde por 60 s","BNB Chain sem resposta por 60 s","Cache congelado por 120 s","Monitor a cada 12 s","90% da liquidez retirada","Cotação errada de -50% no scanner","Primeiro nó errado, -50%"};
+  public static readonly string[] Faults={"Queda de 50% em 10 s, sem falhas","DEX Screener sem resposta por 60 s","DNS: nenhuma fonte responde por 60 s","BNB Chain sem resposta por 60 s","Cache congelado por 60 s","Cache congelado por 120 s","Cache congelado por 300 s","Cache congelado por 120 s e cotação errada por 70 s","Monitor a cada 12 s","90% da liquidez retirada","Cotação errada de -50% no scanner","Primeiro nó errado, -50%"};
   // Seconds between an uncertain quote and the next one that the ledger accepts, in a calm market. It is compared with the waits measured in real use.
   public static double[] Waits(int seeds,out double share){
    var waits=new List<double>();int all=0,unsure=0;for(int i=1;i<=seeds;i++){var ledger=new QuoteLedger();var open=new List<double>();Run(new FallCase{Depth=0,Seconds=60},FallPolicy.Original524,i,(at,t)=>{if(t==null)return;var c=t.Copy();c.Photo=Photo.Unjudged;var v=ledger.See(c);if(at<60)return;all++;if(v==Photo.Unsure){unsure++;open.Add(at);}else if(v==Photo.New){waits.AddRange(open.Select(x=>at-x));open.Clear();}});}
@@ -135,15 +139,15 @@ namespace BNBIntelligence {
    Func<FallResult[],string> row=x=>{var d=x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value).ToArray();var l=x.Where(r=>r.Lost.HasValue).Select(r=>r.Lost.Value).ToArray();int n=x.Count(r=>r.Cross.HasValue);
     return string.Join(",",x.Length,n,F(Pc(d,.5)),F(Pc(d,.9)),F(Pc(d,.95)),F(Pc(d,.99)),F(Pc(d,1)),x.Count(r=>r.Cross.HasValue&&!r.Sold.HasValue),x.Count(r=>r.False),x.Count(r=>r.Recovered),F(x.Any(r=>r.Sold.HasValue)?x.Where(r=>r.Sold.HasValue).Average(r=>(r.Paper-r.Real)/r.Before*100):double.NaN),F(l.Length==0?double.NaN:l.Average()),F(Pc(l,.95)),F(x.Average(r=>r.DexCalls)),F(x.Average(r=>r.ChainCalls)));};
    double share;var calm=Waits(seeds,out share);File.WriteAllText(Path.Combine(folder,"esperas.csv"),"cotacoes_incertas,parcela_pct,p50_s,p90_s,p95_s,p99_s,max_s\r\n"+string.Join(",",calm.Length,F(share),F(Pc(calm,.5)),F(Pc(calm,.9)),F(Pc(calm,.95)),F(Pc(calm,.99)),F(Pc(calm,1)))+"\r\n");
+   using(var w=new StreamWriter(Path.Combine(folder,"falhas.csv"),false,new UTF8Encoding(true))){w.WriteLine("falha,"+head);foreach(var f in Faults)foreach(var p in Policies)w.WriteLine("\""+f+"\","+Name(p)+","+row(Many(Fault(f),p,1,seeds*2)));}
    using(var w=new StreamWriter(Path.Combine(folder,"quedas.csv"),false,new UTF8Encoding(true))){w.WriteLine("queda_pct,duracao_s,forma,posicao,"+head);
     foreach(var back in new[]{false,true})foreach(var trail in new[]{false,true})foreach(var d in Depths)foreach(var s in Durations)foreach(var p in Policies)
      w.WriteLine(d+","+s+","+(back?"Cai e volta":"Cai e fica")+","+(trail?"Trailing":"Stop")+","+Name(p)+","+row(Many(new FallCase{Depth=d,Seconds=s,Back=back,Trail=trail},p,1,seeds)));}
-   using(var w=new StreamWriter(Path.Combine(folder,"falhas.csv"),false,new UTF8Encoding(true))){w.WriteLine("falha,"+head);foreach(var f in Faults)foreach(var p in Policies)w.WriteLine("\""+f+"\","+Name(p)+","+row(Many(Fault(f),p,1,seeds*2)));}
   }
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: conexoes separadas",()=>GuardConnections(net)}};}
+  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: divergencia persistente",Persistent},{"saidas: conexoes separadas",()=>GuardConnections(net)}};}
 
   static void Falls(){
    const int n=40;Func<FallCase,FallPolicy,FallResult[]> run=(c,p)=>FallLab.Many(c,p,1,n);Func<FallResult[],double,double> late=(x,p)=>FallLab.Pc(x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value),p);
@@ -181,6 +185,36 @@ namespace BNBIntelligence {
      }Directory.Delete(data,true);
     }
    }Check(sales==12,"doze vendas comparadas");
+  }
+
+  // Found by the independent review: a real fall stays uncertain for as long as the address in use repeats its old copy. Nothing limits it to 30 seconds.
+  static void Persistent(){
+   var now=DateTime.UtcNow;Func<string,double,int,double,Token> from=(route,price,n,at)=>new Token{Address=CA,Pair=PoolA,Dex=Dex,Symbol="TST",Source="DEX Screener (publico)",Price=price,Liquidity=30000*Math.Sqrt(price),Volume=n,Buys=n,Sells=n,Seen=now.AddSeconds(at),Asked=now.AddSeconds(at-.2),Route=route};
+   // The monitor repeats 1.00 and the scanner shows half. One address that repeats the fall, or a new address each time with other content: both wait.
+   foreach(int seconds in new[]{60,120,300})foreach(bool other in new[]{false,true}){
+    var ledger=new QuoteLedger();Func<double,Photo> monitor=at=>ledger.See(from("monitor",1,100,at));ledger.See(from("monitor",1.01,99,-seconds-15));monitor(-seconds-10);int falls=0;
+    for(double at=-seconds;at<=0;at+=5){Check(monitor(at)==Photo.Repeated,"o endereco em uso repete a copia antiga");if(at%30==0){falls++;Check(ledger.See(from(other?"scanner"+at:"scanner",other?.5-falls*.01:.5,other?100+falls:101,at+1))==Photo.Unsure,"queda ainda incerta depois de "+(seconds+at)+" s");}}
+    Check(falls==seconds/30+1,"todas as cotacoes da queda foram recusadas em "+seconds+" s");Check(ledger.See(from("monitor",.5,200,5))==Photo.New,"so termina quando o endereco em uso muda");
+   }
+   var free=new QuoteLedger();free.See(from("monitor",1.01,99,-80));free.See(from("monitor",1,100,-75));free.See(from("scanner",.5,101,-60));free.See(from("monitor",1,100,-55));Check(free.See(from("scanner",.49,102,-30))==Photo.New,"o mesmo endereco mostrando outro conteudo prova a ordem");
+   free=new QuoteLedger();free.See(from("monitor",1.01,99,-80));free.See(from("monitor",1,100,-75));Check(free.See(from("scanner",.5,101,-62))==Photo.Unsure&&free.See(from("scanner",.5,101,-58))==Photo.New,"sem confirmacao da cotacao em uso a espera acaba em 15 s");
+   // The real window with the same quotes: it holds the position, and the study only writes that it happened.
+   foreach(bool on in new[]{false,true}){
+    string data=NewFolder();DiagnosticsLog.Init(Path.Combine(data,"registros"));using(var f=Open(data)){
+     f.Prefs.ExitStudy=on;f.book=f.books[W];var p=FallLab.Held(false);p.Address=CA;p.EntryPair=PoolA;p.EntryDex=Dex;p.Created=now.AddMinutes(-10);f.book.Positions.Add(p);
+     f.TrackQuotes(new[]{from("monitor",1.01,99,-85)},"Monitor");for(double at=-80;at<=-5;at+=5){f.TrackQuotes(new[]{from("monitor",1,100,at)},"Monitor");if(at%30==0||at==-5)f.TrackQuotes(new[]{from("scanner",.5,101,at+1)},"Scanner");}
+     f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)==null&&f.book.Positions.Count==1,"queda de 50% incerta por quase 60 s: o motor segura a posicao");Check(f.divergences.Count==(on?1:0),"o estudo so acompanha quando ligado");
+     f.TrackQuotes(new[]{from("monitor",.5,200,0)},"Monitor");f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)!=null&&f.LastSale(W).Thesis.Contains("Stop loss"),"e vende quando o endereco em uso muda");
+     DiagnosticsLog.Flush();var files=Directory.GetFiles(DiagnosticsLog.Root,"estudo_divergencias*.csv",SearchOption.AllDirectories);Check(files.Length==(on?1:0),"registro da divergencia so com o estudo ligado");
+    }Directory.Delete(data,true);
+   }
+   var used=from("monitor",1,100,0);used.FirstSeen=now.AddSeconds(-40);Check(ExitGuard.Overdue(used,from("a",.5,1,0),from("b",.5,1,30))&&!ExitGuard.Overdue(used,null,from("b",.5,1,30)),"prazo pede duas cotacoes");used.FirstSeen=now.AddSeconds(-20);Check(!ExitGuard.Overdue(used,from("a",.5,1,0),from("b",.5,1,30)),"e uma copia mais velha que o normal");
+   // What each candidate would do about it, in the simulation.
+   Func<string,FallPolicy,FallResult[]> run=(name,p)=>FallLab.Many(FallLab.Fault(name),p,1,40);Func<FallResult[],double> longest=x=>x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value).DefaultIfEmpty(0).Max();
+   Check(run("Cache congelado por 300 s",FallPolicy.Original524).All(r=>r.Delay>250),"524: a espera dura o tempo do congelamento");
+   Check(longest(run("Cache congelado por 300 s",FallPolicy.Cadeia))<60&&longest(run("Cache congelado por 300 s",FallPolicy.Continua))<9,"a leitura da cadeia encerra a divergencia");
+   Check(longest(run("Cache congelado por 300 s",FallPolicy.Prazo))<100,"o prazo tambem encerra, mais tarde");
+   Check(run("Cache congelado por 120 s e cotação errada por 70 s",FallPolicy.Cadeia).All(r=>!r.Sold.HasValue)&&run("Cache congelado por 120 s e cotação errada por 70 s",FallPolicy.Prazo).Any(r=>r.False),"o prazo sozinho aceita uma cotacao errada que persiste; a cadeia nega");
   }
 
   // The double as 32 bytes in hexadecimal. The precision of a double is enough here.

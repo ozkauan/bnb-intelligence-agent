@@ -72,6 +72,11 @@ namespace BNBIntelligence {
    if(two==null||!two.Ok)return GuardVerdict.Unknown;return Cross(twin,r,tax,known,two)!=null?GuardVerdict.Confirmed:GuardVerdict.Unknown;
   }
   static string Cross(GuardTwin twin,GuardRules r,double tax,double? known,ChainReading x){return twin.Crossing(r,x.Price.Value,x.Liquidity??known,tax);}
+  // The wait of an uncertain quote has no limit of its own: it ends when the address in use shows other content, or stops answering. A copy normally lives about
+  // 30 seconds, so a content in use for longer than this may be stuck. Candidate rule, never used by the agent: two uncertain quotes in a row, both arrived
+  // that long after the content in use. It proves nothing about the price itself.
+  public const int StuckSeconds=35;
+  public static bool Overdue(Token used,Token before,Token hint){return used!=null&&before!=null&&hint!=null&&hint.Seen>before.Seen&&used.FirstSeen!=DateTime.MinValue&&(before.Seen-used.FirstSeen).TotalSeconds>StuckSeconds;}
   // Candidate rule for new entries, only recorded: a possible exit without an answer, or a position without a valid quote for this long.
   public const int BlindSeconds=15;
   public static bool HoldEntries(bool openAlarm,GuardVerdict verdict,double secondsWithoutQuote){return openAlarm&&verdict!=GuardVerdict.Denied||secondsWithoutQuote>BlindSeconds;}
@@ -153,7 +158,19 @@ namespace BNBIntelligence {
   readonly Dictionary<string,GuardCase> guardCases=new Dictionary<string,GuardCase>(StringComparer.Ordinal);bool studying;internal int GuardReads;internal Task exitStudy;
   internal const int GuardPools=3;const string GuardHeader="evento,carteira,ca,par,token,origem_do_alerta,alerta_utc,confirmado_utc,espera_ate_confirmar_s,preco_em_uso,preco_cadeia,no,bloco,latencia_ms,valor_na_confirmacao_usd,venda_do_agente_utc,valor_do_agente_usd,espera_do_agente_s,impacto_da_espera_usd,novas_entradas_suspensas,detalhe";
   static string GuardId(string wallet,Position p){return wallet+"|"+(p.PositionId??p.Address+p.Created.Ticks);}
-  void HintExits(IEnumerable<Token> rows){foreach(var t in rows){string key=ObservationResearch.Key(t);if(t.Photo==Photo.Unsure&&t.Price>0)guardHints[key]=t;else if(t.Photo==Photo.New)guardHints.Remove(key);}}
+  // How long the source kept two different contents for one pool. Only the ones that outlive a normal copy are written.
+  sealed class Divergence {public DateTime First,Last;public double Price;public bool Told;}
+  readonly Dictionary<string,Divergence> divergences=new Dictionary<string,Divergence>(StringComparer.OrdinalIgnoreCase);
+  void HintExits(IEnumerable<Token> rows){
+   foreach(var t in rows){
+    string key=ObservationResearch.Key(t);Divergence d;bool known=divergences.TryGetValue(key,out d);
+    if(t.Photo==Photo.Unsure&&t.Price>0){
+     guardHints[key]=t;if(!known||(t.Seen-d.Last).TotalSeconds>90)divergences[key]=d=new Divergence{First=t.Seen,Price=t.Price.Value};d.Last=t.Seen;
+     if(!d.Told&&(t.Seen-d.First).TotalSeconds>=60){d.Told=true;DivergenceWrite("Aberta ha 60 s ou mais",t,d);}
+    }else if(t.Photo==Photo.New){guardHints.Remove(key);if(known){divergences.Remove(key);if((t.Seen-d.First).TotalSeconds>ExitGuard.StuckSeconds)DivergenceWrite("Encerrada",t,d);}}
+   }
+  }
+  void DivergenceWrite(string what,Token t,Divergence d){Token used;trackedQuotes.TryGetValue(ObservationResearch.Key(t),out used);DiagnosticsLog.Write("estudo_divergencias","evento,ca,par,inicio_utc,duracao_s,preco_incerto_inicial,preco_agora,preco_em_uso,em_uso_desde_utc",what,t.Address,t.Pair,d.First,(t.Seen-d.First).TotalSeconds,d.Price,t.Price,used==null?null:used.Price,used==null?(DateTime?)null:used.FirstSeen);}
   void GuardWrite(string what,string wallet,Position p,GuardCase c,ChainReading one,string detail,Trade sale=null){
    var hint=c==null||c.Hinted==DateTime.MinValue?(DateTime?)null:c.Hinted;var at=c==null?(DateTime?)null:c.Confirmed;DateTime? sold=sale==null?(DateTime?)null:sale.Time.ToUniversalTime();
    DiagnosticsLog.Write("estudo_saidas",GuardHeader,what,wallet,p.Address,p.EntryPair,p.Symbol,c==null?null:c.Kind,hint,at,hint.HasValue&&at.HasValue?(double?)(at.Value-hint.Value).TotalSeconds:null,c==null?null:c.UsedPrice,c!=null?c.Price:one==null?null:one.Price,one==null?null:one.Node,one==null?null:one.Block,one==null?null:(double?)one.Ms,c==null?null:(double?)c.Value,sold,sale==null?null:(double?)sale.Amount,sold.HasValue&&at.HasValue?(double?)(sold.Value-at.Value).TotalSeconds:null,sale!=null&&c!=null?(double?)(sale.Amount-c.Value):null,what=="Confirmado"||what=="Sem confirmacao"?"Sim, se a regra estivesse ligada":"",detail);
