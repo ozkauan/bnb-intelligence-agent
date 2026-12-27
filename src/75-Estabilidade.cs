@@ -203,7 +203,7 @@ namespace BNBIntelligence {
   PositionCheck CheckOf(string wallet,Position p){return new PositionCheck{Wallet=wallet,Symbol=p.Symbol,Address=p.Address,Pair=p.EntryPair,Dex=p.EntryDex};}
   void Assessed(Position p,DateTime seen){var now=DateTime.UtcNow;stability.Note(now,services.Assessed(CheckOf(BookName(),p),seen,now));}
   CheckState Judge(Position p){
-   var x=SuspectPool(p);if(x!=null)return Drained(p)!=null?CheckState.Lost:Repeated(x)||x.Proof!=null?CheckState.Investigating:CheckState.Suspect;
+   var x=SuspectPool(p);if(x!=null&&(!x.Absent||Drained(p)!=null))return Drained(p)!=null?CheckState.Lost:Repeated(x)||x.Proof!=null?CheckState.Investigating:CheckState.Suspect;
    var t=PositionQuote(p);return !Timely(t,15)?CheckState.NoQuote:!Priced(t)?CheckState.NoTax:CheckState.Valued;
   }
   void MonitorPassed(bool answered){

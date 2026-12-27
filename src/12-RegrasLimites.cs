@@ -24,9 +24,12 @@ namespace BNBIntelligence {
   public static string Check(PendingPaper w,Token t,DateTime now){
    if(now-w.Time>TimeSpan.FromSeconds(90))return "Observacao expirada";
    if(t==null||!ObservationResearch.SamePair(w.Pair,w.Dex,t)||!ObservationResearch.MarketQuote(t)||t.Seen<=w.QuoteSeen||t.Seen<=w.Time||now-t.Seen>TimeSpan.FromSeconds(20)||now-w.Time<TimeSpan.FromSeconds(8))return null;
-   if(t.Price==w.Price&&t.Volume==w.Volume&&t.Buys==w.Buys&&t.Sells==w.Sells)return null;
+   if(SamePhoto(w,t))return null;
    return "Confirmada";
   }
+  // Price and activity of the plan, unchanged. Used by the confirmation and by the fill, live and in the replay.
+  public static bool SamePhoto(PendingPaper w,Token t){return SamePhoto(w,t.Price,t.Volume,t.Buys,t.Sells);}
+  public static bool SamePhoto(PendingPaper w,double? price,double? volume,double? buys,double? sells){return price==w.Price&&volume==w.Volume&&buys==w.Buys&&sells==w.Sells;}
   public static string Cross(Token primary,SecondaryQuote second){if(second==null||!ObservationResearch.Positive(second.Price)||!ObservationResearch.Positive(second.Liquidity))return "ND: "+(second==null?"fonte ausente":second.Issue??"preco/liquidez ausente");if(Math.Abs((second.Seen-primary.Seen).TotalSeconds)>90)return "ND: janela secundaria expirada";if(!ObservationResearch.Positive(primary.Price)||!ObservationResearch.Positive(primary.Liquidity))return "ND: primario incompleto";if(Math.Abs(second.Price.Value/primary.Price.Value-1)>.15)return "Divergencia entre fontes";double q=second.Liquidity.Value/primary.Liquidity.Value;if(q<.5||q>2)return "Divergencia de liquidez";return "Preco corroborado (bruto)";}
  }
  public sealed class ApiPause {

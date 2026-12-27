@@ -15,14 +15,14 @@ using System.Windows.Automation;
 
 namespace BNBIntelligence {
  public static class ObservationResearch {
-  public const string CurrentEngine="V7.3";
-  public static bool ProvenanceEngine(string engine){return engine==CurrentEngine||engine=="V7.2"||engine=="V7.0"||engine=="V6.0"||engine=="V5.9"||engine=="V5.8"||engine=="V5.7"||engine=="V5.6"||engine=="V5.5"||engine=="V5.4";}
+  public const string CurrentEngine="V7.4";
+  public static bool ProvenanceEngine(string engine){return engine==CurrentEngine||engine=="V7.3"||engine=="V7.2"||engine=="V7.0"||engine=="V6.0"||engine=="V5.9"||engine=="V5.8"||engine=="V5.7"||engine=="V5.6"||engine=="V5.5"||engine=="V5.4";}
   public static bool Positive(double? n){return n.HasValue&&n.Value>0&&!double.IsNaN(n.Value)&&!double.IsInfinity(n.Value);}
   public static string Key(string ca,string pair,string dex){return (ca??"").ToLowerInvariant()+"|"+(pair??"").ToLowerInvariant()+"|"+(dex??"").ToLowerInvariant();}
   public static string Key(Token t){return Key(t.Address,t.Pair,t.Dex);}
   public static bool SamePair(string pair,string dex,Token t){return t!=null&&PoolIdentity.Research(pair,dex)&&string.Equals(pair,t.Pair,StringComparison.OrdinalIgnoreCase)&&string.Equals(dex,t.Dex,StringComparison.OrdinalIgnoreCase);}
   public static bool MarketQuote(Token t){return t!=null&&PublicApi.IsAddress(t.Address)&&PoolIdentity.Research(t.Pair,t.Dex)&&!string.Equals(t.Address,t.Pair,StringComparison.OrdinalIgnoreCase)&&!string.IsNullOrWhiteSpace(t.Source)&&Positive(t.Price)&&Positive(t.Liquidity);}
-  public static bool Comparable(Observation o){return ProvenanceEngine(o.Engine)&&PublicApi.IsAddress(o.Address)&&(PublicApi.IsAddress(o.Pair)||(o.Engine==CurrentEngine||o.Engine=="V7.2"||o.Engine=="V7.0"||o.Engine=="V6.0"||o.Engine=="V5.9"||o.Engine=="V5.8"||o.Engine=="V5.7"||o.Engine=="V5.6")&&PoolIdentity.Id32(o.Pair,o.Dex))&&!string.IsNullOrWhiteSpace(o.Dex)&&!string.IsNullOrWhiteSpace(o.Source)&&Positive(o.Price)&&Positive(o.Liquidity)&&o.QuoteSeen!=DateTime.MinValue&&o.QuoteSeen<=o.Time&&o.Time-o.QuoteSeen<=TimeSpan.FromMinutes(2);}
+  public static bool Comparable(Observation o){return ProvenanceEngine(o.Engine)&&PublicApi.IsAddress(o.Address)&&(PublicApi.IsAddress(o.Pair)||(o.Engine==CurrentEngine||o.Engine=="V7.3"||o.Engine=="V7.2"||o.Engine=="V7.0"||o.Engine=="V6.0"||o.Engine=="V5.9"||o.Engine=="V5.8"||o.Engine=="V5.7"||o.Engine=="V5.6")&&PoolIdentity.Id32(o.Pair,o.Dex))&&!string.IsNullOrWhiteSpace(o.Dex)&&!string.IsNullOrWhiteSpace(o.Source)&&Positive(o.Price)&&Positive(o.Liquidity)&&o.QuoteSeen!=DateTime.MinValue&&o.QuoteSeen<=o.Time&&o.Time-o.QuoteSeen<=TimeSpan.FromMinutes(2);}
   public static string Id(Observation o){return (o.Address??"").ToLowerInvariant()+"|"+o.Time.ToUniversalTime().Ticks+"|"+(o.Kind??"legado")+"|"+(o.Reason??"");}
   public static string Category(string reason){
    if(string.IsNullOrEmpty(reason))return "Elegivel";
