@@ -117,15 +117,17 @@ namespace BNBIntelligence {
    if(g!=null&&!string.IsNullOrEmpty(text))TextRenderer.DrawText(g,text,font,box,color,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak|TextFormatFlags.EndEllipsis|TextFormatFlags.PreserveGraphicsClipping);
   }
   static readonly Dictionary<Font,Dictionary<string,int>> Widths=new Dictionary<Font,Dictionary<string,int>>();static int measured;
+  // Without a device, TextRenderer ignores NoPadding on Windows and every width comes out about 8 px too large.
+  static readonly Graphics Ruler=Graphics.FromImage(new Bitmap(1,1));
   public static int Width(string text,Font font){
    if(string.IsNullOrEmpty(text))return 0;Dictionary<string,int> map;int w;
    if(!Widths.TryGetValue(font,out map))Widths[font]=map=new Dictionary<string,int>(StringComparer.Ordinal);
    if(map.TryGetValue(text,out w))return w;
    if(++measured>8000){foreach(var m in Widths.Values)m.Clear();measured=0;}
-   w=TextRenderer.MeasureText(text,font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;map[text]=w;return w;
+   w=TextRenderer.MeasureText(Ruler,text,font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;map[text]=w;return w;
   }
   public static int WrapHeight(string text,Font font,int width){
-   return string.IsNullOrEmpty(text)?0:TextRenderer.MeasureText(text,font,new Size(Math.Max(1,width),int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak).Height;
+   return string.IsNullOrEmpty(text)?0:TextRenderer.MeasureText(Ruler,text,font,new Size(Math.Max(1,width),int.MaxValue),TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak).Height;
   }
   public static GraphicsPath Round(Rectangle r,int radius){
    var p=new GraphicsPath();int d=Math.Min(radius*2,Math.Min(r.Width,r.Height));if(d<2){p.AddRectangle(r);return p;}

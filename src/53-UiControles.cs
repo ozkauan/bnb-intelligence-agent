@@ -50,12 +50,23 @@ namespace BNBIntelligence {
  }
 
  // Rounded frame around a native text box: selection, clipboard and accessibility stay native.
+ // The hint of an empty box is drawn here, in a readable gray. The one from Windows is too dark for this background.
+ sealed class HintBox:TextBox {
+  public string Hint;
+  protected override void WndProc(ref Message m){
+   base.WndProc(ref m);if((m.Msg!=0xF&&m.Msg!=0x318)||string.IsNullOrEmpty(Hint)||TextLength>0)return;
+   if(m.Msg==0x318)using(var g=Graphics.FromHdc(m.WParam))Paint(g);else using(var g=Graphics.FromHwnd(Handle))Paint(g);
+  }
+  new void Paint(Graphics g){Draw.Text(g,Hint,Font,new Rectangle(Focused?Theme.S(3):0,0,ClientSize.Width,ClientSize.Height),Theme.Text3);}
+  protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+  protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+ }
  public class TextField:Panel {
-  public readonly TextBox Box=new TextBox();string icon;public string Hint;
+  public readonly TextBox Box=new HintBox();string icon;public string Hint;
   public TextField(int width,string hint=null,string symbol=null){
    SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);icon=symbol;Hint=hint;
    Size=new Size(Theme.S(width),Theme.S(30));Margin=Theme.Pad(0,0,8,0);BackColor=Theme.BgAlt;Cursor=Cursors.IBeam;
-   Box.BorderStyle=BorderStyle.None;Box.BackColor=Theme.BgAlt;Box.ForeColor=Theme.Text;Box.Font=Theme.Ui(13);Box.AccessibleName=hint;Controls.Add(Box);
+   Box.BorderStyle=BorderStyle.None;Box.BackColor=Theme.BgAlt;Box.ForeColor=Theme.Text;Box.Font=Theme.Ui(13);Box.AccessibleName=hint;((HintBox)Box).Hint=hint;Controls.Add(Box);
    Box.GotFocus+=delegate{Invalidate();};Box.LostFocus+=delegate{Invalidate();};Box.TextChanged+=delegate{Box.Visible=true;Invalidate();};Click+=delegate{Box.Focus();};Place();
   }
   public override string Text{get{return Box.Text;}set{Box.Text=value;}}
@@ -66,9 +77,6 @@ namespace BNBIntelligence {
    if(icon!=null)Icons.Paint(g,icon,Theme.S(9),(Height-Theme.S(13))/2,13,Theme.Text3);
   }
   // The hint is the empty text box itself, tinted, so it never covers what is typed.
-  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);if(Hint!=null&&Environment.OSVersion.Platform==PlatformID.Win32NT)Box.HandleCreated+=delegate{Cue();};if(Box.IsHandleCreated)Cue();}
-  void Cue(){try{NativeCue(Box.Handle,0x1501,(IntPtr)1,Hint);}catch(Exception){}}
-  [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]static extern IntPtr NativeCue(IntPtr h,int m,IntPtr w,string text);
  }
 
  // Editor of one of the program's numbers. The value, its limits and its events stay in the original NumericUpDown.

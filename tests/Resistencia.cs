@@ -386,7 +386,7 @@ namespace BNBIntelligence {
   [STAThread]static int Main(string[] args){
    if(args.Length==2&&args[0]=="--gravar"){MainForm.Writer(args[1]);return 1;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
-   int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
+   Application.EnableVisualStyles();int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
    start.Tick+=delegate{start.Stop();try{if(args.Contains("--capturas")){MainForm.Captures(args[1],args.Length>2?args[2]:null);code=0;}else if(args.Contains("--desempenho")){MainForm.Performance();code=0;}else code=MainForm.Resistance(args.Contains("--longo"));}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};
    start.Start();Application.Run();return code;
   }

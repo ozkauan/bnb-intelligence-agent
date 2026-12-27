@@ -4,9 +4,14 @@ Aplicativo Windows que procura meme tokens na BNB Smart Chain, reúne sinais de 
 
 > **Toda negociação é simulada (paper trading).** O programa não conecta carteira, não pede chave privada ou seed phrase e não assina nem envia transações. Compras, vendas, saldo e resultado existem apenas em arquivos no seu computador. Resultado simulado não é evidência de lucro real, e nada aqui é recomendação de investimento.
 
+![Pulse com dados de demonstração](docs/interface/01-pulse.png)
+
+_Tela do Pulse. Todos os tokens e valores da imagem são fictícios._
+
 ## O que o aplicativo faz
 
-- **Radar:** consulta fontes públicas a cada 30 segundos e lista tokens com preço, liquidez, volume, oportunidade e risco.
+- **Pulse e Descobrir:** consulta fontes públicas a cada 30 segundos e lista tokens com preço, liquidez, volume, oportunidade e risco.
+- **Decisão explicada:** o painel lateral mostra cada regra do agente como atendida, reprovada ou sem dado.
 - **Auditoria:** verifica honeypot, impostos, permissões do contrato e concentração de holders. Quando falta um dado, mostra `ND` em vez de supor que está tudo certo.
 - **Paper trading:** simula entradas e saídas descontando gas, taxa, desvio de preço, impostos do token e impacto na liquidez. O modo automático começa sempre desligado.
 - **Limites de risco:** perda diária, sequência de perdas, exposição e drawdown bloqueiam novas entradas virtuais.
@@ -47,7 +52,7 @@ São as mesmas opções usadas na publicação. O `.exe` é ignorado pelo Git.
 
 ### Organização do código
 
-O código fica em `src/`, dividido por responsabilidade. Os arquivos `Janela*` são partes da mesma classe `MainForm`, e os `Api*` são partes de `PublicApi`.
+O código fica em `src/`, dividido por responsabilidade. Os arquivos `Janela*` são partes da mesma classe `MainForm`, os `Ui*` são componentes visuais que não conhecem as regras do agente, e os `Api*` são partes de `PublicApi`.
 
 O número no início do nome define a ordem em que a publicação junta os arquivos. Ao criar um arquivo, use o mesmo formato, com `using` no topo. Para gerar a versão junta localmente:
 
@@ -63,7 +68,9 @@ O `Agent.cs` gerado é ignorado pelo Git. **Não edite esse arquivo**, porque el
 .\BNB-Intelligence-App.exe
 ```
 
-Só uma janela pode ficar aberta por vez. Para começar a simular, confira o valor de entrada na aba do agente e inicie o Auto Paper.
+Só uma janela pode ficar aberta por vez. Para começar a simular, confira o valor de entrada na tela Agente e inicie o Auto Paper.
+
+Atalhos: `Ctrl+K` busca um token, contrato ou tela, `Ctrl+F` filtra a lista, `Ctrl+1` a `Ctrl+4` abrem Pulse, Portfólio, Agente e Laboratório, e `F12` para tudo.
 
 ## Autoteste
 
@@ -110,7 +117,9 @@ A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos d
 |---|---|
 | `src/` | Código do aplicativo e autoteste |
 | `juntar.ps1` | Junta `src/` em um único `Agent.cs` para a publicação |
-| `tests/` | Testes de falhas, compilados só na verificação de pull requests |
+| `DESIGN-SYSTEM.md`, `UI-REDESIGN.md` | Regras visuais e mapa da interface |
+| `docs/interface/` | Capturas com dados fictícios |
+| `tests/` | Testes de falhas e de interface, compilados só na verificação de pull requests |
 | `release-version.txt` | Número da versão a publicar |
 | `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
 | `.github/workflows/verificar.yml` | Compilação e testes em cada pull request, sem publicar |
