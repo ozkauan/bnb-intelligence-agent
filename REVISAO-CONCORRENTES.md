@@ -6,7 +6,7 @@ O estudo só observa. Nenhuma regra do motor lê os arquivos novos, e nada muda 
 
 ## 1. Conclusões
 
-Base: diagnóstico da 521, trecho validado a partir de 03:22 UTC, com 1.929 contratos. Os números de "disputa" vêm do código deste PR rodando sobre esse registro, na ordem em que os dados chegaram. Foram 21 disputas, com 44 contratos. Os 62 de 74 e os 341 criadores vêm de uma contagem separada, feita por script sobre os mesmos arquivos.
+Base: diagnóstico da 521, só o trecho validado, com 1.929 contratos. Os números de "disputa" vêm do código deste PR rodando sobre esse registro, na ordem em que os dados chegaram. Foram 21 disputas, com 44 contratos. Os 62 de 74 e os 341 criadores vêm de uma contagem separada, feita por script sobre os mesmos arquivos.
 
 | Ponto | Conclusão | Evidência |
 |---|---|---|
@@ -20,7 +20,7 @@ Base: diagnóstico da 521, trecho validado a partir de 03:22 UTC, com 1.929 cont
 | O contrato citado nas redes vence | **Inconclusivo** | Nenhum dado: o J7 está desligado |
 | O Shadow atual esconde perdas totais | **Confirmado** | Queda de 99% ou mais vira "Extremo bruto nao validado" e sai das medianas |
 
-Dez disputas de uma única madrugada não sustentam regra nenhuma. O estudo só deixa de avisar "Poucos casos" a partir de 30, e mesmo assim continua descritivo.
+Dez disputas de uma única sessão não sustentam regra nenhuma. O estudo só deixa de avisar "Poucos casos" a partir de 30, e mesmo assim continua descritivo.
 
 ## 2. No formato pedido (seção 11)
 
