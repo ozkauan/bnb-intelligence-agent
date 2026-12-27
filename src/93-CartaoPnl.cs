@@ -11,6 +11,8 @@ namespace BNBIntelligence {
  // What a card shows. Every number comes from the trades of the wallet; nothing here can be typed by hand.
  public sealed class CardData {
   public string Symbol,Address,Strategy,Wallet;public bool Open;public double? Bought,Sold,Net,Percent,Minutes;public int Buys,Sells;public DateTime? From,To;public DateTime Taken;
+  // Set in the card of the whole portfolio. Net is then the total of the filters, and there is no percentage.
+  public GeneralResult General;
   // exit = estimated value of what is still in the wallet, after costs. Null when there is no confirmed price: the result is then unknown.
   public static CardData Of(LedgerPosition p,double? exit,string wallet,DateTime now){
    var d=new CardData{Symbol=p.Symbol,Address=p.Address,Strategy=p.Strategy??"Manual",Wallet=wallet,Open=p.Open,Buys=p.Buys,Sells=p.Sells,Taken=now,From=p.NoEntry?(DateTime?)null:p.Opened};d.Bought=p.NoEntry?(double?)null:p.Bought;
@@ -18,7 +20,18 @@ namespace BNBIntelligence {
    else{d.Sold=p.Unfinished?(double?)null:p.Sold;d.Net=p.Net;d.Percent=p.Percent;d.Minutes=p.Minutes;if(p.Done)d.To=p.Closed;}
    return d;
   }
-  public string FileName{get{string s=new string(Names.Plain(Symbol).Where(char.IsLetterOrDigit).Take(20).ToArray()).ToLowerInvariant();return "pnl-paper-"+(s.Length==0?"token":s)+"-"+Taken.ToLocalTime().ToString("yyyyMMdd-HHmm");}}
+  public string FileName{get{string s=new string(Names.Plain(Symbol).Where(char.IsLetterOrDigit).Take(20).ToArray()).ToLowerInvariant();return "pnl-paper-"+(General!=null?"geral":s.Length==0?"token":s)+"-"+Taken.ToLocalTime().ToString("yyyyMMdd-HHmm");}}
+ }
+ // Totals of one wallet with the filters of the portfolio, as they were at the click. Money is null when a part of it is unknown.
+ public sealed class GeneralResult {
+  public string Period,Engine;public double? Realized,Unrealized;
+  // Current = the period reaches the present, so the open positions belong to it.
+  public bool Current=true;public int Closed,Wins,UnknownSales,Quarantined;
+  public double? Total{get{return Current?Realized+Unrealized:Realized;}}
+  public static CardData Card(BookStats stats,double? open,int quarantined,bool current,string wallet,string period,string engine,string strategy,DateTime now){
+   var g=new GeneralResult{Period=period,Engine=engine,Current=current,Closed=stats.Closed,Wins=stats.Wins,UnknownSales=stats.UnknownSales,Quarantined=current?quarantined:0,Realized=stats.UnknownSales>0?(double?)null:stats.Realized,Unrealized=current?open:null};
+   return new CardData{Symbol="Geral",Wallet=wallet,Strategy=strategy,Buys=stats.Buys,Sells=stats.Sells,Taken=now,Net=g.Total,General=g};
+  }
  }
  public sealed class CardLine {public string Label,Value;}
 
@@ -46,14 +59,22 @@ namespace BNBIntelligence {
  public static class CardArt {
   public const string Mark="PAPER MODE",MarkText="Resultado simulado, sem dinheiro real";
   // The texts of the card, apart from the drawing, so that a test can read them. Hidden money leaves no amount anywhere.
-  public static string Headline(CardData d,CardStyle s){return s.HideMoney?Fmt.Change(d.Percent):Fmt.Signed(d.Net);}
-  public static string Second(CardData d,CardStyle s){return s.HideMoney?null:Fmt.Change(d.Percent);}
-  public static string State(CardData d){return d.Open?"Posição aberta, resultado estimado":d.Net.HasValue?"Posição encerrada":"Resultado sem registro";}
+  public static string Headline(CardData d,CardStyle s){if(!s.HideMoney)return Fmt.Signed(d.Net);if(d.General==null)return Fmt.Change(d.Percent);return !d.Net.HasValue?Fmt.None:d.Net>=.005?"Lucro":d.Net<=-.005?"Prejuízo":"Zero a zero";}
+  public static string Second(CardData d,CardStyle s){return s.HideMoney||d.General!=null?null:Fmt.Change(d.Percent);}
+  public static string State(CardData d){if(d.General!=null)return !d.General.Current?"PnL realizado do período":d.Net.HasValue?(d.General.Quarantined>0?"PnL total, sem a quarentena":"PnL total, com aberto estimado"):"PnL total sem confirmação";return d.Open?"Posição aberta, resultado estimado":d.Net.HasValue?"Posição encerrada":"Resultado sem registro";}
   public static List<CardLine> Lines(CardData d,CardStyle s){
    var l=new List<CardLine>();Action<bool,string,string> add=(on,label,value)=>{if(on)l.Add(new CardLine{Label=label,Value=value});};
+   var x=d.General;
+   if(x!=null){
+    add(!s.HideMoney,"PnL realizado",Fmt.Signed(x.Realized));add(!s.HideMoney,x.Quarantined>0?"PnL aberto, sem quarentena":"PnL aberto (agora)",x.Current?Fmt.Signed(x.Unrealized):"fora do período");
+    add(x.Quarantined>0,"Em quarentena",x.Quarantined+(x.Quarantined==1?" posição":" posições")+" fora da conta");
+    add(s.ShowTrades,"Operações",(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(true,"Taxa de acerto",x.Closed==0?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+"  ("+x.Wins+" de "+x.Closed+")");
+    add(s.ShowStrategy,"Motor",x.Engine);add(s.ShowStrategy,"Estratégia",d.Strategy);return l;
+   }
    add(s.ShowBought&&!s.HideMoney,"Comprado",Fmt.Money(d.Bought));add(s.ShowSold&&!s.HideMoney,d.Open?"Vendido + saída estimada":"Vendido",Fmt.Money(d.Sold));add(s.ShowTrades,"Transações",(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(s.ShowDuration,d.Open?"Aberta há":"Duração",d.Minutes.HasValue?Fmt.Span(TimeSpan.FromMinutes(d.Minutes.Value)):Fmt.None);add(s.ShowStrategy,"Estratégia",Names.Label(d.Strategy));return l;
   }
   public static string Dates(CardData d){
+   if(d.General!=null)return "Valores de "+d.Taken.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+(d.General.UnknownSales>0?", há vendas sem resultado":"");
    Func<DateTime?,string> at=t=>t.HasValue?t.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"):"sem registro";return d.Open?"Entrada "+at(d.From)+", valores de "+d.Taken.ToLocalTime().ToString("dd/MM HH:mm"):at(d.From)+" até "+at(d.To);
   }
 
@@ -79,21 +100,24 @@ namespace BNBIntelligence {
    using(var edge=new ImageAttributes()){edge.SetWrapMode(WrapMode.TileFlipXY);var old=g.Save();g.SetClip(new Rectangle(0,0,c.Width,c.Height));g.DrawImage(picture,new[]{new PointF((float)((c.Width-w)*fx),(float)((c.Height-h)*fy)),new PointF((float)((c.Width-w)*fx+w),(float)((c.Height-h)*fy)),new PointF((float)((c.Width-w)*fx),(float)((c.Height-h)*fy+h))},new RectangleF(0,0,picture.Width,picture.Height),GraphicsUnit.Pixel,edge);g.Restore(old);}
    if(s.Dim>0)using(var b=new SolidBrush(Fade(Color.Black,s.Dim/100)))g.FillRectangle(b,0,0,c.Width,c.Height);
   }
-  static float RowHeight(float u){return 62*u;}
+  // Rows get shorter when there are more of them than the picture holds.
+  static float Fixed(CardData d,CardStyle s){return 44+(s.ShowToken||d.General!=null?148:0)+58+150+(s.HideMoney?0:78)+(s.ShowDates?66:0)+36;}
+  static float RowHeight(Size c,CardData d,CardStyle s,int rows){float u=Unit(c),room=(c.Height-BandHeight(c)-96*u)/u-Fixed(d,s);return (rows==0?62:Math.Min(62,room/rows))*u;}
   // Place of the block. Position 0 to 1 is the share of the free space, so it can never leave the picture nor reach the mark.
   public static RectangleF Block(Size c,CardData d,CardStyle s){
-   float u=Unit(c),edge=48*u,w=(s.Format=="Vertical"?960:s.Format=="Quadrado"?900:880)*u,h=(44+(s.ShowToken?148:0)+58+150+(s.HideMoney?0:78)+Lines(d,s).Count*62+(s.ShowDates?66:0)+36)*u,bottom=c.Height-BandHeight(c)-edge;h=Math.Min(h,bottom-edge);
+   float u=Unit(c),edge=48*u,w=(s.Format=="Vertical"?960:s.Format=="Quadrado"?900:880)*u,h,bottom=c.Height-BandHeight(c)-edge;int rows=Lines(d,s).Count;h=Math.Min(Fixed(d,s)*u+rows*RowHeight(c,d,s,rows),bottom-edge);
    return new RectangleF((float)(edge+(c.Width-2*edge-w)*s.X),(float)(edge+(bottom-edge-h)*s.Y),w,h);
   }
   // Everything but the background, on a transparent picture.
   public static void Content(Graphics g,Size c,CardData d,CardStyle s,Image token){
    Smooth(g);float u=Unit(c),pad=44*u;var box=Block(c,d,s);Color text=CardStyle.Read(s.Text),soft=Theme.Mix(text,CardStyle.Read(s.Box),.68),accent=CardStyle.Read(s.Accent),tint=!d.Net.HasValue||Math.Abs(d.Net.Value)<.005?text:CardStyle.Read(d.Net>0?s.Gain:s.Loss);
    Fill(g,box,28*u,Fade(CardStyle.Read(s.Box),s.Panel/100));float x=box.X+pad,y=box.Y+pad,w=box.Width-2*pad;
-   if(s.ShowToken){float side=112*u;Avatar(g,token,d,new RectangleF(x,y,side,side),u);Write(g,"$"+(string.IsNullOrEmpty(d.Symbol)?"?":d.Symbol),58*u,true,text,new RectangleF(x+side+26*u,y+4*u,w-side-26*u,66*u));Write(g,string.IsNullOrEmpty(d.Address)?"Contrato sem registro":Fmt.Short(d.Address)+"  BNB Chain",28*u,false,soft,new RectangleF(x+side+26*u,y+72*u,w-side-26*u,38*u));y+=148*u;}
+   if(s.ShowToken||d.General!=null){float side=112*u;Avatar(g,token,d,new RectangleF(x,y,side,side),u);Write(g,d.General!=null?"PnL geral":"$"+(string.IsNullOrEmpty(d.Symbol)?"?":d.Symbol),58*u,true,text,new RectangleF(x+side+26*u,y+4*u,w-side-26*u,66*u));Write(g,d.General!=null?d.Wallet+"  ·  "+d.General.Period:string.IsNullOrEmpty(d.Address)?"Contrato sem registro":Fmt.Short(d.Address)+"  BNB Chain",28*u,false,soft,new RectangleF(x+side+26*u,y+72*u,w-side-26*u,38*u));y+=148*u;}
    // The mark is repeated beside the number, so cutting the strip off does not remove it.
    float chip=Write(g,Mark,26*u,true,accent,RectangleF.Empty,0,true)+32*u;Fill(g,new RectangleF(x+w-chip,y+4*u,chip,42*u),10*u,MarkBack);Write(g,Mark,26*u,true,MarkInk,new RectangleF(x+w-chip,y+4*u,chip,42*u),1);Write(g,State(d),28*u,false,soft,new RectangleF(x,y,w-chip-16*u,50*u));y+=58*u;
-   Write(g,Headline(d,s),136*u,true,tint,new RectangleF(x,y,w,150*u));y+=150*u;if(!s.HideMoney){Write(g,Second(d,s),58*u,true,tint,new RectangleF(x,y,w/2,64*u));Write(g,"líquido, com todos os custos",26*u,false,soft,new RectangleF(x+w/2,y,w/2,64*u),2);y+=78*u;}
-   using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))foreach(var l in Lines(d,s)){g.DrawLine(line,x,y,x+w,y);Write(g,l.Label,30*u,false,soft,new RectangleF(x,y,w*.46f,RowHeight(u)));Write(g,l.Value,32*u,true,text,new RectangleF(x+w*.42f,y,w*.58f,RowHeight(u)),2);y+=RowHeight(u);}
+   Write(g,Headline(d,s),136*u,true,tint,new RectangleF(x,y,w,150*u));y+=150*u;if(!s.HideMoney){Write(g,Second(d,s),58*u,true,tint,new RectangleF(x,y,w/2,64*u));Write(g,d.General!=null?(d.General.Current?"realizado + aberto, líquido":"vendas do período, líquido"):"líquido, com todos os custos",26*u,false,soft,new RectangleF(x+w/2,y,w/2,64*u),2);y+=78*u;}
+   var lines=Lines(d,s);float row=RowHeight(c,d,s,lines.Count),k=row/(62*u);
+   using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))foreach(var l in lines){g.DrawLine(line,x,y,x+w,y);Write(g,l.Label,30*u*k,false,soft,new RectangleF(x,y,w*.46f,row));Write(g,l.Value,32*u*k,true,text,new RectangleF(x+w*.42f,y,w*.58f,row),2);y+=row;}
    if(s.ShowDates){using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))g.DrawLine(line,x,y,x+w,y);Write(g,Dates(d),26*u,false,soft,new RectangleF(x,y+8*u,w,50*u));}
   }
   static readonly Color MarkBack=Color.FromArgb(243,186,47),MarkInk=Color.FromArgb(11,13,16);
@@ -105,7 +129,7 @@ namespace BNBIntelligence {
    using(var p=Round(box,26*u)){
     if(picture!=null){var old=g.Save();g.SetClip(p,CombineMode.Intersect);g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(picture,box);g.Restore(old);return;}
     int hash=0;foreach(char ch in d.Address??"")hash=(hash*31+ch)&0x7fffffff;Color[] tints={Color.FromArgb(82,119,255),Color.FromArgb(167,139,250),Color.FromArgb(56,189,248),Color.FromArgb(244,114,182),Color.FromArgb(251,146,60)};using(var b=new SolidBrush(tints[hash%tints.Length]))g.FillPath(b,p);
-    string initials=new string((d.Symbol??"").Where(char.IsLetterOrDigit).Take(2).ToArray()).ToUpperInvariant();Write(g,initials.Length==0?"?":initials,46*u,true,Color.White,box,1);
+    string initials=d.General!=null?"Σ":new string((d.Symbol??"").Where(char.IsLetterOrDigit).Take(2).ToArray()).ToUpperInvariant();Write(g,initials.Length==0?"?":initials,46*u,true,Color.White,box,1);
    }
   }
   // Full card. scale below 1 gives the preview. The drawing is the same, so the preview is what will be exported.
@@ -133,29 +157,65 @@ namespace BNBIntelligence {
   public static void SavePng(string path,CardData d,CardStyle s,Image background,Image token){using(var b=Draw(d,s,background,token))Place(path,to=>b.Save(to,ImageFormat.Png));}
 
   public const int Rate=30;
-  // MP4 without sound. The background is a video (repeated when shorter), a still picture or the colors of the theme. The mark is there from the first frame.
+  // MP4. Over a video, the card is one layer over all of it: same frames, same times, same length, and its sound unless mute.
+  // Over a still picture or the colors of the theme, s.Seconds of picture, without sound. The mark is there from the first frame.
   // progress receives 0 to 1 and returns false to cancel.
-  public static void SaveVideo(string path,CardData d,CardStyle s,string video,Image picture,Image token,Func<double,bool> progress){
+  public static void SaveVideo(string path,CardData d,CardStyle s,string video,Image picture,Image token,Func<double,bool> progress,bool mute=false){
    Place(path,to=>MediaFoundation.Run(()=>{
-    var c=s.Canvas;int total=s.Seconds*Rate;VideoReader reader=null;
-    try{
-     if(video!=null)reader=new VideoReader(video);
-     using(var content=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppPArgb))using(var frame=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppRgb))using(var writer=new VideoWriter(to,c.Width,c.Height,Rate,8000000)){
-      using(var g=Graphics.FromImage(content))Content(g,c,d,s,token);double from=0,last=0;
-      for(int i=0;i<total;i++){
-       if(progress!=null&&!progress((double)i/total))throw new OperationCanceledException();double t=(double)i/Rate;Image back=picture;
-       if(reader!=null){if(reader.Ended&&t-from>=Math.Max(reader.Seconds,last+1.0/Rate)){reader.Rewind();from=t;}back=reader.At(t-from);last=reader.Shown;}
-       using(var g=Graphics.FromImage(frame)){
-        g.InterpolationMode=InterpolationMode.Bilinear;Backdrop(g,c,s,back,reader==null&&picture!=null?1+.06*i/total:1);double show=Math.Min(1,(i+1)/(Rate*.4));
-        if(show>=1)g.DrawImageUnscaled(content,0,0);else using(var fade=new ImageAttributes()){fade.SetColorMatrix(new ColorMatrix{Matrix33=(float)show});g.DrawImage(content,new Rectangle(0,0,c.Width,c.Height),0,0,c.Width,c.Height,GraphicsUnit.Pixel,fade);}
-        PaperMark(g,c);
-       }
-       writer.Add(frame);
-      }
-      writer.Finish();
-     }
-    }finally{if(reader!=null)reader.Dispose();}
+    var c=s.Canvas;
+    using(var content=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppPArgb)){
+     using(var g=Graphics.FromImage(content))Content(g,c,d,s,token);
+     if(video!=null)Overlay(to,c,s,content,video,progress,mute);else Still(to,c,s,content,picture,progress);
+    }
    }));if(progress!=null)progress(1);
+  }
+  static void Report(Func<double,bool> progress,double done){if(progress!=null&&!progress(Math.Max(0,Math.Min(.999,done))))throw new OperationCanceledException();}
+  static void Still(string to,Size c,CardStyle s,Bitmap content,Image picture,Func<double,bool> progress){
+   int total=s.Seconds*Rate;
+   using(var frame=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppRgb))using(var writer=new VideoWriter(to,c.Width,c.Height,Rate,8000000)){
+    for(int i=0;i<total;i++){
+     Report(progress,(double)i/total);
+     using(var g=Graphics.FromImage(frame)){
+      g.InterpolationMode=InterpolationMode.Bilinear;Backdrop(g,c,s,picture,picture!=null?1+.06*i/total:1);double show=Math.Min(1,(i+1)/(Rate*.4));
+      if(show>=1)g.DrawImageUnscaled(content,0,0);else using(var fade=new ImageAttributes()){fade.SetColorMatrix(new ColorMatrix{Matrix33=(float)show});g.DrawImage(content,new Rectangle(0,0,c.Width,c.Height),0,0,c.Width,c.Height,GraphicsUnit.Pixel,fade);}
+      PaperMark(g,c);
+     }
+     writer.Add(frame);
+    }
+    writer.Finish();
+   }
+  }
+  // Above 60 frames a second the extra ones are left out, without changing the length.
+  const long Closest=160000;
+  static void Overlay(string to,Size c,CardStyle s,Bitmap content,string video,Func<double,bool> progress,bool mute){
+   using(var reader=new VideoReader(video))using(var audio=mute?null:AudioReader.Open(video))using(var held=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppRgb))
+   using(var writer=new VideoWriter(to,c.Width,c.Height,VideoReader.Rate(video),8000000,audio==null?0:audio.Rate,audio==null?0:audio.Channels)){
+    long time,length,origin=0,at=0,end=0,step=10000000/Rate;bool first=true,heard=audio!=null;Bitmap picture;
+    // Sound up to this time. A hole in the source becomes silence and an overlap is dropped, so it never drifts from the picture.
+    Action<long> sound=until=>{
+     while(heard&&writer.SoundSamples*10000000L/audio.Rate<until){
+      long t;byte[] data;if(!audio.Next(out t,out data)){heard=false;break;}
+      int count=data.Length/(audio.Channels*2),skip=0;long target=(long)Math.Round((t-origin)*(double)audio.Rate/1e7),gap=target-writer.SoundSamples;
+      if(gap>audio.Rate/50)for(long left=gap;left>0;left-=audio.Rate)writer.AddSound(null,0,(int)Math.Min(left,audio.Rate));else if(gap<-audio.Rate/50||target<0)skip=(int)Math.Min(count,-gap);
+      writer.AddSound(data,skip,count-skip);
+     }
+    };
+    while((picture=reader.Step(out time,out length))!=null){
+     if(first)origin=time;long now=time-origin;if(length>0)step=length;else if(!first&&now>end-step)step=now-(end-step);end=Math.Max(end,now+step);
+     if(!first&&now-at<Closest)continue;
+     if(!first){sound(now);writer.Add(held,at,now-at);}
+     Report(progress,reader.Seconds>0?now/(reader.Seconds*1e7):0);at=now;first=false;
+     using(var g=Graphics.FromImage(held)){g.InterpolationMode=InterpolationMode.Bilinear;Backdrop(g,c,s,picture);g.DrawImageUnscaled(content,0,0);PaperMark(g,c);}
+    }
+    // The last frame stays until the end of the picture or of the sound, whichever is later: nothing is cut. The few milliseconds that the sound of a
+    // video normally has past its picture (the padding of the codec) do not add a frame; all the sound is written all the same.
+    sound(long.MaxValue);if(audio!=null){long heardEnd=writer.SoundSamples*10000000L/audio.Rate;if(heardEnd>end+Math.Max(step,500000))end=heardEnd;}
+    writer.Add(held,at,Math.Max(1,end-at));writer.Finish();
+   }
+  }
+  // Whether the video has sound that this Windows can read. A sound it cannot read is an error with an explanation.
+  public static bool HasSound(string video){
+   bool found=false;MediaFoundation.Run(()=>{using(var a=AudioReader.Open(video))found=a!=null;});return found;
   }
   // A few small frames of the first seconds, for the preview.
   public static Bitmap[] Sample(string video,int seconds,int perSecond,int side,out double length){
