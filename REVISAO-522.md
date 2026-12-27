@@ -45,7 +45,7 @@ A observação só confirma, e a ordem só executa, com uma cotação que ainda 
 | Após 24 h | Sinalizada como pendência prolongada |
 
 - O tempo sozinho não isola: é preciso ter uma leitura da fonte há menos de 5 minutos. Depois de um reinício ou queda da internet, a carteira espera.
-- Para sair da quarentena são necessárias três leituras positivas em pelo menos 10 segundos **e** saldo no pool confirmado na BNB Chain.
+- Para sair da quarentena são necessárias três **observações diferentes** em pelo menos 10 segundos **e** saldo no pool lido na BNB Chain há menos de 60 segundos. Cópias da mesma resposta contam como uma. Em um pool parado, a mesma resposta só conta de novo depois de 30 segundos.
 - A GeckoTerminal só informa. Ela não libera nem encerra uma posição.
 - Isolar não é vender: não conta como ganho, perda ou operação encerrada.
 - O estado fica salvo com a posição. Carteiras da 521 abrem sem conversão.
@@ -59,7 +59,7 @@ Testes: `522 quarentena`, `522 quarentena e risco` e `522 quarentena no replay`.
 | Defeito | Situação na 522 |
 |---|---|
 | 1. Percentual do criador sem validação de faixa | **Corrigido.** Fora de 0 a 100% é desconhecido e bloqueia |
-| 2. A leitura do RPC não desfaz a contradição da GoPlus | **Mantido de propósito.** Continua bloqueando e precisa de decisão do Kauan |
+| 2. A leitura do RPC não desfaz a contradição da GoPlus | **Mantido por decisão do Kauan.** Continua bloqueando, e os casos são medidos no Shadow (seção 11) |
 | 3. Criador em 0% com 0 ou 1 holder era aceito | **Corrigido.** É desconhecido, a menos que o saldo do criador tenha sido lido na blockchain |
 | 4. Estudos Shadow herdados ocupam as vagas | **Corrigido.** Os herdados ocupam no máximo metade das vagas, sem apagar nenhum estudo. Muda a amostra do Shadow, não as compras |
 
@@ -130,7 +130,7 @@ Linux com Mono, em 27/12/2026.
 
 | Teste | Resultado |
 |---|---|
-| Suíte completa, 40 grupos | 289.033 verificações, nenhuma falha |
+| Suíte completa, 45 grupos | 289.112 verificações, nenhuma falha |
 | Caso Ave refeito com os números do diagnóstico | 45 verificações, nenhuma falha |
 | Decisões 521 x 522 | Só diferenças mais restritivas, descritas acima |
 | Windows | Resultado nas verificações deste PR |
@@ -163,9 +163,15 @@ Depois de 300 trocas de tela, a memória cresceu 757 KB (775 KB na 521), e os re
 - Utilidade dos critérios em teste: ainda não há nenhuma operação real.
 - O tempo de 15 segundos e os prazos da quarentena são escolhas iniciais.
 
-## 11. Decisão pendente
+## 11. Divergência entre GoPlus e BNB Chain
 
-**Uma leitura na blockchain pode desfazer a contradição da GoPlus?** Hoje, se a GoPlus diz que o criador tem 100% e a blockchain mostra 0%, o token fica bloqueado. Liberar aumentaria as oportunidades, mas enfraqueceria uma proteção. A recomendação é manter o bloqueio e só medir quantos casos existem.
+O Kauan decidiu em 27/12/2026: **o bloqueio continua**, e os casos são registrados para avaliação no Shadow.
+
+- Uma prova na blockchain nunca libera o token. O motor não lê a leitura nova.
+- Quando a GoPlus reprova pelo criador, o agente consulta o saldo do criador em um nó público, um token por ciclo e no máximo a cada 4 minutos por token. Antes, a leitura de holders não rodava nesses casos, e a divergência nem era vista.
+- `divergencia_criador` guarda as duas leituras, o endereço consultado, o bloco, a idade de cada uma e o motivo do bloqueio. A GoPlus não informa a data do dado, então a idade dela é a da consulta.
+- Cada caso abre um estudo próprio no Shadow, separado das recusas comuns, e aparece em **Laboratório › Rejeitadas**.
+- O monitor das posições abertas não depende dessa leitura.
 
 ## 12. Pontos para a revisão
 
@@ -175,3 +181,24 @@ Depois de 300 trocas de tela, a memória cresceu 757 KB (775 KB na 521), e os re
 4. `src/80-Viabilidade.cs`: confirmar que nada em Shadow influencia uma compra.
 
 Capturas com dados fictícios em `docs/interface/`: `41-exibindo-outra.png`, `43-quarentena.png`, `44-viabilidade.png`, `45-fichas.png` e `47-criterios.png`.
+
+## 13. Correções da revisão independente
+
+Revisão recebida em 27/12/2026 sobre o commit `0f2576a`. Os testes novos estão em `tests/Revisao522.cs` e **falharam no código antigo** antes da correção.
+
+| Apontamento | Veredito | Antes | Depois |
+|---|---|---|---|
+| 1. Acompanhamento usa cotação recusada | **Confirmado** | O retorno da conferência era ignorado no lote e o par exato nem era conferido. Uma sequência A, B, A vista só pelo acompanhamento também passava, porque ele não guardava memória | Shadow, retornos de 30 e 120 minutos e fichas só usam cotação aproveitável. A recusada fica registrada com o motivo, e a mesma janela espera a próxima. Nada disso altera carteiras ou cotações do motor |
+| 2. Coleta do scanner avança com preços descartados | **Confirmado** | Qualquer linha com preço e liquidez renovava a coleta | Só conta cotação aceita e não congelada, com a hora da própria resposta. A última resposta sem cotação útil aparece à parte. Preço estável com atividade nova continua valendo |
+| Quarentena: três cópias da mesma resposta | **Confirmado como critério fraco** | Três recebimentos iguais bastavam, junto com a BNB Chain | Exige observações diferentes |
+| Quarentena: resposta sem liquidez no meio | **Confirmado** | A contagem positiva continuava | Recomeça |
+| Quarentena: queda da conexão no meio | **Confirmado** | A contagem positiva continuava | Recomeça |
+| Quarentena: prova que envelhece | **Confirmado** | Valia a prova do começo da recuperação, sem limite de idade | Precisa ter até 60 segundos |
+
+**Encontrado durante a correção:** o replay tratava imposto de compra ausente como zero em capturas incompletas. O agente ao vivo já recusava. Agora o replay também recusa, e imposto zero conhecido continua valendo.
+
+**Limite que continua:** se duas respostas de endereços diferentes chegam ao motor com mais de 15 segundos de intervalo e nada indica a ordem delas, vale a consulta mais recente. O DEX Screener não informa a hora do preço, então isso não pode ser provado.
+
+**Conferências:** as 84.076 linhas de decisão são idênticas às do commit revisado. As correções não mudam quais tokens o agente aprova. Oito defeitos foram recolocados de propósito, um por vez, e os testes acusaram todos.
+
+Em uma das execuções completas, o grupo `impostos` falhou uma vez e não voltou a falhar em 16 repetições nem na execução final. A causa não foi provada. A mensagem do teste agora mostra o estado da fonte para identificar uma nova ocorrência.

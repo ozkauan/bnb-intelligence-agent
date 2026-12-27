@@ -32,7 +32,7 @@ namespace BNBIntelligence {
   public string ManualSource, Creator, ChainEvidence, NarrativeEvidence, SecurityIssue, SecurityFields, HolderAltIssue;
   public HolderProof HolderVerified;public PermissionProof Permission;public PriceProof ConfirmedPrice;
   public double? EffectiveTop {get{var other=HolderVerified!=null&&HolderVerified.Fresh(this)?HolderVerified.Top:null;return Top.HasValue&&other.HasValue?(double?)Math.Max(Top.Value,other.Value):Top??other;}}
-  public DateTime HolderAltSeen;public double? HolderAltTop;public void CopyHolderAlt(Token t){HolderAltSeen=t.HolderAltSeen;HolderAltTop=t.HolderAltTop;HolderAltIssue=t.HolderAltIssue;HolderVerified=t.HolderVerified;}
+  public DateTime HolderAltSeen;public double? HolderAltTop;public void CopyHolderAlt(Token t){HolderAltSeen=t.HolderAltSeen;HolderAltTop=t.HolderAltTop;HolderAltIssue=t.HolderAltIssue;HolderVerified=t.HolderVerified;}public CreatorRead CreatorRead;
   public int? RecentRecipients, PeakBlockRecipients, CreatorRecipients;
   public DateTime ChainSeen;
   public double? VolumeGrowth,VolumeBase,FallbackSellTax;public DateTime VolumeBaseSeen;public string OwnerRisks,OwnerMissing;
