@@ -401,7 +401,7 @@ Apontado pela Frente E. O Windows abre só duas conexões por servidor, e consul
 
 | Medida | Resultado |
 |---|---|
-| Suíte completa no Linux | 294.311 verificações, 102 grupos, nenhuma falha |
+| Suíte completa no Linux | 294.325 verificações, 102 grupos, em duas partes, nenhuma falha |
 | Suíte completa no Windows, commit `a4c3482` | 294.350 verificações, 102 grupos, nenhuma falha. [Ver a execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52147065465) |
 | Decisões do motor, antes e depois | 84.076 linhas idênticas |
 | Carteiras da 521 | Mesmos saldos, posições e históricos na 524, e de volta na 521 |
