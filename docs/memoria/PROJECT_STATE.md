@@ -10,13 +10,13 @@ Atualizado em 27/12/2026. É o único documento que diz o que vale **agora**. Se
 | Em revisão, não publicada | **524** (reúne 522, 523 e 524) | V7.4 | [PR 15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15), código em `a4c3482` |
 
 - A 521 está no teste de 72 horas, ainda **não concluído**. Publicar outra versão recomeça a contagem.
-- **Nenhuma publicação está autorizada.** A recomendação atual é trocar a 521 pela 524 e fazer as 72 horas completas nela. Os motivos estão em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seções 8 e 11. A decisão é do Kauan.
+- **A revisão do ChatGPT aprovou a 524 com ressalvas** em 27/12/2026, só em simulação, para substituir a 521 e recomeçar as 72 horas. O Kauan pediu a publicação **só do PR 15**, sem os experimentos, depois de duas condições: a última verificação do Windows aprovada e a confirmação do Kauan de que exportou o diagnóstico, fez cópia de segurança, fechou a 521 e acertou o relógio. As ressalvas estão em [observações da auditoria](#observações-da-auditoria). Os motivos da troca estão em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seções 8 e 11.
 - **Antes de abrir a 524:** com o programa fechado, acertar a hora do Windows, que estava cerca de 3 minutos atrasada durante a 521. Não acertar com a validação em andamento.
 - As 522, 523 e 524 sairiam juntas, com o número 524.
 
 ## Pull requests abertos
 
-Todos esperam a revisão do ChatGPT e a autorização do Kauan.
+O PR 15 já foi revisado. Os outros esperam a revisão do ChatGPT e a autorização do Kauan, e não entram na publicação da 524.
 
 | PR | Conteúdo | Base | Situação |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Pedidas pelo Kauan em 27/12/2026, nesta ordem de prioridade.
 
 | Prioridade | Frente | Situação |
 |---|---|---|
-| 1 | A: auditoria da terceira operação da 521 e conclusão sobre publicar a 524 | Concluída. Dois defeitos impeditivos corrigidos, nenhuma regressão na terceira operação. Recomenda publicar a 524 depois da revisão e da autorização |
+| 1 | A: auditoria da terceira operação da 521 e conclusão sobre publicar a 524 | Concluída. Dois defeitos impeditivos corrigidos, nenhuma regressão na terceira operação. Revisada pelo ChatGPT |
 | 2 | B: proteção das saídas quando a cotação é incerta | PR 24, aguarda revisão. Nenhuma venda mudou |
 | 3 | D: quatro correções no PR 18 | Corrigidas, aguardam revisão |
 | 4 | F: esta memória | Criada em 27/12/2026 |
@@ -53,11 +53,21 @@ Pedidas pelo Kauan em 27/12/2026, nesta ordem de prioridade.
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Publicar a 524 e recomeçar as 72 horas | Kauan | Revisão do ChatGPT e autorização |
-| Levar os PRs 16 a 19 na mesma publicação | Kauan | Revisão das correções e teste conjunto final. Não é necessário para publicar a 524 |
+| Publicar a 524 e recomeçar as 72 horas | Kauan | Aprovado com condições. Falta a confirmação do Kauan |
+| Publicar os PRs 16 a 19 | Kauan | Ficam fora da 524. Falta a revisão das correções e o teste conjunto final |
 | Retirar horários, valores e sessão dos relatórios, antes de publicar a 524 | Decidido em 27/12/2026 | Feito nos PRs 15 a 19. As versões antigas continuam no histórico do Git |
 | Ligar o estudo ao vivo das saídas | Kauan | Publicar a 524 antes. Mudar a venda seria outra versão, com autorização própria |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
+
+## Observações da auditoria
+
+Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/12/2026. Nenhuma foi investigada ainda.
+
+| # | Observação | Próximo passo |
+|---|---|---|
+| 1 | No `QuoteLedger`, uma cotação de queda continuou incerta por 60 s. **Os 30 s não são um teto garantido** | Prioridade no PR 24, primeiro sem alterar as decisões do motor |
+| 2 | Relatórios automáticos posteriores ao instante de referência podem entrar no ZIP da exportação completa | Verificar se acontece e, se sim, cortar no mesmo instante |
+| 3 | Dados das operações podem continuar expostos no histórico público dos commits, mesmo com os relatórios limpos | Avaliar a exposição e levar as opções ao Kauan. Reescrever o histórico exige autorização |
 
 ## O que ainda não foi provado
 
