@@ -91,13 +91,13 @@ Capturas com parâmetros diferentes não se misturam: mudar uma configuração r
 
 | Caso GMC | Antes | Agora |
 |---|---|---|
-| Fila 03:23:55.223 e confirmação idêntica 03:24:00.258 | Laboratório comprava | Laboratório, Replay e regra do motor esperam |
+| Fila e confirmação idênticas | Laboratório comprava | Laboratório, Replay e regra do motor esperam |
 | Mesmo preço, atividade nova | Comprava | Os três compram |
 | Nenhuma mudança por 45 s | Comprava | Expira, com o motivo |
 | Compra histórica forçada | Reproduzida | Reproduzida, sem mudança |
-| Saída com posição injetada: foto do scanner repetida depois de 29,35 s | Trailing, se a foto chegar ao laboratório | O registro de cotações da 522 recusa a foto e a posição continua aberta |
+| Saída com posição injetada: foto do scanner repetida depois de cerca de 30 s | Trailing, se a foto chegar ao laboratório | O registro de cotações da 522 recusa a foto e a posição continua aberta |
 | Queda rápida verdadeira no mesmo instante | Vende | Vende na hora |
-| Linha do Shadow às 03:44:16.119 | Não era usada para trás | Nunca preenche uma venda anterior |
+| Linha do Shadow posterior à venda | Não era usada para trás | Nunca preenche uma venda anterior |
 
 O contrato e o par dos testes são fictícios. Só os números de mercado da tabela foram usados. A recusa na saída acontece na entrada das cotações, antes da captura. Capturas da 521 não entram, porque a coorte do motor é outra.
 
