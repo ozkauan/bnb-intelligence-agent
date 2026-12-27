@@ -29,7 +29,7 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 - **Validação quantitativa** passou de 524 para **526**. O laboratório da 524 já compara configurações, mas a conclusão estatística depende de uma amostra real que ainda não existe.
 - **Validação operacional** passou de 525 para **527**. O teste de 72h da 521 continua em paralelo e não espera essa etapa.
 
-**Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois das 72 horas da 521, da segunda revisão do ChatGPT e da autorização do Kauan. Ver `REVISAO-INTEGRACAO.md`.
+**Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois da revisão do ChatGPT e da autorização do Kauan. A recomendação atual é interromper a 521 antes das 72 horas, sem dar a validação dela como concluída, e fazer as 72 horas completas na 524. Ver `REVISAO-INTEGRACAO.md`.
 
 Atualizar o programa durante o teste de 72h recomeça a contagem. Por isso, nada deve ser publicado antes do fim da validação da 521, prevista para 30/12/2026.
 
@@ -117,7 +117,7 @@ Os prazos são iniciais e experimentais.
 - **Persistência:** início da suspeita, última leitura e motivo ficam salvos na carteira e sobrevivem ao reinício.
 - **Tela:** patrimônio confirmado, patrimônio conservador, capital em quarentena, posições pendentes e tempo de investigação.
 - **Leitura atual:** a quarentena só libera outras compras enquanto a fonte respondeu há menos de 5 min. Sem isso, a carteira volta a bloquear.
-- **Volta ao normal:** exige três observações diferentes em pelo menos 10 s e saldo no pool confirmado na blockchain há menos de 60 s.
+- **Volta ao normal:** exige três observações diferentes em pelo menos 10 s e saldo no pool confirmado na blockchain há menos de 60 s. Cópias não contam e conteúdo congelado não prova nada. Em pool sem negociações, a mesma resposta só conta com outra prova da blockchain.
 - **Mesma regra** nas carteiras automáticas, na manual e no replay.
 - **Coorte nova**, porque muda quando o agente pode comprar.
 
