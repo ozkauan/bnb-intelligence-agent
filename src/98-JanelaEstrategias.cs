@@ -37,9 +37,11 @@ namespace BNBIntelligence {
    }catch(Exception e){labStoreIssue="As capturas do laboratório não foram arquivadas: "+e.Message;labStoreNext=now.AddMinutes(10);Log(labStoreIssue);}
    finally{labStoring=false;}
   }
+  // The replay file keeps the damaged original beside it. It matters when it was written during the captures still in use.
+  bool FramesDamaged(){string kept=FramesPath()+".corrompido";return replayIssue!=null||frames.Count>0&&File.Exists(kept)&&File.GetLastWriteTimeUtc(kept)>=frames[0].Time.ToUniversalTime();}
   LabReport.Input LabInput(){
    string name=Convert.ToString(labBook.SelectedItem);Book b;books.TryGetValue(name,out b);
-   return new LabReport.Input{Book=name,Source=Convert.ToString(labSource.SelectedItem),Key=ReplayKey(),Root=DiagnosticsLog.Root,Frames=frames.ToArray(),Settings=ReplayConfig(name),Trades=b==null?new LedgerPosition[0]:Ledger.Build(b).ToArray(),Rejected=shadows.Concat(shadowCompleted).ToArray(),Looks=LoadLooks().ToArray(),Archive=LabFolder()};
+   return new LabReport.Input{Book=name,Source=Convert.ToString(labSource.SelectedItem),Key=ReplayKey(),Root=DiagnosticsLog.Root,Frames=frames.ToArray(),Settings=ReplayConfig(name),Trades=b==null?new LedgerPosition[0]:Ledger.Build(b).ToArray(),Rejected=shadows.Concat(shadowCompleted).ToArray(),Looks=LoadLooks().ToArray(),Archive=LabFolder(),FramesLost=FramesDamaged()};
   }
   async void RunLab(){
    if(labBusy)return;labBusy=true;labIssue=null;RenderStrategies();
@@ -69,7 +71,7 @@ namespace BNBIntelligence {
     row.Key(2,s.Pairs).Tip(9,state).Tip(10,second==null?"A validação só é mostrada para a configuração escolhida no desenvolvimento. Ver todas e ficar com a melhor seria sobreajuste.":i==0?"Resultado líquido médio da original na validação.":"Diferença média para a original na validação. Intervalo: "+Cents(second.Low)+" a "+Cents(second.High)+". Chance de surgir por acaso: "+(second.P*100).ToString("0.0",CultureInfo.GetCultureInfo("pt-BR"))+"%.");
     row.Tint(9,i>0&&i==r.Chosen?Theme.Cyan:state.StartsWith("Amostra",StringComparison.Ordinal)||state=="Sem dados"?Theme.Amber:Theme.Text2);return row;}).ToArray());
    if(labIssue==null){labAdvice.Text=r.Verdict+". "+r.Advice;labAdvice.ForeColor=r.Verdict=="Candidata a nova coleta"?Theme.Green:Theme.Amber;}
-   labState.Text=Names.Label(r.Book)+", "+r.Source.ToLowerInvariant()+". Desenvolvimento de "+r.From.ToLocalTime().ToString("dd/MM HH:mm")+" a "+r.Cut.ToLocalTime().ToString("dd/MM HH:mm")+", "+r.Cases.Count(c=>c.Part==0)+" operações. Validação até "+r.To.ToLocalTime().ToString("dd/MM HH:mm")+", "+r.Cases.Count(c=>c.Part==1)+". Fora dos dois períodos: "+r.Border+". Sem cotação: "+r.NoQuote+". Validações já vistas: "+r.Looks+". Registros de narrativa: "+(r.Stories==0?"nenhum":r.Stories.ToString())+"."+(r.BadFiles>0?" Arquivos de captura ilegíveis: "+r.BadFiles+".":"")+(labStoreIssue==null?"":" "+labStoreIssue)+(r.RecordedGap.HasValue?" A original simulada difere do resultado registrado em média "+Fmt.Money(r.RecordedGap.Value)+" ("+r.RecordedPairs+" operações).":"")+" "+LabRules;
+   labState.Text=Names.Label(r.Book)+", "+r.Source.ToLowerInvariant()+". Desenvolvimento de "+r.From.ToLocalTime().ToString("dd/MM HH:mm")+" a "+r.Cut.ToLocalTime().ToString("dd/MM HH:mm")+", "+r.Cases.Count(c=>c.Part==0)+" operações. Validação até "+r.To.ToLocalTime().ToString("dd/MM HH:mm")+", "+r.Cases.Count(c=>c.Part==1)+". Fora dos dois períodos: "+r.Border+". Sem cotação: "+r.NoQuote+". Validações já vistas: "+r.Looks+". Registros de narrativa: "+(r.Stories==0?"nenhum":r.Stories.ToString())+"."+(r.BadFiles>0?" Arquivos de captura ilegíveis: "+r.BadFiles+".":"")+(r.Absent>0?" Arquivos de captura ausentes: "+r.Absent+".":"")+(labStoreIssue==null?"":" "+labStoreIssue)+(r.RecordedGap.HasValue?" A original simulada difere do resultado registrado em média "+Fmt.Money(r.RecordedGap.Value)+" ("+r.RecordedPairs+" operações).":"")+" "+LabRules;
    RenderLabOps();
   }
   const string LabRules="Resultados líquidos simulados, com gás, taxa, desvio, impostos e impacto. Cada operação é isolada, sem limites de saldo ou de posições. Não indica lucro futuro.";
