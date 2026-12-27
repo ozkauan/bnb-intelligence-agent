@@ -206,7 +206,7 @@ namespace BNBIntelligence {
      f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)==null&&f.book.Positions.Count==1,"queda de 50% incerta por quase 60 s: o motor segura a posicao");Check(f.divergences.Count==(on?1:0),"o estudo so acompanha quando ligado");
      f.TrackQuotes(new[]{from("monitor",.5,200,0)},"Monitor");f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)!=null&&f.LastSale(W).Thesis.Contains("Stop loss"),"e vende quando o endereco em uso muda");
      DiagnosticsLog.Flush();var files=Directory.GetFiles(DiagnosticsLog.Root,"estudo_divergencias*.csv",SearchOption.AllDirectories);Check(files.Length==(on?1:0),"registro da divergencia so com o estudo ligado");
-    }Directory.Delete(data,true);
+    }DiagnosticsLog.Close();Directory.Delete(data,true);
    }
    var used=from("monitor",1,100,0);used.FirstSeen=now.AddSeconds(-40);Check(ExitGuard.Overdue(used,from("a",.5,1,0),from("b",.5,1,30))&&!ExitGuard.Overdue(used,null,from("b",.5,1,30)),"prazo pede duas cotacoes");used.FirstSeen=now.AddSeconds(-20);Check(!ExitGuard.Overdue(used,from("a",.5,1,0),from("b",.5,1,30)),"e uma copia mais velha que o normal");
    // What each candidate would do about it, in the simulation.
