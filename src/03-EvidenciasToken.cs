@@ -33,7 +33,7 @@ namespace BNBIntelligence {
   public bool Fresh(Token t){return State=="Verificado"&&string.Equals(Address,t.Address,StringComparison.OrdinalIgnoreCase)&&string.Equals(CreatorAddress,t.Creator,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(Pair,Dex,t)&&Seen!=DateTime.MinValue&&DateTime.UtcNow-Seen<=TimeSpan.FromMinutes(5)&&Top>=0&&Top<=100;}
  }
  // Empty: true = zero or residual balance, false = has balance, null = unknown. Seen = time of the oldest block used.
- public sealed class PoolProof {public bool? Empty;public bool Residual;public double? Reserve,Decimals;public string Quote,Block,Issue;public DateTime Seen;}
+ public sealed class PoolProof {public bool? Empty;public bool Residual,Funded;public double? Reserve,Decimals;public string Quote,Block,Issue;public DateTime Seen;}
  public sealed class PermissionProof {
   public string Address,Block,Owner,Implementation,Admin,Issue,Selectors;public DateTime Seen;public bool? Paused;public bool HasCode,NoCode,Proxy;
   public bool Fresh(Token t){return string.Equals(Address,t.Address,StringComparison.OrdinalIgnoreCase)&&Seen!=DateTime.MinValue&&DateTime.UtcNow-Seen<=TimeSpan.FromMinutes(5);}

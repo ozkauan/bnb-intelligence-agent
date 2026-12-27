@@ -60,6 +60,20 @@ A interface está em arquivos separados: componentes em `50` a `65`, telas em `4
 
 As tabelas ordenam com um clique no cabeçalho: maior primeiro, menor primeiro e ordem original. Dados desconhecidos ficam sempre no fim. Nos cards, vários `ND` seguidos viraram um só aviso com a quantidade de dados que faltam. Detalhes em [REVISAO-521.md](REVISAO-521.md).
 
+## Acréscimos da build 522
+
+| Informação | Onde está |
+|---|---|
+| Carteira exibida acompanhando a do agente, ligada por padrão | Portfólio › Acompanhar o agente, e menu da carteira no cabeçalho |
+| Aviso de que a carteira exibida não é a do agente | Cabeçalho em âmbar com "Agente: X", barra inferior e Portfólio |
+| Capital em posição com liquidez suspeita | Portfólio › Liquidez pendente, e coluna Liquidez |
+| Alta necessária para empatar e para ganhar 5%, 10%, 20% e 30% | Portfólio › Custos e Investigador › Evidências técnicas |
+| Ficha de cada operação encerrada | Portfólio › Fichas |
+| Critérios econômicos em Shadow | Laboratório › Critérios em teste |
+| Cotações novas, repetidas, recusadas e congeladas | Diagnósticos, linha do monitor |
+
+Detalhes em [REVISAO-522.md](REVISAO-522.md).
+
 ## O que é novo
 
 - Três colunas independentes no Pulse, com busca, filtros, ordem, três presets, congelar, ocultar e largura ajustável.
