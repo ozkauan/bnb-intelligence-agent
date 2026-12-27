@@ -125,6 +125,6 @@ namespace BNBIntelligence {
  public sealed class Sections:Panel {
   readonly SectionTabs tabs;readonly Control[] pages;public Action<int> Changed;
   public Sections(string[] names,params Control[] content){Dock=DockStyle.Fill;BackColor=Theme.Bg;Margin=new Padding(0);pages=content;tabs=new SectionTabs(names);foreach(var c in content){c.Dock=DockStyle.Fill;c.Visible=c==content[0];Controls.Add(c);}Controls.Add(tabs);tabs.Picked=i=>{SuspendLayout();for(int n=0;n<pages.Length;n++)pages[n].Visible=n==i;ResumeLayout();if(Changed!=null)Changed(i);};}
-  public int Index{get{return tabs.Index;}set{tabs.Index=value;}} public string Current{get{return tabs.Items[tabs.Index];}} public Control Page{get{return pages[tabs.Index];}} public int Count{get{return pages.Length;}}
+  public SectionTabs Tabs{get{return tabs;}} public int Index{get{return tabs.Index;}set{tabs.Index=value;}} public string Current{get{return tabs.Items[tabs.Index];}} public Control Page{get{return pages[tabs.Index];}} public int Count{get{return pages.Length;}}
  }
 }
