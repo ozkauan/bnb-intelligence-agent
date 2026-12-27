@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  public sealed class CheckLine {public bool? Ok;public string Label,Detail,Group;public CheckLine(string group,bool? ok,string label,string detail){Group=group;Ok=ok;Label=label;Detail=detail;}}
  // Everything the side panel shows, built from the engine's own rules.
- public sealed class TokenReport {public TokenView View;public string Profile,Confidence,ConfidenceNote,Trend;public List<CheckLine> Decision=new List<CheckLine>(),Security=new List<CheckLine>();public Position Position;public string Wallet;public double? PositionPnl;}
+ public sealed class TokenReport {public TokenView View;public string Profile,Confidence,ConfidenceNote,Trend;public List<CheckLine> Decision=new List<CheckLine>(),Security=new List<CheckLine>();public Indicator[] Indicators=new Indicator[0];public Position Position;public string Wallet;public double? PositionPnl;}
 
  public sealed class Inspector:Surface {
   readonly Scroller scroll;readonly ITokenHost host;TokenReport report;public Action Close,Evidence,Buy,Audit;public Func<bool> Auditing;bool all;string shown;
@@ -19,7 +19,7 @@ namespace BNBIntelligence {
    int head=Theme.S(38);scroll.View=new Rectangle(0,head,Width,Math.Max(1,Height-head-Theme.S(report==null?0:52)));
    if(report==null){Bar(g,head);Icons.Paint(g,"crosshair",Width/2-Theme.S(11),head+Theme.S(60),22,Theme.BorderStrong);TextRenderer.DrawText(g,"Clique em um token para ver preço, segurança e a decisão do agente.",Theme.Ui(12.5),new Rectangle(Theme.S(30),head+Theme.S(94),Math.Max(10,Width-Theme.S(60)),Theme.S(60)),Theme.Text3,TextFormatFlags.HorizontalCenter|TextFormatFlags.WordBreak);return;}
    scroll.Clamp();var save=g.Save();g.SetClip(scroll.View);int y=head-scroll.Offset;int from=y;
-   y=Header(g,y+Theme.S(10));y=Decision(g,y+Theme.S(12));y=Metrics(g,y+Theme.S(14));y=Scores(g,y+Theme.S(16));y=Security(g,y+Theme.S(16));y+=Theme.S(12);scroll.Content=y-from;g.Restore(save);
+   y=Header(g,y+Theme.S(10));y=Decision(g,y+Theme.S(12));y=Metrics(g,y+Theme.S(14));y=Information(g,y+Theme.S(16));y=Scores(g,y+Theme.S(16));y=Security(g,y+Theme.S(16));y+=Theme.S(12);scroll.Content=y-from;g.Restore(save);
    Hits.RemoveAll(h=>h.Box.Bottom<=head||h.Box.Y>=scroll.View.Bottom);foreach(var h in Hits)h.Box=Rectangle.Intersect(h.Box,scroll.View);scroll.Paint(g);Bar(g,head);Foot(g);
   }
   void Bar(Graphics g,int h){Draw.Fill(g,new Rectangle(0,0,Width,h),Theme.BgAlt);Draw.Text(g,"Token selecionado",Theme.Ui(13,true),new Rectangle(X,0,W-Theme.S(40),h),Theme.Text);var x=new Rectangle(Width-Theme.S(34),(h-Theme.S(24))/2,Theme.S(24),Theme.S(24));if(Hot("close"))Draw.Box(g,x,Theme.Hover,null,4);Icons.Paint(g,"x",x.X+Theme.S(5),x.Y+Theme.S(5),14,Theme.Text2);Hit(x,"close",Close,"Recolher painel (Esc)");Draw.LineH(g,0,h-1,Width,Theme.Border);}
@@ -62,8 +62,14 @@ namespace BNBIntelligence {
   }
   int Scores(Graphics g,int y){
    var t=report.View.T;y=Caption(g,"Motor de inteligência",y,"calculado neste PC");
-   y=Score(g,"Oportunidade",t.Opportunity,Fmt.Score(t.Opportunity),Theme.Green,y,TokenMetrics.Opportunity(t));y=Score(g,"Risco",t.Risk,Fmt.Score(t.Risk),TokenMetrics.RiskTint(t.Risk),y,TokenMetrics.Risk(t));y=Score(g,"Narrativa",t.NarrativeScore,Fmt.Score(t.NarrativeScore),Theme.Purple,y,TokenMetrics.Get("narrativa").Explain(t));y=Score(g,"Cobertura dos dados",t.DataCoverage,t.DataCoverage+"%",Theme.Cyan,y,TokenMetrics.Get("cobertura").Explain(t));
+   y=Score(g,"Oportunidade",t.Opportunity,Fmt.Score(t.Opportunity),Theme.Green,y,TokenMetrics.Opportunity(t));y=Score(g,"Risco",t.Risk,Fmt.Score(t.Risk),TokenMetrics.RiskTint(t.Risk),y,TokenMetrics.Risk(t));y=Score(g,"Narrativa",t.NarrativeScore,Fmt.Score(t.NarrativeScore),Theme.Purple,y,TokenMetrics.Get("narrativa").Explain(t));
    return Score(g,"Confiança histórica",null,report.Confidence??Fmt.None,Theme.Text2,y,new Tip("Confiança histórica",report.ConfidenceNote??"Precisa de 20 operações comparáveis."));
+  }
+  // Seven different questions. They are never added into one score.
+  int Information(Graphics g,int y){
+   if(report.Indicators.Length==0)return y;y=Caption(g,"Qualidade da informação",y,"passe o mouse para ver a conta");int lw=Theme.S(136);
+   foreach(var i in report.Indicators){var item=i;var tint=MainForm.MoodTint(i.Mood);int vw=Draw.Width(i.Text,Theme.Ui(12.5,true))+2;Draw.Text(g,i.Name,Theme.Ui(12.5),new Rectangle(X,y,lw,Theme.S(20)),Theme.Text2);Draw.Text(g,i.Text,Theme.Ui(12.5,true),new Rectangle(X+W-vw,y,vw,Theme.S(20)),i.Mood==Mood.Unknown?Theme.Text3:tint,2);int bw=W-lw-Math.Max(vw,Theme.S(66))-Theme.S(10);if(i.Percent.HasValue&&bw>Theme.S(20))Draw.Bar(g,new Rectangle(X+lw,y+Theme.S(8),bw,Theme.S(5)),i.Percent,tint);
+    Hit(new Rectangle(X,y,W,Theme.S(22)),"i"+i.Name,null,()=>new Tip(item.Name+"  "+item.Text+(item.Percent.HasValue?" ("+Fmt.Pct(item.Percent,0)+")":""),item.Formula).Row("Agora",item.Detail,item.Mood==Mood.Bad?Theme.Red:item.Mood==Mood.Warn?Theme.Amber:(Color?)null));y+=Theme.S(23);}return y;
   }
   int Score(Graphics g,string label,double? value,string text,Color tint,int y,Tip tip){int lw=Theme.S(136),vw=Theme.S(value.HasValue||text.Length<4?38:92);Draw.Text(g,label,Theme.Ui(12.5),new Rectangle(X,y,lw,Theme.S(20)),Theme.Text2);Draw.Text(g,text,Theme.Ui(13,true),new Rectangle(X+W-vw,y,vw,Theme.S(20)),text.StartsWith(Fmt.None,StringComparison.Ordinal)?Theme.Text3:Theme.Text,2);int bw=W-lw-vw-Theme.S(10);if(bw>Theme.S(20))Draw.Bar(g,new Rectangle(X+lw,y+Theme.S(8),bw,Theme.S(5)),value,tint);Hit(new Rectangle(X,y,W,Theme.S(22)),"s"+label,null,()=>tip);return y+Theme.S(23);}
   int Security(Graphics g,int y){

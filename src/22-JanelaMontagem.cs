@@ -48,7 +48,7 @@ namespace BNBIntelligence {
   bool Showing(string name){return page==name;}
   static readonly string[] TokenPages={"Pulse","Descobrir","Investigador","Narrativas"};
   void Go(string name,int section=-1){
-   if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
+   if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet();page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
    host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
   }
   void PlaceInspector(){work.Show(inspector,Prefs.InspectorOpen&&!chartWide&&TokenPages.Contains(page));}

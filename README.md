@@ -16,7 +16,9 @@ _Tela do Pulse. Todos os tokens e valores da imagem são fictícios._
 - **Paper trading:** simula entradas e saídas descontando gas, taxa, desvio de preço, impostos do token e impacto na liquidez. O modo automático começa sempre desligado.
 - **Limites de risco:** perda diária, sequência de perdas, exposição e drawdown bloqueiam novas entradas virtuais.
 - **Laboratório e replay:** acompanha tokens observados e reaplica regras simplificadas sobre cotações gravadas.
-- **Diagnóstico:** mostra a saúde das fontes e exporta CSV e um ZIP com logs e histórico.
+- **Funil e origem dos dados:** mostra em que regra cada token parou, de onde veio cada dado e quando duas fontes discordam.
+- **Custos:** separa gas, taxas, impostos, desvio e impacto antes, durante e depois de cada operação.
+- **Diagnóstico:** mostra a saúde das fontes, registra a estabilidade hora a hora e exporta um ZIP conferido, sem credenciais.
 
 Os setups são Migrated Four.meme, New Pool, Momentum e Narrativa. Os perfis são Conservador, Moderado e Agressivo, com a opção de uma carteira única. Valores e limites iniciais podem ser alterados na tela e são hipóteses de teste.
 

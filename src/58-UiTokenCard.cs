@@ -45,7 +45,7 @@ namespace BNBIntelligence {
    string age=Fmt.Age(t.Age);var ink=!t.Age.HasValue?Theme.Text3:t.Age<=60?Theme.Green:t.Age<=1440?Theme.Text:Theme.Text2;cx=Word(g,age,Theme.Ui(12.5,true),cx,line,h,ink)+Theme.S(8);Add(hits,new Rectangle(left,line,cx-left,h),id+"age",null,()=>new Tip("Idade do pool  "+age,"Tempo desde a criação do par informada pela fonte.").Row("Fonte",t.Source??Fmt.None).Row("Consulta",Fmt.Ago(t.Seen)));
    int from=cx;cx=Word(g,Fmt.Change(t.Change),Theme.Ui(12.5,true),cx,line,h,!t.Change.HasValue||stale?Theme.Text3:t.Change>0?Theme.Green:t.Change<0?Theme.Red:Theme.Text2)+Theme.S(9);Add(hits,new Rectangle(from,line,cx-from,h),id+"chg",null,()=>new Tip("Variação em 5 minutos  "+Fmt.Change(t.Change),"Mudança do preço no par.").Row("Fonte",t.Source??Fmt.None).Row("Consulta",Fmt.Ago(t.Seen)));
    foreach(var key in TokenMetrics.Activity)if(metrics.Contains(key)){
-    var m=TokenMetrics.Get(key);var read=m.Read(t);int w=Theme.S(16)+Draw.Width(read.Text,Theme.Ui(12))+Theme.S(9);if(cx+w>left+room)continue;
+    var m=TokenMetrics.Get(key);var read=m.Read(t);if(read.Nature==Nature.Missing)continue;int w=Theme.S(16)+Draw.Width(read.Text,Theme.Ui(12))+Theme.S(9);if(cx+w>left+room)continue;
     Icons.Paint(g,m.Icon,cx,line+Theme.S(3),12,Theme.Text3);Draw.Text(g,read.Text,Theme.Ui(12),new Rectangle(cx+Theme.S(16),line,w,h),read.Tint);var token=t;Add(hits,new Rectangle(cx,line,w,h),id+key,null,()=>m.Explain(token));cx+=w;}
    foreach(var link in new[]{new[]{"globe",t.Site,"Site declarado pelo projeto"},new[]{"x",t.Twitter,"Perfil no X declarado pelo projeto"},new[]{"send",t.Telegram,"Telegram declarado pelo projeto"}})if(link[1]!=null&&cx+Theme.S(16)<=left+room){
     string url=link[1],what=link[2];string hid=id+link[0];Icons.Paint(g,link[0],cx,line+Theme.S(3),12,hotId==hid?Theme.Text:Theme.BlueText);Add(hits,new Rectangle(cx,line,Theme.S(16),h),hid,()=>host.OpenLink(url),()=>new Tip(what,"Link não verificado. Abre no navegador.").Row("Endereço",url));cx+=Theme.S(17);}
@@ -53,7 +53,10 @@ namespace BNBIntelligence {
    line+=h+Theme.S(compact?3:5);h=Theme.S(compact?17:20);int foot=compact?line:density=="Expandido"?line+h+Theme.S(5):r.Bottom-Theme.S(23),scoreH=Theme.S(17);
    int scores=r.Right-pad-(compact?right+Theme.S(6):0);scores=Score(g,hits,id+"risk","R",Fmt.Score(t.Risk),TokenMetrics.RiskTint(t.Risk),scores,foot,scoreH,()=>TokenMetrics.Risk(t),back);scores=Score(g,hits,id+"opp","O",Fmt.Score(t.Opportunity),TokenMetrics.ScoreTint(t.Opportunity),scores-Theme.S(4),foot,scoreH,()=>TokenMetrics.Opportunity(t),back);
    cx=left;int end=(compact?scores:rx)-Theme.S(6);
-   foreach(var key in metrics){if(TokenMetrics.Activity.Contains(key))continue;int next=Badge(g,hits,id+key,TokenMetrics.Get(key),t,cx,line,h,end,back);if(next<0)continue;cx=next;}
+   // What is unknown goes to one chip, which lists it. The badges with a value keep the space.
+   var absent=metrics.Where(k=>TokenMetrics.Get(k).Read(t).Nature==Nature.Missing).ToArray();int room2=absent.Length==0?end:end-MissingWidth(absent.Length)-Theme.S(4);
+   foreach(var key in metrics){if(TokenMetrics.Activity.Contains(key)||absent.Contains(key))continue;int next=Badge(g,hits,id+key,TokenMetrics.Get(key),t,cx,line,h,room2,back);if(next<0)continue;cx=next;}
+   if(absent.Length>0)Missing(g,hits,id+"nd",absent,t,cx,line,h,end);
    if(density!="Expandido"){if(!compact)Reason(g,v,left,r.Bottom-Theme.S(19),scores-Theme.S(6)-left,hits,id);return;}
    // Expanded: decision, its reason and the real closes of the last candles.
    line+=h+Theme.S(8);Reason(g,v,left,line,scores-Theme.S(6)-left,hits,id);
@@ -76,6 +79,12 @@ namespace BNBIntelligence {
    int w=Theme.S(42);var box=new Rectangle(right-w,y,w,h);Draw.Box(g,box,Theme.Mix(tint,back,.12),null,4);Draw.Text(g,label,Theme.Ui(10.5),new Rectangle(box.X+Theme.S(6),y,Theme.S(10),h-1),Theme.Text3);Draw.Text(g,value,Theme.Ui(12,true),new Rectangle(box.X,y,w-Theme.S(5),h-1),tint,2);Add(hits,box,id,null,tip);return box.X;
   }
   // Solid border: value from a source. Dashed: indication or estimate. Faded with a clock: old. ND: no data.
+  static string MissingText(int n){return n+" sem dado";}
+  static int MissingWidth(int n){return Draw.Width(MissingText(n),Theme.Ui(11))+Theme.S(26);}
+  public static int Missing(Graphics g,List<HitArea> hits,string id,string[] keys,Token t,int x,int y,int h,int end){
+   int w=MissingWidth(keys.Length);if(x+w>end)return -1;if(g!=null){Icons.Paint(g,"circle-help",x+Theme.S(3),y+(h-Theme.S(11))/2,11,Theme.Text3);Draw.Text(g,MissingText(keys.Length),Theme.Ui(11),new Rectangle(x+Theme.S(18),y,w,h-1),Theme.Text3);}
+   Add(hits,new Rectangle(x,y,w,h),id,null,()=>{var tip=new Tip("Ainda não recebido: "+keys.Length+(keys.Length==1?" dado":" dados"),t.SecuritySeen==DateTime.MinValue?"A auditoria deste token ainda não foi consultada. Dado ausente não é zero nem sinal de segurança.":"A fonte respondeu sem estes dados. Dado ausente não é zero nem sinal de segurança.");foreach(var k in keys)tip.Row(TokenMetrics.Get(k).Label,"Não recebido",Theme.Text3);return tip;});return x+w+Theme.S(4);
+  }
   public static int Badge(Graphics g,List<HitArea> hits,string id,TokenMetric m,Token t,int x,int y,int h,int end,Color back){
    var r=m.Read(t);var font=Theme.Ui(11.5,r.Nature!=Nature.Missing);int w=Theme.S(20)+Draw.Width(r.Text,font)+Theme.S(6);if(r.Nature==Nature.Stale)w+=Theme.S(12);if(x+w>end)return -1;
    bool soft=r.Nature==Nature.Indication||r.Nature==Nature.Estimate;string icon=m.Key=="contrato"?(r.Tint==Theme.Red?"shield-alert":r.Nature==Nature.Missing||r.Tint==Theme.Amber?"shield-question":"shield-check"):m.Icon;

@@ -74,10 +74,18 @@ namespace BNBIntelligence {
     }catch(WebException ex){var wait=RetryAfter(ex);if(wait.HasValue)GeckoBudget.Throttle(DateTime.UtcNow,wait.Value);throw;}
    }
   }
+  // A 200 only proves that the server answered. This looks inside for what the caller will need. It never changes the answer, only its record.
+  internal static string Lack(Uri uri,object j){
+   string path=uri.AbsolutePath;
+   if(uri.Host=="api.gopluslabs.io"){var code=N(j,"code");if(code.HasValue&&code!=1)return "codigo "+code.Value.ToString("0",Inv);var row=D(V(j,"result")).Values.FirstOrDefault();return D(row).Count==0?"sem analise do contrato":!D(row).ContainsKey("is_honeypot")&&!D(row).ContainsKey("is_mintable")&&!D(row).ContainsKey("cannot_sell_all")?"sem campos de seguranca":null;}
+   if(uri.Host=="api.honeypot.is")return path.Contains("TopHolders")?A(V(j,"holders")).Count<10?"menos de 10 holders":null:!(V(j,"simulationSuccess") is bool)?"sem simulacao":!(bool)V(j,"simulationSuccess")?"simulacao nao concluida":null;
+   if(uri.Host=="api.geckoterminal.com")return V(j,"data")==null?"sem dados":path.Contains("/ohlcv")&&A(V(V(V(j,"data"),"attributes"),"ohlcv_list")).Count==0?"sem candles":V(j,"data") is System.Collections.IList&&A(V(j,"data")).Count==0?"vazio":null;
+   if(uri.Host=="api.dexscreener.com"&&path.StartsWith("/latest/",StringComparison.Ordinal))return A(V(j,"pairs")).Count==0?"vazio":null;return null;
+  }
   static object Download(string url){return Limited(url,DiagnosticsLog.Endpoint(url),()=>DownloadNow(url));}
   static object DownloadNow(string url){
    var sw=Stopwatch.StartNew();var uri=new Uri(url);string endpoint=DiagnosticsLog.Endpoint(url),ids=DiagnosticsLog.Ids(url);
-   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;string raw=w.DownloadString(url);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
+   try{using(var w=new TimedClient()){w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;string raw=w.DownloadString(url);var value=Serializer().DeserializeObject(raw);bool empty=value==null||(value is System.Collections.IList&&A(value).Count==0);string lack=empty?null:Lack(uri,value);if(lack=="vazio"){empty=true;lack=null;}DiagnosticsLog.Api(uri.Host,endpoint,ids,empty?"HTTP OK / vazio":lack!=null?"HTTP OK / conteudo insuficiente: "+lack:"HTTP OK / JSON",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
    catch(Exception e){DiagnosticsLog.Api(uri.Host,endpoint,ids,DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}
   }
  }

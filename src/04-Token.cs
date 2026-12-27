@@ -22,6 +22,8 @@ namespace BNBIntelligence {
   public int? Honey, Mint, Blacklist, CannotSell;
   public int? Holders;
   public DateTime Seen; public DateTime SecuritySeen;
+  // The last answer of GoPlus as received, so that every number on the screen can be traced back. No rule reads it.
+  public SourceAnswer GoPlus;
   public string ManualSource, Creator, ChainEvidence, NarrativeEvidence, SecurityIssue, SecurityFields, HolderAltIssue;
   public HolderProof HolderVerified;public PermissionProof Permission;public PriceProof ConfirmedPrice;
   public double? EffectiveTop {get{var other=HolderVerified!=null&&HolderVerified.Fresh(this)?HolderVerified.Top:null;return Top.HasValue&&other.HasValue?(double?)Math.Max(Top.Value,other.Value):Top??other;}}

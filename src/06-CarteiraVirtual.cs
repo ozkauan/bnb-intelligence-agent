@@ -14,8 +14,11 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
- public class Position { public double? LastSellTax; public int MaxMinutes; public double? EntryPrice,EntryTop,EntryVolume; public string Address,Symbol,Thesis; public double Qty,Cost; public DateTime Created; public string CalibrationKey, Strategy, EntryPair, EntryDex, Engine; public double InitialCost, Proceeds, PeakPnl, EntryLiquidity; public double? EntryMC; public string EntryProfile; public bool Partial; }
- public class Trade { public double? MinutesHeld; public string Side,Symbol,Thesis,Address; public double Amount; public double? Pnl; public DateTime Time; public string CalibrationKey; public bool? OutcomeWin; public string Strategy, Engine, Pair, QuoteSource; public double? OutcomePnl, EntryMC; public string EntryProfile; }
+ public class Position { public double? LastSellTax; public int MaxMinutes; public double? EntryPrice,EntryTop,EntryVolume; public string Address,Symbol,Thesis; public double Qty,Cost; public DateTime Created; public string CalibrationKey, Strategy, EntryPair, EntryDex, Engine; public double InitialCost, Proceeds, PeakPnl, EntryLiquidity; public double? EntryMC; public string EntryProfile; public bool Partial;
+  // Since build 521, only for the reports. Null in older positions: unknown, never zero.
+  public CostSheet EntryCosts,ExitCosts; public double? BestNet,WorstNet,BestGross; }
+ public class Trade { public double? MinutesHeld; public string Side,Symbol,Thesis,Address; public double Amount; public double? Pnl; public DateTime Time; public string CalibrationKey; public bool? OutcomeWin; public string Strategy, Engine, Pair, QuoteSource; public double? OutcomePnl, EntryMC; public string EntryProfile;
+  public CostSheet Costs,EntryCosts,ExitCosts; public double? PlannedPrice,FillPrice,DelayMs,QuoteAgeMs,SourceGapPct,BestNet,WorstNet,BestGross; }
  public class CalibrationStats {
   public int N, Wins;
   public double Rate {get{return N>0?100.0*Wins/N:0;}}

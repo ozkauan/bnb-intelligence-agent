@@ -46,7 +46,7 @@ namespace BNBIntelligence {
   void ShowQuote(){
    if(selection==null||quote==null||amount==null)return;if(selected==null||!selected.Price.HasValue){selection.Text="Escolha um token no Pulse ou com Ctrl+K";quote.Text="Sem cotação";return;}
    selection.Text=selected.Symbol+"   MC "+Fmt.Usd(selected.MC);double a=(double)amount.Value;if(selected.EffectiveBuyTax==null||selected.EffectiveSellTax==null){quote.Text="Imposto não verificado: sem estimativa. A ordem manual consulta o contrato antes de comprar."+(Fresh(selected)?"":" Cotação antiga.");return;}
-   var net=NetBuy(selected,a);quote.Text="Valor depois da compra, com impacto estimado: "+Fmt.Money(net)+". Saída imediata estimada: "+Fmt.Money(NetSell(new Position{Qty=net/selected.Price.Value},selected,1))+"."+(Fresh(selected)?"":" Cotação antiga.");
+   var net=NetBuy(selected,a);quote.Text="Valor depois da compra, com impacto estimado: "+Fmt.Money(net)+". Saída imediata estimada: "+Fmt.Money(NetSell(new Position{Qty=net/selected.Price.Value},selected,1))+"."+(Fresh(selected)?"":" Cotação antiga.");var c=CostsBefore(selected);if(c.Total.HasValue)quote.Text+="\nCusto de ida e volta: "+Fmt.Money(c.Total)+" ("+Fmt.Pct(c.Total/a*100,2)+"). Alta para empatar: "+(c.BreakEven.HasValue?Fmt.Pct(c.BreakEven,2):Fmt.None)+". Detalhes em Portfólio, Custos.";
   }
  }
 }

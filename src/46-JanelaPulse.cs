@@ -115,10 +115,12 @@ namespace BNBIntelligence {
    if(groups.TryGetValue(v.Address,out g))text+=string.Join("\n",g.Reasons.Select(x=>Names.Label(x.Key)+": "+Names.Human(PlainReason(x.Value))));else text+="O agente ainda não avaliou este token neste ciclo.";
    Say(text+"\n\n"+StudyRules.Explanation(t),"Decisão sobre "+v.Symbol);
   }
-  void OpenTicket(){portfolioView.SelectedItem="Legado/manual";Go("Portfólio",2);ShowQuote();thesisField.Box.Focus();}
+  void OpenTicket(){string shown=Convert.ToString(portfolioView.SelectedItem);if(shown!="Legado/manual"){walletBefore=shown;manualTrades=books["Legado/manual"].History.Count;}portfolioView.SelectedItem="Legado/manual";Go("Portfólio",2);ShowQuote();thesisField.Box.Focus();}
 
   // ---- Side panel: the same rules, in the same order the engine applies them.
   void RenderInspector(){if(inspector==null||!work.Shown(inspector))return;inspector.Set(selected==null?null:Report(selected));}
+  // Blocks of this token in the wallet of the agent that got furthest with it.
+  internal List<Blocker> TokenBlockers(Token t){List<Blocker> list=null;foreach(var n in ActiveBookNames())ViewBook(n,()=>{var x=KnownBlockers(t);if(list==null||x.Count<list.Count)list=x;});return list??new List<Blocker>();}
   internal TokenReport Report(Token t){
    var r=new TokenReport{View=ViewOf(t)};var active=ActiveBookNames();string name=active.Length==0?"Conservador":active.FirstOrDefault(n=>{bool ok=false;ViewBook(n,()=>ok=MarketPrefilter(t)==null);return ok;})??active[0];
    ViewBook(name,()=>{
@@ -130,7 +132,11 @@ namespace BNBIntelligence {
     add(market,!t.Change.HasValue||!t.Buys.HasValue||!t.Sells.HasValue?(bool?)null:t.Change>0&&t.Buys>t.Sells,"Alta com mais compras",Fmt.Change(t.Change)+", "+Fmt.Count(t.Buys)+"/"+Fmt.Count(t.Sells));add(market,t.Opportunity>=p.MinScore,"Oportunidade",Fmt.Score(t.Opportunity)+" / mín. "+p.MinScore);
     add(market,between(t.MC,limit.MinMC,limit.MaxMC),"Market cap",Fmt.Usd(t.MC)+" / "+Fmt.Usd(limit.MinMC)+" a "+Fmt.Usd(limit.MaxMC));add(market,between(t.Age,limit.MinAge,limit.MaxAge),"Idade do pool",Fmt.Age(t.Age)+" / "+Fmt.Age(limit.MinAge)+" a "+Fmt.Age(limit.MaxAge));
     string gate=MarketPrefilter(t);if(gate!=null&&r.Decision.All(l=>l.Ok==true))add(market,Verdict(gate),"Filtro de mercado",Names.Human(gate));
-    foreach(var x in new[]{new{L="Contrato e distribuição",R=SecurityGate(t)},new{L="Contrato lido na BNB Chain",R=PaperProfile.RpcWait(t)},new{L="Gráfico",R=ChartGate(t)},new{L="Transferências na BNB Chain",R=BscGate(t)},new{L="Estratégia e custos",R=SetupGate(t)},new{L="Segunda fonte de preço",R=MultiEvidence.QuoteGate(t)}})
+    // Every contract rule that fails now, not only the first one that stops the engine.
+    var contract=Blockers.Contract(t,(double)agentTop.Value,(double)agentDev.Value);if(contract.Count==0)add("Análise",true,"Contrato e distribuição",null);
+    foreach(var b in contract)add("Análise",b.Kind==BlockKind.Pending||b.Kind==BlockKind.Source?(bool?)null:false,(b.Kind==BlockKind.Contradiction?"Contradição: ":"")+Names.Human(b.Text),b.Detail);
+    r.Indicators=DataTrace.Indicators(t,KnownBlockers(t));
+    foreach(var x in new[]{new{L="Contrato lido na BNB Chain",R=PaperProfile.RpcWait(t)},new{L="Gráfico",R=ChartGate(t)},new{L="Transferências na BNB Chain",R=BscGate(t)},new{L="Estratégia e custos",R=SetupGate(t)},new{L="Segunda fonte de preço",R=MultiEvidence.QuoteGate(t)}})
      add("Análise",Verdict(x.R),x.L,x.R!=null?Names.Human(x.R):x.L=="Estratégia e custos"?Strategy(t):x.L=="Gráfico"?t.Structure:null);
     string wallet="Carteira • "+Names.Label(name),halt=RiskStop();bool already=PortfolioRules.Already(book,t.Address);int places=MaxPositions(name);
     add(wallet,Timely(t,45)?(bool?)true:null,"Preço com menos de 45 s",Fmt.Ago(t.Seen));add(wallet,Verdict(halt),"Limites de risco",halt==null?null:Names.Human(halt));add(wallet,!Suspect(t.Address),"Liquidez sem suspeita",null);add(wallet,!already,"Ainda não operado",already?"já operado nesta carteira":null);
@@ -140,7 +146,7 @@ namespace BNBIntelligence {
    safe("Honeypot",t.EffectiveHoney==1?false:t.EffectiveHoney==0?(bool?)true:null,say(t.EffectiveHoney??t.Honey));safe("Venda liberada",no(t.CannotSell),say(t.CannotSell));safe("Mint",no(t.Mint),say(t.Mint));safe("Blacklist",no(t.Blacklist),say(t.Blacklist));
    var bt=t.EffectiveBuyTax;var st=t.EffectiveSellTax;safe("Impostos",!bt.HasValue||!st.HasValue?(bool?)null:bt<=5&&st<=5,Fmt.Pct(bt)+" compra, "+Fmt.Pct(st)+" venda");safe("Poderes do dono",!string.IsNullOrEmpty(t.OwnerRisks)?false:audit&&string.IsNullOrEmpty(t.OwnerMissing)?(bool?)true:null,!string.IsNullOrEmpty(t.OwnerRisks)?t.OwnerRisks:audit&&string.IsNullOrEmpty(t.OwnerMissing)?"sem alerta":"não verificado");
    var pm=t.Permission;bool rpc=pm!=null&&pm.Fresh(t);safe("Leitura direta no RPC",!rpc?(bool?)null:pm.NoCode||pm.Paused==true?false:pm.HasCode?(bool?)true:null,!rpc?"não consultado":pm.NoCode?"endereço sem contrato":pm.Paused==true?"pausado":pm.Proxy?"indício de proxy":pm.HasCode?"contrato encontrado":"sem resposta");
-   safe("Top holders",!t.EffectiveTop.HasValue?(bool?)null:t.EffectiveTop<=(double)agentTop.Value,Fmt.Pct(t.EffectiveTop)+" / máx. "+agentTop.Value+"%");safe("Criador",!t.Dev.HasValue?(bool?)null:t.Dev<=(double)agentDev.Value,Fmt.Pct(t.Dev)+" / máx. "+agentDev.Value+"%");safe("LP bloqueada",!t.LP.HasValue?(bool?)null:t.LP>=80,t.LP.HasValue?Fmt.Pct(t.LP,0)+" informado, não é regra do agente":"não informado");
+   safe("Top holders",!t.EffectiveTop.HasValue?(bool?)null:t.EffectiveTop<=(double)agentTop.Value,Fmt.Pct(t.EffectiveTop)+" / máx. "+agentTop.Value+"%");var hs=HolderState(t);safe("Leitura dos holders",hs.Stage==HolderStage.Done?(bool?)true:hs.Stage==HolderStage.Rejected||hs.Stage==HolderStage.Contradictory?(bool?)false:null,hs.Label+". "+hs.Detail);safe("Criador",!t.Dev.HasValue?(bool?)null:t.Dev<=(double)agentDev.Value,Fmt.Pct(t.Dev)+" / máx. "+agentDev.Value+"%");safe("LP bloqueada",!t.LP.HasValue?(bool?)null:t.LP>=80,t.LP.HasValue?Fmt.Pct(t.LP,0)+" informado, não é regra do agente":"não informado");
    string shown=Convert.ToString(portfolioView.SelectedItem);foreach(var b in books.OrderByDescending(b=>b.Key==shown)){var pos=b.Value.Positions.FirstOrDefault(x=>string.Equals(x.Address,t.Address,StringComparison.OrdinalIgnoreCase));if(pos==null)continue;r.Position=pos;r.Wallet=Names.Label(b.Key);r.PositionPnl=MarkValue(pos)-pos.Cost;break;}
    return r;
   }
