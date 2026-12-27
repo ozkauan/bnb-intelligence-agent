@@ -103,3 +103,13 @@ Resultado no Windows: ver o fim deste arquivo.
 - `src/33-JanelaDiagnosticos.cs`: o diagnóstico completo gera o resumo antes da limpeza e guarda o corte no fim. Se essa parte falhar, o completo sai como antes.
 - `src/67-JanelaConfiguracoes.cs`: os botões.
 - O resto é novo: `src/99-Novidades.cs`, `src/99-JanelaNovidades.cs` e `tests/Novidades.cs`.
+
+## Resultado no Windows
+
+| Commit | Resultado |
+|---|---|
+| `efaadc6`, primeira versão | 294.814 verificações, 0 grupos com falha |
+| `74a53cc`, junção com `7452ec4` do PR 15 | 294.914 verificações, 1 grupo com falha: `524 relogio do computador`. Os grupos deste PR passaram |
+| Junção com `a4c3482` do PR 15 | A verificação "Compilar e testar" do PR 23 mostra o resultado |
+
+Aquela falha vinha do PR 15, que ficou vermelho no mesmo commit `7452ec4`. O Windows escreve sozinho a hora na resposta de um servidor local, e o teste não conseguia simular outra hora. O PR 15 corrigiu o teste em `a4c3482` e passou no Windows. Este PR só recebeu essa correção.
