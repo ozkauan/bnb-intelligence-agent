@@ -96,9 +96,9 @@ namespace BNBIntelligence {
    using(var f=Window(1600,900,1,40)){
     f.Show();Split524(f.books[W]);f.ledgerBook=null;string key=f.ReplayKey(),state=State(f);Check(BookIssue(f.books[W],300)==null,"carteira de demonstracao valida: "+BookIssue(f.books[W],300));f.Go("Portfólio");
     for(int page=0;page<f.portfolioPages.Count;page++){f.portfolioPages.Index=page;for(int n=0;n<5;n++){f.PickPeriod(n);Application.DoEvents();}}
-    f.PickPeriod(3);f.portfolioPages.Index=8;for(int i=0;i<Groups.Length;i++){f.groupBy.SelectedIndex=i;Check(f.groupGrid.RowCount>0,"agrupamento "+Groups[i]);if(i!=8)Check(f.groupGrid.Rows.Cast<DataGridViewRow>().Sum(r=>Convert.ToInt32(r.Cells[1].Value))==BookStats.Of(f.Positions(),Period.All).Closed,"grupos somam o total em "+Groups[i]);}
-    f.setupView.SelectedItem="Momentum";Check(f.setupView.SelectedIndex>0&&f.Chosen().All(p=>p.Strategy=="Momentum"),"filtro de estrategia");f.portfolioPages.Index=7;Check(f.closedGrid.Rows.Count==f.Chosen().Count(p=>!p.Open),"lista de encerradas segue o filtro");f.setupView.SelectedIndex=0;
-    f.periodFrom.Text="99/99/2026";f.ApplyPeriod();Check(f.ShownPeriod().From==Period.All.From,"data invalida nao muda o periodo");f.portfolioPages.Index=9;var day=f.calendar.Days.Keys.Max();f.calendar.Selected=day;f.RenderDay();Check(f.dayGrid.RowCount>0,"dia do calendario");f.PickDay(day);Check(Math.Abs(BookStats.Of(f.Positions(),f.ShownPeriod()).Realized-f.calendar.Days[day].Pnl)<1e-9,"o dia escolhido tem o mesmo PnL no desempenho");
+    f.PickPeriod(3);f.portfolioPages.Index=7;for(int i=0;i<Groups.Length;i++){f.groupBy.SelectedIndex=i;Check(f.groupGrid.RowCount>0,"agrupamento "+Groups[i]);if(i!=8)Check(f.groupGrid.Rows.Cast<DataGridViewRow>().Sum(r=>Convert.ToInt32(r.Cells[1].Value))==BookStats.Of(f.Positions(),Period.All).Closed,"grupos somam o total em "+Groups[i]);}
+    f.setupView.SelectedItem="Momentum";Check(f.setupView.SelectedIndex>0&&f.Chosen().All(p=>p.Strategy=="Momentum"),"filtro de estrategia");f.portfolioPages.Index=6;Check(f.closedGrid.Rows.Count==f.Chosen().Count(p=>!p.Open),"lista de encerradas segue o filtro");f.setupView.SelectedIndex=0;
+    f.periodFrom.Text="99/99/2026";f.ApplyPeriod();Check(f.ShownPeriod().From==Period.All.From,"data invalida nao muda o periodo");f.portfolioPages.Index=8;var day=f.calendar.Days.Keys.Max();f.calendar.Selected=day;f.RenderDay();Check(f.dayGrid.RowCount>0,"dia do calendario");f.PickDay(day);Check(Math.Abs(BookStats.Of(f.Positions(),f.ShownPeriod()).Realized-f.calendar.Days[day].Pnl)<1e-9,"o dia escolhido tem o mesmo PnL no desempenho");
     Check(f.ReplayKey()==key&&State(f)==state,"o portfolio nao muda parametros, carteiras nem operacoes");f.closing=true;
    }
   }
@@ -106,7 +106,7 @@ namespace BNBIntelligence {
   static void Speed524(){
    using(var f=Window(1600,900,1,40)){
     f.Show();var b=f.books[W];var at=DateTime.UtcNow.AddDays(-80);var r=new Random(3);for(int i=0;i<5000;i++){string ca=Hash(i+400000);double pnl=Math.Round((r.NextDouble()-.5)*2,2);b.History.Add(Buy524(ca,5,at.AddMinutes(i*20)));b.History.Add(Sell524(ca,5+pnl,pnl,pnl,at.AddMinutes(i*20+9)));}
-    f.Go("Portfólio");foreach(int page in new[]{0,6,7,8}){f.portfolioPages.Index=page;var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<10;i++)f.RenderBook();double ms=clock.Elapsed.TotalMilliseconds/10;Console.WriteLine("  5.000 posicoes, "+f.portfolioPages.Current+": "+ms.ToString("0.0",CultureInfo.InvariantCulture)+" ms por atualizacao");Check(ms<1000,"tela lenta: "+ms);}f.closing=true;
+    f.Go("Portfólio");foreach(int page in new[]{0,5,6,7}){f.portfolioPages.Index=page;var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<10;i++)f.RenderBook();double ms=clock.Elapsed.TotalMilliseconds/10;Console.WriteLine("  5.000 posicoes, "+f.portfolioPages.Current+": "+ms.ToString("0.0",CultureInfo.InvariantCulture)+" ms por atualizacao");Check(ms<1000,"tela lenta: "+ms);}f.closing=true;
    }
   }
   // Some sales of the demonstration become a partial and a final sale, as the engine does.
