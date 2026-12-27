@@ -12,3 +12,4 @@ paper*.json
 market*.json
 *.log
 /Agent.cs
+.obsidian/

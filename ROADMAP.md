@@ -2,7 +2,7 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 27/12/2026.
+Atualizado em 27/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
 
 ## Etapas
 
@@ -31,7 +31,7 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 
 **Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois da revisão do ChatGPT e da autorização do Kauan. A recomendação atual é interromper a 521 antes das 72 horas, sem dar a validação dela como concluída, e fazer as 72 horas completas na 524. Ver `REVISAO-INTEGRACAO.md`.
 
-Atualizar o programa durante o teste de 72h recomeça a contagem. Por isso, nada deve ser publicado antes do fim da validação da 521, prevista para 30/12/2026.
+Atualizar o programa durante o teste de 72h recomeça a contagem. Nada é publicado sem a autorização explícita do Kauan, que também decide se a 521 é interrompida antes do fim.
 
 Como a validação estatística vem na 526, os sinais novos entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
 
@@ -270,6 +270,32 @@ Concluída quando:
 - [ ] Nenhuma nota alta libera um token com alerta crítico, verificado por teste
 - [ ] A pontuação supera a regra atual nos dados de validação. Caso contrário, fica só informativa
 - [ ] O token do Telegram fica protegido no computador e fora de registros e exportações
+
+## Propostas futuras
+
+Registradas a pedido do Kauan em 27/12/2026. **São propostas: nada foi contratado, conectado ou iniciado.** Cada uma precisa de autorização própria antes de começar.
+
+**Limite para todas:** nenhum modelo de IA altera regras de risco, muda parâmetros ou autoriza operações, nem as simuladas. O motor nunca lê uma resposta de IA. Uma sugestão só vira mudança pelo caminho normal: hipótese, teste, revisão e autorização.
+
+| # | Proposta | O que já existe | O que falta | Custo e dependência |
+|---|---|---|---|---|
+| P1 | Separar narrativa **inferida pelo mercado** de narrativa **confirmada por evidência social** | O setup Narrativa usa só nome, volume e atividade. A 523 observa publicações, sem influenciar o motor | Dois campos com nomes diferentes nas telas, fichas e registros. A confirmada mostra autor, hora e contrato citado. Sem fonte ligada, aparece "sem cobertura" | Grátis para separar. A evidência depende de P8 ou do X |
+| P2 | Inteligência on-chain aprofundada | Holders, transferências recentes, permissões e reserva do pool | Escopo na [build 525](#build-525-inteligência-on-chain) | Grátis, com chave do MegaNode |
+| P3 | Detecção de bundles | Indício simples de muitos destinatários no mesmo bloco | Compradores dos primeiros blocos e origem dos recursos. Build 525 | Igual a P2 |
+| P4 | Identificação de insiders | Sobreposição entre criador e destinatários | Carteiras ligadas ao criador antes do lançamento. Build 525 | Igual a P2, com mais consultas |
+| P5 | Carteiras relacionadas | Nada | Grupos por origem, transferências e bloco. É heurística, nunca prova. Build 525 | Igual a P2, com mais consultas |
+| P6 | Histórico do desenvolvedor | Endereço do criador, quando a fonte informa | Lançamentos anteriores e o destino de cada um. Build 525 | O plano grátis pode não bastar para criador com muitos tokens |
+| P7 | Rastreamento de smart money | Nada | Escopo em [smart money](#sem-número-smart-money) | Pode exigir serviço pago |
+| P8 | Integração autorizada com o J7 | Conexão pronta e desligada, testada só com servidor simulado | Conta do Kauan sem carteiras cadastradas, primeiro teste real e decisão sobre a renovação automática do acesso de 12 horas | Preço do feed não documentado. Os termos exigem 18 anos |
+| P9 | Auditoria automática opcional por IA | Limpeza do texto, autorização por envio e limite de custo. **Não há código de envio** | Guardar a chave protegida, tela de autorização, envio e revisão de segurança. Desligada por padrão | Pago por uso. Depende de P11 ou de outro provedor |
+| P10 | Mudanças no regime de mercado | Nada | Classificar alta, queda e baixa atividade só com dados já conhecidos no momento, e separar resultados por regime. Primeiro como registro. [Build 526](#build-526-backtesting-estatística-e-validação) | Grátis. Precisa de semanas de dados |
+| P11 | Integração opcional com a API da OpenAI | Formato do pedido, nunca testado com a API real | O mesmo de P9 | Paga por uso. Em 26/12/2026, os modelos que consultei na [tabela oficial](https://developers.openai.com/api/docs/pricing) iam de US$ 0,10 a US$ 10 por milhão de tokens de entrada e de US$ 0,50 a US$ 50 na saída, conforme o modelo. Conferir antes |
+| P12 | Playwright para validações web autorizadas | Nada | Ferramenta separada, fora do aplicativo, para conferir uma amostra contra páginas públicas. Só em sites que permitam automação, sem contornar bloqueios e sem usar login do Kauan | Código aberto. Não cabe no aplicativo, que é um arquivo só com referências fixas |
+| P13 | Alertas externos opcionais | Nada | Avisos de operação, falha e liquidez, desligados por padrão, com o token protegido e fora dos registros | O Telegram é grátis para bots, com [cerca de 1 mensagem por segundo por conversa](https://core.telegram.org/bots/faq) |
+
+**Ordem sugerida:** P1 e P10, que não custam nada. Depois P2 a P6 na build 525, começando por holders e criador. P8 quando o Kauan autorizar uma conta. P7, P9, P11, P12 e P13 só depois de existir amostra que justifique.
+
+Uma proposta sai desta lista quando ganha número de build, critérios de conclusão e autorização.
 
 ## Fontes de dados e custo
 
