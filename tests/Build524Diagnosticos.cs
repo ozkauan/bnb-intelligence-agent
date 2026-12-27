@@ -62,6 +62,12 @@ namespace BNBIntelligence {
     var now=t0.AddHours(49);f.stability.Data.Run=new ValidationRun{Build=BuildNumber,Start=now.AddHours(-72.1),End=now};int n0=f.auto.Index.Count;f.AutoStep(now);Wait524(f);Check(f.auto.Index.Count==n0+1&&f.auto.Index.Last().Reason.Contains("72 horas"),"relatorio ao completar 72 horas");Check(File.ReadAllText(Path.Combine(f.AutoFolder(),f.auto.Index.Last().File+".txt")).Contains("RELATORIO DE ESTABILIDADE"),"com o relatorio de estabilidade");f.AutoStep(now.AddMinutes(5));Wait524(f);Check(f.auto.Index.Count==n0+1,"uma vez por validacao");
     string dir=Path.Combine(f.folder,"copia");ReportFiles.CopyTo(f.AutoFolder(),dir);Check(Directory.GetFiles(dir).Length==f.auto.Index.Count*2&&IntegrityReport.Check(dir,"x").Ok,"relatorios entram na exportacao e passam na conferencia");f.closing=true;
    }
+   // Two studies of the same token: the common refusal and the disagreement between GoPlus and the chain. Each one stays in its own section.
+   using(var f=Open(NewFolder())){
+    var t0=Second(DateTime.UtcNow).AddHours(-5);f.auto=null;f.AutoStep(t0);f.auto.Settings.AfterFault=false;f.shadowCompleted.Clear();Check(!f.Collect(t0.AddHours(3),"x",0).Sections.Any(s=>s.Title.Contains("divergência")),"sem divergencia nao ha secao");
+    foreach(var experiment in new[]{"",CreatorSplit.Experiment}){var q=Safe(Quote(PoolA,1));q.Seen=t0.AddHours(1);var a=ShadowStudy.Start("Moderado",q,"Criador acima do limite",f.ReplayKey(),5,.06,.8,1,40,20,t0.AddHours(1));a.Experiment=experiment;a.LastQuote=t0.AddHours(2);a.Net["60"]=experiment==""?-10:30;f.shadowCompleted.Add(a);}
+    var r=f.Collect(t0.AddHours(3),"x",0);var common=Part524(r,"O que aconteceu");var split=Part524(r,"Bloqueados por divergência");Check(common.Rows.Sum(x=>int.Parse(x[1]))==1&&split.Rows.Sum(x=>int.Parse(x[1]))==1&&common.Rows[0][3]!=split.Rows[0][3]&&split.Notes.Any(n=>n.Contains("não se somam")),"divergencia separada das rejeicoes comuns: "+common.Rows[0][3]+" e "+split.Rows[0][3]);f.closing=true;
+   }
    using(var f=Window(1366,768,1,40)){f.Show();string key=f.ReplayKey(),state=State(f);f.ReportNow();Wait524(f);f.Go("Diagnósticos",5);f.RenderAuto();Check(f.autoGrid.RowCount==1&&f.autoText.Text.Contains("PAPER MODE"),"tela mostra o relatorio");var clock=Stopwatch.StartNew();f.Collect(DateTime.UtcNow,"tempo",24);Console.WriteLine("  relatorio montado em "+clock.ElapsedMilliseconds+" ms na tela, gravado fora dela");Check(f.ReplayKey()==key&&State(f)==state,"relatorio nao muda parametros nem carteiras");f.closing=true;}
   }
 

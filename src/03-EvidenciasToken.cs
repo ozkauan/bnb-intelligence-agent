@@ -33,6 +33,21 @@ namespace BNBIntelligence {
   public bool Fresh(Token t){return State=="Verificado"&&string.Equals(Address,t.Address,StringComparison.OrdinalIgnoreCase)&&string.Equals(CreatorAddress,t.Creator,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(Pair,Dex,t)&&Seen!=DateTime.MinValue&&DateTime.UtcNow-Seen<=TimeSpan.FromMinutes(5)&&Top>=0&&Top<=100;}
  }
  // Empty: true = zero or residual balance, false = has balance, null = unknown. Seen = time of the oldest block used.
+ // Balance of the creator read on BNB Chain only to be compared with GoPlus. No rule of purchase reads it: a proof here never releases a token.
+ public sealed class CreatorRead {public string Address,Creator,Block,Issue;public double? Share;public DateTime Seen;}
+ // The two readings side by side when they do not match. The engine keeps blocking; the case is recorded and followed in the Shadow.
+ public sealed class CreatorSplit {
+  public const string Experiment="Divergência GoPlus/RPC";public const double Limit=2;
+  public double GoPlus,Chain;public DateTime Asked,Read;public string Creator,Block,Origin;
+  public double Gap{get{return Math.Abs(GoPlus-Chain);}}
+  public static CreatorSplit Of(Token t){
+   if(t==null||!t.RecentSecurity||!t.Dev.HasValue||double.IsNaN(t.Dev.Value)||!PublicApi.IsAddress(t.Creator))return null;var now=DateTime.UtcNow;CreatorSplit s=null;var h=t.HolderVerified;var c=t.CreatorRead;
+   Func<string,string,DateTime,bool> same=(ca,creator,seen)=>string.Equals(ca,t.Address,StringComparison.OrdinalIgnoreCase)&&string.Equals(creator,t.Creator,StringComparison.OrdinalIgnoreCase)&&now-seen<=TimeSpan.FromMinutes(5);
+   if(h!=null&&h.CreatorBalance.HasValue&&same(h.Address,h.CreatorAddress,h.Seen))s=new CreatorSplit{Chain=h.CreatorBalance.Value,Read=h.Seen,Block=h.Block,Origin="Amostra de holders"};
+   if(c!=null&&c.Share.HasValue&&same(c.Address,c.Creator,c.Seen)&&(s==null||c.Seen>s.Read))s=new CreatorSplit{Chain=c.Share.Value,Read=c.Seen,Block=c.Block,Origin="Saldo do criador"};
+   if(s==null)return null;s.GoPlus=t.Dev.Value;s.Asked=t.SecuritySeen;s.Creator=t.Creator;return s.Gap>Limit?s:null;
+  }
+ }
  public sealed class PoolProof {public bool? Empty;public bool Residual,Funded;public double? Reserve,Decimals;public string Quote,Block,Issue;public DateTime Seen;}
  public sealed class PermissionProof {
   public string Address,Block,Owner,Implementation,Admin,Issue,Selectors;public DateTime Seen;public bool? Paused;public bool HasCode,NoCode,Proxy;

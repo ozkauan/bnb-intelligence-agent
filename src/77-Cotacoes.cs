@@ -21,6 +21,8 @@ namespace BNBIntelligence {
   sealed class Pool {public Shot Now;public DateTime Seen;public readonly Dictionary<string,DateTime> Past=new Dictionary<string,DateTime>(StringComparer.Ordinal);public readonly Dictionary<string,Lane> Lanes=new Dictionary<string,Lane>(StringComparer.Ordinal);}
   readonly Dictionary<string,Pool> pools=new Dictionary<string,Pool>(StringComparer.OrdinalIgnoreCase);DateTime pruned;
   public readonly long[] Counts=new long[5];
+  // For measurements: a content that was replaced and comes back is refused even when the order of the two was never proven. Waiting costs a sample, not a stop.
+  public bool Strict;
   static string R(double? v){return v.HasValue?v.Value.ToString("R",CultureInfo.InvariantCulture):"-";}
   public static string Print(double? price,double? liquidity,double? volume,double? buys,double? sells){return R(price)+"|"+R(liquidity)+"|"+R(volume)+"|"+R(buys)+"|"+R(sells);}
   public static string Print(Token t){return Print(t.Price,t.Liquidity,t.Volume,t.Buys,t.Sells)+"|"+R(t.Change)+"|"+R(t.MC);}
@@ -40,7 +42,7 @@ namespace BNBIntelligence {
    if(lane==null){if(pool.Lanes.Count>=12)pool.Lanes.Remove(pool.Lanes.OrderBy(x=>x.Value.Last).First().Key);pool.Lanes[route]=lane=new Lane();}
    if(t.Seen>=lane.Last){lane.Last=t.Seen;lane.Shot=shot;}
    // A pool reported without liquidity is an alarm, not a price: it goes to the investigation and does not replace the last real quote here.
-   if(verdict==Photo.New&&!(t.Liquidity<=0)){if(pool.Now!=null&&Proven(shot,pool.Now))pool.Past[pool.Now.Print]=t.Seen;pool.Past.Remove(print);pool.Now=shot;}
+   if(verdict==Photo.New&&!(t.Liquidity<=0)){if(pool.Now!=null&&(Strict||Proven(shot,pool.Now)))pool.Past[pool.Now.Print]=t.Seen;pool.Past.Remove(print);pool.Now=shot;}
    return verdict;
   }
   static bool Proven(Shot b,Shot a){return b.After>=a.First;}
@@ -64,14 +66,23 @@ namespace BNBIntelligence {
   readonly QuoteLedger ledger=new QuoteLedger();readonly HashSet<string> frozenPools=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   static readonly string PhotoHeader="fluxo,resultado,ca,par,dex,preco_recebido,preco_em_uso,diferenca_pct,liquidez_recebida,liquidez_em_uso,origem_utc,recebido_utc,primeira_vez_utc,nao_anterior_a_utc,processado_utc,idade_minima_s,idade_cache_http_s";
   // Every quote passes here once, before it can be used. A refused one is written with the quote that stayed, so that both flows can be compared.
-  bool Accept(Token t,string flow,bool commit=true){
+  bool Accept(Token t,string flow){
    if(t.Photo!=Photo.Unjudged)return !QuoteLedger.Refused(t);
-   t.Processed=DateTime.UtcNow;ledger.See(t,commit);bool refused=QuoteLedger.Refused(t);string key=ObservationResearch.Key(t);
-   bool stuck=false;if(commit&&!refused){if(t.Frozen)stuck=frozenPools.Add(key);else frozenPools.Remove(key);}
+   t.Processed=DateTime.UtcNow;ledger.See(t);bool refused=QuoteLedger.Refused(t);string key=ObservationResearch.Key(t);
+   bool stuck=false;if(!refused){if(t.Frozen)stuck=frozenPools.Add(key);else frozenPools.Remove(key);}
    if(!refused&&!stuck)return true;Token used;trackedQuotes.TryGetValue(key,out used);double? gap=used!=null&&used.Price>0&&t.Price>0?(double?)((t.Price.Value/used.Price.Value-1)*100):null;
-   if(!commit&&!(Math.Abs(gap??0)>=1))return false;
    DiagnosticsLog.Write("cotacao_integridade",PhotoHeader,flow,stuck?"Congelada":t.Photo==Photo.Older?"Antiga, recusada":"Ordem incerta, recusada",t.Address,t.Pair,t.Dex,t.Price,used==null?null:used.Price,gap,t.Liquidity,used==null?null:used.Liquidity,t.Origin,t.Seen,t.FirstSeen,t.NotBefore==DateTime.MinValue?(DateTime?)null:t.NotBefore,t.Processed,(t.Seen-t.FirstSeen).TotalSeconds,t.CacheAge);
    return !refused;
+  }
+  // The follow-up of studies, observations and trade sheets measures prices but never changes what the engine uses. Its quotes are judged against the
+  // engine's own and against the ones the follow-up already received, which nobody else remembers. False = the raw answer is only recorded.
+  readonly QuoteLedger followLedger=new QuoteLedger{Strict=true};
+  bool Measurable(Token t,string flow){
+   DiagnosticsLog.Quote(t,flow);t.Processed=DateTime.UtcNow;ledger.See(t,false);var engine=t.Photo;var first=t.FirstSeen;followLedger.See(t);if(first<t.FirstSeen)t.FirstSeen=first;
+   if(engine==Photo.Older||engine==Photo.Unsure)t.Photo=engine;if(!QuoteLedger.Refused(t)&&!t.Frozen)return true;
+   Token used;trackedQuotes.TryGetValue(ObservationResearch.Key(t),out used);
+   DiagnosticsLog.Write("cotacao_integridade",PhotoHeader,flow,t.Photo==Photo.Older?"Antiga, recusada":t.Photo==Photo.Unsure?"Ordem incerta, recusada":"Congelada, recusada",t.Address,t.Pair,t.Dex,t.Price,used==null?null:used.Price,used!=null&&used.Price>0&&t.Price>0?(double?)((t.Price.Value/used.Price.Value-1)*100):null,t.Liquidity,used==null?null:used.Liquidity,t.Origin,t.Seen,t.FirstSeen,t.NotBefore==DateTime.MinValue?(DateTime?)null:t.NotBefore,t.Processed,(t.Seen-t.FirstSeen).TotalSeconds,t.CacheAge);
+   return false;
   }
   internal string QuoteCounts(){return "Cotações desta sessão: "+Fmt.Count(ledger.Counts[(int)Photo.New])+" novas, "+Fmt.Count(ledger.Counts[(int)Photo.Repeated])+" repetidas pela fonte, "+Fmt.Count(ledger.Counts[(int)Photo.Older]+ledger.Counts[(int)Photo.Unsure])+" recusadas por serem antigas ou de ordem incerta"+(frozenPools.Count>0?", "+frozenPools.Count+(frozenPools.Count==1?" pool com cotação congelada":" pools com cotação congelada"):"")+".";}
  }
