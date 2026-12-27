@@ -51,15 +51,15 @@ namespace BNBIntelligence {
     foreach(var h in new[]{"a","b"})WorldClock.Observe(h,date(2),null,quick);Check(WorldClock.Behind().HasValue&&WorldClock.Shift==TimeSpan.Zero&&WorldClock.Notice()==null,"diferenca pequena nao muda nada");
     WorldClock.Reset();foreach(var h in new[]{"a","b"})WorldClock.Observe(h,date(-90),null,quick);Check(WorldClock.Shift.TotalSeconds<-85&&WorldClock.Notice().Contains("adiantado"),"relogio adiantado");
     // The computer of the diagnostic: 190 s behind. First as build 521 sees it, then after two servers told the time.
-    WorldClock.Reset();net.WorldAhead=190;string last="";Func<Token> chart=()=>{var t=Safe(Quote(PoolA,1));PublicApi.ResetGecko();t=PublicApi.Chart(t);last=t.ChartEvidence;return t;};
-    net.Reserve=0;var proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==true&&WorldClock.Shift.TotalSeconds>180,"o primeiro no e recusado, o segundo ja mostra a hora e a perda e provada");net.Reserve=1e18;
+    WorldClock.Reset();net.WorldAhead=190;WorldClock.Received=d=>DateTime.ParseExact(d,"r",System.Globalization.CultureInfo.InvariantCulture).AddSeconds(190).ToString("r");string last="";Func<Token> chart=()=>{var t=Safe(Quote(PoolA,1));PublicApi.ResetGecko();t=PublicApi.Chart(t);last=t.ChartEvidence;return t;};
+    net.Reserve=0;var proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==true&&WorldClock.Shift.TotalSeconds>180,"o primeiro no e recusado, o segundo ja mostra a hora e a perda e provada: "+WorldClock.Behind()+" "+proof.Issue);net.Reserve=1e18;
     WorldClock.Reset();var late=chart().CandleCount;Check(late==35||late==36,"sem correcao, os tres ou quatro candles fechados mais novos sao descartados: "+late+" "+last);
     PublicApi.FetchQuoteBatch(new[]{CA});Check(Math.Abs(WorldClock.Shift.TotalSeconds-190)<4,"as respostas normais bastam para saber a hora: "+WorldClock.Shift);
     proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==false&&Math.Abs((DateTime.UtcNow-proof.Seen).TotalSeconds)<5,"com correcao, a prova vale e guarda a hora do computador");
     var full=chart();Check(full.CandleCount==39&&full.Bars.Length==39,"com correcao, so o candle ainda aberto fica fora: "+full.CandleCount);
     net.ChainLag=90;proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(!proof.Empty.HasValue&&proof.Issue.Contains("mais de 60s"),"um bloco velho continua recusado");
     net.ChainLag=0;net.Reserve=0;proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==true,"pool vazio volta a ser provado");
-   }finally{net.WorldAhead=0;net.ResetChain();net.Pools.Clear();PublicApi.ResetGecko();PublicApi.ResetLimits();WorldClock.Reset();}}
+   }finally{WorldClock.Received=d=>d;net.WorldAhead=0;net.ResetChain();net.Pools.Clear();PublicApi.ResetGecko();PublicApi.ResetLimits();WorldClock.Reset();}}
   // Windows gives each server two requests at a time. A local address has no such limit, so the test sets it.
   static void SlowNeighbours(FakeNet net){
    net.Pools.Clear();net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});var point=ServicePointManager.FindServicePoint(PublicApi.Route(new Uri("https://api.dexscreener.com/tokens/v1/bsc/x")));int before=point.ConnectionLimit;net.Slow=1500;
