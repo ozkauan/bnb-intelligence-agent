@@ -54,22 +54,19 @@ A carteira por tamanho só existe para a origem **Oportunidades das capturas**. 
 
 ## Auditoria das duas operações
 
-Sessão 20261227-032143-9ab32790. A é a GMC e B é a 量子狗. Imposto verificado de 1% em cada lado, gás de US$ 0,06 por ordem, taxa de 0,8% e desvio de 1%.
+Duas operações da 521, chamadas aqui de A (vencedora, com venda parcial) e B (stop). Imposto verificado de 1% em cada lado, gás de US$ 0,06 por ordem, taxa de 0,8% e desvio de 1%. Horários, valores de cada ordem e sessão ficam fora deste arquivo público, por decisão do Kauan.
 
-| Ordem | Bruto | Gás | Taxa | Imposto | Desvio | Impacto | Líquido |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| A, compra | 5,0000 | 0,0600 | 0,0400 | 0,0485 | 0,0490 | 0,0005 | 4,8020 |
-| A, venda de 50% | 4,0221 | 0,0600 | 0,0322 | 0,0398 | 0,0402 | 0,0003 | 3,8496 |
-| A, venda final | 2,8238 | 0,0600 | 0,0226 | 0,0280 | 0,0282 | 0,0002 | 2,6848 |
-| B, compra | 5,0000 | 0,0600 | 0,0400 | 0,0485 | 0,0490 | 0,0008 | 4,8017 |
-| B, venda | 4,1588 | 0,0600 | 0,0333 | 0,0412 | 0,0416 | 0,0006 | 3,9822 |
-| **Total** | | **0,3000** | **0,1680** | **0,2060** | **0,2080** | **0,0024** | |
+Custo das cinco ordens, em porcentagem da soma das duas entradas:
 
-- Custo total de US$ 0,8844. Resultado de +1,5344 em A e −1,0178 em B, somando +0,5166.
-- Quantidade comprada em A: 4,801963 ÷ 0,001096 = 4.381,35 tokens. Cada venda usou metade dela.
+| Gás | Taxa | Imposto | Desvio | Impacto | Total |
+|---:|---:|---:|---:|---:|---:|
+| 3,00% | 1,68% | 2,06% | 2,08% | 0,02% | **8,84%** |
+
+- Cada ordem bate com `custos.csv` até a nona casa, componente por componente. Bruto menos custos é igual ao líquido em todas.
+- Cada venda da A usou metade dos tokens comprados.
 - O impacto usa a liquidez de cada momento e é a fórmula exata de um pool de produto constante.
-- **O bruto não é o resultado sem custos.** O bruto de US$ 1,4010 é o efeito do preço sobre os tokens que sobraram depois dos custos da compra. Sem nenhum custo, as mesmas ordens dariam US$ 1,4587. Os US$ 0,0577 de diferença são o ganho que os tokens não comprados teriam rendido. É uma definição, não uma dupla contagem.
-- O preço de saída da A repetiu uma foto antiga. Aqui só o custo foi auditado. A decisão está no relatório das operações do PR 15.
+- **O bruto não é o resultado sem custos.** Ele é o efeito do preço sobre os tokens que sobraram depois dos custos da compra. Sem nenhum custo, as mesmas ordens renderiam um pouco mais, porque comprariam mais tokens. É uma definição, não uma dupla contagem.
+- O preço de saída da A repetiu uma foto antiga. Aqui só o custo foi auditado.
 
 ## Premissas
 
@@ -98,16 +95,16 @@ Os custos do agente são **premissas configuradas**. Nenhum foi medido em uma tr
 
 Não são simulados: autorização de venda do token, transação que falha, ataque de ordem intercalada e retirada da liquidez durante a execução. São omissões otimistas.
 
-As mesmas ordens com outras premissas, entrada de US$ 5:
+As mesmas ordens com outras premissas, entrada de US$ 5. Resultado líquido em porcentagem da entrada:
 
-| Premissa | A | B | Soma |
-|---|---:|---:|---:|
-| Configurada (gás 0,06; taxa 0,8%) | +1,5344 | −1,0178 | +0,5166 |
-| Hipótese de troca direta (gás 0,005; taxa 0,25%) | +1,7947 | −0,8715 | +0,9232 |
-| Hipótese de terminal (gás 0,005; taxa 1,25%) | +1,6575 | −0,9549 | +0,7027 |
-| Gás em dobro | +1,3330 | −1,1273 | +0,2056 |
-| Desvio em dobro | +1,4001 | −1,0994 | +0,3007 |
-| Gás e desvio em dobro | +1,2003 | −1,2079 | −0,0076 |
+| Premissa | A | B |
+|---|---:|---:|
+| Configurada (gás 0,06; taxa 0,8%) | +30,7% | −20,4% |
+| Hipótese de troca direta (gás 0,005; taxa 0,25%) | +35,9% | −17,4% |
+| Hipótese de terminal (gás 0,005; taxa 1,25%) | +33,2% | −19,1% |
+| Gás em dobro | +26,7% | −22,5% |
+| Desvio em dobro | +28,0% | −22,0% |
+| Gás e desvio em dobro | +24,0% | −24,2% |
 
 Nenhuma premissa foi alterada. A recomendação é manter as atuais durante as 72 horas, para não misturar amostras, e medir o gás real em uma etapa própria.
 
@@ -115,17 +112,17 @@ Nenhuma premissa foi alterada. A recomendação é manter as atuais durante as 7
 
 **Mesmas ordens da 521**, com o preço, a liquidez e o momento registrados. Só os custos foram recalculados. Dois casos não são amostra.
 
-| Entrada | A | B | Bruto | Custo fixo | Custo total | % da entrada | Líquido | Líquido com gás e desvio em dobro |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| US$ 5 | +1,53 | −1,02 | +1,40 | 0,30 | 0,88 | 8,8% | +0,52 | −0,01 |
-| US$ 10 | +3,27 | −1,93 | +2,82 | 0,30 | 1,48 | 7,4% | +1,34 | +0,60 |
-| US$ 15 | +5,00 | −2,84 | +4,24 | 0,30 | 2,08 | 6,9% | +2,16 | +1,20 |
-| US$ 25 | +8,45 | −4,68 | +7,07 | 0,30 | 3,29 | 6,6% | +3,78 | +2,38 |
-| US$ 50 | +17,05 | −9,31 | +14,15 | 0,30 | 6,41 | 6,4% | +7,74 | +5,26 |
+| Entrada | A | B | Custo total | As duas, com gás e desvio em dobro |
+|---:|---:|---:|---:|---:|
+| US$ 5 | +30,7% | −20,4% | 8,8% | −0,1% |
+| US$ 10 | +32,7% | −19,3% | 7,4% | +3,0% |
+| US$ 15 | +33,3% | −18,9% | 6,9% | +4,0% |
+| US$ 25 | +33,8% | −18,7% | 6,6% | +4,8% |
+| US$ 50 | +34,1% | −18,6% | 6,4% | +5,3% |
 
-A porcentagem é sobre a soma das duas entradas. O resultado em dólares cresce quase na proporção da entrada, para o lucro e para a perda.
+As porcentagens são sobre a entrada; as duas últimas colunas, sobre a soma das duas. O resultado em dólares cresce quase na proporção da entrada, para o lucro e para a perda.
 
-Pool da GMC no momento da compra:
+Pool da operação A, no momento da compra:
 
 | Entrada | Alta para empatar | Alta até o alvo de 30% | Queda até o stop de 20% | Exposição | Cabe no limite de US$ 15 |
 |---:|---:|---:|---:|---:|---|
@@ -171,7 +168,7 @@ A tela descreve e não recomenda um valor. Nada é aplicado.
 
 ## Limites
 
-- **Sem amostra real.** O ZIP não traz as capturas do Replay, então a tela nova só foi testada com dados fictícios. Os números reais acima são de duas operações.
+- **Sem amostra real.** O ZIP não traz as capturas do Replay, então a tela nova só foi testada com dados fictícios. As porcentagens reais acima são de duas operações.
 - **Reinício:** o agente volta com as compras pausadas até alguém ligar. As capturas não registram a pausa, então a modalidade Agente pode comprar em um período em que o agente real estava parado. Também não registram a observação e a ordem canceladas no reinício.
 - **Cotações de outros tamanhos:** o monitor de 5 segundos só acompanha o que o agente tinha ou observava. Uma compra que só existiria com outro valor tem cotações mais espaçadas, e a tela mostra a parte sem preço.
 - **Filtro de custo:** a captura guarda a resposta dos filtros para o valor em uso. Para os outros valores a regra de custo é refeita, mas um token que só passaria com uma entrada maior não aparece.
