@@ -12,14 +12,14 @@ namespace BNBIntelligence {
  public sealed class StabilityHour {
   public DateTime Hour;public double UpSeconds,ValidSeconds,LostSeconds,CpuSum,CpuMax,RamSum,RamMax,LagMax;public int Beats,CpuBeats,Interruptions,Restarts,Cycles,Delayed,Failed,Missed,Audits,AuditFailures,Configs,ConfigFailures,Evaluated,Unique;public long LogsDropped;
   // Gates = the class given by the engine's answer in this cycle, also for what is already held. The approval rates come from it.
-  public Dictionary<string,int> Classes=new Dictionary<string,int>(),Gates=new Dictionary<string,int>(),Reasons=new Dictionary<string,int>(),Errors=new Dictionary<string,int>(),Stops=new Dictionary<string,int>();public Dictionary<string,int[]> Sources=new Dictionary<string,int[]>();public List<string> Contracts=new List<string>(),Builds=new List<string>();
+  public Dictionary<string,int> Classes=new Dictionary<string,int>(),Gates=new Dictionary<string,int>(),Reasons=new Dictionary<string,int>(),Errors=new Dictionary<string,int>(),Stops=new Dictionary<string,int>(),Kinds=new Dictionary<string,int>();public Dictionary<string,int[]> Sources=new Dictionary<string,int[]>();public List<string> Contracts=new List<string>(),Builds=new List<string>();
   internal static void Count(Dictionary<string,int> d,string key,int n=1){int v;d.TryGetValue(key,out v);d[key]=v+n;}
   public int Different{get{return Math.Max(Unique,Contracts.Count);}}
-  public bool Whole(){return Classes!=null&&Gates!=null&&Reasons!=null&&Errors!=null&&Stops!=null&&Sources!=null&&Contracts!=null&&Builds!=null&&!Sources.Values.Any(v=>v==null||v.Length!=4);}
+  public bool Whole(){return Classes!=null&&Gates!=null&&Reasons!=null&&Errors!=null&&Stops!=null&&Kinds!=null&&Sources!=null&&Contracts!=null&&Builds!=null&&!Sources.Values.Any(v=>v==null||v.Length!=4);}
   public static StabilityHour Merge(IEnumerable<StabilityHour> all){
    var t=new StabilityHour();foreach(var h in all){
     t.UpSeconds+=h.UpSeconds;t.ValidSeconds+=h.ValidSeconds;t.LostSeconds+=h.LostSeconds;t.CpuSum+=h.CpuSum;t.CpuMax=Math.Max(t.CpuMax,h.CpuMax);t.RamSum+=h.RamSum;t.RamMax=Math.Max(t.RamMax,h.RamMax);t.LagMax=Math.Max(t.LagMax,h.LagMax);t.Beats+=h.Beats;t.CpuBeats+=h.CpuBeats;t.Interruptions+=h.Interruptions;t.Restarts+=h.Restarts;t.Cycles+=h.Cycles;t.Delayed+=h.Delayed;t.Failed+=h.Failed;t.Missed+=h.Missed;t.Audits+=h.Audits;t.AuditFailures+=h.AuditFailures;t.Configs+=h.Configs;t.ConfigFailures+=h.ConfigFailures;t.Evaluated+=h.Evaluated;t.LogsDropped+=h.LogsDropped;
-    foreach(var x in h.Classes)Count(t.Classes,x.Key,x.Value);foreach(var x in h.Gates)Count(t.Gates,x.Key,x.Value);foreach(var x in h.Reasons)Count(t.Reasons,x.Key,x.Value);foreach(var x in h.Errors)Count(t.Errors,x.Key,x.Value);foreach(var x in h.Stops)Count(t.Stops,x.Key,x.Value);foreach(var x in h.Sources){int[] v;if(!t.Sources.TryGetValue(x.Key,out v))t.Sources[x.Key]=v=new int[4];for(int i=0;i<4;i++)v[i]+=x.Value[i];}t.Contracts.AddRange(h.Contracts);
+    foreach(var x in h.Classes)Count(t.Classes,x.Key,x.Value);foreach(var x in h.Gates)Count(t.Gates,x.Key,x.Value);foreach(var x in h.Reasons)Count(t.Reasons,x.Key,x.Value);foreach(var x in h.Errors)Count(t.Errors,x.Key,x.Value);foreach(var x in h.Stops)Count(t.Stops,x.Key,x.Value);foreach(var x in h.Kinds)Count(t.Kinds,x.Key,x.Value);foreach(var x in h.Sources){int[] v;if(!t.Sources.TryGetValue(x.Key,out v))t.Sources[x.Key]=v=new int[4];for(int i=0;i<4;i++)v[i]+=x.Value[i];}t.Contracts.AddRange(h.Contracts);
    }t.Contracts=t.Contracts.Distinct().ToList();return t;
   }
  }
@@ -87,7 +87,7 @@ namespace BNBIntelligence {
  // Two different answers. Open time: how long the program stayed open, of any build. Validation: 72 hours in a row of THIS build with the services working.
  public sealed class StabilityLog {
   public const int Target=72,Keep=24*14;public static readonly TimeSpan Gap=TimeSpan.FromSeconds(90);
-  public StabilityData Data=new StabilityData();readonly Dictionary<string,int[]> last=new Dictionary<string,int[]>();bool begun;readonly string build;public string Waiting;public ServiceState Services;public Action<ValidationStop> OnStop;public StabilityLog(string number){build=number;}
+  public StabilityData Data=new StabilityData();readonly Dictionary<string,int[]> last=new Dictionary<string,int[]>();readonly Dictionary<string,long> lastKinds=new Dictionary<string,long>();bool begun;readonly string build;public string Waiting;public ServiceState Services;public Action<ValidationStop> OnStop;public StabilityLog(string number){build=number;}
   public StabilityHour At(DateTime now){
    var key=new DateTime(now.Year,now.Month,now.Day,now.Hour,0,0,DateTimeKind.Utc);var h=Data.Hours.Count==0?null:Data.Hours[Data.Hours.Count-1];if(h==null||h.Hour.ToUniversalTime()!=key)h=Data.Hours.FirstOrDefault(x=>x.Hour.ToUniversalTime()==key);
    if(h==null){h=new StabilityHour{Hour=key};Data.Hours.Add(h);if(Data.Hours.Count>Keep)Data.Hours.RemoveAt(0);}return h;
@@ -114,8 +114,13 @@ namespace BNBIntelligence {
   public void Process(DateTime now,double? cpu,long ram,double lag,long dropped){Add(now,h=>{h.Beats++;if(cpu.HasValue){h.CpuSum+=cpu.Value;h.CpuBeats++;h.CpuMax=Math.Max(h.CpuMax,cpu.Value);}h.RamSum+=ram;h.RamMax=Math.Max(h.RamMax,ram);h.LagMax=Math.Max(h.LagMax,lag);h.LogsDropped+=dropped;});}
   // The counters of the sources only grow during a session: each call adds what is new.
   public void Sources(DateTime now,IEnumerable<SourceHealth> all){
-   foreach(var s in all){int[] was;if(!last.TryGetValue(s.Name,out was))was=new int[4];var next=new[]{s.Sent,s.Answered,s.Usable,s.HttpErrors+s.Timeouts+s.NoAnswer};var old=was;string name=s.Name;Add(now,h=>{int[] sum;if(!h.Sources.TryGetValue(name,out sum))h.Sources[name]=sum=new int[4];for(int i=0;i<4;i++)sum[i]+=Math.Max(0,next[i]-old[i]);});last[name]=next;}
+   foreach(var s in all){int[] was;if(!last.TryGetValue(s.Name,out was))was=new int[4];var next=new[]{s.Sent,s.Answered,s.Usable,s.Failed};var old=was;string name=s.Name;Add(now,h=>{int[] sum;if(!h.Sources.TryGetValue(name,out sum))h.Sources[name]=sum=new int[4];for(int i=0;i<4;i++)sum[i]+=Math.Max(0,next[i]-old[i]);});last[name]=next;
+    foreach(var k in s.Kinds())Grew(now,name+": "+k.Key,k.Value);}
   }
+  void Grew(DateTime now,string key,long total){long before;lastKinds.TryGetValue(key,out before);lastKinds[key]=total;if(total>before)Add(now,h=>StabilityHour.Count(h.Kinds,key,(int)(total-before)));}
+  // Quotes are counted by pool, and one answer brings many: they are never added to the answers.
+  const string QuoteKind="Cotacoes: ";
+  public void Quotes(DateTime now,long[] judged){Grew(now,QuoteKind+"nova",judged[(int)Photo.New]);Grew(now,QuoteKind+"repetida pela fonte",judged[(int)Photo.Repeated]);Grew(now,QuoteKind+"descartada por ser antiga",judged[(int)Photo.Older]);Grew(now,QuoteKind+"descartada por ordem incerta",judged[(int)Photo.Unsure]);}
   public void Funnel(Funnel f){Add(DateTime.UtcNow,h=>{
    h.Evaluated+=f.Total;var known=new HashSet<string>(h.Contracts);
    foreach(var r in f.Rows){StabilityHour.Count(h.Classes,r.Class.Key);StabilityHour.Count(h.Gates,r.Gate.Key);string a=(r.Token.Address??"").ToLowerInvariant();if(a.Length>=14&&known.Add(a.Substring(2,12)))h.Contracts.Add(a.Substring(2,12));if(r.Reason==null||r.Class.Group==FunnelGroup.Ongoing)continue;string why=r.Reason.StartsWith("Nenhum perfil: ",StringComparison.Ordinal)?r.Reason.Substring(15):r.Reason;if(h.Reasons.ContainsKey(why)||h.Reasons.Count<60)StabilityHour.Count(h.Reasons,why);else StabilityHour.Count(h.Reasons,"Outros motivos");}
@@ -161,6 +166,8 @@ namespace BNBIntelligence {
    line("Ciclos concluidos",t.Cycles.ToString());line("Ciclos atrasados",t.Delayed+" (mais de 45 s entre inicios)");line("Ciclos com falha",t.Failed.ToString());line("Inicios pulados",t.Missed.ToString());line("Contratos unicos",t.Different.ToString());line("Avaliacoes",t.Evaluated.ToString());line("Passaram pelo mercado",pass(0));line("Passaram pelo contrato e auditoria",pass(1));line("Passaram pela confirmacao",pass(2));line("Auditorias",t.Audits+" com resposta, "+t.AuditFailures+" com falha");line("Operacoes simuladas",set.Count(x=>x.Side=="Compra virtual")+" compras, "+set.Count(x=>x.Side=="Venda virtual")+" vendas");line("Resultado liquido realizado",N(set.Sum(x=>x.Pnl??0),"0.00")+" USD, soma de carteiras separadas");
    line("CPU",t.CpuBeats==0?"ND":N(t.CpuSum/t.CpuBeats,"0.00")+"% em media, "+N(t.CpuMax,"0.00")+"% no pico");line("Memoria",N(t.RamSum/Math.Max(1,t.Beats)/1048576,"0")+" MB em media, "+N(t.RamMax/1048576,"0")+" MB no pico");line("Maior atraso da tela",N(t.LagMax,"0")+" ms");line("Configuracoes gravadas",t.Configs+" completas, "+t.ConfigFailures+" recusadas");line("Registros omitidos",t.LogsDropped.ToString());
    b.Append("Falhas por fonte\r\n");foreach(var g in t.Sources)line("  "+g.Key,g.Value[3]+" falhas e "+g.Value[2]+" respostas uteis em "+g.Value[0]+" consultas");
+   Action<string,IEnumerable<KeyValuePair<string,int>>> kinds=(title,set2)=>{var rows=set2.ToArray();if(rows.Length==0)return;b.Append(title);foreach(var x in rows.OrderBy(x=>x.Key.Split(':')[0],StringComparer.Ordinal).ThenByDescending(x=>x.Value))line("  "+x.Value,x.Key);};
+   kinds("Consultas por tipo de resposta (cada uma em um tipo so)\r\n",t.Kinds.Where(x=>!x.Key.StartsWith(QuoteKind,StringComparison.Ordinal)));kinds("Cotacoes recebidas (uma por pool)\r\n",t.Kinds.Where(x=>x.Key.StartsWith(QuoteKind,StringComparison.Ordinal)));
    b.Append("Principais motivos de rejeicao (avaliacoes)\r\n");foreach(var x in t.Reasons.OrderByDescending(x=>x.Value).Take(15))line("  "+x.Value,x.Key);b.Append("Erros e excecoes\r\n");if(t.Errors.Count==0)b.Append("  nenhum registrado\r\n");foreach(var x in t.Errors.OrderByDescending(x=>x.Value))line("  "+x.Value,x.Key);
   }
   public string Report(Trade[] trades){
@@ -185,7 +192,7 @@ namespace BNBIntelligence {
   static readonly List<string> Failures=new List<string>();int configsSeen,configFailuresSeen;long droppedSeen;DateTime watched;readonly ServiceState services=new ServiceState(); // failures may be recorded by any thread
   void BeatStability(double? cpu,long memory){
    var now=DateTime.UtcNow;long dropped=DiagnosticsLog.Dropped-droppedSeen;droppedSeen+=dropped;
-   string[] failed;lock(Failures){failed=Failures.ToArray();Failures.Clear();}foreach(var x in failed)stability.Error(x);stability.Process(now,cpu,memory,uiLag,dropped);stability.Sources(now,HealthBySource());int saved=configsSaved-configsSeen,refused=configsFailed-configFailuresSeen;stability.Add(now,h=>{h.Configs+=saved;h.ConfigFailures+=refused;});configsSeen=configsSaved;configFailuresSeen=configsFailed;
+   string[] failed;lock(Failures){failed=Failures.ToArray();Failures.Clear();}foreach(var x in failed)stability.Error(x);stability.Process(now,cpu,memory,uiLag,dropped);stability.Sources(now,HealthBySource());stability.Quotes(now,ledger.Counts);int saved=configsSaved-configsSeen,refused=configsFailed-configFailuresSeen;stability.Add(now,h=>{h.Configs+=saved;h.ConfigFailures+=refused;});configsSeen=configsSaved;configFailuresSeen=configsFailed;
    // Last: what was counted since the previous beat belongs to the stretch that was open until now, never to one that starts here.
    ReadServices();services.Records&=dropped==0;stability.Beat(now,services);if(now-stabilitySaved>TimeSpan.FromMinutes(2)||closing)SaveStability();PackLogs(now);
   }
@@ -215,7 +222,6 @@ namespace BNBIntelligence {
    try{int n=await System.Threading.Tasks.Task.Run(()=>LogArchive.PackClosed(()=>closing));if(n>0&&!closing)Log(n+" arquivos de diagnostico compactados sem perda, "+(LogArchive.Saved/1048576.0).ToString("0.0",CultureInfo.InvariantCulture)+" MB liberados nesta sessao.");}catch(Exception e){if(!closing)Log("Compactacao dos registros adiada: "+e.Message);}finally{packing=false;}
   }
   // A late screen timer means that the interface was busy.
-  void MeasureLag(){var now=DateTime.UtcNow;if(lastPulse!=DateTime.MinValue)uiLag=Math.Max(uiLag,(now-lastPulse).TotalMilliseconds-pulseTimer.Interval);lastPulse=now;}
 
   // ---- Cycles: the time between them, and the ones that could not start.
   DateTime previousCycle;double cycleGap;int delayedCycles,missedCycles;bool retryScan;string missedWhy;

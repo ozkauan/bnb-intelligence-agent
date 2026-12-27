@@ -74,8 +74,9 @@ Dez disputas de uma única madrugada não sustentam regra nenhuma. O estudo só 
 | Suíte completa no Linux, em grupos | Sem falha |
 | Decisões do motor contra a integração | Idênticas |
 | Todas as páginas em 10 tamanhos de janela | Sem falha |
-| 6.000 contratos em memória | Cerca de 60 ms por análise |
-| Windows | Resultado no PR |
+| 6.000 contratos em memória, o máximo | Cerca de 60 ms por análise, a cada 30 s; gravação de cerca de 250 ms, a cada 5 min e quando abre um caso |
+| Windows, primeira versão (`e8af19f`) | 294.532 verificações, sem falha |
+| Windows, já com a segunda revisão do PR 15 | Resultado no PR |
 
 Para repetir a análise em uma sessão de diagnóstico, sem internet: `Testes.exe --concorrentes <pasta da sessão> [início em UTC]`. Os dados brutos não estão no repositório.
 
@@ -87,6 +88,7 @@ Para repetir a análise em uma sessão de diagnóstico, sem internet: `Testes.ex
 - **"Primeiro" é entre os vistos pelo radar.** Pode haver um mais antigo fora dele. A idade é a do pool, não a do contrato.
 - **Compradores únicos de verdade não existem nos dados atuais.** Uma pessoa pode ter várias carteiras.
 - **Queda de liquidez é o que a DEX Screener mostrou.** Não prova na blockchain quem retirou, nem que foi golpe.
+- **A análise e a gravação usam a mesma thread da janela.** No máximo de contratos, somam pausas curtas. Elas aparecem com nome no registro `atrasos_tela.csv`.
 - **Tamanho da entrada não testado.** O resultado bruto não mostra se seria possível vender naquele preço.
 - **Limites da versão R1 são um palpite inicial**, não ajustados a resultados. Mudar qualquer um exige versão nova, para não misturar amostras.
 

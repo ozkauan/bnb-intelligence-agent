@@ -30,7 +30,7 @@ namespace BNBIntelligence {
   }
   async Task RivalTick(){
    if(!rivalReady||rivalBusy||closing)return;rivalBusy=true;
-   try{await AdvanceRivals();if(closing)return;if(DateTime.UtcNow-rivalTime>=TimeSpan.FromSeconds(30))ReviewRivals(DateTime.UtcNow);if(DateTime.UtcNow-rivalSaved>TimeSpan.FromMinutes(2))SaveRivals();rivalIssue=null;}
+   try{await AdvanceRivals();if(closing)return;if(DateTime.UtcNow-rivalTime>=TimeSpan.FromSeconds(30))using(ui.Step("Concorrentes"))ReviewRivals(DateTime.UtcNow);if(DateTime.UtcNow-rivalSaved>TimeSpan.FromMinutes(5))SaveRivals();rivalIssue=null;}
    catch(Exception e){rivalIssue="Estudo de concorrentes falhou: "+e.GetType().Name;}finally{rivalBusy=false;}
    if(!closing)RenderRivals();
   }
@@ -77,8 +77,8 @@ namespace BNBIntelligence {
     what,c.Id,c.Version,c.Term,c.Members,c.Live,c.LeftOut,a.Address,a.Pair,a.Dex,e.Role,e.Leader,e.Cited.HasValue?(object)e.Cited.Value:"sem cobertura social",e.Blocked,e.Created,a.Started,a.Entry,e.MC,e.Liquidity,e.Volume,e.Buys,e.Sells,e.Holders,e.Recipients,e.Top,e.Share,e.Known+" de "+RivalEngine.Evidence,e.Signs,e.Coordination,raw("30"),net("30"),quality("30"),fate("30"),raw("60"),net("60"),quality("60"),fate("60"),raw("120"),net("120"),quality("120"),fate("120"),a.Gap);
   }
   void SaveRivals(){
-   if(rivalFault||!rivalReady||rivalTracks.Count==0&&rivalCases.Count==0)return;if(rivalCases.Count>1500)rivalCases=rivalCases.Where(c=>!c.Complete).Concat(rivalCases.Where(c=>c.Complete).OrderByDescending(c=>c.Started).Take(1200)).OrderBy(c=>c.Started).ToList();
-   try{Atomic(RivalFile(),js.Serialize(new RivalSave{Tracks=rivalTracks.Values.ToList(),Cases=rivalCases}));rivalSaved=DateTime.UtcNow;}catch(Exception e){rivalSaved=DateTime.UtcNow;rivalIssue="Estudo de concorrentes não gravado: "+e.GetType().Name;}
+   if(rivalFault||!rivalReady||rivalTracks.Count==0&&rivalCases.Count==0)return;if(rivalCases.Count>800)rivalCases=rivalCases.Where(c=>!c.Complete).Concat(rivalCases.Where(c=>c.Complete).OrderByDescending(c=>c.Started).Take(600)).OrderBy(c=>c.Started).ToList();
+   try{using(ui.Step("Gravacao dos concorrentes"))Atomic(RivalFile(),js.Serialize(new RivalSave{Tracks=rivalTracks.Values.ToList(),Cases=rivalCases}));rivalSaved=DateTime.UtcNow;}catch(Exception e){rivalSaved=DateTime.UtcNow;rivalIssue="Estudo de concorrentes não gravado: "+e.GetType().Name;}
   }
 
   // ---- Page

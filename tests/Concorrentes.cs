@@ -131,7 +131,7 @@ namespace BNBIntelligence {
 
   static void RivalLoad(){
    var all=new List<RivalTrack>();for(int i=0;i<RivalEngine.Cap;i++){var t=Rival('a',"N"+(char)('A'+i%26)+(char)('A'+i/26%26)+(i%3==0?"X":"YZ"),60,5000+i,1000+i,i%50);t.Address="0x"+i.ToString("x40");t.Pair="0x"+(i+100000).ToString("x40");all.Add(Tracks(t).Single());}
-   var clock=Stopwatch.StartNew();var g=RivalEngine.Groups(all,null,R0.AddMinutes(60));double first=clock.Elapsed.TotalMilliseconds;clock.Restart();RivalEngine.Groups(all,null,R0.AddMinutes(60));Console.WriteLine("  "+all.Count+" contratos, "+g.Count+" nomes: "+first.ToString("0")+" ms na primeira vez, "+clock.Elapsed.TotalMilliseconds.ToString("0")+" ms depois");Check(first<3000,"cabe no intervalo");
+   var clock=Stopwatch.StartNew();var g=RivalEngine.Groups(all,null,R0.AddMinutes(60));double first=clock.Elapsed.TotalMilliseconds;clock.Restart();RivalEngine.Groups(all,null,R0.AddMinutes(60));Console.WriteLine("  "+all.Count+" contratos, "+g.Count+" nomes: "+first.ToString("0")+" ms na primeira vez, "+clock.Elapsed.TotalMilliseconds.ToString("0")+" ms depois");clock.Restart();int size=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(new RivalSave{Tracks=all}).Length;Console.WriteLine("  gravacao: "+clock.Elapsed.TotalMilliseconds.ToString("0")+" ms, "+size/1024+" KB");Check(first<3000,"cabe no intervalo");
   }
  }
 }

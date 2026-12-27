@@ -121,17 +121,24 @@ namespace BNBIntelligence {
    if(changed)SaveSocialStudies();
   }
   async Task AdvanceSocial(){
-   var active=socialStudies.Where(s=>!s.Study.Complete).ToList();if(active.Count==0)return;
-   var ids=active.Where(s=>DateTime.UtcNow-s.Study.LastAttempt>=TimeSpan.FromSeconds(30)).Select(s=>s.Study.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;foreach(var s in active)s.Study.LastAttempt=DateTime.UtcNow;
+   // Only the contracts whose turn came are asked, and only their studies are touched. Every study of an asked contract receives the same answer, even one that
+   // was not due yet. A study created while the answer was on the way is not in the list and waits for its own turn.
+   var active=socialStudies.Where(s=>!s.Study.Complete).ToList();var start=DateTime.UtcNow;
+   var ids=active.Where(s=>start-s.Study.LastAttempt>=TimeSpan.FromSeconds(30)).Select(s=>s.Study.Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(ids.Length==0)return;
+   var due=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);var asked=active.Where(s=>due.Contains(s.Study.Address)).ToList();foreach(var s in asked)s.Study.LastAttempt=start;
    var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;
    // An old copy, a quote of uncertain order or a frozen source is not a result. The window waits for the next one.
    var useful=batch.Rows.Where(t=>Measurable(t,"Estudo social")).ToList();var exact=useful.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First());bool done=false;var now=DateTime.UtcNow;
-   foreach(var s in active){Token t;exact.TryGetValue(ObservationResearch.Key(s.Study.Address,s.Study.Pair,s.Study.Dex),out t);s.Study.Apply(t,now);if(s.Study.Complete){done=true;WriteSocialStudy(s,"Concluido");}}
+   foreach(var s in asked){
+    if(s.Study.Complete)continue; // another round finished it while this answer was on the way
+    // No answer is not the same as an answer without the pool. Without a quote only the end of the time of a window can close it, and the record says how many times the source failed.
+    if(batch.Failed.Contains(s.Study.Address))s.Unanswered++;
+    Token t;exact.TryGetValue(ObservationResearch.Key(s.Study.Address,s.Study.Pair,s.Study.Dex),out t);s.Study.Apply(t,now);if(s.Study.Complete){done=true;WriteSocialStudy(s,"Concluido");}}
    if(done||now-socialSaved>TimeSpan.FromMinutes(2))SaveSocialStudies();
   }
   static void WriteSocialStudy(SocialStudy s,string what){
    var a=s.Study;Func<Dictionary<string,double?>,string,object> v=(d,k)=>{double? x;return d.TryGetValue(k,out x)?(object)x:null;};
-   DiagnosticsLog.Write("social_studies","evento,id,controle_de,versao,narrativa,estagio,qualidade,evidencia,papel,autores,mencoes,ca,par,dex,inicio_utc,preco_inicial,bruto_30m,liquido_30m,bruto_120m,liquido_120m,lacunas",what,a.Id,s.ControlOf,s.Version,s.Narrative,s.Stage,s.Quality,s.Evidence,s.Role,s.Authors,s.Mentions,a.Address,a.Pair,a.Dex,s.Started,a.Entry,v(a.Raw,"30"),v(a.Net,"30"),v(a.Raw,"120"),v(a.Net,"120"),a.Gap);
+   DiagnosticsLog.Write("social_studies","evento,id,controle_de,versao,narrativa,estagio,qualidade,evidencia,papel,autores,mencoes,ca,par,dex,inicio_utc,preco_inicial,bruto_30m,liquido_30m,bruto_120m,liquido_120m,lacunas,consultas_sem_resposta",what,a.Id,s.ControlOf,s.Version,s.Narrative,s.Stage,s.Quality,s.Evidence,s.Role,s.Authors,s.Mentions,a.Address,a.Pair,a.Dex,s.Started,a.Entry,v(a.Raw,"30"),v(a.Net,"30"),v(a.Raw,"120"),v(a.Net,"120"),a.Gap,s.Unanswered);
   }
   DateTime socialSaved;
   void SaveSocialStudies(){
