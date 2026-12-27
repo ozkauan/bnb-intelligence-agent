@@ -22,7 +22,7 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
 
 | Item | Onde fica |
 |---|---|
-| Diagnósticos em ZIP, com registros brutos | Só com o Kauan. Peça quando precisar e nunca envie ao GitHub |
+| Diagnósticos em ZIP e relatórios com horários e valores das operações | Nos arquivos privados do projeto do Kauan. Peça quando precisar e nunca envie ao GitHub |
 | Carteiras, configurações e histórico | No computador do Kauan, em `%LOCALAPPDATA%\BNBIntelligenceAgentV2` |
 | Chave de assinatura | Secret do GitHub. Nenhum agente precisa dela |
 | Conversas e pedidos | No projeto do Kauan. As conclusões ficam nesta memória |

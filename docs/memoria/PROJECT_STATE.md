@@ -49,6 +49,7 @@ Pedidas pelo Kauan em 27/12/2026, nesta ordem de prioridade. Sem resultado regis
 |---|---|---|
 | Publicar a 524 e recomeçar as 72 horas | Kauan | Conclusão da frente A |
 | Levar os PRs 16 a 19 na mesma publicação | Kauan | Correções do PR 18 e teste conjunto |
+| Retirar horários, valores e sessão dos relatórios, antes de publicar a 524 | Decidido em 27/12/2026 | Aplicar nos PRs 15, 16, 17, 18 e 19 |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
 
 ## O que ainda não foi provado
