@@ -15,8 +15,9 @@ namespace BNBIntelligence {
   static readonly object gate=new object();static readonly Stopwatch counter=Stopwatch.StartNew();static readonly DateTime zero=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
   static readonly Dictionary<string,Queue<Mark>> hosts=new Dictionary<string,Queue<Mark>>(StringComparer.OrdinalIgnoreCase);static double? written;
   internal static void Reset(){lock(gate){hosts.Clear();written=null;}}
+  internal static Func<string,string> Received=d=>d; // tests only: Windows writes the Date header of a local server itself
   public static void Observe(string host,string date,double? age,TimeSpan took){
-   DateTime d;if(string.IsNullOrEmpty(date)||age>0||took>TimeSpan.FromSeconds(4)||!DateTime.TryParseExact(date,"r",CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out d))return;
+   DateTime d;if(!string.IsNullOrEmpty(date))date=Received(date);if(string.IsNullOrEmpty(date)||age>0||took<TimeSpan.Zero||took>TimeSpan.FromSeconds(4)||!DateTime.TryParseExact(date,"r",CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out d))return;
    // The header has whole seconds, and the server wrote it at some moment of the request. The middle is wrong by at most half of both.
    var now=counter.Elapsed;double offset=(d-zero).TotalSeconds+.5-(now.TotalSeconds-took.TotalSeconds/2);
    lock(gate){Queue<Mark> q;if(!hosts.TryGetValue(host,out q))hosts[host]=q=new Queue<Mark>();q.Enqueue(new Mark{Offset=offset,At=now});while(q.Count>PerHost)q.Dequeue();}
