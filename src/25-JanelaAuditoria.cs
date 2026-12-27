@@ -67,16 +67,16 @@ namespace BNBIntelligence {
    var ids=pendingRows.GroupBy(o=>o.Address,StringComparer.OrdinalIgnoreCase).Where(g=>CanAttempt(followAttempts,g.Key,now,20)).OrderBy(g=>followAttempts.ContainsKey(g.Key)?followAttempts[g.Key]:DateTime.MinValue).ThenBy(g=>g.Min(o=>ObservationResearch.Deadline(o,now))).ThenByDescending(g=>g.Max(o=>o.Opportunity)).Take(90).Select(g=>g.Key).ToArray();
    foreach(var ca in ids)followAttempts[ca]=now;
    if(ids.Length>0)followState="Acompanhando "+ids.Length+" CAs";
-   var studyIds=ShadowIds(now);var allIds=ids.Concat(studyIds).Concat(studies.Where(x=>!x.Done&&now>=x.Time.AddMinutes(30)&&now<=x.Time.AddMinutes(32)).Select(x=>x.CA).Distinct().Take(60)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+   var studyIds=ShadowIds(now);var allIds=ids.Concat(studyIds).Concat(studies.Where(x=>!x.Done&&now>=x.Time.AddMinutes(30)&&now<=x.Time.AddMinutes(32)).Select(x=>x.CA).Distinct().Take(60)).Concat(SheetIds(now)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    var batch=allIds.Length==0?new QuoteBatch():await Task.Run(()=>PublicApi.FetchQuoteBatch(allIds));if(closing)return;
-   foreach(var t in batch.Rows)DiagnosticsLog.Quote(t,"Acompanhamento / shadow");
+   foreach(var t in batch.Rows){DiagnosticsLog.Quote(t,"Acompanhamento / shadow");Accept(t,"Acompanhamento / shadow",false);}
    var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
    // When the token endpoint no longer includes the original pair, ask for that pair only. Never replace the pair.
    var missing=shadows.Where(a=>batch.Requested.Contains(a.Address)&&!exact.ContainsKey(ObservationResearch.Key(a.Address,a.Pair,a.Dex))&&now>=a.RetryAt&&PublicApi.IsAddress(a.Pair)).GroupBy(a=>ObservationResearch.Key(a.Address,a.Pair,a.Dex)).Select(g=>g.First()).OrderBy(a=>a.LastDirect).ThenBy(a=>a.LastQuote).Take(2).ToArray();
    if(missing.Length>0){foreach(var x in missing)x.LastDirect=DateTime.UtcNow;var recover=await Task.WhenAll(missing.Select(a=>Task.Run(()=>PublicApi.ExactPool(a.Address,a.Pair,a.Dex))));if(closing)return;
     for(int i=0;i<missing.Length;i++){var a=missing[i];var t=recover[i];DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,t==null?"ND":"Par exato confirmado");if(t!=null){exact[ObservationResearch.Key(t)]=t;DiagnosticsLog.Quote(t,"Shadow / fallback par exato");}}
    }
-   AdvanceShadows(exact,batch.Requested,DateTime.UtcNow);FinishStudies(exact);
+   AdvanceShadows(exact,batch.Requested,DateTime.UtcNow);AdvanceSheets(exact,batch.Empty.Concat(batch.Rows.Where(x=>x.Liquidity==0)),DateTime.UtcNow);FinishStudies(exact);
    int completed=0;now=DateTime.UtcNow;foreach(var b in books.Values)foreach(var o in b.Observations){
     Token t=null;exact.TryGetValue(ObservationResearch.Key(o.Address,o.Pair,o.Dex),out t);
     bool before30=o.Return30.HasValue,before120=o.Return120.HasValue;

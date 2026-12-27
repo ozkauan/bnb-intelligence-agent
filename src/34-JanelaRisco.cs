@@ -20,7 +20,7 @@ namespace BNBIntelligence {
  public partial class MainForm{
   CheckBox exitSwitch;
   NumericUpDown exposure,ddLimit;bool deskReady;
-  static bool Timely(Token t,int seconds){return t!=null&&t.Price>0&&t.Seen<=DateTime.UtcNow&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(seconds);}
+  static bool Timely(Token t,int seconds){return t!=null&&t.Price>0&&!t.Frozen&&t.Seen<=DateTime.UtcNow&&DateTime.UtcNow-t.Seen<=TimeSpan.FromSeconds(seconds);}
   NumericUpDown[] Inputs(){return new[]{amount,gas,fee,slip,autoTP,autoSL,dailyLoss,lossStreak,trailGap,agentTop,agentDev,exposure,ddLimit};}
   string SettingsFile(){return Path.Combine(folder,"desk-7.json");}
   void RestoreDesk(){
@@ -32,7 +32,7 @@ namespace BNBIntelligence {
      for(int i=0;i<fields.Length;i++)fields[i].Value=d.Values[i];
      strategyMode.SelectedItem=d.Mode;dynamicExit.Checked=d.Dynamic;researchOnly.Checked=d.Audit;autoScan.Checked=d.Scan;exitSwitch.Checked=d.Exits;
     }
-    autoPaper.Checked=false;deskReady=true;
+    RestoreWalletView();autoPaper.Checked=false;deskReady=true;
     foreach(var input in fields)input.ValueChanged+=delegate{if(autoPaper.Checked)autoPaper.Checked=false;SaveDesk();};
     foreach(var box in new[]{autoScan,exitSwitch,researchOnly,dynamicExit})box.CheckedChanged+=delegate{SaveDesk();};
     strategyMode.SelectedIndexChanged+=delegate{SaveDesk();};
@@ -45,7 +45,7 @@ namespace BNBIntelligence {
   }
   double OpenLoss(){return book.Positions.Sum(p=>Math.Min(0,(MarkValue(p)??0)-p.Cost));}
   string RiskStop(){
-   double value=book.Cash,cost=0;foreach(var p in book.Positions){var mark=MarkValue(p);if(!mark.HasValue)return "Risco desconhecido • posição sem cotação recente";value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
+   double value=book.Cash,cost=0;foreach(var p in book.Positions){var mark=RiskValue(p);if(!mark.HasValue)return "Risco desconhecido • posição sem cotação recente";value+=mark.Value;cost+=Math.Max(p.Cost,mark.Value);}
    string issue=BookIssue(book,InitialCash(BookName()));if(issue!=null)return "Divergência no livro virtual • "+issue;if(DailyHalt())return "Limite diário ou sequência de perdas";
    if(cost+(double)amount.Value>(double)exposure.Value)return "Limite de exposição por carteira";
    double peak=Math.Max(book.HighWater,book.Cash+book.Positions.Sum(p=>p.Cost));

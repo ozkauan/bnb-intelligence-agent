@@ -1,6 +1,8 @@
 # Revisão da build 524, parte 1: portfólio avançado
 
-Base: `main` na build 521 (`1256e5a`). Item 6 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
+Base: branch da build 522 (PR 13), já com as quarentenas, a carteira única e as fichas. Item 6 do pedido de 27/12/2026. Não muda o número da build, a coorte nem nenhuma regra do motor.
+
+Com a 522, cada posição é reconhecida pelo próprio número, e o agrupamento por narrativa usa a narrativa gravada na compra. Operações antigas continuam como “Sem registro”.
 
 > **Não mesclar sozinho.** Todo merge na `main` dispara a publicação. Este PR deve entrar junto com os demais da 524, depois da 522 e com autorização do Kauan.
 

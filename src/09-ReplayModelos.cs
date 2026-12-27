@@ -14,8 +14,8 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
- public class EquityPoint {public DateTime Time;public double Value;}
- public class MarketSample {public int MaxMinutes;public DateTime Seen;public string Setup,Profile;public double? Volume,Buys,Sells;public string Address,Symbol,Pair,Dex;public double Price,Liquidity,Opportunity;public double? BuyTax,SellTax;public bool Blocked,Alert,Suspect;public List<string> Eligible=new List<string>();}
+ public class EquityPoint {public DateTime Time;public double Value;public double? Pending;} // Pending = capital in quarantine, counted as lost in Value
+ public class MarketSample {public int MaxMinutes;public DateTime Seen;public string Setup,Profile;public double? Volume,Buys,Sells;public string Address,Symbol,Pair,Dex;public double Price,Liquidity,Opportunity;public double? BuyTax,SellTax;public bool Blocked,Alert,Suspect;public DateTime? SuspectSince;public List<string> Eligible=new List<string>();}
  // Tick = light capture of the 5s monitor (held, watched and queued tokens only). Schema 0 = captures made before build 516, without queue data.
  public class MarketFrame {public DateTime Time;public bool Tick;public int Schema;public string Key;public List<MarketSample> Rows=new List<MarketSample>();}
  public class ReplayResult {

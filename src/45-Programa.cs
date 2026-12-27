@@ -53,7 +53,7 @@ namespace BNBIntelligence {
    check(!pauseTest.Reserve(now.AddSeconds(29))&&pauseTest.Reserve(now.AddSeconds(30))&&!pauseTest.Reserve(now.AddSeconds(31)),"uma sonda após falhas");
    pauseTest.Finish(now.AddSeconds(32),true);check(pauseTest.Ready(now.AddSeconds(33))&&pauseTest.Failures==0,"retomada");
    check(StudyRules.Duration(0)==120&&StudyRules.Duration(1441)==120&&StudyRules.Duration(45)==45,"prazo legado e personalizado");
-   check(StudyRules.Current(new ShadowStudy{Config="V7.3|teste"})&&!StudyRules.Current(new ShadowStudy{Config="V5.9|teste"}),"coortes separadas");
+   check(StudyRules.Current(new ShadowStudy{Config=ObservationResearch.CurrentEngine+"|teste"})&&!StudyRules.Current(new ShadowStudy{Config="V7.3|teste"})&&!StudyRules.Current(new ShadowStudy{Config="V5.9|teste"}),"coortes separadas");
    check(ReplayEngine.Run(new MarketFrame[0],PortfolioRules.Shared,"teste",new ReplaySettings()).Equity==300,"saldo de replay único");
    var budget=new GeckoRate();check(budget.Permit(now,false)&&budget.Permit(now,false)&&budget.Permit(now,false)&&budget.Permit(now,false)&&!budget.Permit(now,false)&&budget.Permit(now,true)&&budget.Permit(now,true)&&!budget.Permit(now,true),"reserva de cotacao independente");
    budget.Throttle(now,90);check(!budget.Permit(now.AddSeconds(89),true)&&budget.Permit(now.AddSeconds(91),true),"cooldown 429");
