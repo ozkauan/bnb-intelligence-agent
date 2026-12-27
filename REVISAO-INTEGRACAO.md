@@ -12,7 +12,7 @@ Nada foi publicado nem mesclado na `main`. A instalação do Kauan não foi toca
 
 | PR | Conteúdo | Situação |
 |---|---|---|
-| [15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15) | Integração 522, 523 e 524, com as correções deste relatório | Rascunho, código em `98faac7` |
+| [15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15) | Integração 522, 523 e 524, com as correções deste relatório | Rascunho, código em `df42f7b` |
 | [16](https://github.com/ozkauan/bnb-intelligence-agent/pull/16) | Frente B: custos e tamanho das entradas no laboratório | Separado, sobre o PR 15 |
 | [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Frente B: tokens concorrentes e imitadores | Separado, sobre o PR 15 |
 | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Frente B: qualidade das rejeições no Shadow | Separado, sobre o PR 15 |
@@ -144,7 +144,15 @@ Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e 
 - **Concorrentes (PR 17):** 358 nomes se repetem em 1.929 contratos. Ser o primeiro não protege: 62 de 74 primeiros conhecidos perderam mais de 90% da liquidez. A alta de 708% do 量子狗 como oportunidade executável é inconclusiva.
 - **Rejeições (PR 18):** em 623 contratos, 464 rejeições foram corretas, 101 eram risco de segurança e nenhuma era uma oportunidade comprovadamente executável. O PR também corrige defeitos do Shadow que continuam no PR 15: contrato comprado que vira estudo de rejeição, lote sem resposta contado como par ausente e perdas quase totais fora das medianas.
 
-**O que falta:** os PRs 16, 17 e 18 foram testados cada um sobre o PR 15, mas **nunca os três juntos**.
+**O que falta:** os PRs 16, 17 e 18 foram testados cada um sobre o PR 15, mas **nunca os três juntos**. O PR 16 já traz as correções de uma segunda revisão própria.
+
+| PR | Commit, já com o código `df42f7b` | Windows |
+|---|---|---|
+| 16 | `fe73bae` | 296.588 verificações, nenhuma falha |
+| 17 | `4cb9616` | 294.656 verificações, nenhuma falha |
+| 18 | `e4d5bab` | 294.399 verificações, nenhuma falha |
+
+Nos três, segundo as partes, as decisões do motor são idênticas às do PR 15.
 
 ## 8. Trocar a 521 pela 524 antes das 72 horas
 
@@ -169,7 +177,7 @@ Os três estudos só observam e não mudam compras nem vendas. Cada um tem PR e 
 
 | Medida | Resultado |
 |---|---|
-| Suíte completa no Windows, commit `98faac7` | Em execução |
+| Suíte completa no Windows, commit `df42f7b` | 294.257 verificações, 97 grupos, nenhuma falha. [Ver a execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52113757043) |
 | Suíte completa no Linux | 294.232 verificações, 97 grupos, nenhuma falha |
 | Testes novos | 8 grupos: quarentena, estudos sociais, respostas das fontes, atraso da tela e quatro das operações |
 | Decisões do motor, antes e depois das correções | 84.076 linhas idênticas |
