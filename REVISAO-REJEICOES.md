@@ -2,15 +2,44 @@
 
 Seção 9 e a parte do Shadow e da observabilidade da Frente B da auditoria de 27/12/2026. PR independente, aberto sobre o PR 15 (`claude/integracao-522-524`). Nada foi publicado, e nenhuma regra de compra, saída, risco, perfil ou segurança mudou.
 
-Fonte: diagnóstico da build 521, sessão `20261227-032143-9ab32790`, a partir de 03:22:28 UTC. A validação de 72 horas da 521 não terminou, então isto não é uma conclusão sobre ela. O repositório é público, por isso os dados brutos não estão aqui.
+Fontes: dois diagnósticos da mesma sessão da build 521. As seções 2 e 4 usam o primeiro e a seção 3 usa o segundo, mais novo. A validação de 72 horas da 521 não terminou, então isto não é uma conclusão sobre ela. O repositório é público, por isso os dados brutos, a identificação da sessão e os dados das operações não estão aqui. A versão completa fica nos arquivos do projeto.
 
 ## 1. Conclusão
 
 - **Os contadores 240 e 11/10 não falam do mesmo conjunto.** 240 são todos os estudos iniciados na sessão. 11 e 10 contam só os 48 estudos ainda abertos no momento da exportação. Nos 240, 92 tinham custos conhecidos no início e 68 tiveram resultado líquido em algum horizonte.
-- **Nenhum dos 623 contratos classificados foi uma oportunidade potencialmente executável** pelas regras deste relatório. Onze ficaram como oportunidade hipotética.
-- **O destino mais comum foi o pool esvaziado**: 114 dos 160 contratos com estudo completo, com mediana de 7,3 minutos.
+- **Nenhum dos 723 pools classificados foi uma oportunidade potencialmente executável** pelas regras deste relatório. Treze ficaram como oportunidade hipotética.
+- **286 rejeições foram corretas com cobertura completa e 250 foram provavelmente corretas, com cobertura parcial.** Não são uma taxa de precisão: a amostra não é aleatória, os pools de mesmo nome não são independentes e parte da classificação foi reconstruída dos registros.
+- **O destino mais comum foi o pool esvaziado**: 115 dos 161 pools com estudo completo, com mediana de 7,3 minutos.
 - **O Shadow tinha uma lacuna que melhorava a aparência dos rejeitados.** Perdas quase totais saíam das medianas como "extremo não validado" ou "sem cotação".
-- Os limites da classificação foram escritos depois de ver este diagnóstico. O resultado é exploratório e precisa ser repetido em uma sessão nova.
+- Os limites da classificação foram escritos depois de ver o primeiro diagnóstico. O resultado é exploratório e precisa ser repetido em uma sessão nova.
+
+## 1.1 Auditoria do ChatGPT: os quatro pontos
+
+As regras passaram da versão R1 para a R2. Registros das duas versões não se somam.
+
+| Ponto | Estado | Causa raiz | Correção | Teste |
+|---|---|---|---|---|
+| 1. Confirmação após lacuna | Confirmado | A sequência de confirmação só recomeçava quando o preço caía abaixo do alvo, e a lacuna só era conferida antes do alvo | Mais de 90 s sem preço, ou com a mesma cotação repetida, recomeça a sequência. Se isso ocorre entre o alvo e a confirmação, o caso não pode ser executável | `rejeicoes auditoria do PR 18` |
+| 2. Extremo negativo | Confirmado | Alta e queda usavam o mesmo horário | Horários separados. Só a alta conta como alta anterior ao esvaziamento | `rejeicoes auditoria do PR 18` |
+| 3. Informação futura | Possibilidade confirmada, sem ocorrência na sessão | A busca aceitava 5 s depois do início e, sem opção, a primeira decisão | Só vale a última decisão escrita até o início do estudo, com no máximo 330 s. Sem ela, o estado é "desconhecida" e o caso não pode ser executável | `rejeicoes sem informacao futura` |
+| 4. Cobertura parcial | Confirmado | A parcela parcial aparecia só no arquivo, não como categoria | Nova categoria "Rejeição provavelmente correta" na tela, nos relatórios e no ZIP | `rejeicoes auditoria do PR 18`, `rejeicoes registro e resumo` |
+
+**Evidência antes da correção,** com dados fictícios no código antigo: alvo aos 10 minutos seguido de cinco minutos sem dados saía como "Potencialmente executável". Uma queda de 99,5% seguida de esvaziamento saía como "Risco de segurança, alta vista em 20m".
+
+**Defeito vizinho encontrado:** uma queda até o stop entre o alvo e a confirmação também permitia "Potencialmente executável". Foi corrigido e tem teste.
+
+**Impacto na sessão:** no primeiro diagnóstico, 203 pools passaram de "correta" para "provavelmente correta", e um passou de "Risco de segurança" para "Rejeição correta" pelo ponto 2. Os pontos 1 e 3 não mudaram nenhum resultado. Todos os 244 estudos do diagnóstico atualizado têm decisão anterior, com no máximo 300 s. Nenhuma decisão de compra ou venda muda.
+
+**Também mudou no ponto 3:** o valor, os custos e os limites usados para os pools sem vaga vêm de um estudo com a mesma configuração registrada, e não do primeiro estudo da sessão. A sessão teve uma só configuração, então os números não mudaram.
+
+**Limitações restantes:** 90 s sem preço continua sendo um limite escolhido, e quedas mais curtas entre duas leituras não são vistas. O texto "desconhecida" só existe na leitura de registros antigos, porque o programa conhece o estado na hora da rejeição.
+
+### O que está sendo contado
+
+- **Contrato:** o endereço do token. **Pool:** contrato mais par de negociação. A classificação conta pools. Nesta sessão os 723 pools são de 723 contratos.
+- **Estudo:** um acompanhamento de duas horas. O mesmo pool pode ter vários, e só o primeiro completo conta.
+- **Tentativa:** cada vez que um pool rejeitado pediu vaga. Não é estudo nem oportunidade.
+- **Oportunidade:** só as categorias "hipotética" e "potencialmente executável". Nenhuma prova que a ordem seria executada.
 
 ## 2. O que cada contador significa
 
@@ -26,37 +55,42 @@ Pelos registros de decisão, 766 contratos passaram pela regra da amostra, 191 r
 
 ## 3. Classificação dos rejeitados
 
-Um resultado por contrato. Repetições não somam: 25 ficaram de fora. Também ficaram fora 159 estudos ou acompanhamentos sem duas horas de registro e 8 casos de contratos que a carteira já havia operado.
+Diagnóstico atualizado, com as regras R2. Um resultado por pool. Ficaram de fora 25 repetições, 149 estudos ou acompanhamentos sem duas horas de registro e 10 casos de contratos que a carteira já havia operado.
 
 | Categoria | Estudo completo | Sem vaga | Total |
 |---|---:|---:|---:|
-| Rejeição correta | 115 | 349 | 464 |
-| Risco de segurança | 35 | 66 | 101 |
-| Oportunidade hipotética | 3 | 8 | 11 |
+| Rejeição correta, cobertura completa | 117 | 169 | 286 |
+| Rejeição provavelmente correta, cobertura parcial | 0 | 250 | 250 |
+| Risco de segurança | 34 | 86 | 120 |
+| Oportunidade hipotética | 3 | 10 | 13 |
 | Oportunidade potencialmente executável | 0 | 0 | 0 |
-| Movimento extremo não confirmado | 1 | 3 | 4 |
-| Resultado inconclusivo | 1 | 29 | 30 |
-| Dados incompletos | 5 | 8 | 13 |
-| **Total** | **160** | **463** | **623** |
+| Movimento extremo não confirmado | 1 | 4 | 5 |
+| Resultado inconclusivo | 1 | 33 | 34 |
+| Dados incompletos | 5 | 10 | 15 |
+| **Total** | **161** | **562** | **723** |
 
-**Sem acompanhamento por falta de capacidade:** na 521, 575 contratos não tiveram estudo completo. Destes, 463 puderam ser reconstruídos com as cotações dos registros e estão na coluna "Sem vaga"; os demais não tinham duas horas de registro ou já haviam sido operados. Essa coluna é mais fraca: 203 das rejeições corretas dela são parciais, com intervalos sem preço.
+A coluna "Sem vaga" foi reconstruída com as cotações dos registros e é mais fraca do que a de estudo completo.
 
-| Motivo da rejeição | Contratos | Correta | Segurança | Hipotética | Executável | Extremo | Inconclusivo | Incompletos |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Filtro estratégico | 306 | 244 | 26 | 2 | 0 | 2 | 22 | 10 |
-| Dados pendentes | 309 | 218 | 72 | 8 | 0 | 2 | 6 | 3 |
-| Risco | 11 | 5 | 3 | 1 | 0 | 0 | 2 | 0 |
+**Parte que as regras não tinham visto:** 98 pools terminaram depois do fim do primeiro diagnóstico, 97 deles sem vaga. Foram 24 corretas, 45 provavelmente corretas, 20 riscos de segurança, 2 hipotéticas, 1 extremo, 4 inconclusivas e 2 com dados incompletos. Nenhuma foi potencialmente executável. É a mesma sessão e o mesmo mercado, então ajuda pouco como validação.
 
-A soma por motivo é 626, e não 623, porque três contratos foram rejeitados por mais de um motivo em momentos diferentes.
+**Sem cobertura:** a 521 não tinha acompanhamento leve, então todos os pools da coluna "Sem vaga" ficaram sem estudo na hora. A partir deste PR, quem não cabe nem no acompanhamento leve aparece em "Sem acompanhamento por falta de vaga".
+
+| Motivo da rejeição | Pools | Correta | Prov. correta | Segurança | Hipotética | Executável | Extremo | Inconclusivo | Incompletos |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dados pendentes | 365 | 143 | 114 | 85 | 9 | 0 | 2 | 8 | 4 |
+| Filtro estratégico | 348 | 143 | 134 | 30 | 3 | 0 | 3 | 24 | 11 |
+| Risco | 13 | 3 | 2 | 5 | 1 | 0 | 0 | 2 | 0 |
+
+A soma por motivo é 726, e não 723, porque três pools foram estudados por mais de um motivo em momentos diferentes.
 
 ### Como cada categoria é decidida
 
 O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, impostos, gas e impacto. Só entram cotações posteriores à rejeição.
 
 1. **Risco de segurança:** havia alerta crítico, ou o alvo só apareceu antes de o pool ser esvaziado.
-2. **Rejeição correta:** o stop veio antes do alvo, o pool foi esvaziado sem alvo observado, ou o preço terminou sem ganho. Com imposto desconhecido, a conta usa imposto zero, que é o melhor caso: se nem assim houve ganho, a rejeição vale.
+2. **Rejeição correta:** com o preço acompanhado sem intervalos até o desfecho, o stop veio antes do alvo, o pool foi esvaziado sem alvo observado, ou o preço terminou sem ganho. Com imposto desconhecido, a conta usa imposto zero, que é o melhor caso: se nem assim houve ganho, a rejeição vale. Quando o pool foi esvaziado sem alvo observado, mas houve intervalo sem preço antes, a categoria é **provavelmente correta**.
 3. **Oportunidade hipotética:** houve ganho líquido estimado, mas faltou alguma condição do item 4.
-4. **Potencialmente executável:** segurança aprovada na hora da rejeição, motivo de filtro estratégico, impostos já conhecidos, alvo em duas cotações diferentes com pelo menos 10 s entre elas, nenhum intervalo sem preço antes disso, estudo completo e pool ainda ativo. Mesmo assim não prova que a ordem seria executada.
+4. **Potencialmente executável:** segurança aprovada na hora da rejeição, motivo de filtro estratégico, impostos já conhecidos, alvo em duas cotações diferentes com pelo menos 10 s entre elas, nenhum intervalo sem preço nem stop antes da confirmação, estudo completo e pool ainda ativo. Mesmo assim não prova que a ordem seria executada.
 5. **Movimento extremo não confirmado:** variação acima de +900% ou queda de 99% sem que a liquidez explique.
 6. **Inconclusivo:** um intervalo de mais de 90 s sem preço pode esconder o alvo ou o stop.
 7. **Dados incompletos:** sem cotação ou sem imposto para concluir.
@@ -65,7 +99,7 @@ O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, im
 
 ### Exemplo de por que uma alta não é falha do agente
 
-量子狗 (`0xfdc360…`) mostrava +708% líquidos hipotéticos aos 30 minutos e +2.510% aos 120. A segurança não estava aprovada na rejeição, e a variação passou do limite aceito aos 34 minutos. Fica como movimento extremo não confirmado, não como lucro perdido.
+Um contrato rejeitado mostrava +708% líquidos hipotéticos aos 30 minutos e +2.510% aos 120. A segurança não estava aprovada na rejeição, e a variação passou do limite aceito aos 34 minutos. Fica como movimento extremo não confirmado, não como lucro perdido.
 
 ## 4. Achados
 
@@ -134,7 +168,7 @@ O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, im
 
 ### 4.8 Contratos comprados estudados como rejeitados
 - **Estado:** confirmado.
-- **Evidência:** 8 casos, entre eles GMC (`0xdbef02…`), estudado às 03:43:18 UTC com a posição aberta.
+- **Evidência:** 8 casos, um deles iniciado com a posição ainda aberta.
 - **Causa raiz:** com posição aberta, a avaliação recusa nova compra, e o Shadow lia isso como rejeição.
 - **Impacto nas operações:** nenhum; contaminava a amostra.
 - **Correção:** contratos já operados pela carteira não abrem estudo de rejeição.
@@ -162,11 +196,12 @@ O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, im
 - **Linux, suíte completa** em um só processo, já com as correções do PR 15 até 98faac7: 294.375 verificações, nenhuma falha. A gravação de MP4 só é testada no Windows.
 - **Windows, primeira rodada:** 294.265 verificações e um grupo com falha, `rejeicoes sem vaga`. O teste pedia 22 endereços de uma vez ao servidor local simulado, e o Windows recusa endereços com mais de 260 caracteres entre barras nesse servidor. O teste passou a usar cinco. O programa não mudou por isso.
 - **Windows, segunda rodada:** os cinco grupos `rejeicoes` passaram. Falhou `524 revisao estudos sociais`, um teste do PR 15 com a mesma causa, já corrigido lá (df42f7b) e trazido para cá.
-- **Windows, rodada final:** o resultado está na verificação do PR 18.
+- **Windows, terceira rodada (e4d5bab):** 294.399 verificações, nenhuma falha.
+- **Depois das correções da auditoria (R2):** suíte completa no Linux com 294.398 verificações e nenhuma falha. O resultado do Windows está na verificação do PR 18.
 
 ## 7. Limitações restantes
 
-- Uma única sessão de cerca de 9 horas, com regras escritas depois de ver os dados.
+- Uma única sessão de cerca de 10 horas, com regras escritas depois de ver os dados.
 - "Potencialmente executável" igual a zero depende dessas regras e da falta de dados de segurança em muitos contratos. Não prova que nenhuma oportunidade existiu.
 - A coluna "Sem vaga" foi reconstruída dos registros. Não é o que o acompanhamento leve teria medido.
 - Sem teste com APIs ao vivo nem no computador do Kauan.
