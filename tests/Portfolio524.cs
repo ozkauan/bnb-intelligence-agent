@@ -10,7 +10,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // Card of the whole portfolio, history and open positions below the charts, and the card over a whole video with its sound. Fictitious data only.
  public partial class MainForm {
-  static Dictionary<string,Action> Portfolio524(){return new Dictionary<string,Action>{{"524 pnl geral numeros",General524},{"524 pnl geral tela",Lists524},{"524 video com som",Sound524}};}
+  static Dictionary<string,Action> Portfolio524(){return new Dictionary<string,Action>{{"524 pnl geral numeros",General524},{"524 pnl geral tela",Lists524},{"524 pnl geral tela pequena",Small524},{"524 video com som",Sound524}};}
 
   static CardData GeneralData524(Book b,double? open,int quarantined,bool current){return GeneralResult.Card(BookStats.Of(Ledger.Build(b),Period.All),open,quarantined,current,"Teste","Últimos 7 dias","Todas as versões","Todas",DateTime.UtcNow);}
   static void General524(){
@@ -58,6 +58,8 @@ namespace BNBIntelligence {
     // Sales only where they can be made.
     f.portfolioLists.Index=1;f.RenderBook();Application.DoEvents();Check(!f.sellHalf.Enabled&&!f.sellAll.Enabled,"carteira do agente: sem venda manual");
     var manual=f.books["Legado/manual"];var p=new Position{Address=Hash(31),Symbol="MAN",Cost=5,Qty=1,Created=DateTime.UtcNow.AddMinutes(-3)};manual.Positions.Add(p);f.portfolioView.SelectedItem="Legado/manual";Application.DoEvents();f.RenderBook();f.positions.ClearSelection();Check(!f.sellAll.Enabled,"sem posicao escolhida");f.positions.Rows[0].Selected=true;Application.DoEvents();Check(f.sellHalf.Enabled&&f.sellAll.Enabled,"posicao manual elegivel");manual.Positions.Remove(p);f.portfolioView.SelectedItem=W;Application.DoEvents();
+    // A card of a quarantined wallet says so also with the money hidden.
+    var q=GeneralData524(new Book(),0,1,true);var hidden=new CardStyle{HideMoney=true};Check(CardArt.Lines(q,hidden).Any(l=>l.Value=="1 posição fora da conta")&&CardArt.State(q).Contains("sem a quarentena"),"quarentena avisada com valores ocultos");
     // The card of the portfolio: numbers of the panel, with its filters, frozen at the click.
     f.RenderBook();Application.DoEvents();var share=f.performance.Share;Check(share.Visible&&share.Top<Theme.S(34)&&share.Right>=f.performance.Width-Theme.S(12)&&share.Left>Theme.S(90),"botao no canto superior direito de Desempenho: "+share.Bounds+" em "+f.performance.Width);
     f.setupView.SelectedItem="Momentum";f.RenderBook();var totals=BookStats.Of(f.Chosen(),f.ShownPeriod());int held;var open=f.ShownOpenPnl(f.Wallet(f.BookName()),out held);var d=f.generalCard;Check(d.Strategy==Names.Label("Momentum")&&d.Sells==totals.Sells&&d.Buys==totals.Buys&&Near(d.General.Realized.Value,totals.Realized)&&d.General.Unrealized.HasValue==open.HasValue,"cartao segue o filtro");
@@ -68,12 +70,21 @@ namespace BNBIntelligence {
    }
   }
 
+  // The first list is chosen when the overview appears, not while the manual order hides it. And a small screen keeps the title and a whole row.
+  static void Small524(){
+   using(var f=Window(1366,768,1,40)){f.Show();Check(f.books[W].Positions.Count>0,"demonstracao com posicao aberta");f.OpenTicket();Application.DoEvents();f.portfolioPages.Index=0;Application.DoEvents();f.RenderBook();Check(f.portfolioLists.Index==1,"ordem manual antes nao decide a aba inicial");f.closing=true;}
+   using(var f=Window(1366,768,1.25,40)){f.Show();f.Go("Portfólio",0);f.RenderBook();Application.DoEvents();var share=f.performance.Share;
+    Check(share.Left>=Theme.S(16)+Draw.Width("Desempenho",Theme.Ui(13,true))&&share.Right<=f.performance.Width,"botao nao cobre o titulo: "+share.Bounds+" em "+f.performance.Width);
+    foreach(int list in new[]{1,0}){f.portfolioLists.Index=list;Application.DoEvents();f.RenderBook();var g=list==1?f.positions:f.history;Console.WriteLine("  125%: tabela "+g.Height+" px");Check(g.Height>=g.ColumnHeadersHeight+g.Rows[0].Height,"uma linha inteira visivel a 125%, lista "+list+": "+g.Height);}f.closing=true;}
+   Theme.Scale=1;
+  }
+
   // ---- Video. The sources in tests/midia were made by FFmpeg: a white frame and a beep start together once a second.
   // Lengths of the tracks of an MP4, read from its boxes, without Media Foundation.
   static Dictionary<string,double> Tracks524(string path){
    var data=File.ReadAllBytes(path);var found=new Dictionary<string,double>();Func<int,long> u32=i=>((long)data[i]<<24)|((long)data[i+1]<<16)|((long)data[i+2]<<8)|data[i+3];
    Action<int,int,Action<string,int,int>> walk=(from,to,see)=>{for(int i=from;i+8<=to;){long size=u32(i);int head=8;if(size==1){size=(u32(i+8)<<32)|u32(i+12);head=16;}if(size==0)size=to-i;if(size<head||i+size>to)break;see(Encoding.ASCII.GetString(data,i+4,4),i+head,(int)(i+size));i+=(int)size;}};
-   walk(0,data.Length,(n,a,z)=>{if(n!="moov")return;walk(a,z,(t,b,y)=>{if(t!="trak")return;walk(b,y,(m,c,x)=>{if(m!="mdia")return;string kind="";double seconds=0;walk(c,x,(k,e,v)=>{if(k=="hdlr")kind=Encoding.ASCII.GetString(data,e+8,4);if(k=="mdhd"){bool big=data[e]==1;long scale=u32(e+(big?20:12)),length=big?(u32(e+24)<<32)|u32(e+28):u32(e+16);seconds=(double)length/scale;}});found[kind]=seconds;});});});return found;
+   walk(0,data.Length,(n,a,z)=>{if(n!="moov")return;walk(a,z,(t,b,y)=>{if(t!="trak")return;walk(b,y,(m,c,x)=>{if(m!="mdia")return;string kind="";double seconds=0;long count=0;walk(c,x,(k,e,v)=>{if(k=="minf")walk(e,v,(q,g,h)=>{if(q=="stbl")walk(g,h,(r,i,j)=>{if(r=="stsz")count=u32(i+8);});});if(k=="hdlr")kind=Encoding.ASCII.GetString(data,e+8,4);if(k=="mdhd"){bool big=data[e]==1;long scale=u32(e+(big?20:12)),length=big?(u32(e+24)<<32)|u32(e+28):u32(e+16);seconds=(double)length/scale;}});found[kind]=seconds;found[kind+" quadros"]=count;});});});return found;
   }
   // Times at which a white frame appears, and at which a beep starts.
   static void Onsets524(string path,List<double> flashes,List<double> beeps){
@@ -83,19 +94,23 @@ namespace BNBIntelligence {
    });
   }
   static void Sound524(){
+   Func<long,int,List<long>> every=(step,n)=>Enumerable.Range(0,n).Select(i=>i*step).ToList();
+   Check(VideoReader.RateOf(every(166667,240))==60&&VideoReader.RateOf(every(416667,96))==24&&VideoReader.RateOf(every(83333,240))==60&&Math.Abs(VideoReader.RateOf(every(333667,90))-30000.0/1001)<1e-6,"taxa constante da origem, ate 60");Check(VideoReader.RateOf(every(416667,48).Concat(every(166667,60).Select(x=>x+20000000)).ToList())==60,"taxa variavel usa a mais rapida");
    string media=Path.Combine("tests","midia");if(!Directory.Exists(media))throw new Exception("FALHOU: rode na raiz do repositorio, sem "+media);
    if(Environment.OSVersion.Platform!=PlatformID.Win32NT){Console.WriteLine("  Video com som NAO verificado aqui: so existe no Windows.");return;}
    string dir=NewFolder();Directory.CreateDirectory(dir);var d=Card524();var s=new CardStyle{Format="Quadrado",Dim=0,Panel=0,Y=.5,ShowToken=false,ShowBought=false,ShowSold=false,ShowTrades=false,ShowDates=false,ShowDuration=false,ShowStrategy=false};var report=new List<string>();Func<double,string> ms=v=>(v*1000).ToString("0",CultureInfo.InvariantCulture);
-   foreach(var source in new[]{new{Name="som-15s",Seconds=15.0},new{Name="som-20s",Seconds=20.0},new{Name="som-35s",Seconds=35.0},new{Name="som-15s37",Seconds=15.37}}){
-    string from=Path.Combine(media,source.Name+".mp4"),to=Path.Combine(dir,source.Name+".mp4");const double frame=1.0/30;
+   foreach(var source in new[]{new{Name="som-15s",Seconds=15.0},new{Name="som-20s",Seconds=20.0},new{Name="som-35s",Seconds=35.0},new{Name="som-15s37",Seconds=15.37},new{Name="som-4s-60",Seconds=4.0},new{Name="som-4s-24",Seconds=4.0},new{Name="som-4s-vfr",Seconds=4.0}}){
+    string from=Path.Combine(media,source.Name+".mp4"),to=Path.Combine(dir,source.Name+".mp4");const double frame=1.0/30;bool variable=source.Name.EndsWith("vfr");
     Check(Math.Abs(Tracks524(from)["vide"]-source.Seconds)<.001&&CardArt.HasSound(from),"origem "+source.Name);
     var steps=new List<double>();CardArt.SaveVideo(to,d,s,from,null,null,p=>{steps.Add(p);return true;});var tracks=Tracks524(to);
     Check(tracks.ContainsKey("vide")&&tracks.ContainsKey("soun"),"video e audio no arquivo: "+string.Join(",",tracks.Keys));
     Check(Math.Abs(tracks["vide"]-source.Seconds)<=frame+.001,source.Name+": duracao do video "+tracks["vide"].ToString("0.000"));Check(Math.Abs(tracks["soun"]-source.Seconds)<=frame+.03,source.Name+": duracao do audio "+tracks["soun"].ToString("0.000"));
     Check(steps.First()<.01&&steps.Last()==1&&steps.Zip(steps.Skip(1),(a,b)=>b>=a).All(x=>x),"progresso");
+    // Every frame of the source, and with a constant rate not one more. With a variable rate the faster rate fills the slower part.
+    double had=Tracks524(from)["vide quadros"],has=tracks["vide quadros"];Check(variable?has>=had:has==had,source.Name+": quadros "+has+" de "+had);
     var flashes=new List<double>();var beeps=new List<double>();Onsets524(to,flashes,beeps);var sourceFlashes=new List<double>();var sourceBeeps=new List<double>();Onsets524(from,sourceFlashes,sourceBeeps);
     Console.WriteLine("  "+source.Name+": video "+tracks["vide"].ToString("0.000",CultureInfo.InvariantCulture)+" s, audio "+tracks["soun"].ToString("0.000",CultureInfo.InvariantCulture)+" s, "+flashes.Count+" clarões e "+beeps.Count+" bipes; primeiro clarão/bipe origem "+ms(sourceFlashes.FirstOrDefault())+"/"+ms(sourceBeeps.FirstOrDefault())+" ms, saída "+ms(flashes.FirstOrDefault())+"/"+ms(beeps.FirstOrDefault())+" ms");
-    Check(flashes.Count==sourceFlashes.Count&&beeps.Count==flashes.Count&&flashes.Count>=(int)source.Seconds-1,"um bipe por clarao, do inicio ao fim: "+flashes.Count+" "+beeps.Count+" "+sourceFlashes.Count);
+    Check(flashes.Count==sourceFlashes.Count&&beeps.Count==flashes.Count&&flashes.Count>=(source.Seconds<5?2:(int)source.Seconds-1),"um bipe por clarao, do inicio ao fim: "+flashes.Count+" "+beeps.Count+" "+sourceFlashes.Count);
     double worst=Enumerable.Range(0,flashes.Count).Max(i=>Math.Abs(beeps[i]-flashes[i])),shift=Enumerable.Range(0,flashes.Count).Max(i=>Math.Abs(flashes[i]-sourceFlashes[i]));
     Check(shift<=frame,source.Name+": quadros nos tempos da origem, "+ms(shift)+" ms");Check(worst<=frame+.001,source.Name+": som e imagem juntos, "+ms(worst)+" ms");report.Add(source.Name+" "+tracks["vide"].ToString("0.000",CultureInfo.InvariantCulture)+" s, diferenca "+ms(worst)+" ms");
    }

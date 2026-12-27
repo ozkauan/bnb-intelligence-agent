@@ -61,12 +61,13 @@ namespace BNBIntelligence {
   // The texts of the card, apart from the drawing, so that a test can read them. Hidden money leaves no amount anywhere.
   public static string Headline(CardData d,CardStyle s){if(!s.HideMoney)return Fmt.Signed(d.Net);if(d.General==null)return Fmt.Change(d.Percent);return !d.Net.HasValue?Fmt.None:d.Net>=.005?"Lucro":d.Net<=-.005?"Prejuízo":"Zero a zero";}
   public static string Second(CardData d,CardStyle s){return s.HideMoney||d.General!=null?null:Fmt.Change(d.Percent);}
-  public static string State(CardData d){if(d.General!=null)return !d.General.Current?"PnL realizado do período":d.Net.HasValue?"PnL total, com aberto estimado":"PnL total sem confirmação";return d.Open?"Posição aberta, resultado estimado":d.Net.HasValue?"Posição encerrada":"Resultado sem registro";}
+  public static string State(CardData d){if(d.General!=null)return !d.General.Current?"PnL realizado do período":d.Net.HasValue?(d.General.Quarantined>0?"PnL total, sem a quarentena":"PnL total, com aberto estimado"):"PnL total sem confirmação";return d.Open?"Posição aberta, resultado estimado":d.Net.HasValue?"Posição encerrada":"Resultado sem registro";}
   public static List<CardLine> Lines(CardData d,CardStyle s){
    var l=new List<CardLine>();Action<bool,string,string> add=(on,label,value)=>{if(on)l.Add(new CardLine{Label=label,Value=value});};
    var x=d.General;
    if(x!=null){
     add(!s.HideMoney,"PnL realizado",Fmt.Signed(x.Realized));add(!s.HideMoney,x.Quarantined>0?"PnL aberto, sem quarentena":"PnL aberto (agora)",x.Current?Fmt.Signed(x.Unrealized):"fora do período");
+    add(x.Quarantined>0,"Em quarentena",x.Quarantined+(x.Quarantined==1?" posição":" posições")+" fora da conta");
     add(s.ShowTrades,"Operações",(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(true,"Taxa de acerto",x.Closed==0?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+"  ("+x.Wins+" de "+x.Closed+")");
     add(s.ShowStrategy,"Motor",x.Engine);add(s.ShowStrategy,"Estratégia",d.Strategy);return l;
    }
@@ -188,7 +189,7 @@ namespace BNBIntelligence {
   const long Closest=160000;
   static void Overlay(string to,Size c,CardStyle s,Bitmap content,string video,Func<double,bool> progress,bool mute){
    using(var reader=new VideoReader(video))using(var audio=mute?null:AudioReader.Open(video))using(var held=new Bitmap(c.Width,c.Height,PixelFormat.Format32bppRgb))
-   using(var writer=new VideoWriter(to,c.Width,c.Height,Rate,8000000,audio==null?0:audio.Rate,audio==null?0:audio.Channels)){
+   using(var writer=new VideoWriter(to,c.Width,c.Height,VideoReader.Rate(video),8000000,audio==null?0:audio.Rate,audio==null?0:audio.Channels)){
     long time,length,origin=0,at=0,end=0,step=10000000/Rate;bool first=true,heard=audio!=null;Bitmap picture;
     // Sound up to this time. A hole in the source becomes silence and an overlap is dropped, so it never drifts from the picture.
     Action<long> sound=until=>{
@@ -206,8 +207,9 @@ namespace BNBIntelligence {
      Report(progress,reader.Seconds>0?now/(reader.Seconds*1e7):0);at=now;first=false;
      using(var g=Graphics.FromImage(held)){g.InterpolationMode=InterpolationMode.Bilinear;Backdrop(g,c,s,picture);g.DrawImageUnscaled(content,0,0);PaperMark(g,c);}
     }
-    // The last frame stays until the end of the picture or of the sound, whichever is later: nothing is cut.
-    sound(long.MaxValue);if(audio!=null)end=Math.Max(end,writer.SoundSamples*10000000L/audio.Rate);
+    // The last frame stays until the end of the picture or of the sound, whichever is later: nothing is cut. The few milliseconds that the sound of a
+    // video normally has past its picture (the padding of the codec) do not add a frame; all the sound is written all the same.
+    sound(long.MaxValue);if(audio!=null){long heardEnd=writer.SoundSamples*10000000L/audio.Rate;if(heardEnd>end+Math.Max(step,500000))end=heardEnd;}
     writer.Add(held,at,Math.Max(1,end-at));writer.Finish();
    }
   }
