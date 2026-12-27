@@ -83,7 +83,9 @@ namespace BNBIntelligence {
    foreach(var x in SocialShots)one(x.Key,x.Value[0],x.Value[1],1,f=>{f.DemoSocial();f.Go("Narrativas",x.Value[2]);f.RenderSocial();});
    one("41-exibindo-outra",1920,1080,1,f=>{f.Go("Portfólio");f.portfolioView.SelectedItem="Agressivo";f.UpdateAgent();});one("42-exibindo-outra-1366",1366,768,1,f=>{f.portfolioView.SelectedItem="Agressivo";f.UpdateAgent();});one("43-quarentena",1920,1080,1,f=>{f.DemoCase();f.Go("Portfólio");f.UpdateAgent();});
    one("44-viabilidade",1920,1080,1,f=>{f.Go("Portfólio",4);f.costPick=f.selected.Address;f.RenderCosts();});one("45-fichas",1920,1080,1,f=>{f.DemoSheet();f.Go("Portfólio",6);});one("46-fichas-1366",1366,768,1,f=>{f.DemoSheet();f.Go("Portfólio",6);});one("47-criterios",1920,1080,1,f=>{f.DemoSheet();f.Go("Laboratório",6);});one("48-viabilidade-1366",1366,768,1,f=>{f.Go("Portfólio",4);f.costPick=f.selected.Address;f.RenderCosts();});
-   Captures524(one);Captures524b(folder,only,one);Captures524c(one);CapturesLab524(one);
+   one("83-concorrentes",1920,1080,1,f=>{f.Go("Narrativas",3+SocialTabs.Length);f.DemoRivals();});one("84-concorrentes-1366",1366,768,1,f=>{f.Go("Narrativas",3+SocialTabs.Length);f.DemoRivals();});one("85-concorrentes-desempenho",1366,768,1,f=>{f.Go("Narrativas",4+SocialTabs.Length);f.DemoRivals();});
+   one("17b-qualidade-rejeicoes",1920,1080,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});one("17c-qualidade-rejeicoes-1366",1366,768,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});
+   Captures524(one);Captures524b(folder,only,one);Captures524c(one);CapturesLab524(one);CapturesSizes(one);CapturesRisk(one);
    Theme.Scale=1;
   }
   void DemoCase(){var p=book.Positions[0];var now=DateTime.UtcNow;var x=new EmptyPool{First=now.AddMinutes(-47),Last=PoolStub(p,now),Count=300};emptyPools[PoolKey(p)]=x;p.Suspicion=new LiquidityCase{Since=now.AddMinutes(-47),LastReading=now,Quarantined=now.AddMinutes(-17),Reason=ZeroPool,Reading="sem confirmacao (nenhum no respondeu)",OtherSeen=now.AddMinutes(-2),OtherIssue="ND"};}

@@ -82,7 +82,7 @@ namespace BNBIntelligence {
    if(missing.Length>0){foreach(var x in missing)x.LastDirect=DateTime.UtcNow;var recover=await Task.WhenAll(missing.Select(a=>Task.Run(()=>PublicApi.ExactPool(a.Address,a.Pair,a.Dex))));if(closing)return;
     for(int i=0;i<missing.Length;i++){var a=missing[i];var t=recover[i];DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,t==null?"ND":"Par exato respondeu");if(t==null)continue;string key=ObservationResearch.Key(t);if(Measurable(t,"Shadow / fallback par exato")){exact[key]=t;refused.Remove(key);}else refused.Add(key);}
    }
-   AdvanceShadows(exact,batch.Requested,DateTime.UtcNow,refused);AdvanceSheets(exact,batch.Empty.Concat(usable.Where(x=>x.Liquidity==0)),DateTime.UtcNow);FinishStudies(exact);
+   AdvanceShadows(exact,new HashSet<string>(batch.Requested.Except(batch.Failed,StringComparer.OrdinalIgnoreCase),StringComparer.OrdinalIgnoreCase),DateTime.UtcNow,refused,EmptyPools(batch,usable));AdvanceSheets(exact,batch.Empty.Concat(usable.Where(x=>x.Liquidity==0)),DateTime.UtcNow);FinishStudies(exact);
    int completed=0;now=DateTime.UtcNow;foreach(var b in books.Values)foreach(var o in b.Observations){
     Token t=null;exact.TryGetValue(ObservationResearch.Key(o.Address,o.Pair,o.Dex),out t);
     bool before30=o.Return30.HasValue,before120=o.Return120.HasValue;

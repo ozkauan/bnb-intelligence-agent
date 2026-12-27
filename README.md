@@ -33,6 +33,7 @@ Três integrações são opcionais:
 
 - **X:** só funciona com a variável de ambiente `BNB_X_BEARER`, usando a sua própria API. O X pode cobrar pelas consultas.
 - **J7 Tracker:** publicações sociais em tempo real, com uma conta sua. Fica desligada até você colar um código de acesso, que vale 12 horas e não é gravado. Testada só com servidor simulado. Detalhes em [REVISAO-523.md](REVISAO-523.md).
+- **Concorrentes (Shadow):** compara contratos diferentes que usam o mesmo nome: idade do pool, liquidez, fatia do market cap, holders, criador e citações. Só observa e não muda nenhuma compra. Nome igual não prova a mesma origem.
 - **Axiom Pulse:** leitura experimental dos endereços visíveis em uma aba aberta no Brave.
 
 ### Onde ficam os dados

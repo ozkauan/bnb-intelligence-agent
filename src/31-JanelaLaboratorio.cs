@@ -26,7 +26,7 @@ namespace BNBIntelligence {
    switch(labPages.Index){
     case 0:RenderLabCharts(current);var stats=new List<GridRow>();foreach(var item in books){if(current&&PaperProfile.Find(item.Key)==null&&item.Key!=PortfolioRules.Shared)continue;var b=item.Value;var trades=DashboardTrades(b,current).ToArray();var outcomes=trades.Where(x=>x.OutcomePnl.HasValue).Select(x=>x.OutcomePnl.Value).ToArray();double pnl=trades.Sum(x=>x.Pnl??0);
       stats.Add(new GridRow(item.Key,Names.Label(item.Key),Fmt.Money(b.Cash),outcomes.Length,outcomes.Length==0?"ND":P(100.0*outcomes.Count(x=>x>0)/outcomes.Length),Fmt.Signed(pnl),PaperMath.Factor(outcomes),outcomes.Length==0?"ND":Fmt.Signed(outcomes.Average()),b.Equity.Count<2?"ND":P(PaperMath.Drawdown(b.Equity.Select(x=>x.Value))),b.Positions.Count).Tint(4,Sign(pnl)));}strategyStats.Sync(stats);break;
-    case 1:RenderObservations(current);break;case 2:SetText(studyReport,StudyText());break;case 3:SetText(chainReport,"Lista local: "+watchList.Count+"\n"+string.Join("\n",watchList.Take(60))+"\n"+WalletReport());break;case 4:RenderShadow();break;case 5:RenderMcap();break;case 6:RenderRules();break;case 7:RenderStrategies();break;
+    case 1:RenderObservations(current);break;case 2:SetText(studyReport,StudyText());break;case 3:SetText(chainReport,"Lista local: "+watchList.Count+"\n"+string.Join("\n",watchList.Take(60))+"\n"+WalletReport());break;case 4:RenderShadow();break;case 5:RenderMcap();break;case 6:RenderRules();break;case 7:case 8:case 9:RenderStrategies();break;
    }
   }
   void RenderObservations(bool current){
