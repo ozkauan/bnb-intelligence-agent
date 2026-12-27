@@ -58,7 +58,7 @@ namespace BNBIntelligence {
   }
   string Contradicted;void ShowContradiction(){Token t;if(tokens.TryGetValue(Contradicted,out t))Choose(t);}
   void DemoCycle(){autoPaper.Checked=true;RenderGrid();RunPaper();int k=0;foreach(var t in tokens.Values.Where(t=>t.RecentSecurity&&t.ConfirmedPrice==null&&!books.Any(b=>b.Value.Positions.Any(p=>p.Address==t.Address))).ToArray())if(k++%6==0)t.Honey=t.Honey==1?0:1;RunPaper();var shown=tokens.Values.FirstOrDefault(t=>t.ConfirmedPrice!=null);if(shown!=null)Choose(shown);RenderBook();RenderResearch();UpdateAgent();}
-  static Bitmap Snap(MainForm f){
+  static Bitmap Snap(Form f){
    f.Refresh();for(int i=0;i<4;i++){Application.DoEvents();System.Threading.Thread.Sleep(15);}f.Refresh();var size=f.ClientSize;var b=new Bitmap(size.Width,size.Height+Theme.S(28));
    using(var g=Graphics.FromImage(b)){
     if(Environment.OSVersion.Platform==PlatformID.Win32NT){using(var whole=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(whole,new Rectangle(0,0,f.Width,f.Height));var o=f.PointToScreen(Point.Empty);g.DrawImage(whole,new Rectangle(0,0,size.Width,size.Height),new Rectangle(o.X-f.Left,o.Y-f.Top,size.Width,size.Height),GraphicsUnit.Pixel);}}else g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,size);
@@ -80,7 +80,7 @@ namespace BNBIntelligence {
    one("25-agente-1366",1366,768,1,f=>f.Go("Agente"));one("26-portfolio-1366",1366,768,1,f=>f.Go("Portfólio"));one("27-laboratorio-1366",1366,768,1,f=>f.Go("Laboratório"));one("28-investigador-1366",1366,768,1,f=>f.Go("Investigador"));one("29-pulse-compacto",1920,1080,1,f=>{f.Prefs.Density="Compacto";f.PulseMode();f.RenderPulse(true);});one("30-pulse-expandido",1920,1080,1,f=>{f.Prefs.Density="Expandido";f.PulseMode();f.RenderPulse(true);});
    one("31-funil-1920",1920,1080,1,f=>f.Go("Agente",1));one("32-origem-dados",1920,1080,1,f=>{f.Go("Investigador");f.evidencePages.Index=4;f.ShowContradiction();});one("33-custos",1920,1080,1,f=>{f.Go("Portfólio",4);f.costPick=f.book.History.Last(h=>h.OutcomePnl.HasValue);f.RenderCosts();});one("34-resultados",1920,1080,1,f=>f.Go("Portfólio",5));one("35-estabilidade",1920,1080,1,f=>f.Go("Diagnósticos",4));
    one("36-contradicao",1920,1080,1,f=>{f.Go("Pulse");f.ShowContradiction();});one("37-custos-1366",1366,768,1,f=>f.Go("Portfólio",4));one("38-carteira-manual",1366,768,1,f=>{f.OpenTicket();f.UpdateAgent();});one("39-origem-1366",1366,768,1,f=>{f.Go("Investigador");f.evidencePages.Index=4;f.ShowContradiction();});one("40-diagnosticos-1366",1366,768,1,f=>f.Go("Diagnósticos"));
-   Captures524(one);
+   Captures524(one);Captures524b(folder,only,one);
    Theme.Scale=1;
   }
 
