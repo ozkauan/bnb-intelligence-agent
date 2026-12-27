@@ -122,10 +122,11 @@ namespace BNBIntelligence {
    net.SellTax=null;net.Down.Add("honeypot");manual(f=>{var e=Fails(f.Buy);Check(e!=null&&e.Contains("Impostos")&&f.book.Positions.Count==0,"imposto desconhecido bloqueia compra manual");});net.SellTax="0.01";net.Down.Clear();
    net.Down.Add("goplus");net.Down.Add("honeypot");manual(f=>{Check(Fails(f.Buy)!=null&&f.book.Positions.Count==0,"sem auditoria nao ha compra manual");});net.Down.Clear();
    // The scanner moves the token to another pool while the order waits for the network.
-   manual(f=>{f.selected.Seen=f.selected.Seen.AddSeconds(-2);var order=f.Buy();f.Merge(Quote(PoolB,5));var e=Fails(()=>order);Check(e!=null&&e.Contains("par escolhido")&&f.book.Positions.Count==0,"troca de pool durante a compra cancela a ordem: "+e);});
-   manual(f=>{var order=f.Buy();f.Emergency();var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==0&&f.book.Cash==100,"F12 cancela compra manual em andamento");});
+   manual(f=>{f.selected.Seen=f.selected.Seen.AddSeconds(-2);Task order;lock(net.Pools){order=f.Buy();f.Merge(Quote(PoolB,5));}var e=Fails(()=>order);Check(e!=null&&e.Contains("par escolhido")&&f.book.Positions.Count==0,"troca de pool durante a compra cancela a ordem: "+e);});
+   // The server only answers after F12: on a busy computer the whole order could finish before it.
+   manual(f=>{Task order;lock(net.Pools){order=f.Buy();f.Emergency();}var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==0&&f.book.Cash==100,"F12 cancela compra manual em andamento");});
    Action<MainForm> pick=f=>{f.RenderBook();f.positions.ClearSelection();f.positions.Rows[0].Selected=true;};
-   manual(f=>{f.Hold(Manual_);pick(f);var order=f.SellSelected(1);f.Emergency();var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==1,"F12 cancela venda manual em andamento");});
+   manual(f=>{f.Hold(Manual_);pick(f);Task order;lock(net.Pools){order=f.SellSelected(1);f.Emergency();}var e=Fails(()=>order);Check(e!=null&&e.Contains("F12")&&f.book.Positions.Count==1,"F12 cancela venda manual em andamento: "+e+", posicoes "+f.book.Positions.Count);});
    net.SellTax=null;net.Down.Add("honeypot");
    manual(f=>{var p=f.Hold(Manual_);p.LastSellTax=null;f.tokens[CA].SellTax=null;double cash=f.book.Cash;pick(f);var e=Fails(()=>f.SellSelected(1));Check(e!=null&&e.Contains("Imposto")&&f.book.Cash==cash&&f.book.Positions.Count==1,"venda com imposto desconhecido e recusada");
     f.SellCore(p,f.tokens[CA],1,"direto",true);Check(f.book.Positions.Count==1,"venda interna tambem recusa imposto desconhecido");});
