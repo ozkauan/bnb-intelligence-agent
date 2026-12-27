@@ -23,8 +23,8 @@ Um defeito apareceu fora deles, no código comum: **a 521 aceita só duas conex�
 | PR | Commit | Depende de | Conflito |
 |---|---|---|---|
 | 15 | `a4c3482` | main | |
-| 16, custos e tamanho | `cb7e279` | 15 | Nenhum |
-| 19, risco e Monte Carlo | `2219162` | **16** | Nenhum. Contém o 16 inteiro |
+| 16, custos e tamanho | `1dbcc83` | 15 | Nenhum |
+| 19, risco e Monte Carlo | `cd114ac` | **16** | Nenhum. Contém o 16 inteiro |
 | 17, concorrentes | `1244321` | 15 | Só no registro dos testes |
 | 18, rejeições | `8e8a5bf` | 15 | Uma linha em `src/66-JanelaLaboratorio.cs`: o 16 e o 19 criam abas, e o 18 muda a tela da aba de rejeições. As duas mudanças convivem |
 
