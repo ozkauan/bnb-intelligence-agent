@@ -401,12 +401,12 @@ Apontado pela Frente E. O Windows abre só duas conexões por servidor, e consul
 
 | Medida | Resultado |
 |---|---|
-| Suíte completa no Linux | 294.311 verificações, 101 grupos, nenhuma falha |
-| Suíte completa no Windows, commit `a4c3482` | 294.350 verificações, 101 grupos, nenhuma falha. [Ver a execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52147065465) |
+| Suíte completa no Linux | 294.325 verificações, 102 grupos, em duas partes, nenhuma falha |
+| Suíte completa no Windows, commit `a4c3482` | 294.350 verificações, 102 grupos, nenhuma falha. [Ver a execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52147065465) |
 | Decisões do motor, antes e depois | 84.076 linhas idênticas |
 | Carteiras da 521 | Mesmos saldos, posições e históricos na 524, e de volta na 521 |
 | Correções desligadas de propósito | Os testes do relógio e da exportação falham |
 
-**Falha no caminho:** em `7452ec4`, o Windows passou em 100 dos 101 grupos. O teste do relógio simulava a hora pelo cabeçalho `Date`, que o Windows escreve sozinho em um servidor local. O defeito era do servidor de teste. A hora agora é trocada na chegada, e nenhuma verificação foi retirada.
+**Falha no caminho:** em `7452ec4`, o Windows passou em 101 dos 102 grupos. O teste do relógio simulava a hora pelo cabeçalho `Date`, que o Windows escreve sozinho em um servidor local. O defeito era do servidor de teste. A hora agora é trocada na chegada, e nenhuma verificação foi retirada.
 
 **O que falta provar:** fontes reais, uso prolongado, a pasta real do Kauan e o comportamento quando a hora do Windows é acertada com o programa aberto. Por isso o acerto deve ser feito com o programa fechado.
