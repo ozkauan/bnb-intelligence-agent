@@ -400,7 +400,7 @@ namespace BNBIntelligence {
  static class Resistencia {
   [STAThread]static int Main(string[] args){
    if(args.Length==2&&args[0]=="--gravar"){MainForm.Writer(args[1]);return 1;}
-   if(args.Length==3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]));return 0;}
+   if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
    Application.EnableVisualStyles();int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
    start.Tick+=delegate{start.Stop();try{if(args.Contains("--capturas")){MainForm.Captures(args[1],args.Length>2?args[2]:null);code=0;}else if(args.Contains("--desempenho")){MainForm.Performance();code=0;}else {int seeds=Array.IndexOf(args,"--sementes");if(seeds>=0){var part=args[seeds+1].Split('-');MainForm.SeedFrom=int.Parse(part[0]);MainForm.SeedTo=int.Parse(part[1]);}int at=Array.IndexOf(args,"--so");code=args.Contains("--decisoes")?MainForm.Decisions(args[args.Length-1]):MainForm.Resistance(args.Contains("--longo"),at>=0?args[at+1]:null);}}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};

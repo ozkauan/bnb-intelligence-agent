@@ -43,10 +43,12 @@ namespace BNBIntelligence {
    return new Token{Address="0x"+new string('1',40),Pair="0x"+new string('a',40),Dex="pancakeswap",Symbol="SIM",Source="DEX Screener (publico)",Price=price,Liquidity=Liquidity(c.From),Volume=n*10,Buys=n/2,Sells=n-n/2,MC=price*1e6,Seen=Zero.AddSeconds(t),Asked=Zero.AddSeconds(t-.18),Route=address,CacheAge=age};
   }
   // A node of BNB Chain: the state of half a second ago.
+  // A late node tells its own time and is refused. A stopped node repeats its last block and believes to be on time.
   public ChainReading Chain(int node,double t){
    var d=Dice("no"+node);double k=d.NextDouble(),ms=k<.5?145:k<.9?145+(k-.5)/.4*125:k<.99?270+(k-.9)/.09*330:600+(k-.99)*2e5;var r=new ChainReading{Node="no"+node,Ms=ms};
    if(In(t,C.ChainDown)){r.Issue="sem resposta";r.Ms=4000;return r;}
-   r.Price=Price(t-.5)*(C.Fault=="no errado"&&node==0&&t>=Start?1-C.Depth/100:1);r.Liquidity=Liquidity(t-.5);return r;
+   double at=t-.5;if(C.Fault=="nos atrasados"&&t>=Start&&t<Start+60){at-=60;r.Age=60;}if(C.Fault=="no parado"&&node==0&&t>=Start-5&&t<Start+60)at=Start-5.5;
+   r.Price=Price(at)*(C.Fault=="no errado"&&node==0&&t>=Start?1-C.Depth/100:C.Fault=="pool errado"?3:1);r.Liquidity=Liquidity(at);return r;
   }
  }
 
@@ -124,30 +126,33 @@ namespace BNBIntelligence {
     case "Monitor a cada 12 s":return new FallCase{Depth=50,Seconds=10,Fault="monitor atrasado"};
     case "90% da liquidez retirada":return new FallCase{Seconds=1,Fault="liquidez retirada"};
     case "Cotação errada de -50% no scanner":return new FallCase{Depth=50,Seconds=1,Fault="cotacao errada"};
+    case "Nós da BNB Chain 60 s atrasados":return new FallCase{Depth=50,Seconds=10,Fault="nos atrasados"};
+    case "Primeiro nó parado por 60 s sem avisar":return new FallCase{Depth=50,Seconds=10,Fault="no parado"};
+    case "Leitura de outro pool, com preço 3 vezes maior":return new FallCase{Depth=50,Seconds=10,Fault="pool errado"};
     case "Primeiro nó errado, -50%":return new FallCase{Depth=50,Seconds=1,Fault="no errado"};
    }throw new ArgumentException(name);
   }
-  public static readonly string[] Faults={"Queda de 50% em 10 s, sem falhas","DEX Screener sem resposta por 60 s","DNS: nenhuma fonte responde por 60 s","BNB Chain sem resposta por 60 s","Cache congelado por 60 s","Cache congelado por 120 s","Cache congelado por 300 s","Cache congelado por 120 s e cotação errada por 70 s","Monitor a cada 12 s","90% da liquidez retirada","Cotação errada de -50% no scanner","Primeiro nó errado, -50%"};
+  public static readonly string[] Faults={"Queda de 50% em 10 s, sem falhas","DEX Screener sem resposta por 60 s","DNS: nenhuma fonte responde por 60 s","BNB Chain sem resposta por 60 s","Cache congelado por 60 s","Cache congelado por 120 s","Cache congelado por 300 s","Cache congelado por 120 s e cotação errada por 70 s","Monitor a cada 12 s","90% da liquidez retirada","Cotação errada de -50% no scanner","Primeiro nó errado, -50%","Nós da BNB Chain 60 s atrasados","Primeiro nó parado por 60 s sem avisar","Leitura de outro pool, com preço 3 vezes maior"};
   // Seconds between an uncertain quote and the next one that the ledger accepts, in a calm market. It is compared with the waits measured in real use.
   public static double[] Waits(int seeds,out double share){
    var waits=new List<double>();int all=0,unsure=0;for(int i=1;i<=seeds;i++){var ledger=new QuoteLedger();var open=new List<double>();Run(new FallCase{Depth=0,Seconds=60},FallPolicy.Original524,i,(at,t)=>{if(t==null)return;var c=t.Copy();c.Photo=Photo.Unjudged;var v=ledger.See(c);if(at<60)return;all++;if(v==Photo.Unsure){unsure++;open.Add(at);}else if(v==Photo.New){waits.AddRange(open.Select(x=>at-x));open.Clear();}});}
    share=100.0*unsure/all;return waits.ToArray();
   }
   static string F(double v,string f="0.0"){return double.IsNaN(v)?"":v.ToString(f,CultureInfo.InvariantCulture);}
-  public static void Report(string folder,int seeds){
+  public static void Report(string folder,int seeds,bool onlyFaults=false){
    Directory.CreateDirectory(folder);const string head="politica,simulacoes,cruzaram,atraso_p50_s,atraso_p90_s,atraso_p95_s,atraso_p99_s,atraso_max_s,sem_venda,vendas_falsas,vendas_apos_a_volta,registrado_menos_real_pp,perda_media_pp,perda_p95_pp,consultas_dex_extra,consultas_cadeia";
    Func<FallResult[],string> row=x=>{var d=x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value).ToArray();var l=x.Where(r=>r.Lost.HasValue).Select(r=>r.Lost.Value).ToArray();int n=x.Count(r=>r.Cross.HasValue);
     return string.Join(",",x.Length,n,F(Pc(d,.5)),F(Pc(d,.9)),F(Pc(d,.95)),F(Pc(d,.99)),F(Pc(d,1)),x.Count(r=>r.Cross.HasValue&&!r.Sold.HasValue),x.Count(r=>r.False),x.Count(r=>r.Recovered),F(x.Any(r=>r.Sold.HasValue)?x.Where(r=>r.Sold.HasValue).Average(r=>(r.Paper-r.Real)/r.Before*100):double.NaN),F(l.Length==0?double.NaN:l.Average()),F(Pc(l,.95)),F(x.Average(r=>r.DexCalls)),F(x.Average(r=>r.ChainCalls)));};
    double share;var calm=Waits(seeds,out share);File.WriteAllText(Path.Combine(folder,"esperas.csv"),"cotacoes_incertas,parcela_pct,p50_s,p90_s,p95_s,p99_s,max_s\r\n"+string.Join(",",calm.Length,F(share),F(Pc(calm,.5)),F(Pc(calm,.9)),F(Pc(calm,.95)),F(Pc(calm,.99)),F(Pc(calm,1)))+"\r\n");
    using(var w=new StreamWriter(Path.Combine(folder,"falhas.csv"),false,new UTF8Encoding(true))){w.WriteLine("falha,"+head);foreach(var f in Faults)foreach(var p in Policies)w.WriteLine("\""+f+"\","+Name(p)+","+row(Many(Fault(f),p,1,seeds*2)));}
-   using(var w=new StreamWriter(Path.Combine(folder,"quedas.csv"),false,new UTF8Encoding(true))){w.WriteLine("queda_pct,duracao_s,forma,posicao,"+head);
+   if(onlyFaults)return;using(var w=new StreamWriter(Path.Combine(folder,"quedas.csv"),false,new UTF8Encoding(true))){w.WriteLine("queda_pct,duracao_s,forma,posicao,"+head);
     foreach(var back in new[]{false,true})foreach(var trail in new[]{false,true})foreach(var d in Depths)foreach(var s in Durations)foreach(var p in Policies)
      w.WriteLine(d+","+s+","+(back?"Cai e volta":"Cai e fica")+","+(trail?"Trailing":"Stop")+","+Name(p)+","+row(Many(new FallCase{Depth=d,Seconds=s,Back=back,Trail=trail},p,1,seeds)));}
   }
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: divergencia persistente",Persistent},{"saidas: conexoes separadas",()=>GuardConnections(net)}};}
+  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: divergencia persistente",Persistent},{"saidas: conexoes separadas",()=>GuardConnections(net)},{"saidas: qualidade das cotacoes",QuoteQuality},{"saidas: placar das politicas",()=>Scores(net)},{"saidas: pool confirmado na fabrica",()=>PoolFactory(net)},{"saidas: mesmas decisoes com o estudo",()=>SameDecisions(net)}};}
 
   static void Falls(){
    const int n=40;Func<FallCase,FallPolicy,FallResult[]> run=(c,p)=>FallLab.Many(c,p,1,n);Func<FallResult[],double,double> late=(x,p)=>FallLab.Pc(x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value),p);
@@ -167,6 +172,8 @@ namespace BNBIntelligence {
    foreach(var p in FallLab.Policies)Check(fault("DNS: nenhuma fonte responde por 60 s",p).All(r=>r.Sold.HasValue&&r.Delay>=55),"sem fonte ninguem vende: "+p);
    Check(late(fault("DEX Screener sem resposta por 60 s",FallPolicy.Cadeia),1)<7&&late(fault("DEX Screener sem resposta por 60 s",FallPolicy.Original524),.5)>50,"a cadeia cobre a falta da fonte");
    Check(late(fault("Cache congelado por 120 s",FallPolicy.Continua),1)<7,"cache congelado nao atrasa a leitura continua");
+   foreach(var name in new[]{"Nós da BNB Chain 60 s atrasados","Leitura de outro pool, com preço 3 vezes maior"})Check(fault(name,FallPolicy.Continua).Zip(fault(name,FallPolicy.Original524),(a,b)=>a.Sold==b.Sold).All(x=>x),"leitura que nao serve nao muda nada: "+name);
+   Check(fault("Primeiro nó parado por 60 s sem avisar",FallPolicy.Continua).All(r=>!r.False)&&late(fault("Primeiro nó parado por 60 s sem avisar",FallPolicy.Continua),1)>10,"limite conhecido: um no parado que nao avisa atrasa a leitura continua");
    Check(fault("BNB Chain sem resposta por 60 s",FallPolicy.Continua).Zip(fault("BNB Chain sem resposta por 60 s",FallPolicy.Original524),(a,b)=>a.Sold==b.Sold).All(x=>x),"sem a cadeia, tudo volta a ser como na 524");
   }
 
@@ -201,10 +208,11 @@ namespace BNBIntelligence {
    // The real window with the same quotes: it holds the position, and the study only writes that it happened.
    foreach(bool on in new[]{false,true}){
     string data=NewFolder();DiagnosticsLog.Init(Path.Combine(data,"registros"));using(var f=Open(data)){
-     f.Prefs.ExitStudy=on;f.book=f.books[W];var p=FallLab.Held(false);p.Address=CA;p.EntryPair=PoolA;p.EntryDex=Dex;p.Created=now.AddMinutes(-10);f.book.Positions.Add(p);
+     f.Prefs.ExitStudy=on;f.studying=true;f.ExitStudyTick(); // only listens: no reading of the chain here
+     f.book=f.books[W];var p=FallLab.Held(false);p.Address=CA;p.EntryPair=PoolA;p.EntryDex=Dex;p.Created=now.AddMinutes(-10);f.book.Positions.Add(p);
      f.TrackQuotes(new[]{from("monitor",1.01,99,-85)},"Monitor");for(double at=-80;at<=-5;at+=5){f.TrackQuotes(new[]{from("monitor",1,100,at)},"Monitor");if(at%30==0||at==-5)f.TrackQuotes(new[]{from("scanner",.5,101,at+1)},"Scanner");}
-     f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)==null&&f.book.Positions.Count==1,"queda de 50% incerta por quase 60 s: o motor segura a posicao");Check(f.divergences.Count==(on?1:0),"o estudo so acompanha quando ligado");
-     f.TrackQuotes(new[]{from("monitor",.5,200,0)},"Monitor");f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)!=null&&f.LastSale(W).Thesis.Contains("Stop loss"),"e vende quando o endereco em uso muda");
+     f.ExitStudyTick();f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)==null&&f.book.Positions.Count==1,"queda de 50% incerta por quase 60 s: o motor segura a posicao");Check(f.divergences.Count==(on?1:0),"o estudo so acompanha quando ligado");
+     f.TrackQuotes(new[]{from("monitor",.5,200,0)},"Monitor");f.ExitStudyTick();f.InBook(W,()=>f.ManageExits());Check(f.LastSale(W)!=null&&f.LastSale(W).Thesis.Contains("Stop loss"),"e vende quando o endereco em uso muda");
      DiagnosticsLog.Flush();var files=Directory.GetFiles(DiagnosticsLog.Root,"estudo_divergencias*.csv",SearchOption.AllDirectories);Check(files.Length==(on?1:0),"registro da divergencia so com o estudo ligado");
     }DiagnosticsLog.Close();Directory.Delete(data,true);
    }
@@ -261,7 +269,7 @@ namespace BNBIntelligence {
    foreach(bool on in new[]{false,true}){
     price=pool.Price=1;PublicApi.ResetGuard();string data=NewFolder();
     using(var f=Open(data)){
-     Check(!f.Prefs.ExitStudy,"o estudo vem desligado");f.Prefs.ExitStudy=on;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();if(f.exitStudy!=null)Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
+     Check(!f.Prefs.ExitStudy,"o estudo vem desligado");f.Prefs.ExitStudy=on;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
      pass();pass();Check(on?f.GuardReads>=2&&f.guardPools.Values.Single().Gap.HasValue:f.GuardReads==0&&f.guardPools.Count==0,"desligado nao consulta nada, ligado compara o pool");
      price=.5;string before=State(f);pass();Check(State(f)==before,"a cadeia caiu, a fonte ainda nao: o agente espera");Check(f.guardCases.Count==(on?1:0),"o estudo registra a queda confirmada por dois nos");
      pool.Price=.5;pool.Liquidity=50000*Math.Sqrt(.5);pass();Check(f.books[W].Positions.Count==0&&f.LastSale(W).Thesis.Contains("Stop loss"),"o agente vende quando a fonte mostra");pass();
@@ -270,6 +278,101 @@ namespace BNBIntelligence {
     }Directory.Delete(data,true);
    }
    Check(ends[0]==ends[1],"mesma venda com o estudo ligado e desligado: "+ends[0]+" x "+ends[1]);net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
+
+  // Frozen copy, real age, withdrawn liquidity, late servers and one origin counted once.
+  static void QuoteQuality(){
+   var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);Func<double,DateTime> at=s=>now.AddSeconds(s);
+   Func<double,int,double,Photo,Token> quote=(price,n,s,photo)=>new Token{Address=CA,Pair=PoolA,Dex=Dex,Source="DEX Screener (publico)",Price=price,Liquidity=1000,Volume=n,Buys=n,Sells=n,Seen=at(s),FirstSeen=at(s),Photo=photo};
+   Func<double,double,ChainReading> chain=(price,root)=>new ChainReading{Price=price,Liquidity=1000,Root=root,Age=1};
+   Check(EvidenceOrigin.Of(quote(1,1,0,Photo.New))==EvidenceOrigin.Index&&EvidenceOrigin.Of(null)==null,"origem da cotacao");
+   Check(EvidenceOrigin.Independent(EvidenceOrigin.Index,EvidenceOrigin.Index)==1&&EvidenceOrigin.Independent(EvidenceOrigin.Chain,EvidenceOrigin.Chain,null)==1&&EvidenceOrigin.Independent(EvidenceOrigin.Index,EvidenceOrigin.Chain)==2,"mesma origem conta uma vez");
+   // A quiet pool: the same content for 5 minutes is not a frozen copy, because the pool did not move.
+   var w=new QuoteWatch();var first=quote(1,1,0,Photo.New);w.See(first);Func<double,Token> again=s=>{var t=first.Copy();t.Seen=at(s);t.FirstSeen=at(0);t.Photo=Photo.Repeated;return t;};var said=new List<QuoteAlert>();
+   for(int s=5;s<=300;s+=5){w.See(again(s));said.AddRange(w.Chain(chain(1.001,100),at(s)));}Check(said.Count==0&&w.Repeated==60,"pool parado repete e nao e alarme");Check(w.Points<=QuoteWatch.Keep,"memoria limitada");
+   // The pool falls and the copy stays: now it is.
+   for(int s=305;s<=340;s+=5){w.See(again(s));said.AddRange(w.Chain(chain(.7,100),at(s)));}Check(said.Count==1&&said[0].What=="Copia congelada"&&said[0].A==1&&said[0].B==.7,"copia velha com o pool longe: congelada, uma vez so");
+   var fresh=quote(.7,2,345,Photo.New);var change=w.See(fresh);said=w.Chain(chain(.7,100),at(345));Check(change!=null&&change.Lasted==345&&said.Single().What=="Copia congelada: fim","e o fim fica registrado");
+   // Real age: the source shows now the price that the pool had 20 seconds ago.
+   w=new QuoteWatch();w.See(quote(5,1,0,Photo.New));for(int s=0;s<=40;s+=5)w.Chain(chain(1-s*.01,100),at(s));change=w.See(quote(.8,2,40,Photo.New));Check(change.RealAge==20&&change.ChainPrice==.6,"idade real pelo preco do pool: "+change.RealAge);
+   Check(w.See(quote(3,3,41,Photo.New)).RealAge==null,"preco que o pool nunca teve: idade desconhecida");w=new QuoteWatch();w.See(quote(1,1,0,Photo.New));for(int s=0;s<=40;s+=5)w.Chain(chain(1,100),at(s));Check(w.See(quote(1,2,40,Photo.New)).RealAge==null,"sem movimento nao ha idade, e isso nao vira cotacao nova");
+   // The source renews itself and still disagrees, and then stops answering.
+   w=new QuoteWatch();said.Clear();for(int s=0;s<=90;s+=5){w.See(quote(1+s*.0001,s,s,Photo.New));said.AddRange(w.Chain(chain(.8,100),at(s)));}Check(said.Count==1&&said[0].What=="Fontes divergem"&&said[0].Seconds>=QuoteWatch.ApartSeconds,"divergencia que dura com copia nova");
+   said.Clear();for(int s=95;s<=120;s+=5)said.AddRange(w.Chain(chain(1,100),at(s)));Check(said.Count(a=>a.What=="Fonte sem resposta")==1,"fonte calada");said=w.Chain(new ChainReading{Issue="x"},at(125));Check(said.Count==0,"sem leitura nada se conclui");
+   w.See(quote(1,500,130,Photo.New));Check(w.Chain(chain(1,100),at(130)).Any(a=>a.What=="Fonte sem resposta: fim"),"volta da fonte");
+   // A trade moves both reserves and keeps the product. A withdrawal does not.
+   w=new QuoteWatch();Check(w.Chain(chain(1,100),at(0)).Count==0&&w.Chain(chain(.3,100.2),at(5)).Count==0,"queda por vendas nao e retirada");said=w.Chain(chain(.3,60),at(10));Check(said.Single().What=="Liquidez retirada"&&w.Chain(chain(.3,55),at(15)).Count==0,"retirada avisada uma vez");
+   // Uncertain quotes are kept until the content changes.
+   w=new QuoteWatch();w.See(quote(1,1,0,Photo.New));w.See(quote(.5,2,5,Photo.Unsure));w.See(quote(.4,3,10,Photo.Unsure));Check(w.Before.Price==.5&&w.Hint.Price==.4&&w.Content.Price==1,"duas ultimas incertas");w.See(quote(.4,4,20,Photo.New));Check(w.Hint==null&&w.Before==null,"e saem quando a fonte muda");
+   // Servers of BNB Chain.
+   Func<string,double,long,ChainReading> node=(block,age,stamp)=>new ChainReading{Price=1,Liquidity=1,Block=block,Age=age,Stamp=stamp,Ms=100};var a1=new SourceWatch("a",EvidenceOrigin.Chain);var b1=new SourceWatch("b",EvidenceOrigin.Chain);
+   Check(a1.Reading(node("0x1",1,1000),at(0))==null&&a1.Reading(node("0x1",1,1000),at(3))==null&&a1.Reading(node("0x1",1,1000),at(6))=="No parado no mesmo bloco","bloco que nao avanca");var late=node("0x2",60,1006);late.Price=null;late.Issue="no atrasado";Check(a1.Reading(late,at(10))=="No atrasado"&&a1.Failed==1&&a1.Late==1,"bloco velho");
+   b1.Reading(node("0x9",0,1041),at(12));Check(a1.BehindOf(b1)==33&&b1.BehindOf(a1)==-33,"atraso entre dois nos sem usar relogio: "+a1.BehindOf(b1));Check(a1.BehindOf(new SourceWatch("c",""))==null,"sem bloco nao ha comparacao");
+   a1.Reading(new ChainReading{Avoided=true},at(20));Check(a1.Asked==4&&a1.Avoided==1&&a1.Available==75,"consulta evitada nao conta contra a fonte");for(int i=0;i<1000;i++)a1.Answer(true,at(20+i),i,i);Check(a1.Ms(1)==999&&a1.Ms(0)==700,"so as ultimas leituras");
+   // What the pool would pay.
+   var rules=new GuardRules();var pool=new ChainPool{Factory=ChainPool.V2};Func<double,ChainReading> deep=u=>new ChainReading{Price=1,Liquidity=2*u,Tokens=u,Paid=u,Usd=1,Age=1};
+   var e=ExitEstimate.Of(pool,deep(15000),5,rules,0);Check(e.State=="Estimada"&&Math.Abs(e.Value.Value-(5*.9975*15000/(15000+5*.9975)-.06))<1e-9&&e.Impact<.05,"venda pequena em pool fundo: "+e.Value);
+   e=ExitEstimate.Of(pool,deep(50),5,rules,0);Check(e.State=="Impacto acima do slippage"&&e.Impact>9,"liquidez insuficiente aparece: "+e.Impact);Check(ExitEstimate.Of(pool,deep(15000),.05,rules,0).State=="Nao paga a taxa da rede","saida que nao paga o gas");
+   foreach(var x in new[]{ExitEstimate.Of(new ChainPool{V3=true},deep(1),5,rules,0),ExitEstimate.Of(new ChainPool(),deep(1),5,rules,0),ExitEstimate.Of(pool,new ChainReading{Issue="x"},5,rules,0)})Check(!x.Value.HasValue&&!x.Impact.HasValue&&x.State.StartsWith("ND"),"sem formula nao ha estimativa");
+  }
+
+  // Real falls, false ones, and who saw each. Then the same in the window, against the sale that the agent really made.
+  static void Scores(FakeNet net){
+   var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);Func<double,DateTime> at=s=>now.AddSeconds(s);Action<ExitScore,double,bool,bool> step=(s,t,down,alarm)=>s.Step(at(t),down?"Stop loss":null,true,alarm,down?.5:1,down?2.5:5,5,null);
+   var c=new ExitScore();step(c,0,false,false);Check(!c.Open&&c.Result(ExitScore.Always)=="Inconclusivo","nada aconteceu");step(c,5,true,false);Check(c.Open&&c.Result(ExitScore.Always)=="Inconclusivo"&&c.Hits.Count==1,"uma leitura ainda nao prova");step(c,10,true,true);step(c,15,true,false);
+   Check(c.Real&&c.Result(ExitScore.Always)=="Saida confirmada"&&c.Result(ExitScore.Deadline)=="Falso negativo"&&c.Hits[ExitScore.Alarm].At==at(10)&&c.Hits[ExitScore.Twice].At==at(10)&&c.Hits[ExitScore.Always].Next==2.5,"queda real");step(c,20,false,false);Check(!c.Over(at(60))&&c.Over(at(81)),"volta depois de um minuto");
+   c=new ExitScore();step(c,0,true,false);step(c,5,false,false);step(c,10,false,false);Check(!c.Real&&c.Judged&&c.Result(ExitScore.Always)=="Falso positivo"&&c.Result(ExitScore.Twice)=="Espera correta"&&c.Hits[ExitScore.Always].Next==5,"um pico de uma leitura e falso para quem vende na primeira");
+   c=new ExitScore();c.Step(at(0),"Stop loss",false,false,.5,2.5,5,null);Check(!c.Open&&c.Hits.Count==0,"sem segunda evidencia ninguem vende");
+   string logs=NewFolder();DiagnosticsLog.Init(logs);double price=1;string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";net.ResetChain();net.Reserve=1e18;string blocked=null;
+   net.Extra=(to,data)=>data=="0xc45a0155"?Address("ca143ce32fe78f1f7019d7d551a6402fc5350c73"):data.StartsWith("0xe6a43905",StringComparison.Ordinal)?Address(PoolA.Substring(2)):data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):blocked??Words(25000e18/Math.Sqrt(price),25000e18/600*Math.Sqrt(price),0):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(25000e18/600*Math.Sqrt(price)):null;
+   var pool=new FakePool{CA=CA,Pair=PoolA,Price=1,Liquidity=50000};net.Pools.Add(pool);int old=StudyReportSeconds;StudyReportSeconds=0;PublicApi.ResetGuard();string data_=NewFolder();
+   try{using(var f=Open(data_)){
+    f.Prefs.ExitStudy=true;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
+    pass();pass();Check(f.guardPools.Values.Single().Factory==ChainPool.V2,"pool confirmado");
+    // The chain blinks: one reading beyond the stop, and back.
+    price=.5;pass();price=1;pass();pass();Check(f.books[W].Positions.Count==1&&f.scored.Values.Single().Score.Result(ExitScore.Always)=="Falso positivo","queda de uma leitura");f.scored.Values.Single().Score=new ExitScore();
+    price=.5;for(int i=0;i<3;i++)pass();var s=f.scored.Values.Single().Score;Check(s.Real&&!s.Hits.ContainsKey(ExitScore.Engine)&&f.books[W].Positions.Count==1,"queda real que a fonte ainda nao mostrou");
+    pool.Price=.5;pool.Liquidity=50000*Math.Sqrt(.5);pass();Check(f.books[W].Positions.Count==0,"o agente vende pela regra dele");Check(f.scored.Count==0,"caso fechado e nada fica na memoria: "+f.scored.Count);pass();Check(f.quoteWatches.Count==0&&f.guardPools.Count==0,"pool sem posicao sai do estudo");
+    // Without any connection the study says nothing and the window goes on.
+    price=pool.Price=1;pool.Liquidity=50000;f.Hold(W);foreach(var h in new[]{"publicnode","bnbchain","nodereal"})net.Down.Add(h);pass();Check(f.scored.Values.All(x=>!x.Score.Open)&&f.books[W].Positions.Count==1,"sem conexao com a cadeia: nada decidido");net.Down.Clear();
+   }}finally{StudyReportSeconds=old;net.Down.Clear();}
+   DiagnosticsLog.Flush();Func<string,string> read=name=>string.Join("",Directory.GetFiles(DiagnosticsLog.Root,name+"*.csv",SearchOption.AllDirectories).Select(x=>{using(var r=new StreamReader(new FileStream(x,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)))return r.ReadToEnd();}));
+   string scores=read("estudo_politicas");foreach(var x in ExitScore.Policies)Check(scores.Contains("\""+x+"\""),"placar tem "+x);Check(scores.Contains("Saida confirmada")&&scores.Contains("Falso negativo")&&scores.Contains("Estimada"),"resultado de cada politica");
+   Check(read("estudo_fontes").Contains(EvidenceOrigin.Chain)&&read("estudo_custo").Contains("\"60\"")&&read("estudo_cotacoes").Contains(PoolA),"qualidade, custo e cotacoes registrados");
+   // Its own limit of requests, whatever happens around.
+   PublicApi.ResetGuard();var chain=PublicApi.GuardPool(CA,PoolA);int asked=net.Count("publicnode");ChainReading last=null;for(int i=0;i<PublicApi.GuardPerMinute+5;i++)last=PublicApi.GuardRead(chain);Check(last.Avoided&&!last.Ok&&net.Count("publicnode")-asked<=PublicApi.GuardPerMinute,"limite proprio por minuto");Check(PublicApi.PoolReserve(Quote(PoolA,1))!=null,"o agente continua consultando");
+   PublicApi.ResetGuard();DiagnosticsLog.Close();Directory.Delete(data_,true);net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
+  static string Address(string hex){return "\"0x"+hex.PadLeft(64,'0')+"\"";}
+
+  // The same random market, with crashes, withdrawals and outages, for the window with the study off and on. Every sale must be the same, in the same pass.
+  static void SameDecisions(FakeNet net){
+   string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";double chain=1;net.ResetChain();net.Reserve=1e18;net.Extra=(to,data)=>data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):Words(25000e18/Math.Sqrt(chain),25000e18/600*Math.Sqrt(chain),0):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(25000e18/600*Math.Sqrt(chain)):null;
+   var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);int sales=0,reads=0,passes=0;double screen=0;
+   for(int seed=1;seed<=6;seed++){var logs=new List<string>();
+    foreach(bool on in new[]{false,true}){
+     var dice=new Random(seed);var text=new StringBuilder();chain=pool.Price=1;pool.Liquidity=50000;pool.Buys=100;PublicApi.ResetLimits();PublicApi.ResetGuard();string data=NewFolder();
+     using(var f=Open(data)){f.Prefs.ExitStudy=on;f.Hold(W);
+      for(int i=0;i<25;i++){
+       double x=dice.NextDouble();chain=Math.Max(.05,chain*(x<.06?.6:x<.12?1.5:1+(dice.NextDouble()-.5)*.08));if(dice.NextDouble()<.8){pool.Price=chain;pool.Liquidity=50000*Math.Sqrt(chain)*(x>.97?.1:1);pool.Buys++;}
+       if(dice.NextDouble()<.08)net.Down.Add("api.dexscreener.com");if(dice.NextDouble()<.1)net.Down.Add("publicnode");if(f.books[W].Positions.Count==0&&!net.Down.Contains("api.dexscreener.com"))f.Hold(W);
+       f.Pass();if(on){f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);}net.Down.Clear();System.Threading.Thread.Sleep(16);
+       text.Append(i).Append(' ').Append(f.books[W].Cash.ToString("R",CultureInfo.InvariantCulture)).Append(' ').Append(f.books[W].Positions.Count).Append(' ').Append(string.Join(";",f.books[W].History.Select(h=>h.Side+h.Amount.ToString("R",CultureInfo.InvariantCulture)+h.Thesis))).Append('\n');}
+      if(on){reads+=f.GuardReads;passes+=25;screen+=f.guardClock.Elapsed.TotalMilliseconds;}else sales+=f.books[W].History.Count(h=>h.Side=="Venda virtual");
+     }Directory.Delete(data,true);logs.Add(text.ToString());
+    }Check(logs[0]==logs[1],"mesmas decisoes, passada por passada, semente "+seed);}
+   Check(sales>=6&&reads>100,"houve vendas e o estudo leu a cadeia: "+sales+" / "+reads);Console.WriteLine("  "+sales+" vendas iguais, "+reads+" leituras em "+passes+" passadas, "+(screen/passes).ToString("0.00",CultureInfo.InvariantCulture)+" ms da interface por passada");
+   net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
+
+  static void PoolFactory(FakeNet net){
+   const string v2="ca143ce32fe78f1f7019d7d551a6402fc5350c73",v3="0bfbcf9fa4f9c56b0f40a671ad40e0805a091865";string maker=v2,official=PoolA.Substring(2),asked=null;bool three=false;net.ResetChain();net.Reserve=1e18;net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});
+   net.Extra=(to,data)=>data=="0xc45a0155"?maker==null?"\"0x\"":Address(maker):data=="0xddca3f43"&&three?Words(2500):data.StartsWith("0xe6a43905",StringComparison.Ordinal)||data.StartsWith("0x1698ee82",StringComparison.Ordinal)?(asked=to+data)==null?null:Address(official):data=="0x0902f1ac"?three?"\"0x\"":Words(1e24,20e18,0):data=="0x3850c7bd"&&three?Words(1e27,0):null;
+   PublicApi.ResetLimits();PublicApi.ResetGuard();var p=PublicApi.GuardPool(CA,PoolA);Check(p.Issue==null&&p.Factory==ChainPool.V2&&asked=="0x"+v2+"0xe6a43905"+CA.Substring(2).PadLeft(64,'0').ToLowerInvariant()+FakeNet.Wbnb.Substring(2).PadLeft(64,'0'),"a propria fabrica confirma o pool: "+asked);
+   official=new string('0',40);Check(PublicApi.GuardPool(CA,PoolA).Issue.Contains("nao reconhece"),"pool que imita outro e recusado");official=PoolB.Substring(2);Check(PublicApi.GuardPool(CA,PoolA).Issue!=null,"a fabrica aponta outro pool");official=PoolA.Substring(2);
+   maker=new string('9',40);p=PublicApi.GuardPool(CA,PoolA);Check(p.Issue==null&&p.Factory==null&&p.Note=="fabrica desconhecida","fabrica desconhecida nao confirma nem recusa");maker=null;p=PublicApi.GuardPool(CA,PoolA);Check(p.Factory==null&&p.Note=="fabrica ND","sem fabrica");maker=v3;Check(PublicApi.GuardPool(CA,PoolA).Factory==null,"fabrica de outro tipo de pool nao vale");
+   three=true;p=PublicApi.GuardPool(CA,PoolA);Check(p.V3&&p.Factory==ChainPool.V3Name&&asked.EndsWith("9c4"),"V3 confere tambem a taxa: "+p.Issue+p.Note);
+   Check(PublicApi.GuardPool("0x"+new string('8',40),PoolA).Issue!=null,"pool de outros tokens");net.Extra=null;net.ResetChain();net.Pools.Clear();
   }
 
   // With every allowed connection busy, the monitor waits in the queue. The program allows eight (PublicApi.Connections); two, the .NET default, show it here.

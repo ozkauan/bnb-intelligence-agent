@@ -29,7 +29,6 @@ namespace BNBIntelligence {
    var now=DateTime.UtcNow;foreach(var key in trackedQuotes.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())trackedQuotes.Remove(key);
    var all=rows.ToArray();foreach(var t in all){DiagnosticsLog.Quote(t,context);Accept(t,context);}TrackEmpty(all.Where(t=>!QuoteLedger.Refused(t)||t.Photo==Photo.Unsure&&t.Liquidity==0));
    foreach(var t in all){if(QuoteLedger.Refused(t)||!ObservationResearch.MarketQuote(t))continue;var key=ObservationResearch.Key(t);Token old;if(!trackedQuotes.TryGetValue(key,out old)||old.Seen<=t.Seen)trackedQuotes[key]=t;}
-   if(Prefs.ExitStudy)Guard("Estudo das saidas",()=>HintExits(all));
   }
   // A held pool reported with zero liquidity is suspect: from the first reading on it has no price, no sale and no new entries.
   // Three zeros in a row over 10s only justify asking BNB Chain, because one provider may repeat the same wrong data.
@@ -92,7 +91,7 @@ namespace BNBIntelligence {
     }
     MonitorPassed(batch.Failed.Count==0);
     monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced()+SuspectText()+Environment.NewLine+QuoteCounts();RenderBook();RenderTokens();RenderAgent();
-   }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}if(Prefs.ExitStudy)exitStudy=StudyExits();
+   }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
   }
   string Unpriced(){var names=books.Values.SelectMany(b=>b.Positions).Where(p=>!MarkValue(p).HasValue).Select(p=>p.Symbol).Distinct().Take(5).ToArray();return names.Length==0?"":" | SEM PRECO OU IMPOSTO: "+string.Join(", ",names);}
   Token FreshExact(PendingPaper w,Dictionary<string,Token> exact){Token q,current;if(!exact.TryGetValue(ObservationResearch.Key(w.Address,w.Pair,w.Dex),out q)||!tokens.TryGetValue(w.Address,out current)||!ObservationResearch.SamePair(w.Pair,w.Dex,current)||q.Seen!=current.Seen||!string.Equals(w.Source,q.Source,StringComparison.Ordinal))return null;return current;}
