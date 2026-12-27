@@ -59,11 +59,12 @@ namespace BNBIntelligence {
   public static string Cell(object value){if(value==null)return "";var full=value as FullText;string s=full!=null?full.Text:value is DateTime?(((DateTime)value)==DateTime.MinValue?"":((DateTime)value).ToUniversalTime().ToString("o",CultureInfo.InvariantCulture)):Convert.ToString(value,CultureInfo.InvariantCulture);if(full==null&&s.Length>CellLimit)s=s.Substring(0,CellLimit)+" [cortado: "+(s.Length-CellLimit)+" caracteres]";s=s.Replace("\r"," ").Replace("\n"," ");if(Formula(s)&&!(value is double||value is int||value is long||value is decimal))s="'"+s;return "\""+s.Replace("\"","\"\"")+"\"";}
   // A sheet runs a cell that starts with one of these, even after spaces.
   public static bool Formula(string s){int i=0;while(i<s.Length&&(char.IsWhiteSpace(s[i])||char.IsControl(s[i])||s[i]=='\uFEFF'))i++;return i<s.Length&&"=+@-".IndexOf(s[i])>=0||s.Length>0&&(s[0]=='\t'||s[0]=='\r');}
+  internal static Func<DateTime> Now=()=>DateTime.UtcNow; // the time of a line; only the tests change it
   // True only when the line was accepted. The disk confirms it on the next Flush.
   public static bool Write(string file,string header,params object[] values){lock(Sync){
    if(root==null)return false;if(!Ready()){dropped++;gapLost++;return false;}
    try{
-    string line=string.Join(",",new[]{Cell(DateTime.UtcNow),Cell(session)}.Concat(values.Select(Cell)));
+    string line=string.Join(",",new[]{Cell(Now()),Cell(session)}.Concat(values.Select(Cell)));
     long length=Encoding.UTF8.GetByteCount(line)+2;
     if(bytes+length>Quota){Fail(Fault.Full,1);return false;}
     StreamWriter w;int part=Parts.ContainsKey(file)?Parts[file]:1;

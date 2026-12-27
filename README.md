@@ -17,6 +17,7 @@ _Tela do Pulse. Todos os tokens e valores da imagem são fictícios._
 - **Limites de risco:** perda diária, sequência de perdas, exposição e drawdown bloqueiam novas entradas virtuais.
 - **Laboratório e replay:** acompanha tokens observados e reaplica regras simplificadas sobre cotações gravadas.
 - **Funil e origem dos dados:** mostra em que regra cada token parou, de onde veio cada dado e quando duas fontes discordam.
+- **Narrativas sociais (observação):** agrupa publicações por assunto, estima o estágio, separa possíveis originais e cópias e acompanha o preço depois. Não influencia as compras.
 - **Custos:** separa gas, taxas, impostos, desvio e impacto antes, durante e depois de cada operação.
 - **Viabilidade:** calcula quanto o token precisa subir para empatar e para ganhar 5%, 10%, 20% e 30% depois dos custos.
 - **Fichas:** cada operação encerrada ganha um registro com motivos, custos, melhor e pior momento e o que aconteceu depois da venda, separando fatos de hipóteses.
@@ -28,9 +29,10 @@ Os setups são Migrated Four.meme, New Pool, Momentum e Narrativa. Os perfis sã
 
 DEX Screener, GeckoTerminal, GoPlus, Honeypot.is, um nó RPC público da BNB Smart Chain (somente leitura) e o RSS do Cointelegraph. Nenhuma delas exige chave.
 
-Duas integrações são opcionais:
+Três integrações são opcionais:
 
 - **X:** só funciona com a variável de ambiente `BNB_X_BEARER`, usando a sua própria API. O X pode cobrar pelas consultas.
+- **J7 Tracker:** publicações sociais em tempo real, com uma conta sua. Fica desligada até você colar um código de acesso, que vale 12 horas e não é gravado. Testada só com servidor simulado. Detalhes em [REVISAO-523.md](REVISAO-523.md).
 - **Axiom Pulse:** leitura experimental dos endereços visíveis em uma aba aberta no Brave.
 
 ### Onde ficam os dados
