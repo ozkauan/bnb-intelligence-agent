@@ -14,7 +14,7 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
    gh api 'repos/ozkauan/bnb-intelligence-agent/pulls?state=open' -q '.[]|[.number,.base.ref,.head.ref,.title]|@tsv'
    ```
 
-3. Escolha a base certa. Trabalho sobre a 524 parte de `claude/integracao-522-524`, não da `main`, até ela ser publicada.
+3. Escolha a base certa. A 524 está na `main`, então trabalho novo parte dela. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
 4. Leia só o documento da tarefa, pela tabela de [AGENTS.md](../../AGENTS.md#o-que-ler).
 5. Antes de mudar o código, leia as [armadilhas](ARCHITECTURE.md#armadilhas).
 

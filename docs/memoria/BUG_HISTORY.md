@@ -6,14 +6,14 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 
 | Defeito ou limite | Onde afeta | Situação |
 |---|---|---|
-| Compra e venda com cotação repetida ou antiga | 521 publicada | Corrigido na 524, ainda não publicada |
+| Compra e venda com cotação repetida ou antiga | 521 | Corrigido na 524, publicada |
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta por 60 s ou mais, sem limite garantido | 524 | Reproduzido pelo ChatGPT no `QuoteLedger`. Investigação prioritária no PR 24, sem mudar o motor |
 | O ZIP completo talvez inclua relatórios automáticos posteriores ao instante de referência | 524 | Possibilidade apontada pelo ChatGPT, a verificar |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
 | Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
-| Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 publicada | Corrigido na 524. Na 521, acerte a hora do Windows fora de uma validação em andamento |
+| Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 | Corrigido na 524, publicada |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 

@@ -13,10 +13,10 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 | 518 | Estabilidade, correções e testes | | | | Publicada: [REVISAO-518.md](REVISAO-518.md) |
 | 519 | Divisão e organização do código | | | | Publicada |
 | 520 | Interface nova | | | | Publicada: [UI-REDESIGN.md](UI-REDESIGN.md) |
-| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | Publicada: [REVISAO-521.md](REVISAO-521.md). Validação de 72h em andamento |
-| 522 | Integridade das cotações, quarentena, carteiras, viabilidade e fichas | Alta | 521 | Nenhum | Em revisão: [REVISAO-522.md](REVISAO-522.md) |
-| 523 | Inteligência social e narrativas, com J7 Tracker | Média | 521 | Nenhum serviço contratado; o preço do feed do J7 não está na documentação | PR 10 em revisão |
-| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | PRs 9, 11, 12 e 14 em revisão, juntos no PR 15 |
+| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | Publicada: [REVISAO-521.md](REVISAO-521.md). Validação de 72h não concluída, substituída pela 524 |
+| 522 | Integridade das cotações, quarentena, carteiras, viabilidade e fichas | Alta | 521 | Nenhum | Publicada na 524: [REVISAO-522.md](REVISAO-522.md) |
+| 523 | Inteligência social e narrativas, com J7 Tracker | Média | 521 | Nenhum serviço contratado; o preço do feed do J7 não está na documentação | Publicada na 524 |
+| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | Publicada: [REVISAO-INTEGRACAO.md](REVISAO-INTEGRACAO.md) |
 | 525 | Inteligência on-chain | Alta | 522 | Grátis, com chave | Não iniciada |
 | 526 | Validação quantitativa | Alta | 522, 524 e dados reais acumulados | Nenhum | Parte adiantada na 516 e no laboratório da 524 |
 | 527 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
@@ -27,7 +27,7 @@ Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525,
 - **Quarentena e regras de entrada** entraram na 522. Elas e a confirmação de compra mudam quando o agente compra e exigem coorte nova. Fazer as três juntas troca a coorte uma vez só, antes de acumular resultados.
 - **Inteligência on-chain** era a 522 e passou para a **525**. O plano novo não a inclui, mas ela não foi cancelada. Vem depois da 524 porque precisa de cotações confiáveis e das fichas de operação para ser avaliada, e antes da validação quantitativa porque um sinal só pode ser medido a partir do dia em que começa a ser gravado.
 - **Validação quantitativa** passou de 524 para **526**. O laboratório da 524 já compara configurações, mas a conclusão estatística depende de uma amostra real que ainda não existe.
-- **Validação operacional** passou de 525 para **527**. O teste de 72h da 521 continua em paralelo e não espera essa etapa.
+- **Validação operacional** passou de 525 para **527**. O teste de 72h recomeça na 524 e não espera essa etapa.
 
 **Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois da revisão do ChatGPT e da autorização do Kauan. A recomendação atual é interromper a 521 antes das 72 horas, sem dar a validação dela como concluída, e fazer as 72 horas completas na 524. Ver `REVISAO-INTEGRACAO.md`.
 
@@ -136,7 +136,7 @@ Concluída quando estes testes passarem:
 
 ## Build 523: narrativas e inteligência social
 
-**Situação:** [PR 10](https://github.com/ozkauan/bnb-intelligence-agent/pull/10) em revisão, com o relatório `REVISAO-523.md` dentro dele. Nenhum serviço contratado, e a documentação do J7 não informa o preço do feed.
+**Situação:** publicada dentro da 524, com o relatório [REVISAO-523.md](REVISAO-523.md). Nenhum serviço contratado, e a documentação do J7 não informa o preço do feed.
 
 - **Feito, em observação:** agrupamento por assunto, cinco estágios (versão S1), sinais de spam, possíveis originais e cópias, registro da hora de recebimento, estudos de preço com controle e conexão com o J7 desligada por padrão.
 - **Pendente:** teste com o J7 real, que depende de uma conta do Kauan; renovação automática do acesso de 12 horas; ajuste dos limites só com dados reais e versão nova. X e Telegram diretos não estão incluídos.
@@ -295,7 +295,7 @@ Registradas a pedido do Kauan em 27/12/2026. **São propostas: nada foi contrata
 
 **Ordem sugerida:** P1 e P10, que não custam nada. Depois P2 a P6 na build 525, começando por holders e criador. P8 quando o Kauan autorizar uma conta. P7, P9, P11, P12 e P13 só depois de existir amostra que justifique.
 
-**Depois da 524, vinda dos estudos:** ligar o estudo ao vivo das saídas ([PR 24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24)), que só mede e vem desligado. Com dados reais, decidir se a venda deve usar a leitura do pool na BNB Chain. Isso mudaria o motor e exigiria versão e autorização próprias. É grátis e usa 12 consultas por minuto por posição em um nó público.
+**Vinda dos estudos:** ligar o estudo ao vivo das saídas ([PR 24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24)), que só mede e vem desligado. Com dados reais, decidir se a venda deve usar a leitura do pool na BNB Chain. Isso mudaria o motor e exigiria versão e autorização próprias. É grátis e usa 12 consultas por minuto por posição em um nó público.
 
 Uma proposta sai desta lista quando ganha número de build, critérios de conclusão e autorização.
 
