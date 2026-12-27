@@ -45,7 +45,7 @@ namespace BNBIntelligence {
   }
   void AskLegacy(){
    foreach(var x in legacyPending.ToArray()){var b=books[x.Key];
-    if(MessageBox.Show("A carteira "+x.Key+" tem operacoes antigas, de antes da build 501, sem contrato ou resultado. O caixa difere do historico em "+USD(x.Value)+".\n\nHa operacoes completas depois delas, entao nao da para saber se a diferenca e antiga ou recente. Aceitar como antiga e registrar?\n\nSe responder Nao, novas compras ficam bloqueadas nesta carteira.","Diferenca de caixa",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)continue;
+    if(!Ask("A carteira "+Names.Label(x.Key)+" tem operacoes antigas, de antes da build 501, sem contrato ou resultado. O caixa difere do historico em "+USD(x.Value)+".\n\nHa operacoes completas depois delas, entao nao da para saber se a diferenca e antiga ou recente. Aceitar como antiga e registrar?\n\nSe responder Nao, novas compras ficam bloqueadas nesta carteira.","Diferença de caixa","Sim, aceitar como antiga","Não"))continue;
     AcceptLegacy(x.Key,b,x.Value,"aceito pelo usuario");Log("Carteira "+x.Key+": diferenca de "+USD(x.Value)+" aceita como anterior a build 501.");var old=book;try{book=b;SaveBook();}finally{book=old;}}
   }
   // Startup recovery. The damaged file is kept next to the original and the newest readable copy takes its place.
@@ -119,7 +119,6 @@ namespace BNBIntelligence {
   string ChosenMode(){return strategyMode==null?PortfolioRules.Lab:Convert.ToString(strategyMode.SelectedItem);}
   string[] ActiveBookNames(){return PortfolioRules.Active(ChosenMode());}
   string BookName(){return books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book)).Key;}
-  void RefreshProfileLimits(){if(profileLimitsLabel!=null)profileLimitsLabel.Text=string.Join("  |  ",PaperProfile.All.Select(p=>p.Short+": MC "+USD(limits.Profiles[p.Name].MinMC)+"–"+USD(limits.Profiles[p.Name].MaxMC)+" · "+limits.Profiles[p.Name].MaxPositions+" pos."))+" | unica: "+limits.SharedMax;}
   Dictionary<string,int> durations=StrategyNames.ToDictionary(k=>k,k=>120);
   string DurationPath(){return Path.Combine(folder,"prazos-v60.json");}
   int DurationFor(string setup){int m;return setup!=null&&durations.TryGetValue(setup,out m)?StudyRules.Duration(m):120;}
@@ -127,24 +126,24 @@ namespace BNBIntelligence {
    if(y==null||StrategyNames.Any(k=>!y.ContainsKey(k)||StudyRules.Duration(y[k])!=y[k]))throw new Exception("Valores fora do intervalo");return y;});
    if(d!=null)durations=d;}catch(Exception e){storageFault=true;storageIssue="Prazos ilegíveis, arquivo preservado. "+e.Message;}}
   void EditDurations(){
-   using(var dlg=new Form{Text="Prazos por setup • paper",ClientSize=new Size(450,305),BackColor=Bg,ForeColor=TextColor,Font=Font,StartPosition=FormStartPosition.CenterParent,AutoScaleMode=AutoScaleMode.Dpi}){
-    var inputs=new Dictionary<string,NumericUpDown>();int y=54;
-    dlg.Controls.Add(new Label{Text="Minutos até a saída por tempo (1 a 1440). Só novas entradas.",Left=14,Top=12,Width=420,Height=40});
-    foreach(var key in StrategyNames){var field=N(DurationFor(key),1440,1,0);field.Location=new Point(295,y);inputs[key]=field;
-     dlg.Controls.Add(new Label{Text=key,Left=16,Top=y+4,AutoSize=true});dlg.Controls.Add(field);y+=42;}
+   using(var dlg=new Dialog("Prazos por setup, só simulação",420,100)){
+    var inputs=new Dictionary<string,NumericUpDown>();int y=Theme.S(64);
+    dlg.Controls.Add(new Label{Text="Minutos até a saída por tempo, de 1 a 1440. Vale só para novas entradas.",Location=new Point(Theme.S(16),Theme.S(14)),Size=new Size(Theme.S(388),Theme.S(40)),ForeColor=Theme.Text2});
+    foreach(var key in StrategyNames){var number=inputs[key]=N(DurationFor(key),1440,1,0);var field=new NumberField(number,120,"min"){Location=new Point(Theme.S(284),y)};
+     dlg.Controls.Add(new Label{Text=key,Location=new Point(Theme.S(16),y+Theme.S(6)),AutoSize=true});dlg.Controls.Add(field);y+=Theme.S(38);}
     var save=B("Salvar e pausar Auto Paper",delegate{
-     try{var next=inputs.ToDictionary(k=>k.Key,k=>(int)k.Value.Value);Atomic(DurationPath(),js.Serialize(next));autoPaper.Checked=false;CancelQueues("Alteração de prazos");durations=next;CaptureConfiguration();dlg.Close();}
-     catch(Exception e){MessageBox.Show(dlg,e.Message);}},true);save.Location=new Point(16,y+8);dlg.Controls.Add(save);dlg.ShowDialog(this);
+     try{dlg.ActiveControl=null;var next=inputs.ToDictionary(k=>k.Key,k=>(int)k.Value.Value);Atomic(DurationPath(),js.Serialize(next));autoPaper.Checked=false;CancelQueues("Alteração de prazos");durations=next;CaptureConfiguration();dlg.Close();}
+     catch(Exception e){Say(e.Message,"Prazos não salvos");}},Tone.Primary,"save");save.Location=new Point(Theme.S(16),y+Theme.S(10));dlg.Controls.Add(save);dlg.ClientSize=new Size(dlg.ClientSize.Width,save.Bottom+Theme.S(16));dlg.ShowDialog(this);
    }
   }
   void ConfigureProfiles(){
-   using(var f=new Form{Text="Limites por perfil • apenas paper",Width=1000,Height=370,StartPosition=FormStartPosition.CenterParent,BackColor=Bg,ForeColor=TextColor,Font=Font,MinimumSize=new Size(850,320)}){
-    var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=6,RowCount=6,Padding=new Padding(12)};for(int i=0;i<6;i++)panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,i==0?20:16));for(int i=0;i<6;i++)panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-    string[] heads={"Perfil","MC mín. USD","MC máx. USD","Idade mín. (min)","Idade máx. (min)","Posições máx."};for(int i=0;i<heads.Length;i++)panel.Controls.Add(L(heads[i],9),i,0);
-    var rows=new Dictionary<string,NumericUpDown[]>();int r=1;foreach(var p in PaperProfile.All){var q=limits.Profiles[p.Name];panel.Controls.Add(L(p.Name),0,r);var ns=new[]{N((decimal)q.MinMC,1000000000,0,0),N((decimal)q.MaxMC,1000000000,1,0),N((decimal)q.MinAge,5256000,0,0),N((decimal)q.MaxAge,5256000,1,0),N(q.MaxPositions,20,1,0)};foreach(var n in ns){n.Width=120;n.Dock=DockStyle.Fill;}rows[p.Name]=ns;for(int j=0;j<ns.Length;j++)panel.Controls.Add(ns[j],j+1,r);r++;}
-    var shared=N(limits.SharedMax,20,1,0);panel.Controls.Add(L("Carteira única: max."),0,4);panel.Controls.Add(shared,1,4);var warning=L("Idade = idade do pool reportada pela fonte. MC/idade desconhecidos bloqueiam novas entradas. Limites são hipóteses de teste.",9);panel.Controls.Add(warning,0,5);panel.SetColumnSpan(warning,6);
-    var save=B("Salvar e pausar",delegate{var next=new ProfileSettings{SharedMax=(int)shared.Value};foreach(var x in rows){var a=x.Value;next.Profiles[x.Key]=new ProfileLimits{MinMC=(double)a[0].Value,MaxMC=(double)a[1].Value,MinAge=(double)a[2].Value,MaxAge=(double)a[3].Value,MaxPositions=(int)a[4].Value};}if(!next.Valid()){MessageBox.Show(f,"Revise os limites mínimos e máximos.");return;}try{Atomic(LimitsPath(),js.Serialize(next));autoPaper.Checked=false;CancelQueues("Configuracao de perfis alterada");limits=next;RefreshProfileLimits();CaptureConfiguration();RenderFunnel();f.DialogResult=DialogResult.OK;}catch(Exception e){StorageFailure(e);MessageBox.Show(f,e.Message);}},true);
-    f.Controls.Add(panel);f.Controls.Add(Flow(save,B("Cancelar",delegate{f.Close();})));f.ShowDialog(this);
+   using(var f=new Dialog("Limites por perfil, só simulação",820,340)){
+    var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=6,RowCount=6,Padding=Theme.Pad(14,10,14,4),BackColor=Theme.Panel};for(int i=0;i<6;i++)panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,i==0?20:16));for(int i=0;i<6;i++)panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+    string[] heads={"Perfil","MC mín. US$","MC máx. US$","Idade mín. (min)","Idade máx. (min)","Posições máx."};for(int i=0;i<heads.Length;i++)panel.Controls.Add(L(heads[i]),i,0);
+    var rows=new Dictionary<string,NumericUpDown[]>();int r=1;foreach(var p in PaperProfile.All){var q=limits.Profiles[p.Name];panel.Controls.Add(Heading(p.Name),0,r);var ns=new[]{N((decimal)q.MinMC,1000000000,0,0),N((decimal)q.MaxMC,1000000000,1,0),N((decimal)q.MinAge,5256000,0,0),N((decimal)q.MaxAge,5256000,1,0),N(q.MaxPositions,20,1,0)};rows[p.Name]=ns;for(int j=0;j<ns.Length;j++)panel.Controls.Add(new NumberField(ns[j],112){Margin=Theme.Pad(0,3,8,5)},j+1,r);r++;}
+    var shared=N(limits.SharedMax,20,1,0);panel.Controls.Add(L("Carteira única, máx."),0,4);panel.Controls.Add(new NumberField(shared,112){Margin=Theme.Pad(0,3,8,5)},1,4);var warning=L("Idade do pool informada pela fonte. Market cap ou idade desconhecidos bloqueiam novas entradas. Os limites são hipóteses de teste.");panel.Controls.Add(warning,0,5);panel.SetColumnSpan(warning,6);
+    var save=B("Salvar e pausar",delegate{f.ActiveControl=null;var next=new ProfileSettings{SharedMax=(int)shared.Value};foreach(var x in rows){var a=x.Value;next.Profiles[x.Key]=new ProfileLimits{MinMC=(double)a[0].Value,MaxMC=(double)a[1].Value,MinAge=(double)a[2].Value,MaxAge=(double)a[3].Value,MaxPositions=(int)a[4].Value};}if(!next.Valid()){Say("Revise os limites mínimos e máximos.","Limites por perfil");return;}try{Atomic(LimitsPath(),js.Serialize(next));autoPaper.Checked=false;CancelQueues("Configuracao de perfis alterada");limits=next;RefreshProfileLimits();CaptureConfiguration();RenderFunnel();f.DialogResult=DialogResult.OK;}catch(Exception e){StorageFailure(e);Say(e.Message,"Limites não salvos");}},Tone.Primary,"save");
+    f.Controls.Add(panel);var foot=Strip(save,B("Cancelar",delegate{f.Close();}));foot.Dock=DockStyle.Bottom;foot.BackColor=Theme.BgAlt;foot.Padding=Theme.Pad(14,10,14,8);f.Controls.Add(foot);f.ShowDialog(this);
    }
   }
   void SaveBook(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){

@@ -376,7 +376,7 @@ namespace BNBIntelligence {
   internal static int Resistance(bool longRun){
    WebRequest.DefaultWebProxy=null;ServicePointManager.DefaultConnectionLimit=32;/* every provider shares one local address here */var clock=Stopwatch.StartNew();
    using(var net=new FakeNet()){
-    var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=1;i<=(longRun?10:2);i++)Soak(net,longRun?600:250,i);}}};
+    var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"interface",Interface},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=1;i<=(longRun?10:2);i++)Soak(net,longRun?600:250,i);}}};
     int failed=0;foreach(var s in steps){int before=passed;double began=clock.Elapsed.TotalSeconds;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+", "+(clock.Elapsed.TotalSeconds-began).ToString("F0")+"s)");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint=net.Blacklist=net.CannotSell="0";net.OwnerFields=true;net.ResetChain();net.Refuse=false;}}
     Console.WriteLine(passed+" verificacoes, "+failed+" grupos com falha, "+clock.Elapsed.TotalSeconds.ToString("F0")+"s");return failed==0?0:1;
    }
@@ -387,7 +387,7 @@ namespace BNBIntelligence {
    if(args.Length==2&&args[0]=="--gravar"){MainForm.Writer(args[1]);return 1;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
    int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
-   start.Tick+=delegate{start.Stop();try{code=MainForm.Resistance(args.Contains("--longo"));}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};
+   start.Tick+=delegate{start.Stop();try{if(args.Contains("--capturas")){MainForm.Captures(args[1],args.Length>2?args[2]:null);code=0;}else if(args.Contains("--desempenho")){MainForm.Performance();code=0;}else code=MainForm.Resistance(args.Contains("--longo"));}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};
    start.Start();Application.Run();return code;
   }
  }

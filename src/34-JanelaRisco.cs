@@ -41,7 +41,7 @@ namespace BNBIntelligence {
   }
   void SaveDesk(){if(!deskReady||storageFault)return;
    try{Atomic(SettingsFile(),js.Serialize(new DeskSettings{Mode=Convert.ToString(strategyMode.SelectedItem),Values=Inputs().Select(x=>x.Value).ToArray(),Dynamic=dynamicExit.Checked,Scan=autoScan.Checked,Audit=researchOnly.Checked,Exits=exitSwitch.Checked}));CaptureConfiguration();}
-   catch(Exception e){storageIssue="Erro ao salvar preferências. "+e.Message;deskReady=false;autoPaper.Checked=false;Log(storageIssue);MessageBox.Show(storageIssue);}
+   catch(Exception e){storageIssue="Erro ao salvar preferências. "+e.Message;deskReady=false;autoPaper.Checked=false;Log(storageIssue);Notify(storageIssue,"triangle-alert",Theme.Red);}
   }
   double OpenLoss(){return book.Positions.Sum(p=>Math.Min(0,(MarkValue(p)??0)-p.Cost));}
   string RiskStop(){
@@ -52,18 +52,11 @@ namespace BNBIntelligence {
    if(peak>0&&(1-value/peak)*100>=(double)ddLimit.Value)return "Drawdown máximo";
    return null;
   }
-  void ConfigureDesk(){
-   using(var f=new Form{Text="Risco • simulação",StartPosition=FormStartPosition.CenterParent,BackColor=Bg,ForeColor=TextColor,ClientSize=new Size(515,380),Font=Font}){
-    var cap=N(exposure.Value,1000000,.01m);var dd=N(ddLimit.Value,100,1);
-    var info=R();info.Text="Limites por carteira virtual. Exposição considera o maior entre custo restante e valor estimado de saída. Uma posição sem preço válido bloqueia entradas. Perda diária soma o realizado e perdas abertas. Drawdown usa o pico de patrimônio registrado. Limites bloqueiam entradas e não garantem preço de saída.\n\n"+StressText();
-    f.Controls.Add(info);f.Controls.Add(Flow(B("Salvar e pausar compras",delegate{autoPaper.Checked=false;exposure.Value=cap.Value;ddLimit.Value=dd.Value;SaveDesk();f.Close();},true)));
-    f.Controls.Add(Flow(L("Exposição US$"),cap,L("Drawdown %"),dd));f.ShowDialog(this);
-   }
-  }
+  void ConfigureDesk(){Say("Cada limite vale por carteira simulada. A exposição usa o maior valor entre o custo restante e a saída estimada. Uma posição sem preço válido bloqueia entradas. A perda diária soma o realizado e as perdas abertas. O drawdown usa o pico de patrimônio registrado. Os limites bloqueiam entradas e não garantem preço de saída.\n\n"+StressText(),"Risco e cenários de estresse");}
   string StressText(){
    double a=(double)amount.Value,g=(double)gas.Value,f=(double)fee.Value,d=(double)slip.Value;
-   var t=FocusedToken()??selected;
-   if(t==null||!(t.Liquidity>0)||!t.EffectiveBuyTax.HasValue||!t.EffectiveSellTax.HasValue)return "Cenários ND. Selecione um token com liquidez e taxas verificadas.";
+   var t=selected;
+   if(t==null||!(t.Liquidity>0)||!t.EffectiveBuyTax.HasValue||!t.EffectiveSellTax.HasValue)return "Cenários ND. Escolha um token com liquidez e taxas verificadas.";
    var s=new StringBuilder("Choques hipotéticos em "+t.Symbol+" • entrada "+USD(a)+"\nResultado líquido se a saída ocorrer após o choque\n");
    foreach(var c in ResearchTests.Shocks(a,g,f,d,t))s.AppendLine(c);
    return s.ToString();

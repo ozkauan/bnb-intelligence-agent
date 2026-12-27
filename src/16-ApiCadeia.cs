@@ -29,8 +29,14 @@ namespace BNBIntelligence {
     bool known=(version=="1"&&manager=="0xec4549cadce5da21df6e6422d448034b5233bfbc")||(version=="2"&&manager=="0x5c952063c7fc8610ffdb798152d69f0b9550762b");
     if(!known){t.MigrationEvidence="Nao identificado como Four.meme pelo Helper3; outras origens nao verificadas.";return t;}
     if(flag!=""&&flag!="1")throw new Exception("Flag ABI invalida");
+    t.CurveProgress=CurveShare(raw);
     t.Migrated=flag=="1";t.MigrationEvidence=t.Migrated.Value?"Four.meme: liquidityAdded=true (migracao confirmada)":"Four.meme: liquidityAdded=false (na curva)";
    return t;
+  }
+  // Words 9 and 10 of the same answer: funds raised and funds needed to leave the curve. Display only.
+  static double? CurveShare(string raw){
+   double? funds=MultiEvidence.UInt256("0x"+raw.Substring(2+64*9,64)),goal=MultiEvidence.UInt256("0x"+raw.Substring(2+64*10,64));
+   return funds>=0&&goal>0&&funds<=goal*1.01?(double?)Math.Min(100,funds.Value/goal.Value*100):null;
   }
   public static Token Chart(Token t,bool priority=false){
    t.Bars=null;t.ChartSeen=DateTime.UtcNow;t.ChartPair=t.Pair;t.Structure="ND";t.CandleCount=0;t.ChartEvidence="Sem candles";t.FibRetracement=t.VolumeRatio=t.Uniformity=t.Support=t.Resistance=null;

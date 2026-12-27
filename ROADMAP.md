@@ -11,17 +11,18 @@ Ordem sugerida na segunda revisão do ChatGPT. Os números são os previstos: se
 | Build | Etapa | No plano original | Situação |
 |---|---|---|---|
 | 518 | Estabilidade, correções e testes | 516 | Neste PR: [REVISAO-518.md](REVISAO-518.md) |
-| 519 | Divisão e organização do código | Requisito geral | PR 5 aberto |
-| 520 | Quarentena de liquidez e gestão de posições | Novo | Desenho abaixo |
-| 521 | Bundles, insiders, snipers, desenvolvedor e liquidez | 517 | Não iniciada |
-| 522 | Smart money | 518 | Não iniciada |
-| 523 | Narrativas e inteligência social | 518 | Não iniciada |
-| 524 | Backtesting, estatística e validação das estratégias | 519 | Replay adiantado no PR 4 |
-| Depois da 524 | Pontuação integrada e interface | 520 | Não iniciada |
+| 519 | Divisão e organização do código | Requisito geral | Publicada |
+| 520 | Interface nova, no formato de terminal profissional | Antecipada a pedido | Este PR, ver UI-REDESIGN.md |
+| 521 | Quarentena de liquidez e gestão de posições | Novo | Desenho abaixo |
+| 522 | Bundles, insiders, snipers, desenvolvedor e liquidez | 517 | Não iniciada |
+| 523 | Smart money | 518 | Não iniciada |
+| 524 | Narrativas e inteligência social | 518 | Não iniciada |
+| 525 | Backtesting, estatística e validação das estratégias | 519 | Replay adiantado no PR 4 |
+| Depois da 525 | Pontuação integrada e interface | 520 | Não iniciada |
 
 O teste de 72h começa assim que a 518 for publicada e corre em paralelo com as versões seguintes. Atualizar o programa durante o teste recomeça a contagem.
 
-Como a validação estatística vem na 524, os sinais das builds 521 a 523 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
+Como a validação estatística vem na 525, os sinais das builds 522 a 524 entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
 
 ## Regras para toda versão
 
@@ -54,7 +55,7 @@ Concluída quando:
 - [x] Programa gerado igual ao da 518 (só o número da build muda), sem mudança de comportamento nem de coorte
 - [x] Todos os testes da 518 passando sobre o código reunido
 
-## Build 520: quarentena de liquidez
+## Build 521: quarentena de liquidez
 
 Na 518, uma posição com liquidez suspeita e sem confirmação bloqueia novas compras na mesma carteira por tempo indeterminado. É seguro, mas uma posição de US$ 5 pode parar a coleta de resultados por dias. A quarentena ficou para esta versão porque muda o arquivo das carteiras, os limites de risco, o replay e as estatísticas ao mesmo tempo.
 
@@ -87,7 +88,7 @@ Concluída quando estes testes passarem:
 - [ ] Carteiras da 518 abrem sem perda de dados
 - [ ] Pendência de 24h é sinalizada, e nada é contado como resultado sem confirmação
 
-## Build 521: inteligência on-chain
+## Build 522: inteligência on-chain
 
 - **Reservas do pool lidas na blockchain.** A 518 usa essa leitura, em dois nós, para confirmar pool vazio. Falta usá-la quando o par some da API e em pools sem contrato próprio.
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
@@ -102,9 +103,9 @@ Concluída quando:
 - [ ] Sem dado suficiente, mostra "desconhecido" e nunca reduz o risco
 - [ ] Resultado conferido à mão contra um explorador em pelo menos 30 tokens, com acertos e erros documentados
 - [ ] Reinício não repete consultas já feitas, e o limite do RPC não atrasa a gestão de posições
-- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 524 e coorte nova
+- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 525 e coorte nova
 
-## Build 522: smart money
+## Build 523: smart money
 
 - **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
 - **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
@@ -112,10 +113,10 @@ Concluída quando:
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] Cada sinal é gravado com hora e versão, para a build 525 compará-lo com operações sem o sinal
 - [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
 
-## Build 523: narrativas e inteligência social
+## Build 524: narrativas e inteligência social
 
 - **Fontes possíveis:** X, comunidades públicas do Telegram, Reddit, notícias, Four.meme, tendências do DEX Screener e contas públicas do ecossistema BNB, sempre com acesso autorizado.
 - **Narrativas:** crescimento de menções em 5, 15 e 60 minutos, autores únicos, velocidade, mensagens repetidas, token original e cópias, e relação entre menções e volume.
@@ -124,10 +125,10 @@ Concluída quando:
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 524 compará-lo com operações sem o sinal
+- [ ] Cada sinal é gravado com hora e versão, para a build 525 compará-lo com operações sem o sinal
 - [ ] O agente funciona normalmente sem nenhuma fonte social
 
-## Build 524: backtesting, estatística e validação
+## Build 525: backtesting, estatística e validação
 
 O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites de risco, dia local e último imposto conhecido. Falta:
 
@@ -152,7 +153,7 @@ Concluída quando:
 - [ ] Amostra pequena aparece como "insuficiente", não como resultado
 - [ ] Relatório de validação feito com dados reais e as quatro regras acima
 
-## Depois da 524: pontuação integrada e interface
+## Depois da 525: pontuação integrada e interface
 
 Pesos iniciais, experimentais:
 

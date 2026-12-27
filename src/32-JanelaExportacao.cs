@@ -15,7 +15,7 @@ using System.Windows.Automation;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  void RunDiagnostics(){try{string report=Program.FailureTests();MessageBox.Show(report,"Diagnosticos V5");}catch(Exception e){MessageBox.Show(e.Message,"Falha de diagnostico");}}
+  void RunDiagnostics(){try{string report=Program.FailureTests();Say(report,"Teste de falhas");}catch(Exception e){Say(e.Message,"Teste de falhas");}}
   static string D(DateTime t){return t==DateTime.MinValue?"":t.ToUniversalTime().ToString("o",CultureInfo.InvariantCulture);}
   static string Raw(double? n){return n.HasValue?n.Value.ToString("R",CultureInfo.InvariantCulture):"";}
   IEnumerable<Observation> AllObservations(string name){return ObservationArchive.All(ArchivePath(name),books[name].Observations);}
@@ -37,11 +37,6 @@ namespace BNBIntelligence {
    return rows.Select(r=>string.Join(",",r.Select(Csv))).ToArray();
   }
   void WriteMcap(string path){File.WriteAllLines(path,new[]{"carteira,versao,faixa_mc_entrada,compras,fechadas,win_pct,pnl_realizado_usd,expectativa_usd,profit_factor"}.Concat(McapRows()),new UTF8Encoding(true));}
-  void ShowMcap(){using(var f=new Form{Text="Desempenho por faixa de market cap",Width=1000,Height=480,StartPosition=FormStartPosition.CenterParent,BackColor=Bg,ForeColor=TextColor,Font=Font}){
-    var report=G("Carteira","Versão","Faixa MC","Compras","Fechadas","Win %","PnL USD","Expect. USD","PF");
-    foreach(var item in books)foreach(var g in item.Value.History.GroupBy(t=>(t.Engine??"Legado")+"|"+PortfolioRules.Band(t.EntryMC))){var a=g.ToArray();var closed=a.Where(t=>t.OutcomePnl.HasValue).Select(t=>t.OutcomePnl.Value).ToArray();var k=g.Key.Split('|');report.Rows.Add(item.Key,k[0],k[1],a.Count(t=>t.Side=="Compra virtual"),closed.Length,closed.Length==0?"ND":P(100.0*closed.Count(x=>x>0)/closed.Length),USD(a.Sum(t=>t.Pnl??0)),closed.Length==0?"ND":USD(closed.Average()),PaperMath.Factor(closed));}
-    f.Controls.Add(report);f.Controls.Add(Flow(L("MC na entrada; histórico antigo = ND. Sem operações fechadas não há estimativa válida.",9),B("Exportar CSV",delegate{using(var d=new SaveFileDialog{Filter="CSV|*.csv",FileName="bnb-faixas-mc-v60.csv"})if(d.ShowDialog(f)==DialogResult.OK)WriteMcap(d.FileName);})));f.ShowDialog(this);
-   }}
   void ExportSummary(){using(var d=new SaveFileDialog{Filter="CSV|*.csv",FileName="bnb-resumo-todas-v60.csv"})if(d.ShowDialog()==DialogResult.OK)WriteSummary(d.FileName);}
   void WriteSummary(string path){
    using(var w=new StreamWriter(path,false,new UTF8Encoding(true))){

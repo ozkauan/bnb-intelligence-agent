@@ -102,10 +102,7 @@ namespace BNBIntelligence {
   // Manual orders wait for the network; each one compares this counter before writing anything.
   int stops;
   void Emergency(){
-   stops++;autoPaper.Checked=false;autoScan.Checked=false;exitSwitch.Checked=false;CancelQueues("Parada F12");SaveAll();if(ordering)Log("Ordem manual em andamento cancelada.");UpdateAgent();Log("PARADA • simulação parada, posições mantidas sem monitoramento");
-  }
-  protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
-   if(keyData==Keys.F12&&exitSwitch!=null){Emergency();return true;}return base.ProcessCmdKey(ref msg,keyData);
+   stops++;autoPaper.Checked=false;autoScan.Checked=false;exitSwitch.Checked=false;CancelQueues("Parada F12");SaveAll();if(ordering)Log("Ordem manual em andamento cancelada.");emergency=true;UpdateAgent();Event(null,null,"Parada de emergência","octagon-x",Theme.Red,"Posições mantidas sem monitoramento");Notify("Parada de emergência. Scanner, compras e monitor de saídas desligados.","octagon-x",Theme.Red);Log("PARADA • simulação parada, posições mantidas sem monitoramento");
   }
   // In memory only: storageFault keeps this window from writing to the data folder.
   public static void RegressionTest(){

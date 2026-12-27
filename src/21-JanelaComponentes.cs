@@ -1,39 +1,47 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Net;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
-using System.Windows.Automation;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  Label L(string text,int size=10){return new Label{Text=text,AutoSize=true,ForeColor=Muted,Font=new Font("Segoe UI",size),Margin=new Padding(6,8,6,4)};}
-  Label Title(string text,int size){return new Label{Text=text,AutoSize=true,ForeColor=TextColor,Font=new Font("Segoe UI",size,FontStyle.Bold),Margin=new Padding(0)};}
-
-  Button B(string text,Action fn,bool primary=false){var b=new Button{Text=text,AutoSize=true,Height=34,MinimumSize=new Size(0,34),Padding=new Padding(10,1,10,1),FlatStyle=FlatStyle.Flat,BackColor=primary?Gold:PanelColor,ForeColor=primary?Bg:TextColor,Margin=new Padding(4),Cursor=Cursors.Hand,Font=new Font("Segoe UI Semibold",9.5f)};b.FlatAppearance.BorderColor=primary?Gold:BorderColor;b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(255,214,111):Color.FromArgb(35,47,63);b.Click+=delegate{try{fn();}catch(Exception e){Log(e.Message);MessageBox.Show(e.Message,"BNB Agent");}};return b;}
-  TextBox T(string text="",int width=180){return new TextBox{Text=text,Width=width,BackColor=PanelColor,ForeColor=TextColor,BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(4)};}
-  NumericUpDown N(decimal value,decimal maximum,decimal minimum=0,int decimals=2){return new NumericUpDown{Maximum=maximum,Minimum=minimum,Value=value,DecimalPlaces=decimals,Increment=decimals==0?1m:.01m,Width=92,BackColor=PanelColor,ForeColor=TextColor,Margin=new Padding(4)};}
-  FlowLayoutPanel Flow(params Control[] c){var p=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,WrapContents=true,Padding=new Padding(9,3,9,3),BackColor=PanelColor,Margin=new Padding(0,0,0,6)};p.Controls.AddRange(c);return p;}
-  RichTextBox R(){return new RichTextBox{Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=TextColor,ReadOnly=true,BorderStyle=BorderStyle.None,Font=new Font("Consolas",11),DetectUrls=false,Margin=new Padding(0)};}
-  DataGridView G(params string[] cols){
-   var g=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false,BackgroundColor=PanelColor,BorderStyle=BorderStyle.None,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,EnableHeadersVisualStyles=false,ColumnHeadersHeight=37,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,RowTemplate={Height=36},CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,Margin=new Padding(0)};
-   g.DefaultCellStyle.BackColor=PanelColor;g.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(19,23,31);g.DefaultCellStyle.ForeColor=TextColor;g.DefaultCellStyle.SelectionBackColor=Color.FromArgb(26,53,53);g.DefaultCellStyle.SelectionForeColor=Color.White;g.DefaultCellStyle.Padding=new Padding(8,0,6,0);g.DefaultCellStyle.Font=new Font("Segoe UI",10);
-   g.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(24,29,38);g.ColumnHeadersDefaultCellStyle.ForeColor=Muted;g.ColumnHeadersDefaultCellStyle.SelectionBackColor=g.ColumnHeadersDefaultCellStyle.BackColor;g.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI Semibold",9);g.ColumnHeadersDefaultCellStyle.Padding=new Padding(8,0,0,0);g.GridColor=BorderColor;
-   foreach(var x in cols)g.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=x,SortMode=DataGridViewColumnSortMode.NotSortable,MinimumWidth=45});return g;
-  }
-  TabPage Page(string title){var p=new TabPage(title){BackColor=Bg,ForeColor=TextColor,Padding=new Padding(12,2,12,10)};tabs.TabPages.Add(p);return p;}
-  TextBox marketSearch;
+  // Blocks shared by the pages and dialogs. Colors, fonts and sizes come only from Theme.
+  Label L(string text,double size=12){return new Label{Text=text,AutoSize=true,ForeColor=Theme.Text3,Font=Theme.Ui(size),Margin=Theme.Pad(0,7,8,4)};}
+  Label Heading(string text){return new Label{Text=text,AutoSize=true,ForeColor=Theme.Text,Font=Theme.Ui(13,true),Margin=Theme.Pad(0,6,16,4)};}
+  ActionButton B(string text,Action fn,Tone tone=Tone.Quiet,string icon=null){return new ActionButton(text,fn,tone,icon);}
+  // Values of the engine. They never get a window of their own.
+  NumericUpDown N(decimal value,decimal maximum,decimal minimum=0,int decimals=2){return new NumericUpDown{Maximum=maximum,Minimum=minimum,Value=value,DecimalPlaces=decimals};}
+  static ComboBox Choice(params object[] items){var c=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList};c.Items.AddRange(items);return c;}
+  static CheckBox Option(bool on){return new CheckBox{Checked=on};}
+  FlowLayoutPanel Strip(params Control[] c){var p=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=true,Padding=Theme.Pad(0,8,0,4),BackColor=Theme.Bg,Margin=new Padding(0)};foreach(var x in c)x.Margin=new Padding(x.Margin.Left,x.Margin.Top,x.Margin.Right,Theme.S(4));p.Controls.AddRange(c);return p;}
+  RichTextBox R(){var r=new RichTextBox{Dock=DockStyle.Fill,BackColor=Theme.Panel,ForeColor=Theme.Text2,ReadOnly=true,BorderStyle=BorderStyle.None,Font=Theme.Mono(12.5),DetectUrls=false,Margin=new Padding(0)};Theme.DarkScroll(r);return r;}
+  static void SetText(RichTextBox box,string text){text=(text??"").Replace("\r\n","\n");if(box!=null&&box.Text!=text)box.Text=text;}
+  static Grid G(params string[] cols){return new Grid(cols);}
+  // Panel with padding and one pixel of border around a control.
+  static Panel Frame(Control inner,int pad=0){var p=new Framed{Dock=DockStyle.Fill,BackColor=Theme.Panel,Padding=Theme.Pad(pad+1,pad+1,pad+1,pad+1),Margin=new Padding(0)};inner.Dock=DockStyle.Fill;p.Controls.Add(inner);return p;}
+  sealed class Framed:Panel {public Framed(){DoubleBuffered=true;SetStyle(ControlStyles.ResizeRedraw,true);}protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);e.Graphics.DrawRectangle(Theme.Pen(Theme.Border),0,0,Width-1,Height-1);}}
+  // Fill below, bars above it in the order given.
+  static Panel Stack(Control fill,params Control[] bars){var p=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Bg,Margin=new Padding(0)};fill.Dock=DockStyle.Fill;p.Controls.Add(fill);foreach(var b in bars.Reverse()){b.Dock=DockStyle.Top;p.Controls.Add(b);}return p;}
+  static Control Gap(int size=8){return new Panel{Dock=DockStyle.Top,Height=Theme.S(size),BackColor=Theme.Bg};}
   public static bool MatchesSearch(Token t,string query){
    var term=(query??"").Trim();return term.Length==0||new[]{t.Symbol,t.Name,t.Address}.Any(x=>x!=null&&x.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0);
   }
+
+  // Dark replacements of the system message boxes. Without a visible window they fall back to the log.
+  void Say(string text,string title="BNB Intelligence"){if(!IsHandleCreated||!Visible){Log(title+": "+text);return;}Ask(text,title,"Entendi",null);}
+  bool Confirm(string text,string title,string yes){return IsHandleCreated&&Visible&&Ask(text,title,yes,"Cancelar");}
+  bool Ask(string text,string title,string yes,string no){
+   using(var f=new Dialog(title,480,200)){
+    int w=Theme.S(448),h=Math.Min(Theme.S(420),Draw.WrapHeight(text,Theme.Ui(13),w)+Theme.S(8));bool tall=h>=Theme.S(420);Control body=tall?(Control)R():new Label{ForeColor=Theme.Text,Font=Theme.Ui(13),UseMnemonic=false};body.Dock=DockStyle.None;body.Text=text;body.Bounds=new Rectangle(Theme.S(16),Theme.S(16),w,h);f.Controls.Add(body);
+    var ok=B(yes,delegate{f.DialogResult=DialogResult.OK;},Tone.Primary);ok.Location=new Point(f.ClientSize.Width-ok.Width-Theme.S(16),body.Bottom+Theme.S(12));f.Controls.Add(ok);
+    if(no!=null){var cancel=B(no,delegate{f.DialogResult=DialogResult.Cancel;});cancel.Location=new Point(ok.Left-cancel.Width-Theme.S(8),ok.Top);f.Controls.Add(cancel);f.CancelButton=cancel;f.ActiveControl=cancel;}else{f.AcceptButton=ok;f.CancelButton=ok;}
+    f.ClientSize=new Size(f.ClientSize.Width,ok.Bottom+Theme.S(16));return f.ShowDialog(this)==DialogResult.OK;}
+  }
+  static Icon AppIcon(){using(var b=new Bitmap(32,32))using(var g=Graphics.FromImage(b)){HeaderBar.Mark(g,new Rectangle(1,1,30,30));try{return Icon.FromHandle(b.GetHicon());}catch(Exception){return null;}}}
+
+  // Two editors of the same number. Kept for the tests of earlier builds and for the entry value.
   public static void BindAmount(NumericUpDown source,NumericUpDown mirror,Action changed){
    bool syncing=false;
    Action<NumericUpDown,NumericUpDown> sync=(fromBox,toBox)=>{if(syncing)return;syncing=true;try{toBox.Value=fromBox.Value;}finally{syncing=false;}changed();};
