@@ -53,3 +53,21 @@ jobs:
           tzutil /s "E. South America Standard Time"
           & "$env:RUNNER_TEMP\Testes.exe"
           if($LASTEXITCODE -ne 0){throw 'Testes de resistencia falharam'}
+      - name: Capturas e desempenho da interface
+        if: always()
+        shell: powershell
+        timeout-minutes: 5
+        run: |
+          # Janela real do Windows com dados ficticios, identificados na propria imagem.
+          if(!(Test-Path "$env:RUNNER_TEMP\Testes.exe")){exit 0}
+          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\interface"
+          if($LASTEXITCODE -ne 0){throw 'Capturas falharam'}
+          & "$env:RUNNER_TEMP\Testes.exe" --desempenho | Tee-Object "$env:RUNNER_TEMP\interface\desempenho.txt"
+          if($LASTEXITCODE -ne 0){throw 'Medicao falhou'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interface
+          path: ${{ runner.temp }}/interface
+          if-no-files-found: ignore
+          retention-days: 30

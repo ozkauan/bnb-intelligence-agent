@@ -23,9 +23,9 @@ namespace BNBIntelligence {
   }
  }
  public partial class MainForm{
-  void Sandbox(TabPage page,DataGridView grid){
+  void Sandbox(Control page,Grid grid){
    var trials=new List<NetworkExperiment>();
-   var list=G("Rede","Ativo","Par","Início","Valor","Gas/lado","Resultado USD","Estado");list.Dock=DockStyle.Bottom;list.Height=144;
+   var list=G("Rede","Ativo","Par","Início","Valor","Gas/lado","Resultado USD","Estado");list.Empty="Teste manual isolado, com custos hipotéticos por lado. Refaça a busca antes de sair. Vale só nesta sessão.";
    NumericUpDown gasTrial=N(.06m,1000),feeTrial=N(.8m,99),slipTrial=N(1,99),taxTrial=N(0,99);var sizeTrial=N(5,100000,.01m);
    Action<bool> simulate=enter=>{
     var q=grid.SelectedRows.Count==0?null:grid.SelectedRows[0].Tag as NetworkRow;
@@ -46,10 +46,8 @@ namespace BNBIntelligence {
      DiagnosticsLog.Write("network_paper","rede,ca,par,evento,preco,entrada,gas,taxa,desvio,imposto,pnl",q.Chain,q.Address,q.Pair,"Saída",q.Price,exp.Budget,exp.Gas,exp.Cost,exp.Slip,exp.Tax,pnl);
     }
    };
-   page.Controls.Add(list);
-   var form=Flow(L("US$"),sizeTrial,L("Gas US$"),gasTrial,L("Taxa %"),feeTrial,L("Desvio %"),slipTrial,L("Imposto %"),taxTrial);
-   form.Dock=DockStyle.Bottom;page.Controls.Add(form);
-   var actions=Flow(B("Simular entrada",delegate{simulate(true);}),B("Simular saída",delegate{simulate(false);}),L("Teste manual isolado • custos hipotéticos por lado • refaça a busca para sair • só nesta sessão",9));actions.Dock=DockStyle.Bottom;page.Controls.Add(actions);
+   var form=Strip(Heading("Teste isolado"),L("Entrada"),new NumberField(sizeTrial,96,"US$"),L("Gas"),new NumberField(gasTrial,92,"US$"),L("Taxa"),new NumberField(feeTrial,76,"%"),L("Desvio"),new NumberField(slipTrial,76,"%"),L("Imposto"),new NumberField(taxTrial,76,"%"),B("Simular entrada",delegate{simulate(true);},Tone.Primary),B("Simular saída",delegate{simulate(false);}));
+   var deck=new Deck(true,8);deck.Add(Frame(grid),1.5,140).Add(Stack(Frame(list),form),1,130);page.Controls.Add(deck);
   }
  }
 }

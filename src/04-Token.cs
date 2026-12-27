@@ -41,6 +41,9 @@ namespace BNBIntelligence {
    if(VolumeBaseSeen==DateTime.MinValue){VolumeGrowth=old.VolumeGrowth;return;}
    if(Seen-VolumeBaseSeen<=TimeSpan.FromMinutes(5)&&VolumeBase>0)VolumeGrowth=(Volume.Value/VolumeBase.Value-1)*100;
   }
+  // Display only: picture, public links and how much of the Four.meme curve is filled. No rule reads them.
+  public string Image,Site,Twitter,Telegram;public double? CurveProgress;
+  public void CopyDisplay(Token t){Image=Image??t.Image;Site=Site??t.Site;Twitter=Twitter??t.Twitter;Telegram=Telegram??t.Telegram;CurveProgress=CurveProgress??t.CurveProgress;}
   public double? NarrativeScore;
   public bool? Migrated;
   public DateTime MigrationSeen, ChartSeen;

@@ -41,7 +41,6 @@ namespace BNBIntelligence {
     DiagnosticsLog.Write("signal_study","ca,par,config,hipoteses,velas,alertas,carteiras,criador",point.CA,point.Pair,point.Config,point.Tags,t.CandleCount,string.Join(" | ",signals.Alerts),string.Join(" ",wallets),t.Creator);
    }
    previousDepth=next;if(change){if(studies.Count>3500)studies=studies.Skip(studies.Count-3500).ToList();StoreStudies();}
-   if(tabs.SelectedTab==studio)RefreshStudio();
   }
   void FinishStudies(Dictionary<string,Token> exact){
    if(studiesFault)return;bool change=false;var now=DateTime.UtcNow;
