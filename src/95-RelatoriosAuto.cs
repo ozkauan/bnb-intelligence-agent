@@ -123,7 +123,7 @@ namespace BNBIntelligence {
    autoWriting=true;var to=Second(now);
    try{
     var hour=ReportMath.Copy(stability.At(to));var report=Collect(to,why,window);string extra=valid==null?null:stability.Report(AllTrades());int faults=faultsWaiting.Count;string dir=AutoFolder(),stem="diagnostico-"+report.Line.Seq.ToString("000000")+"-"+to.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);report.Line.File=stem;var settings=auto.Settings;string text=Secrets.Clean(report.Text()+(extra==null?"":"\r\n"+extra)),json=Secrets.Clean(js.Serialize(report));
-    report.Line.Bytes=await Task.Run(()=>{long n=ReportFiles.Write(dir,stem,text,json);ReportFiles.Trim(dir,settings.KeepDays,settings.KeepMb,to);return n;});
+    var write=Task.Run(()=>{long n=ReportFiles.Write(dir,stem,text,json);ReportFiles.Trim(dir,settings.KeepDays,settings.KeepMb,to);return n;});autoWork=write;report.Line.Bytes=await write;
     // Only now the period counts as reported. A failure before this point makes the next report cover it again, under the same number.
     auto.Seq=report.Line.Seq;auto.Mark=to;auto.Hour=hour;auto.Index.Add(report.Line);if(auto.Index.Count>600)auto.Index.RemoveAt(0);foreach(var k in keys)auto.Last[k]=to;if(valid!=null)auto.Validations.Add(valid);if(faults>0)faultsWaiting.RemoveRange(0,Math.Min(faults,faultsWaiting.Count));autoIssue=autoBroken?autoIssue:null;if(!closing){SaveAuto();Event(null,null,"Diagnóstico nº "+report.Line.Seq+" gravado","history",Theme.Text2,why);}
    }catch(Exception e){if(!closing)AutoFault(e);}finally{autoWriting=false;}if(!closing)RenderAuto();
@@ -166,7 +166,11 @@ namespace BNBIntelligence {
 
   // ---- Screen
   Grid autoGrid;RichTextBox autoText;Label autoState;string autoShown;
+  // Closing the program waits a little for the file being written, so that it is not left cut.
+  Task autoWork;
+  static void Finish(Task work){try{if(work!=null)work.Wait(5000);}catch(AggregateException){}}
   Control BuildAuto(){
+   Disposed+=delegate{Finish(autoWork);};
    autoGrid=G("Nº","Fim do período","Duração","Motivo","Encerradas","Falhas","Tamanho").Widths(40,95,60,200,65,50,75).Right(0,4,5,6);autoGrid.Empty="Nenhum relatório ainda. O primeiro sai no próximo motivo marcado acima.";autoGrid.SelectionChanged+=delegate{if(autoGrid.SelectedRows.Count>0)ShowReport(autoGrid.SelectedRows[0].Tag as string);};autoText=R();autoText.WordWrap=false;autoState=L("");autoState.MaximumSize=new Size(Theme.S(1150),0);
    Func<string,Func<ReportSettings,bool>,Action<ReportSettings,bool>,Toggle> pick=(name,get,set)=>{var box=Option(get(new ReportSettings()));autoSync.Add(()=>box.Checked=get(auto.Settings));box.CheckedChanged+=delegate{if(auto==null||get(auto.Settings)==box.Checked)return;set(auto.Settings,box.Checked);KeepSettings();};return new Toggle(name,box);};
    var days=new NumericUpDown{Minimum=1,Maximum=365,Value=60};autoSync.Add(()=>days.Value=auto.Settings.KeepDays);days.ValueChanged+=delegate{if(auto!=null&&auto.Settings.KeepDays!=(int)days.Value){auto.Settings.KeepDays=(int)days.Value;KeepSettings();}};
