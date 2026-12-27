@@ -41,6 +41,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `24` | **Monitor** de 5 s, fila e observação |
 | `77`, `78` | **Integridade das cotações** e quarentena de liquidez |
 | `80` a `82` | Viabilidade e fichas |
+| `84` | Hora da rede |
 | `83` | Registro de atrasos da tela |
 | `85` a `89` | Inteligência social e J7 |
 | `90` a `94` | Portfólio, cartão de PNL e vídeo |
@@ -88,6 +89,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 
 ## Armadilhas
 
+- **Hora que vem da rede** (bloco, candle, criação do pool) se compara com `WorldClock`, em `84-RelogioMundial.cs`, nunca com `DateTime.UtcNow` puro. Horas criadas no programa continuam comparadas entre si.
 - **`using` vale para todos.** Ao juntar os arquivos, um `using System.Threading` torna `Timer` ambíguo. Compile o arquivo junto, não só os separados.
 - **`71-Funil.cs` repete a ordem do motor** para explicar bloqueios. Regra nova entra nos dois lugares, e um teste compara.
 - **Três campos sem efeito como filtro:** `agentLiq`, `agentVol` e `autoScore` só entram na chave de configuração. Os filtros reais vêm de `PaperProfile`, em `05-Perfis.cs`.

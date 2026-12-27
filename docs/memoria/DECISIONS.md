@@ -38,6 +38,7 @@ Tomadas pelo Kauan. Só ele muda.
 | T12 | Stop usa resultado líquido | Mede o que sobraria de fato. Os custos aproximam o stop | [STRATEGIES](STRATEGIES.md) |
 | T13 | Memória do projeto em Markdown no repositório, com links relativos | Funciona no GitHub, no Obsidian e em qualquer agente, sem dependência | Este conjunto |
 | T14 | `CLAUDE.md` só importa `AGENTS.md` | Uma fonte de regras para todos. [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) lê `AGENTS.md`, e o [Claude Code](https://code.claude.com/docs/en/memory) aceita o import | |
+| T15 | A hora da rede exige dois servidores de acordo. Diferença até 5 s, ou desconhecida, não muda nada | Um servidor sozinho pode ser o errado | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 11 |
 
 ## Prazos da validação de 72 horas
 

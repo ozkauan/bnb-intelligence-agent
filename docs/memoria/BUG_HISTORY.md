@@ -11,8 +11,7 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
 | Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
-| Só duas conexões simultâneas por servidor, porque `DefaultConnectionLimit` não é definido. Uma consulta lenta pode atrasar a leitura das posições | 521 e 524 | Confirmado no PR 21. Corrigido no PR 15 (`7452ec4`): oito conexões |
-| Relógio do computador errado em mais de 60 s: a prova de pool vazio é recusada. Relógio atrasado também descarta as velas mais novas | 521 e 524 | Confirmado. Corrigido no PR 15 (`7452ec4`): blocos e velas são comparados com a hora dos servidores. Na 521, acerte o relógio do Windows fora de uma validação em andamento |
+| Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 publicada | Corrigido na 524. Na 521, acerte a hora do Windows fora de uma validação em andamento |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
@@ -28,6 +27,9 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 | Estudos usavam cotação recusada pelo motor | O retorno da conferência era ignorado | `522 revisao acompanhamento` |
 | Laboratório comprava o que o motor recusaria | Aceitava foto repetida e leitura velha | `524 lab revisao GMC` |
 | Imposto desconhecido contava como zero no laboratório e no replay | Ausência convertida em valor | `524 lab`, `522` |
+| Relógio do computador errado em mais de 60 s impedia confirmar perda total e sair da quarentena | Hora da rede comparada com a hora local. Agora vem do cabeçalho `Date`, com dois servidores de acordo | `524 relogio do computador` |
+| ZIP misturava dois instantes: carteiras do início e operações do fim | Cópias em momentos diferentes da exportação em segundo plano. Só existia na 524 | `524 exportacao durante operacoes` |
+| Consulta lenta dos estudos segurava a cotação de uma posição | O .NET abre só duas conexões por servidor. Agora são oito | `524 consultas simultaneas` |
 | Relatório automático anterior era apagado | Controle atrasado reutilizava o número | `524 diagnostico numeracao` |
 | Narrativa "orgânica" com a fonte desligada | Não havia registro de cobertura | `523 cobertura` |
 | Estudos sociais recebiam tentativa que não houve | Todos os pendentes eram atualizados | `524 revisao estudos sociais` |
