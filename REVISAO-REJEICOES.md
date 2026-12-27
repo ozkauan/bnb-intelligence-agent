@@ -197,7 +197,8 @@ Um contrato rejeitado mostrava +708% líquidos hipotéticos aos 30 minutos e +2.
 - **Windows, primeira rodada:** 294.265 verificações e um grupo com falha, `rejeicoes sem vaga`. O teste pedia 22 endereços de uma vez ao servidor local simulado, e o Windows recusa endereços com mais de 260 caracteres entre barras nesse servidor. O teste passou a usar cinco. O programa não mudou por isso.
 - **Windows, segunda rodada:** os cinco grupos `rejeicoes` passaram. Falhou `524 revisao estudos sociais`, um teste do PR 15 com a mesma causa, já corrigido lá (df42f7b) e trazido para cá.
 - **Windows, terceira rodada (e4d5bab):** 294.399 verificações, nenhuma falha.
-- **Depois das correções da auditoria (R2):** suíte completa no Linux com 294.398 verificações e nenhuma falha. O resultado do Windows está na verificação do PR 18.
+- **Depois das correções da auditoria (R2), Windows (006b09d):** 294.422 verificações, nenhuma falha.
+- **Com a base mais nova do PR 15 (7452ec4), Linux:** 294.491 verificações, nenhuma falha, e decisões idênticas. O resultado do Windows está na verificação do PR 18.
 
 ## 7. Limitações restantes
 
