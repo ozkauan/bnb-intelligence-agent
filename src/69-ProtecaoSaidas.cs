@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace BNBIntelligence {
+ // Study of a faster confirmation for the exits. Nothing here sells, buys, or changes a quote, a wallet or a limit of the agent.
+ // When a quote of uncertain order hints that an open position crossed its stop, the agent waits for the next different answer of the source. The study
+ // measures how long that takes and what a priority reading would have done at the same moment, following a copy of the position.
+
+ // The costs and limits in use, read once for each decision.
+ public sealed class GuardRules {
+  public double Gas=.06,Fee=.8,Slip=1,TakeProfit=30,Stop=20,Trail=12;public bool Dynamic=true;
+  // Points before the stop or the trailing in which an uncertain quote already asks for a reading. Only the reading can decide.
+  public const double Margin=3;
+  // Seconds: how old a reading of the chain may be, and how far apart two HTTP copies must be to say which one is newer.
+  public const int ChainAge=15,AgeStep=2;
+  // A chain price that differs this much from the quote in use, with the two at rest, belongs to a pool whose price this reading cannot reproduce.
+  public const double Compatible=15;
+ }
+
+ // A copy of one open position, decided by the same rules of the agent (ExitRules and PaperMath) with the quotes that one policy accepts.
+ public sealed class GuardTwin {
+  public readonly Position P;public string Why;public DateTime At;public double Price;public bool Closed;
+  public GuardTwin(Position p){P=new Position{Address=p.Address,Symbol=p.Symbol,EntryPair=p.EntryPair,EntryDex=p.EntryDex,Strategy=p.Strategy,EntryProfile=p.EntryProfile,MaxMinutes=p.MaxMinutes,Created=p.Created,Qty=p.Qty,Cost=p.Cost,InitialCost=p.InitialCost>0?p.InitialCost:p.Cost,Proceeds=p.Proceeds,PeakPnl=p.PeakPnl,Partial=p.Partial,EntryPrice=p.EntryPrice,EntryLiquidity=p.EntryLiquidity,LastSellTax=p.LastSellTax,PositionId=p.PositionId};}
+  public double Sell(GuardRules r,double price,double? liquidity,double tax,double fraction=1){return PaperMath.Sell(P.Qty*fraction*price,r.Gas,r.Fee,r.Slip,tax,liquidity,false);}
+  public double Total{get{return P.Proceeds-P.InitialCost;}}
+  static bool Defends(string why){return why!=null&&(why.StartsWith("Stop",StringComparison.Ordinal)||why.StartsWith("Trailing",StringComparison.Ordinal)||why.StartsWith("Liquidez",StringComparison.Ordinal));}
+  // The defensive exit that this quote would cause, or null. It decides nothing. margin brings the stop and the trailing closer.
+  public string Crossing(GuardRules r,double price,double? liquidity,double tax,double margin=0){
+   if(Closed||!(price>0)||!(liquidity>0))return null;double all=Sell(r,price,liquidity,tax),net=(all/P.Cost-1)*100;
+   string why=ExitRules.Close(P,net,ExitRules.Whole(P,all),liquidity,false,0,double.PositiveInfinity,r.Stop-margin,r.Trail-margin,r.Dynamic);return Defends(why)?why:null;
+  }
+  // One accepted quote. The steps and their order are the ones of ManageExits.
+  public string Take(GuardRules r,double price,double? liquidity,double tax,DateTime now){
+   if(Closed||!(price>0)||!(liquidity>0))return null;double all=Sell(r,price,liquidity,tax),net=(all/P.Cost-1)*100,whole=ExitRules.Whole(P,all);
+   string why=ExitRules.Close(P,net,whole,liquidity,false,(now-P.Created).TotalMinutes,r.TakeProfit,r.Stop,r.Trail,r.Dynamic);
+   if(why!=null){End(all,price,why,now);return why;}
+   if(ExitRules.TakePartial(P,net,r.TakeProfit,r.Dynamic)){P.Proceeds+=Sell(r,price,liquidity,tax,.5);P.Partial=true;P.Qty*=.5;P.Cost*=.5;P.PeakPnl=whole;}
+   else if(r.Dynamic&&P.Partial&&whole>P.PeakPnl)P.PeakPnl=whole;return null;
+  }
+  public void End(double received,double price,string why,DateTime now){P.Proceeds+=received;Closed=true;Why=why;At=now;Price=price;}
+ }
+
+ // The content of one HTTP answer has a known origin only when the answer says how long it was kept by the cache (header Age). Without the header the
+ // copy may be of any age: a second request to the same address, right after, usually brings it.
+ public static class HttpOrigin {
+  public static DateTime? Of(Token t){return t!=null&&t.CacheAge.HasValue&&t.CacheAge>=0&&t.CacheAge<=600?(DateTime?)t.Seen.AddSeconds(-t.CacheAge.Value):null;}
+  // True: b was produced after a. False: before. Null: not known, or too close to say.
+  public static bool? Newer(DateTime? b,DateTime? a){if(!b.HasValue||!a.HasValue)return null;double s=(b.Value-a.Value).TotalSeconds;return s>=GuardRules.AgeStep?true:s<=-GuardRules.AgeStep?(bool?)false:null;}
+ }
+
+ public sealed class ChainReading {public double? Price,Liquidity;public double Age;public string Block,Node,Issue;public double Ms;public bool Ok{get{return Issue==null&&Price>0&&!(Liquidity<=0)&&Age<=GuardRules.ChainAge;}}}
+ // What never changes in a pool: which side is the token, what it is paid with, and the decimals. Read once.
+ public sealed class ChainPool {public string Address,Pair,Quote,Issue;public bool First,V3,Bnb;public double TokenUnit,QuoteUnit;public double? Gap;}
+
+ public enum GuardVerdict {Unknown,Confirmed,Denied}
+ public static class ExitGuard {
+  // The chain reading is only used for a pool whose price it reproduced while nothing was happening.
+  public static double? GapOf(double? chain,double? used){return chain>0&&used>0?(double?)((chain.Value/used.Value-1)*100):null;}
+  public static bool Comparable(double? gap){return gap.HasValue&&Math.Abs(gap.Value)<=GuardRules.Compatible;}
+  // A sale needs two pieces of evidence that do not depend on each other: the pool read on BNB Chain, and either the uncertain quote itself or a second node.
+  // The liquidity of a V3 pool cannot be compared with the one of DEX Screener, so the last accepted one (known) stays in its place.
+  public static GuardVerdict Judge(GuardTwin twin,GuardRules r,double tax,double? known,Token hint,ChainReading one,ChainReading two){
+   if(one==null||!one.Ok)return GuardVerdict.Unknown;if(Cross(twin,r,tax,known,one)==null)return GuardVerdict.Denied;
+   if(hint!=null&&hint.Price>0&&twin.Crossing(r,hint.Price.Value,hint.Liquidity,tax)!=null)return GuardVerdict.Confirmed;
+   if(two==null||!two.Ok)return GuardVerdict.Unknown;return Cross(twin,r,tax,known,two)!=null?GuardVerdict.Confirmed:GuardVerdict.Unknown;
+  }
+  static string Cross(GuardTwin twin,GuardRules r,double tax,double? known,ChainReading x){return twin.Crossing(r,x.Price.Value,x.Liquidity??known,tax);}
+  // Candidate rule for new entries, only recorded: a possible exit without an answer, or a position without a valid quote for this long.
+  public const int BlindSeconds=15;
+  public static bool HoldEntries(bool openAlarm,GuardVerdict verdict,double secondsWithoutQuote){return openAlarm&&verdict!=GuardVerdict.Denied||secondsWithoutQuote>BlindSeconds;}
+ }
+
+ public static partial class PublicApi {
+  // The readings of the study have their own connections and their own pause. They never take the place of the monitor in the queue of a provider, and a
+  // refusal received here does not pause the agent. When the agent is paused by a provider, the study does not call it either.
+  sealed class GuardClient:TimedClient {protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(uri);r.Timeout=4000;r.ConnectionGroupName="estudo-saidas";var h=r as HttpWebRequest;if(h!=null)h.ReadWriteTimeout=4000;return r;}}
+  static readonly Dictionary<string,LimitPause> guardPauses=new Dictionary<string,LimitPause>();
+  internal static void ResetGuard(){lock(guardPauses)guardPauses.Clear();}
+  static T Guarded<T>(string url,Func<GuardClient,T> ask){
+   string host=new Uri(url).Host;LimitPause own;lock(guardPauses)if(!guardPauses.TryGetValue(host,out own))guardPauses[host]=own=new LimitPause();
+   if(!own.Ready(DateTime.UtcNow)||!Limit(url).Ready(DateTime.UtcNow))throw new Exception("em pausa por limite de consultas");
+   try{using(var w=new GuardClient()){w.Encoding=Encoding.UTF8;var value=ask(w);own.Ok();return value;}}
+   catch(WebException e){var wait=RetryAfter(e);if(wait.HasValue)own.Hit(DateTime.UtcNow,Math.Max(300,wait.Value));throw new Exception(DiagnosticsLog.ErrorCode(e));}
+  }
+  // The exact pool by its own address in DEX Screener. When the answer is a copy without age, the same address is asked once more to know it.
+  public static Token GuardExact(string ca,string pair,string dex){
+   if(!IsAddress(ca)||!IsAddress(pair)||string.IsNullOrEmpty(dex))return null;string url="https://api.dexscreener.com/latest/dex/pairs/bsc/"+pair;Token t=null;
+   for(int i=0;i<2;i++){
+    var rows=Guarded(url,w=>{w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);return A(V(Serializer().DeserializeObject(raw),"pairs")).Select(x=>ParseRow(x,true)).Where(x=>x!=null).ToArray();});
+    var row=rows.FirstOrDefault(x=>string.Equals(ca,x.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(pair,dex,x));if(row!=null)t=row;if(row==null||row.CacheAge.HasValue)break;
+   }
+   return t;
+  }
+  static object[] GuardBatch(string node,params ReadRequest[] requests){
+   for(int i=0;i<requests.Length;i++)requests[i].id=i+1;
+   return Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";var rows=A(Serializer().DeserializeObject(w.UploadString(node,"POST",Serializer().Serialize(requests))));var x=new object[requests.Length];
+    foreach(var row in rows){var id=I(row,"id");if(id>=1&&id<=x.Length)x[id.Value-1]=V(row,"result");}return x;});
+  }
+  // One word of an answer with several.
+  static double? WordAt(object v,int at){string s=v as string;return s==null||s.Length<66+64*at?null:MultiEvidence.UInt256("0x"+s.Substring(2+64*at,64));}
+  const string WbnbToken="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",UsdtToken="0x55d398326f99059ff775485246999027b3197955";
+  // PancakeSwap V2, USDT and WBNB. It only gives the price of BNB in dollars, in the same request.
+  const string BnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";
+  static readonly HashSet<string> Dollars=new HashSet<string>{UsdtToken,"0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d","0xe9e7cea3dedca5984780bafc599bd69add087d56","0xc5f0f7b66764f6ec8c8dff7ba683102295e16409","0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d"};
+  public static ChainPool GuardPool(string ca,string pair,string node=RpcUrl){
+   var p=new ChainPool{Address=ca,Pair=pair};
+   try{
+    if(!IsAddress(pair))throw new Exception("pool sem contrato proprio");
+    var v=GuardBatch(node,Call(pair,"0x0dfe1681","latest"),Call(pair,"0xd21220a7","latest"),Call(pair,"0x0902f1ac","latest"),Call(pair,"0x3850c7bd","latest"),Call(ca,"0x313ce567","latest"));
+    string a=MultiEvidence.WordAddress(v[0]),b=MultiEvidence.WordAddress(v[1]);p.First=string.Equals(a,ca,StringComparison.OrdinalIgnoreCase);if(a==null||b==null||p.First==string.Equals(b,ca,StringComparison.OrdinalIgnoreCase))throw new Exception("tokens do pool nao conferem");
+    p.Quote=p.First?b:a;p.Bnb=p.Quote==WbnbToken;if(!p.Bnb&&!Dollars.Contains(p.Quote))throw new Exception("pool pago em token sem referencia de valor");
+    p.V3=!WordAt(v[2],1).HasValue;if(p.V3&&!WordAt(v[3],0).HasValue)throw new Exception("tipo de pool nao suportado");
+    var units=GuardBatch(node,Call(p.Quote,"0x313ce567","latest"));double? dt=MultiEvidence.UInt256(v[4]),dq=MultiEvidence.UInt256(units[0]);if(!(dt<=36)||!(dq<=36))throw new Exception("casas decimais ND");
+    p.TokenUnit=Math.Pow(10,dt.Value);p.QuoteUnit=Math.Pow(10,dq.Value);
+   }catch(Exception e){p.Issue=e.Message;}return p;
+  }
+  // Price and liquidity of the exact pool, in one request. The age compares the block with the clock of the node's own answer, not with the clock of this
+  // computer, which may be wrong by minutes.
+  public static ChainReading GuardRead(ChainPool p,string node=RpcUrl){
+   var r=new ChainReading{Node=new Uri(node).Host};var sw=Stopwatch.StartNew();
+   try{
+    if(p.Issue!=null)throw new Exception(p.Issue);DateTime? server=null;
+    var ask=new List<ReadRequest>{Req("eth_getBlockByNumber","latest",false),Call(p.Pair,p.V3?"0x3850c7bd":"0x0902f1ac","latest"),Call(p.Quote,"0x70a08231"+p.Pair.Substring(2).ToLowerInvariant().PadLeft(64,'0'),"latest")};if(p.Bnb)ask.Add(Call(BnbPool,"0x0902f1ac","latest"));
+    for(int i=0;i<ask.Count;i++)ask[i].id=i+1;
+    var v=Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";var rows=A(Serializer().DeserializeObject(w.UploadString(node,"POST",Serializer().Serialize(ask))));DateTime d;if(DateTime.TryParse(w.ResponseHeaders["Date"],Inv,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out d))server=d;
+     var x=new object[ask.Count];foreach(var row in rows){var id=I(row,"id");if(id>=1&&id<=x.Length)x[id.Value-1]=V(row,"result");}return x;});
+    string stamp=S(v[0],"timestamp");r.Block=S(v[0],"number");if(stamp==null||!Regex.IsMatch(stamp,@"^0x[0-9a-fA-F]{1,9}$"))throw new Exception("bloco sem hora");if(!server.HasValue)throw new Exception("resposta sem hora do servidor");
+    r.Age=Math.Max(0,(server.Value-new DateTime(1970,1,1).AddSeconds(Convert.ToInt64(stamp.Substring(2),16))).TotalSeconds);if(r.Age>GuardRules.ChainAge)throw new Exception("no atrasado "+r.Age.ToString("0",Inv)+" s");
+    double usd=1;if(p.Bnb){double? dollars=WordAt(v[3],0),bnb=WordAt(v[3],1);if(!(dollars>0)||!(bnb>0))throw new Exception("preco do BNB ND");usd=dollars.Value/bnb.Value;}
+    double? held=MultiEvidence.UInt256(v[2]);if(!held.HasValue)throw new Exception("saldo do pool ND");
+    if(p.V3){double? root=WordAt(v[1],0);if(!(root>0))throw new Exception("preco do pool ND");double ratio=Math.Pow(root.Value/Math.Pow(2,96),2);r.Price=(p.First?ratio:1/ratio)*p.TokenUnit/p.QuoteUnit*usd;}
+    else{double? x=WordAt(v[1],p.First?0:1),y=WordAt(v[1],p.First?1:0);if(!(x>0)||!(y>0))throw new Exception("reservas do pool ND");r.Price=y.Value/p.QuoteUnit/(x.Value/p.TokenUnit)*usd;held=y;}
+    r.Liquidity=p.V3?(double?)null:2*held.Value/p.QuoteUnit*usd;if(p.V3&&!(held>0))r.Liquidity=0;
+   }catch(Exception e){r.Issue=e.Message;r.Price=r.Liquidity=null;}r.Ms=sw.Elapsed.TotalMilliseconds;return r;
+  }
+  internal static string GuardNode(int i){return Nodes[i%Nodes.Length];}
+ }
+
+ // The study inside the program, off until Kauan turns it on. After each pass of the monitor it reads the pools of the open positions on BNB Chain and
+ // writes what a priority confirmation would have seen, beside what the agent really did. It never touches a quote, a wallet, a queue or a limit.
+ public partial class MainForm {
+  sealed class GuardCase {public string Wallet,Key,Kind;public Position P;public double Tax;public DateTime Hinted,Confirmed,Denied;public double Value,Price;public double? UsedPrice;public double Ms;}
+  // The last uncertain quote of each pool, kept only for this study.
+  readonly Dictionary<string,Token> guardHints=new Dictionary<string,Token>(StringComparer.OrdinalIgnoreCase);
+  readonly Dictionary<string,ChainPool> guardPools=new Dictionary<string,ChainPool>(StringComparer.OrdinalIgnoreCase);readonly Dictionary<string,DateTime> guardTried=new Dictionary<string,DateTime>(StringComparer.OrdinalIgnoreCase);
+  readonly Dictionary<string,GuardCase> guardCases=new Dictionary<string,GuardCase>(StringComparer.Ordinal);bool studying;internal int GuardReads;internal Task exitStudy;
+  internal const int GuardPools=3;const string GuardHeader="evento,carteira,ca,par,token,origem_do_alerta,alerta_utc,confirmado_utc,espera_ate_confirmar_s,preco_em_uso,preco_cadeia,no,bloco,latencia_ms,valor_na_confirmacao_usd,venda_do_agente_utc,valor_do_agente_usd,espera_do_agente_s,impacto_da_espera_usd,novas_entradas_suspensas,detalhe";
+  static string GuardId(string wallet,Position p){return wallet+"|"+(p.PositionId??p.Address+p.Created.Ticks);}
+  void HintExits(IEnumerable<Token> rows){foreach(var t in rows){string key=ObservationResearch.Key(t);if(t.Photo==Photo.Unsure&&t.Price>0)guardHints[key]=t;else if(t.Photo==Photo.New)guardHints.Remove(key);}}
+  void GuardWrite(string what,string wallet,Position p,GuardCase c,ChainReading one,string detail,Trade sale=null){
+   var hint=c==null||c.Hinted==DateTime.MinValue?(DateTime?)null:c.Hinted;var at=c==null?(DateTime?)null:c.Confirmed;DateTime? sold=sale==null?(DateTime?)null:sale.Time.ToUniversalTime();
+   DiagnosticsLog.Write("estudo_saidas",GuardHeader,what,wallet,p.Address,p.EntryPair,p.Symbol,c==null?null:c.Kind,hint,at,hint.HasValue&&at.HasValue?(double?)(at.Value-hint.Value).TotalSeconds:null,c==null?null:c.UsedPrice,c!=null?c.Price:one==null?null:one.Price,one==null?null:one.Node,one==null?null:one.Block,one==null?null:(double?)one.Ms,c==null?null:(double?)c.Value,sold,sale==null?null:(double?)sale.Amount,sold.HasValue&&at.HasValue?(double?)(sold.Value-at.Value).TotalSeconds:null,sale!=null&&c!=null?(double?)(sale.Amount-c.Value):null,what=="Confirmado"||what=="Sem confirmacao"?"Sim, se a regra estivesse ligada":"",detail);
+  }
+  async Task StudyExits(){
+   if(!Prefs.ExitStudy||studying||closing||storageFault)return;studying=true;
+   try{
+    var held=books.SelectMany(b=>b.Value.Positions.Select(p=>new{Wallet=b.Key,P=p})).Where(x=>PublicApi.IsAddress(x.P.EntryPair)).ToArray();
+    foreach(var id in guardCases.Keys.Where(id=>!held.Any(x=>GuardId(x.Wallet,x.P)==id)).ToArray()){var c=guardCases[id];guardCases.Remove(id);GuardClosed(c);}
+    var rules=new GuardRules{Gas=(double)gas.Value,Fee=(double)fee.Value,Slip=(double)slip.Value,TakeProfit=(double)autoTP.Value,Stop=(double)autoSL.Value,Trail=(double)trailGap.Value,Dynamic=dynamicExit.Checked};
+    foreach(var group in held.GroupBy(x=>ObservationResearch.Key(x.P.Address,x.P.EntryPair,x.P.EntryDex),StringComparer.OrdinalIgnoreCase).Take(GuardPools).ToArray()){
+     string key=group.Key;var first=group.First().P;ChainPool pool;
+     if(!guardPools.TryGetValue(key,out pool)||pool.Issue!=null&&GuardDue(key)){pool=await Task.Run(()=>PublicApi.GuardPool(first.Address,first.EntryPair));if(closing)return;guardPools[key]=pool;guardTried[key]=DateTime.UtcNow;if(pool.Issue!=null)GuardWrite("Pool sem leitura",group.First().Wallet,first,null,null,pool.Issue);}
+     if(pool.Issue!=null)continue;
+     Token used;trackedQuotes.TryGetValue(key,out used);Token hint;guardHints.TryGetValue(key,out hint);if(hint!=null&&DateTime.UtcNow-hint.Seen>TimeSpan.FromSeconds(60))hint=null;
+     var one=await Task.Run(()=>PublicApi.GuardRead(pool));GuardReads++;if(closing)return;
+     if(!ExitGuard.Comparable(pool.Gap)){if(!pool.Gap.HasValue||GuardDue(key)){guardTried[key]=DateTime.UtcNow;pool.Gap=one.Ok&&Timely(used,15)?ExitGuard.GapOf(one.Price,used.Price):null;if(pool.Gap.HasValue)GuardWrite(ExitGuard.Comparable(pool.Gap)?"Pool comparado":"Pool nao comparavel",group.First().Wallet,first,null,one,"diferenca "+pool.Gap.Value.ToString("0.00",CultureInfo.InvariantCulture)+"%");}continue;}
+     ChainReading two=null;
+     foreach(var x in group){
+      string id=GuardId(x.Wallet,x.P);GuardCase open;guardCases.TryGetValue(id,out open);double? tax=x.P.LastSellTax;Token current;if(!tax.HasValue&&tokens.TryGetValue(x.P.Address,out current))tax=current.EffectiveSellTax;if(!tax.HasValue)continue; // unknown tax: no value is invented
+      var twin=new GuardTwin(x.P);double? known=used==null?null:used.Liquidity;var verdict=ExitGuard.Judge(twin,rules,tax.Value,known,hint,one,two);
+      if(verdict==GuardVerdict.Unknown&&one.Ok&&two==null){two=await Task.Run(()=>PublicApi.GuardRead(pool,PublicApi.GuardNode(1)));GuardReads++;if(closing)return;verdict=ExitGuard.Judge(twin,rules,tax.Value,known,hint,one,two);}
+      bool near=hint!=null&&twin.Crossing(rules,hint.Price.Value,hint.Liquidity,tax.Value,GuardRules.Margin)!=null;
+      if(verdict==GuardVerdict.Confirmed&&open==null){
+       var c=new GuardCase{Wallet=x.Wallet,Key=key,P=x.P,Kind=near?"Cotacao de ordem incerta":Timely(used,15)?"Leitura da BNB Chain":"Fonte sem resposta",Tax=tax.Value,Hinted=near?hint.Seen:DateTime.MinValue,Confirmed=DateTime.UtcNow,Price=one.Price.Value,Value=twin.Sell(rules,one.Price.Value,one.Liquidity??known,tax.Value),UsedPrice=used==null?null:used.Price,Ms=one.Ms};
+       if(books[x.Wallet].Positions.Contains(x.P)){guardCases[id]=c;GuardWrite("Confirmado",x.Wallet,x.P,c,one,twin.Crossing(rules,one.Price.Value,one.Liquidity??known,tax.Value));}
+      }else if(open!=null&&verdict==GuardVerdict.Denied){
+       if(open.Denied==DateTime.MinValue)open.Denied=DateTime.UtcNow;else if(DateTime.UtcNow-open.Denied>TimeSpan.FromSeconds(60)){guardCases.Remove(id);GuardWrite("Queda que voltou",x.Wallet,x.P,open,one,"60 s fora da regra de saida, e o agente nao vendeu");}
+      }else{if(open!=null)open.Denied=DateTime.MinValue;if(open==null&&near)GuardWrite(verdict==GuardVerdict.Denied?"Alerta negado":"Sem confirmacao",x.Wallet,x.P,null,one,one.Issue);}
+     }
+    }
+   }catch(Exception e){Log("Estudo das saidas: "+e.Message);}finally{studying=false;}
+  }
+  bool GuardDue(string key){DateTime at;return !guardTried.TryGetValue(key,out at)||DateTime.UtcNow-at>TimeSpan.FromSeconds(60);}
+  // The position left the wallet: what the agent received against what the reading said when it confirmed.
+  void GuardClosed(GuardCase c){Book b;var sale=books.TryGetValue(c.Wallet,out b)?b.History.LastOrDefault(h=>h.Side=="Venda virtual"&&h.Address==c.P.Address&&h.Time.ToUniversalTime()>=c.Confirmed.AddSeconds(-1)):null;GuardWrite(sale==null?"Encerrado sem venda":"Agente vendeu",c.Wallet,c.P,c,null,sale==null?null:sale.Thesis,sale);}
+ }
+}

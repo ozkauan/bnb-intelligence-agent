@@ -1,0 +1,161 @@
+# Proteção emergencial das saídas
+
+27/12/2026. Estudo independente, sobre o ramo da integração (PR 15). **As quedas são simuladas. Nenhuma venda do agente mudou.** As esperas e os atrasos das fontes foram medidos.
+
+## Resultado
+
+1. **O maior atraso não é a espera por ordem incerta.** É o próprio DEX Screener: cada resposta fica cerca de 30 s guardada por endereço consultado e já nasce uns 11 s atrás da BNB Chain. Na simulação, a espera da 524 soma cerca de 6 s a isso.
+2. **Pedir prioridade só quando a cotação é incerta ajuda pouco.** A mediana entre a queda real e a venda cai de cerca de 26 s para 20 s, e a perda quase não muda.
+3. **Ler o pool na BNB Chain a cada passada do monitor resolve a maior parte.** A mediana cai para cerca de 3 s, e o máximo observado foi de 8,1 s, com as fontes funcionando.
+4. **Nada disso salva uma queda de 1 a 3 segundos.** Quando a venda chega, o preço já caiu.
+
+**Recomendação:** não ligar nenhuma venda por essa leitura ainda. Primeiro, medir em uso real com o estudo que este PR traz desligado. A mudança do motor seria outra versão, com autorização própria.
+
+## O que há no PR
+
+| Parte | Onde | Muda o agente? |
+|---|---|---|
+| Leitura do pool exato na BNB Chain e regra de confirmação | `src/69-ProtecaoSaidas.cs` | Não |
+| Estudo ao vivo, **desligado por padrão**, em Configurações: "Estudo das saídas (só mede, não vende)" | `src/69`, com duas chamadas em `src/24` | Não vende, não compra e não altera cotação, carteira ou limite. Ligado, faz consultas a mais |
+| Simulador de quedas e testes | `tests/ProtecaoSaidas.cs` | Não vai para o programa |
+
+Regra de confirmação: são precisas **duas evidências**. Uma é a leitura do pool na BNB Chain, com bloco de até 15 s. A outra é a própria cotação incerta ou um segundo nó. Se a cadeia nega a queda, o alerta é descartado. Sem leitura, nada é decidido. Um pool cujo preço a leitura não reproduz (diferença acima de 15% em repouso) fica de fora. O Shadow não participa.
+
+## Esperas medidas em uso real
+
+São 284 cotações de ordem incerta, dos registros já existentes, julgadas pelo código da 524:
+
+| | P50 | P90 | P95 | P99 | Máximo |
+|---|---|---|---|---|---|
+| Espera até a próxima cotação aceita | 15,4 s | 26,7 s | 28,6 s | 31,4 s | 56,1 s |
+| O mesmo, no simulador em mercado calmo | 11,9 s | 24,5 s | 26,8 s | 29,8 s | 33,8 s |
+
+- O máximo de 56,1 s é de um pool que o monitor deixou de acompanhar. Outra cotação ficou **sem confirmação** até o fim do registro.
+- O P90 não é um limite, como a revisão anterior já dizia.
+- Os registros são da 521 e de versões anteriores. O endereço consultado foi reconstruído. Onde isso não foi possível (cerca de 22% das linhas, quase todas da busca e do Shadow), a cotação foi tratada como de outro endereço.
+- O simulador espera um pouco menos que a realidade, então seus atrasos da 524 podem estar subestimados.
+
+**Queda verdadeira ou falsa.** Das 284, 207 mudavam o preço em menos de 1%. Das 39 que mostravam queda de 1% ou mais:
+
+| Queda mostrada | Casos | Confirmada (ao menos metade) | Falsa (o preço não caiu) | Entre as duas |
+|---|---|---|---|---|
+| 1% ou mais | 39 | 31 | 6 | 2 |
+| 3% ou mais | 10 | 8 | 2 | 0 |
+| 5% ou mais | 5 | 3 | 2 | 0 |
+
+A cotação incerta costuma estar certa, mas nem sempre. Aceitá-la sem confirmação seria um erro, e a amostra de quedas grandes é pequena demais para uma taxa.
+
+## Atraso das fontes, medido ao vivo
+
+Uma sessão de 11 minutos em um único pool, só com consultas públicas:
+
+- O conteúdo novo do DEX Screener corresponde ao pool de cerca de 11 s antes. A maior parte ficou entre 5 e 16 s.
+- Cada endereço renova a cada 30 a 31 s, e dois endereços do mesmo pool têm fases diferentes. É essa a origem da ordem incerta.
+- Em uma medição anterior de 150 s, a cadeia mostrou uma queda de 17% que, mais de 30 s depois, ainda não aparecia no DEX Screener.
+- O cabeçalho HTTP `Age` informa a idade da cópia. A primeira resposta costuma vir sem ele. Repetir a consulta em seguida trouxe o valor em 46 de 46 vezes. **Falta de `Age` não significa cotação nova.**
+- Leitura do pool em um nó público: P50 de 140 ms, P90 de 150 ms, P95 de 180 ms, P99 de 880 ms e máximo de 1.370 ms.
+
+## Quedas simuladas
+
+São 300 simulações por célula, com fases sorteadas. Posição de US$ 5 com custos, stop de 20% e trailing de 12 pontos, que são os padrões do agente. Cada célula traz **mediana do atraso / máximo do atraso, em segundos / perda média entre o cruzamento da regra e a venda, em pontos do valor da posição**. A tabela completa, com P90, P95, P99, trailing e as sete políticas, está em `protecao-saidas/quedas.csv`, nos arquivos do projeto.
+
+"Durante N segundos" pode ser lido de dois jeitos, e os dois foram testados.
+
+### A queda leva N segundos e fica
+
+| Queda | Política | 1 s | 3 s | 5 s | 10 s | 15 s | 30 s | 60 s |
+|---|---|---|---|---|---|---|---|---|
+| 20% | 524 original | 25,8 / 47,4 / 6,1 | 25,9 / 49,3 / 6,8 | 26,1 / 50,1 / 6,9 | 27,9 / 46,7 / 7,0 | 28,3 / 48,2 / 7,0 | 25,9 / 48,6 / 7,1 | 28,4 / 46,7 / 6,6 |
+| 20% | BNB Chain no alarme | 20,0 / 43,6 / 6,1 | 19,2 / 42,3 / 6,8 | 19,5 / 42,9 / 6,9 | 19,5 / 42,9 / 7,0 | 21,5 / 41,2 / 7,1 | 18,9 / 37,4 / 6,8 | 15,9 / 36,7 / 4,9 |
+| 20% | BNB Chain contínua | 2,8 / 7,5 / 6,1 | 3,3 / 7,4 / 6,8 | 3,3 / 7,0 / 6,6 | 2,7 / 6,2 / 5,2 | 3,5 / 7,0 / 4,5 | 3,4 / 6,6 / 2,3 | 3,4 / 7,5 / 1,1 |
+| 30% | 524 original | 26,0 / 47,6 / 15,2 | 26,1 / 49,9 / 16,7 | 25,8 / 49,1 / 16,9 | 26,0 / 49,0 / 17,1 | 27,9 / 46,7 / 17,1 | 27,7 / 48,4 / 16,7 | 25,0 / 46,0 / 12,6 |
+| 30% | BNB Chain no alarme | 20,1 / 43,8 / 15,2 | 19,6 / 43,0 / 16,7 | 19,0 / 42,1 / 16,9 | 19,7 / 41,8 / 17,1 | 19,5 / 42,9 / 17,1 | 19,3 / 38,5 / 15,4 | 17,7 / 37,3 / 9,2 |
+| 30% | BNB Chain contínua | 2,7 / 7,7 / 15,3 | 3,1 / 8,1 / 15,7 | 3,3 / 8,1 / 14,6 | 3,4 / 6,9 / 10,0 | 2,7 / 6,2 / 6,1 | 2,9 / 7,0 / 3,2 | 3,1 / 6,5 / 1,6 |
+| 50% | 524 original | 26,1 / 47,8 / 35,4 | 25,8 / 47,2 / 36,7 | 26,1 / 49,9 / 37,0 | 26,0 / 50,8 / 37,3 | 26,0 / 49,5 / 37,1 | 27,8 / 49,7 / 33,8 | 26,9 / 48,1 / 22,4 |
+| 50% | BNB Chain no alarme | 20,2 / 44,0 / 35,4 | 20,0 / 43,5 / 36,7 | 19,6 / 43,0 / 37,0 | 19,1 / 41,7 / 37,3 | 19,7 / 42,2 / 36,9 | 18,9 / 43,2 / 30,6 | 18,7 / 41,1 / 16,6 |
+| 50% | BNB Chain contínua | 2,8 / 7,8 / 35,5 | 2,9 / 7,3 / 32,2 | 3,1 / 8,1 / 27,5 | 3,3 / 7,7 / 17,2 | 3,4 / 6,3 / 11,2 | 3,2 / 7,0 / 5,6 | 3,4 / 6,0 / 2,8 |
+| 80% | 524 original | 26,2 / 47,9 / 64,8 | 26,0 / 47,5 / 66,9 | 26,0 / 50,4 / 67,1 | 25,8 / 49,6 / 67,5 | 25,9 / 48,9 / 67,0 | 26,5 / 48,5 / 57,7 | 28,3 / 48,2 / 37,3 |
+| 80% | BNB Chain no alarme | 20,3 / 44,1 / 64,8 | 20,1 / 43,8 / 66,9 | 20,0 / 43,5 / 67,1 | 19,4 / 42,7 / 67,5 | 18,8 / 41,8 / 66,5 | 19,5 / 41,2 / 50,9 | 21,5 / 41,2 / 28,9 |
+| 80% | BNB Chain contínua | 2,8 / 7,9 / 64,8 | 2,8 / 7,6 / 56,2 | 2,9 / 7,3 / 45,3 | 3,2 / 7,7 / 26,4 | 3,3 / 7,8 / 18,5 | 3,2 / 6,4 / 8,9 | 3,5 / 7,0 / 4,6 |
+| 95% | 524 original | 26,2 / 47,9 / 77,0 | 26,1 / 47,6 / 81,2 | 25,8 / 47,3 / 82,3 | 26,0 / 49,9 / 82,6 | 25,9 / 49,2 / 81,9 | 25,9 / 49,3 / 70,1 | 27,5 / 49,5 / 42,8 |
+| 95% | BNB Chain no alarme | 20,3 / 44,1 / 77,0 | 20,1 / 43,8 / 81,2 | 20,0 / 43,6 / 82,3 | 19,5 / 42,9 / 82,5 | 19,1 / 42,2 / 81,3 | 19,7 / 42,0 / 61,9 | 18,6 / 42,8 / 33,6 |
+| 95% | BNB Chain contínua | 2,8 / 7,9 / 77,0 | 2,8 / 7,7 / 67,8 | 2,9 / 7,4 / 54,3 | 3,1 / 8,0 / 30,6 | 3,4 / 7,3 / 21,9 | 3,5 / 7,1 / 10,8 | 3,4 / 6,6 / 5,5 |
+
+A queda de 10% não aciona nem o stop nem o trailing, e nenhuma política vendeu.
+
+### A queda é instantânea, dura N segundos e volta
+
+Cada célula traz **quanto vendeu / quanto vendeu com o preço já recuperado**.
+
+| Queda | Política | 1 s | 3 s | 5 s | 10 s | 15 s | 30 s | 60 s |
+|---|---|---|---|---|---|---|---|---|
+| 20% a 95% | 524 original | 3% / 3% | 7% / 7% | 15% / 15% | 36% / 34% | 50% / 39% | 93% / 32% | 100% / 0% |
+| 20% a 95% | BNB Chain no alarme | 3% / 3% | 7% / 7% | 15% / 15% | 37% / 33% | 57% / 32% | 96% / 16% | 100% / 0% |
+| 20% a 95% | BNB Chain contínua | 21% / 18% | 67% / 16% | 97% / 12% | 100% / 0% | 100% / 0% | 100% / 0% | 100% / 0% |
+
+O resultado é o mesmo de 20% a 95%, porque uma queda instantânea cruza a regra no mesmo momento. Aqui a 524 costuma vender tarde, com um preço que já não existe. A leitura contínua vende mais nessas quedas curtas, porque elas são reais no momento da leitura. **Se isso é bom depende de quantas quedas curtas voltam, e esse dado não existe.** Só a medição ao vivo pode responder.
+
+**O resultado simulado do agente é otimista em quedas.** Como o preço da fonte está atrasado, nas quedas de 50% que ficam a venda da 524 foi registrada em média 5 pontos acima do que o pool pagaria naquele instante. Nas de 95%, 11,6 pontos.
+
+## Falhas simuladas
+
+Queda de 50% em 10 s, com 600 simulações. Atraso até a venda: **mediana / máximo, em segundos**.
+
+| Situação | 524 original | Idade da cópia | BNB Chain no alarme | BNB Chain contínua | Contínua com 2ª leitura |
+|---|---|---|---|---|---|
+| Queda de 50% em 10 s, sem falhas | 25,9 / 50,8 | 20,3 / 41,9 | 20,1 / 41,7 | 3,4 / 7,7 | 6,8 / 11,0 |
+| DEX Screener sem resposta por 60 s | 59,5 / 62,6 | 59,5 / 62,6 | 3,4 / 7,5 | 3,4 / 7,7 | 6,8 / 11,0 |
+| DNS: nenhuma fonte responde por 60 s | 59,5 / 62,6 | 59,5 / 62,6 | 59,5 / 62,6 | 59,5 / 62,6 | 59,5 / 62,6 |
+| BNB Chain sem resposta por 60 s | 25,9 / 50,8 | 20,3 / 41,9 | 25,9 / 50,8 | 25,9 / 50,8 | 25,9 / 50,8 |
+| Cache congelado por 120 s | 119,9 / 122,5 | 28,0 / 48,0 | 27,7 / 47,8 | 3,4 / 7,7 | 6,8 / 11,0 |
+| Monitor a cada 12 s | 33,4 / 50,4 | 22,5 / 42,9 | 22,2 / 42,7 | 6,2 / 13,1 | 9,6 / 16,6 |
+| 90% da liquidez retirada | 26,6 / 48,1 | 20,7 / 44,5 | 20,6 / 44,3 | 3,1 / 8,1 | 6,5 / 11,7 |
+| Cotação errada de −50% no scanner | 2 vendas falsas | 559 vendas falsas | 2 vendas falsas | 2 vendas falsas | 2 vendas falsas |
+| Primeiro nó errado, −50% | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas | 0 vendas falsas |
+
+## Conclusão por hipótese
+
+| Hipótese | Conclusão | Evidência |
+|---|---|---|
+| A espera por ordem incerta é a causa principal do atraso | **Refutada** | Sem ela (regra da 521), a mediana simulada ainda é de cerca de 20 s, contra 26 s |
+| O DEX Screener atrasa a queda | **Confirmada** | Cópia de 30 s por endereço e conteúdo cerca de 11 s atrás da cadeia |
+| Prioridade só no alarme basta | **Refutada na simulação** | Ganho de cerca de 6 s, e perda quase igual |
+| Leitura contínua do pool reduz o atraso | **Confirmada na simulação** | Mediana de cerca de 3 s, máximo de 8,1 s |
+| Provar a ordem pela idade da cópia resolve | **Refutada** | Prova quando, não se é verdade: vendeu em 559 de 600 cotações erradas |
+| Cache congelado esconde a queda | **Confirmada na simulação** | A 524 só vendeu quando o cache voltou |
+| Falha de DNS geral | **Sem solução possível** | Sem fonte não há preço, e nenhuma política inventou venda |
+| Um nó errado causa venda | **Refutada** | 0 vendas em 600, por causa da segunda evidência |
+| A 524 barra toda cotação errada | **Refutada** | Aceitou 2 de 600. A espera julga a ordem, não a verdade |
+| Scanner, monitor e interface disputam conexões | **Confirmada em teste, sem sinal no uso real** | O .NET abre 2 conexões por fonte. Com as 2 ocupadas, o monitor esperou a fila. Nos registros, as passadas ficaram em 5,0 s (P50) e 5,5 s (P99) |
+| Bloquear entradas com o monitoramento comprometido | **Inconclusiva** | O agente já bloqueia quando uma posição está sem avaliação. A regra candidata só é registrada pelo estudo |
+
+**Causa raiz:** o preço que decide a saída vem de uma única fonte, que guarda a resposta e indexa com atraso.
+**Impacto:** nas quedas simuladas de 50%, a posição perde em média 33 pontos entre o cruzamento e a venda na 524, e 18 com a leitura contínua.
+**Correção:** nenhuma no motor. O mecanismo está pronto e medido, à espera de dados reais e de autorização.
+
+## Custo em consultas
+
+A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em um nó público e gratuito. O estudo acompanha até 3 pools. Ele tem conexões e pausa próprias: um limite recebido por ele não pausa o agente, e ele não consulta uma fonte que o agente já pausou. O PublicNode não publica um [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit). Os nós da BNB Chain, usados como segunda evidência, aceitam [10 mil consultas em 5 minutos](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/). O uso contínuo precisa ser observado.
+
+## Testes de regressão
+
+Seis grupos novos, com 137 verificações, rodam em todo PR:
+
+- quedas, falhas, cotação errada e nó errado no simulador;
+- **12 quedas repetidas na janela real do programa**, com a mesma venda, no mesmo passo, pelo mesmo valor;
+- leitura de pools V2 e V3, em BNB e USDT, com nó atrasado, sem resposta e em limite;
+- duas evidências, dado ausente e cópia da posição;
+- o agente faz a mesma venda com o estudo ligado e desligado;
+- conexões separadas.
+
+Para repetir a tabela: `Testes.exe --quedas <pasta> 300`.
+
+## Limitações
+
+- O caminho dos preços é inventado. A queda é uma reta, e a liquidez segue a fórmula do V2. As perdas em pontos dependem disso e não são previsão de lucro.
+- O atraso de 11 s vem de um pool e de 11 minutos. Outros pools podem ser diferentes.
+- A leitura contínua vendeu um pouco antes do cruzamento calculado em 123 de 21.000 quedas simuladas que ficam, pelo ruído do preço perto do limite.
+- O estudo ao vivo só foi testado com um servidor local. **Nunca rodou com a rede real dentro do programa.**
+- A leitura de pools V3 traz só o preço. A liquidez não é comparável à do DEX Screener.
+- Pools pagos em tokens que não sejam BNB ou dólar ficam sem leitura.
+- Com a venda automática ainda no DEX Screener, a proteção descrita aqui **não está ativa**.

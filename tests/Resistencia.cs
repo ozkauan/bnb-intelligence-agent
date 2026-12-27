@@ -21,6 +21,7 @@ namespace BNBIntelligence {
   public readonly Dictionary<string,int> Hits=new Dictionary<string,int>();
   public int Block=16;public string Logs;public int Refusals,RefusalCode=-32602;public string RefusalText="block range extends beyond current head block"; // Logs = answer of eth_getLogs. Refusals = next requests that the node refuses
   public string FailPath; // FailPath cuts only the requests whose address contains it
+  public Func<string,string,string> Extra;public string SlowPath;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
@@ -38,7 +39,7 @@ namespace BNBIntelligence {
   void Answer(HttpListenerContext c){
    string path=c.Request.Url.AbsolutePath.TrimStart('/').Replace("/,",","),host=path.Split('/')[0];
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
-   if(Has(Down,host)||FailPath!=null&&path.Contains(FailPath)){c.Response.Abort();return;}if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
+   if(Has(Down,host)||FailPath!=null&&path.Contains(FailPath)){c.Response.Abort();return;}if(SlowPath!=null&&path.Contains(SlowPath))Thread.Sleep(SlowMs);if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
    string sent;using(var reader=new StreamReader(c.Request.InputStream,Encoding.UTF8))sent=reader.ReadToEnd();lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
    string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
@@ -53,7 +54,7 @@ namespace BNBIntelligence {
    if(Refusals>0&&sent.Contains("eth_getCode")){Refusals--;return "["+string.Join(",",System.Text.RegularExpressions.Regex.Matches(sent,"\"id\":(\\d+)").Cast<System.Text.RegularExpressions.Match>().Select(m=>"{\"id\":"+m.Groups[1].Value+","+no))+"]";}
    var calls=new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(sent) as object[];if(!Reserve.HasValue||calls==null)return "{}";
    return "["+string.Join(",",calls.Cast<Dictionary<string,object>>().Select(q=>{string m=(string)q["method"],x="null";var a=(object[])q["params"];var call=a.Length>0?a[0] as Dictionary<string,object>:null;string data=call==null?"":(string)call["data"],to=call==null?"":(string)call["to"];
-    if(m=="eth_chainId")x="\"0x38\"";else if(m=="eth_blockNumber")x="\"0x"+Block.ToString("x")+"\"";else if(m=="eth_getCode")x=NoCode?"\"0x\"":"\"0x6001\"";
+    string own=Extra==null?null:Extra(to,data);if(own!=null)x=own;else if(m=="eth_chainId")x="\"0x38\"";else if(m=="eth_blockNumber")x="\"0x"+Block.ToString("x")+"\"";else if(m=="eth_getCode")x=NoCode?"\"0x\"":"\"0x6001\"";
     else if(m=="eth_getBlockByNumber")x="{\"timestamp\":\"0x"+((long)(DateTime.UtcNow.AddSeconds(-ChainLag)-new DateTime(1970,1,1)).TotalSeconds).ToString("x")+"\"}";
     else if(m=="eth_getStorageAt")x=Word(Proxy&&((string)a[1]).StartsWith("0x3608")?new string('7',40):"0");
     else if(data=="0x0dfe1681"){lock(Pools)x=Word(Pools.First(p=>p.Pair==to).CA.Substring(2));}
@@ -387,7 +388,7 @@ namespace BNBIntelligence {
    WebRequest.DefaultWebProxy=null;ServicePointManager.DefaultConnectionLimit=32;/* every provider shares one local address here */var clock=Stopwatch.StartNew();
    using(var net=new FakeNet()){
     var steps=new Dictionary<string,Action>{{"ordens manuais",()=>ManualOrders(net)},{"volume",Volume},{"impostos",()=>Taxes(net)},{"fontes fora do ar",()=>Outages(net)},{"liquidez e pools",()=>Liquidity(net)},{"armazenamento",()=>Storage(net)},{"consistencia e virada do dia",Consistency},{"ciclo automatico",()=>Automatic(net)},{"isolamento",()=>Isolation(net)},{"interface",Interface},{"encerramento forcado",()=>Kills(longRun?30:8)},{"falhas aleatorias",()=>{for(int i=longRun?SeedFrom:1;i<=(longRun?SeedTo:2);i++)Soak(net,longRun?600:250,i);}}};
-    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in Revisao524(net))steps[s.Key]=s.Value;foreach(var s in Operacoes521(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Revisao522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;foreach(var s in Build524b())steps[s.Key]=s.Value;foreach(var s in Build524c())steps[s.Key]=s.Value;foreach(var s in Lab524(net))steps[s.Key]=s.Value;foreach(var s in Joint523524(net))steps[s.Key]=s.Value;foreach(var s in Integration(net))steps[s.Key]=s.Value;foreach(var s in Social523(net))steps[s.Key]=s.Value;
+    foreach(var s in Build521(net))steps[s.Key]=s.Value;foreach(var s in ProtecaoSaidas(net))steps[s.Key]=s.Value;foreach(var s in Revisao524(net))steps[s.Key]=s.Value;foreach(var s in Operacoes521(net))steps[s.Key]=s.Value;foreach(var s in Build522(net))steps[s.Key]=s.Value;foreach(var s in Revisao522(net))steps[s.Key]=s.Value;foreach(var s in Build524(net))steps[s.Key]=s.Value;foreach(var s in Build524b())steps[s.Key]=s.Value;foreach(var s in Build524c())steps[s.Key]=s.Value;foreach(var s in Lab524(net))steps[s.Key]=s.Value;foreach(var s in Joint523524(net))steps[s.Key]=s.Value;foreach(var s in Integration(net))steps[s.Key]=s.Value;foreach(var s in Social523(net))steps[s.Key]=s.Value;
     int failed=0;foreach(var s in steps){if(only!=null&&!only.Split(',').Any(x=>s.Key.StartsWith(x,StringComparison.Ordinal)))continue;if(DiagnosticsLog.Stopped)DiagnosticsLog.Init(Path.Combine(NewFolder(),"registros"));int before=passed;double began=clock.Elapsed.TotalSeconds;try{s.Value();Console.WriteLine("OK     "+s.Key+" ("+(passed-before)+", "+(clock.Elapsed.TotalSeconds-began).ToString("F0")+"s)");}catch(Exception e){failed++;Console.WriteLine("FALHA  "+s.Key+": "+e);net.Pools.Clear();net.Down.Clear();net.Garbage.Clear();net.Limited.Clear();net.Broken.Clear();net.SellTax="0.01";net.Owner=net.Mint=net.Blacklist=net.CannotSell="0";net.OwnerFields=true;net.Creator="0.01";net.HolderCount=null;net.NoAnalysis=false;net.ResetChain();net.Refuse=false;}}
     Console.WriteLine(passed+" verificacoes, "+failed+" grupos com falha, "+clock.Elapsed.TotalSeconds.ToString("F0")+"s");return failed==0?0:1;
    }
@@ -396,6 +397,7 @@ namespace BNBIntelligence {
  static class Resistencia {
   [STAThread]static int Main(string[] args){
    if(args.Length==2&&args[0]=="--gravar"){MainForm.Writer(args[1]);return 1;}
+   if(args.Length==3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]));return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
    Application.EnableVisualStyles();int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
    start.Tick+=delegate{start.Stop();try{if(args.Contains("--capturas")){MainForm.Captures(args[1],args.Length>2?args[2]:null);code=0;}else if(args.Contains("--desempenho")){MainForm.Performance();code=0;}else {int seeds=Array.IndexOf(args,"--sementes");if(seeds>=0){var part=args[seeds+1].Split('-');MainForm.SeedFrom=int.Parse(part[0]);MainForm.SeedTo=int.Parse(part[1]);}int at=Array.IndexOf(args,"--so");code=args.Contains("--decisoes")?MainForm.Decisions(args[args.Length-1]):MainForm.Resistance(args.Contains("--longo"),at>=0?args[at+1]:null);}}catch(Exception e){Console.WriteLine(e);}Application.ExitThread();};

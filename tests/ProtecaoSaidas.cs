@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BNBIntelligence {
+ // Independent simulation of falls. It uses the program's own QuoteLedger, ExitRules, PaperMath and ExitGuard over an invented price path. The market here is
+ // fictitious: the delays of the sources come from measurements, the falls do not. Nothing of this is a real trade.
+ sealed class FallCase {
+  public double Depth,Seconds;public bool Back,Trail;public string Fault="";
+  // Seconds since the fall began in which a source does not answer, or repeats itself.
+  public double DexDown,ChainDown,Frozen;
+ }
+ // One market, seen in the same way by every policy.
+ sealed class FallWorld {
+  public const double End=150;public readonly FallCase C;public readonly double Start,Base,Horizon;readonly int seed;readonly double[] at,noise;readonly double phase;
+  public readonly double MonitorPhase,ScanPhase;public static readonly DateTime Zero=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
+  sealed class Copy {public double Made,Until,From;public bool Bad,Served;}
+  readonly Dictionary<string,Copy> copies=new Dictionary<string,Copy>(StringComparer.Ordinal);readonly Dictionary<string,Random> dice=new Dictionary<string,Random>(StringComparer.Ordinal);
+  public FallWorld(FallCase c,int seed){
+   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+End;MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
+   // Trades about every 4 seconds, each leaving the price less than 1% from the reference.
+   var t=new List<double>{0};var n=new List<double>{1};double x=0,now=0;while(now<Horizon){now+=-4*Math.Log(1-r.NextDouble());x=x*.8+(r.NextDouble()-.5)*.012;t.Add(now);n.Add(Math.Exp(x));}at=t.ToArray();noise=n.ToArray();
+  }
+  int Trade(double t){int i=Array.BinarySearch(at,Math.Max(0,t));return i<0?~i-1:i;}
+  double Shape(double t){double d=C.Fault=="cotacao errada"||C.Fault=="no errado"?0:C.Depth/100,s=t-Start;if(s<0)return 1;if(C.Back)return s<C.Seconds?1-d:1;return s>=C.Seconds?1-d:1-d*s/C.Seconds;}
+  public double Price(double t){return Base*noise[Trade(t)]*Shape(t);}
+  public double Liquidity(double t){return 30000*Math.Sqrt(Price(t))*(C.Fault=="liquidez retirada"&&t>=Start?.1:1);}
+  Random Dice(string name){Random r;if(!dice.TryGetValue(name,out r)){int h=17;foreach(char ch in name)h=unchecked(h*31+ch);dice[name]=r=new Random(unchecked(h*397^seed));}return r;}
+  bool In(double t,double seconds){return seconds>0&&t>=Start&&t<Start+seconds;}
+  // DEX Screener: content about 11 s behind the chain when it is produced, then kept for about 30 s per address asked. The first answer comes without Age.
+  public const double Behind=11;
+  public Token Dex(string address,double t){
+   if(In(t,C.DexDown))return null;var d=Dice(address);Copy c;
+   if(!copies.TryGetValue(address,out c)||t>=c.Until&&!In(t,C.Frozen)){double early=c==null&&address=="monitor"?d.NextDouble()*30:d.NextDouble()<.6?0:d.NextDouble()*4,k=d.NextDouble(),keep=k<.17?25:k<.94?30:35;copies[address]=c=new Copy{Made=t-early,Until=t-early+keep};
+    c.From=c.Made-Behind-4*Math.Sin(phase+c.Made/20);if(address.StartsWith("scanner",StringComparison.Ordinal)&&C.Fault=="cotacao errada"&&t>=Start&&t<Start+30)c.Bad=true;}
+   double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;
+   double price=Price(c.From)*(c.Bad?.5:1);int n=Trade(c.From);
+   return new Token{Address="0x"+new string('1',40),Pair="0x"+new string('a',40),Dex="pancakeswap",Symbol="SIM",Source="DEX Screener (publico)",Price=price,Liquidity=Liquidity(c.From),Volume=n*10,Buys=n/2,Sells=n-n/2,MC=price*1e6,Seen=Zero.AddSeconds(t),Asked=Zero.AddSeconds(t-.18),Route=address,CacheAge=age};
+  }
+  // A node of BNB Chain: the state of half a second ago.
+  public ChainReading Chain(int node,double t){
+   var d=Dice("no"+node);double k=d.NextDouble(),ms=k<.5?145:k<.9?145+(k-.5)/.4*125:k<.99?270+(k-.9)/.09*330:600+(k-.99)*2e5;var r=new ChainReading{Node="no"+node,Ms=ms};
+   if(In(t,C.ChainDown)){r.Issue="sem resposta";r.Ms=4000;return r;}
+   r.Price=Price(t-.5)*(C.Fault=="no errado"&&node==0&&t>=Start?1-C.Depth/100:1);r.Liquidity=Liquidity(t-.5);return r;
+  }
+ }
+
+ // What each policy does with the same market. Each one starts from the rules of 524 (Original only accepts by the time of arrival, as 521 did).
+ public enum FallPolicy {Original521,Original524,Idade,Cadeia,Combinada,Continua,ContinuaDupla}
+ public sealed class FallResult {
+  public double? Cross,Sold;public double Before,AtCross,Real,Paper,After;public string Why;public bool False,Recovered;public int DexCalls,ChainCalls;
+  public double? Delay{get{return Cross.HasValue&&Sold.HasValue&&!False?(double?)Math.Max(0,Sold.Value-Cross.Value):null;}}
+  // False: the real price had not crossed in the last 20 seconds either. Recovered: it is no longer crossed at the moment of the sale.
+  // Points of the position's value before the fall that were lost between the crossing and the sale, at the real price of the pool. Unsold counts the value at the end.
+  public double? Lost{get{return Cross.HasValue?(double?)((AtCross-(Sold.HasValue?Real:After))/Before*100):null;}}
+ }
+ static class FallLab {
+  public static readonly double[] Depths={10,20,30,50,80,95},Durations={1,3,5,10,15,30,60};
+  public static readonly FallPolicy[] Policies=(FallPolicy[])Enum.GetValues(typeof(FallPolicy));
+  static readonly string[] names={"521","524 original","Idade da cópia","BNB Chain no alarme","Alarme combinado","BNB Chain contínua","Contínua com 2ª leitura"};
+  public static string Name(FallPolicy p){return names[(int)p];}
+  public static readonly GuardRules Rules=new GuardRules();public const double Tax=1;
+  public static Position Held(bool trail){
+   var born=FallWorld.Zero.AddMinutes(-10);double liquidity=30000,qty=PaperMath.Buy(5,Rules.Gas,Rules.Fee,Rules.Slip,Tax,liquidity);
+   var p=new Position{Address="0x"+new string('1',40),EntryPair="0x"+new string('a',40),EntryDex="pancakeswap",Symbol="SIM",Strategy="Momentum",Created=born,MaxMinutes=120,Qty=qty,Cost=5,InitialCost=5,EntryPrice=1,EntryLiquidity=liquidity,LastSellTax=Tax};
+   if(trail){double sell=PaperMath.Sell(qty*.5*1.5,Rules.Gas,Rules.Fee,Rules.Slip,Tax,liquidity*Math.Sqrt(1.5),false);p.Proceeds=sell;p.Partial=true;p.Qty*=.5;p.Cost*=.5;p.PeakPnl=ExitRules.Whole(p,PaperMath.Sell(p.Qty*1.6,Rules.Gas,Rules.Fee,Rules.Slip,Tax,liquidity*Math.Sqrt(1.6),false));}
+   return p;
+  }
+  public static FallResult Run(FallCase c,FallPolicy policy,int seed,Action<double,Token> seen=null){
+   var w=new FallWorld(c,seed);var r=new FallResult();var twin=new GuardTwin(Held(c.Trail));var start=new GuardTwin(Held(c.Trail));var ledger=new QuoteLedger();
+   Func<double,double> worth=t=>start.Sell(Rules,w.Price(t),w.Liquidity(t),Tax);Func<double,bool> crossing=t=>start.Crossing(Rules,w.Price(t),w.Liquidity(t),Tax)!=null;
+   r.Before=worth(w.Start-.01);for(double t=w.Start;t<w.Horizon;t+=.1)if(crossing(t)){r.Cross=t;r.AtCross=worth(t);break;}r.After=worth(w.Horizon);
+   Token used=null,last=null,hint=null;bool alarm=false;double? gap=null;
+   Action<double,string> sold=(t,why)=>{r.Sold=t;r.Why=why;r.Real=worth(t);r.Paper=twin.P.Proceeds-start.P.Proceeds;r.Recovered=!crossing(t);r.False=!r.Cross.HasValue||t<r.Cross||!crossing(t)&&!crossing(t-20);};
+   bool chain=policy>=FallPolicy.Cadeia,always=policy>=FallPolicy.Continua;int exact=0;
+   Func<int,double,ChainReading> read=(n,t)=>{r.ChainCalls++;return w.Chain(n,t);};var verdict=GuardVerdict.Unknown;
+   // The reading of BNB Chain that a priority alarm asks for. True = sold.
+   Func<double,bool> onChain=t=>{
+    verdict=GuardVerdict.Unknown;    if(!ExitGuard.Comparable(gap))return false;var one=read(0,t);t+=one.Ms/1000;double? known=used==null?null:used.Liquidity;
+    Func<ChainReading,double,GuardVerdict> judge=(x,at)=>{var v=ExitGuard.Judge(twin,Rules,Tax,known,hint,x,null);if(v!=GuardVerdict.Unknown||!x.Ok)return v;var two=read(1,at);t=at+two.Ms/1000;return ExitGuard.Judge(twin,Rules,Tax,known,hint,x,two);};
+    if((verdict=judge(one,t))!=GuardVerdict.Confirmed)return false;
+    if(policy==FallPolicy.ContinuaDupla){t+=3;one=read(0,t);t+=one.Ms/1000;hint=null;if(judge(one,t)!=GuardVerdict.Confirmed)return false;}
+    twin.End(twin.Sell(Rules,one.Price.Value,one.Liquidity??known,Tax),one.Price.Value,"BNB Chain",FallWorld.Zero.AddSeconds(t));sold(t,twin.Why);return true;};
+   // The order proven by the age of the HTTP copy: the same address again and, if it does not settle, the exact pool by its own address.
+   Func<double,bool> onAge=t=>{
+    if(hint==null||used==null)return false;var from=HttpOrigin.Of(used)??used.FirstSeen;r.DexCalls++;var x=w.Dex(hint.Route,t+.2);
+    if(x==null||HttpOrigin.Newer(HttpOrigin.Of(x),from)!=true){string address="exato"+exact;r.DexCalls+=2;w.Dex(address,t+.4);x=w.Dex(address,t+.4);if(x==null||HttpOrigin.Newer(HttpOrigin.Of(x),from)!=true)return false;}
+    if(twin.Crossing(Rules,x.Price.Value,x.Liquidity,Tax)==null)return false;var at=x.Seen.AddSeconds(.2);var why=twin.Take(Rules,x.Price.Value,x.Liquidity,Tax,at);if(why==null)return false;sold((at-FallWorld.Zero).TotalSeconds,why);return true;};
+   Func<Token,double,bool> receive=(t,at)=>{
+    if(seen!=null)seen(at,t);if(t==null){if(last!=null)hint=null;return true;}last=t;var photo=ledger.See(t);
+    if(policy==FallPolicy.Original521||!QuoteLedger.Refused(t)){used=t;if(photo==Photo.New||policy==FallPolicy.Original521){alarm=false;hint=null;}return false;}
+    if(photo==Photo.Unsure&&twin.Crossing(Rules,t.Price.Value,t.Liquidity,Tax,GuardRules.Margin)!=null){alarm=true;hint=t;}return false;};
+   Func<double,bool> decide=t=>{if(used==null||t-(used.Seen-FallWorld.Zero).TotalSeconds>15)return false;var why=twin.Take(Rules,used.Price.Value,used.Liquidity,Tax,FallWorld.Zero.AddSeconds(t));if(why==null)return false;sold(t,why);return true;};
+   double monitor=w.MonitorPhase,scan=w.ScanPhase;int scans=0;
+   while(true){
+    double t=Math.Min(monitor,scan);if(t>=w.Horizon)break;bool silent;
+    if(t==monitor){monitor+=c.Fault=="monitor atrasado"&&t>=w.Start-12?12:5.02;silent=receive(w.Dex("monitor",t),t);}
+    else{scan+=30.3;scans++;silent=receive(w.Dex("scanner"+scans,t),t);}
+    if(decide(t))break;if(policy<FallPolicy.Idade)continue;
+    if(chain&&!gap.HasValue&&t>20&&used!=null){gap=ExitGuard.GapOf(read(0,t).Price,used.Price);}
+    if(!always&&!alarm&&!silent)continue;
+    if(chain&&onChain(t))break;if((policy==FallPolicy.Idade||policy==FallPolicy.Combinada&&verdict==GuardVerdict.Unknown)&&alarm&&onAge(t))break;
+   }
+   return r;
+  }
+  public static double Pc(IEnumerable<double> values,double p){var b=values.OrderBy(x=>x).ToArray();if(b.Length==0)return double.NaN;double k=p*(b.Length-1);int i=(int)k;return i+1<b.Length?b[i]+(b[i+1]-b[i])*(k-i):b[i];}
+  public static FallResult[] Many(FallCase c,FallPolicy p,int from,int count){var x=new FallResult[count];Parallel.For(0,count,i=>x[i]=Run(c,p,from+i));return x;}
+  public static FallCase Fault(string name){
+   switch(name){
+    case "Queda de 50% em 10 s, sem falhas":return new FallCase{Depth=50,Seconds=10};
+    case "DEX Screener sem resposta por 60 s":return new FallCase{Depth=50,Seconds=10,DexDown=60};
+    case "DNS: nenhuma fonte responde por 60 s":return new FallCase{Depth=50,Seconds=10,DexDown=60,ChainDown=60};
+    case "BNB Chain sem resposta por 60 s":return new FallCase{Depth=50,Seconds=10,ChainDown=60};
+    case "Cache congelado por 120 s":return new FallCase{Depth=50,Seconds=10,Frozen=120};
+    case "Monitor a cada 12 s":return new FallCase{Depth=50,Seconds=10,Fault="monitor atrasado"};
+    case "90% da liquidez retirada":return new FallCase{Seconds=1,Fault="liquidez retirada"};
+    case "Cotação errada de -50% no scanner":return new FallCase{Depth=50,Seconds=1,Fault="cotacao errada"};
+    case "Primeiro nó errado, -50%":return new FallCase{Depth=50,Seconds=1,Fault="no errado"};
+   }throw new ArgumentException(name);
+  }
+  public static readonly string[] Faults={"Queda de 50% em 10 s, sem falhas","DEX Screener sem resposta por 60 s","DNS: nenhuma fonte responde por 60 s","BNB Chain sem resposta por 60 s","Cache congelado por 120 s","Monitor a cada 12 s","90% da liquidez retirada","Cotação errada de -50% no scanner","Primeiro nó errado, -50%"};
+  // Seconds between an uncertain quote and the next one that the ledger accepts, in a calm market. It is compared with the waits measured in real use.
+  public static double[] Waits(int seeds,out double share){
+   var waits=new List<double>();int all=0,unsure=0;for(int i=1;i<=seeds;i++){var ledger=new QuoteLedger();var open=new List<double>();Run(new FallCase{Depth=0,Seconds=60},FallPolicy.Original524,i,(at,t)=>{if(t==null)return;var c=t.Copy();c.Photo=Photo.Unjudged;var v=ledger.See(c);if(at<60)return;all++;if(v==Photo.Unsure){unsure++;open.Add(at);}else if(v==Photo.New){waits.AddRange(open.Select(x=>at-x));open.Clear();}});}
+   share=100.0*unsure/all;return waits.ToArray();
+  }
+  static string F(double v,string f="0.0"){return double.IsNaN(v)?"":v.ToString(f,CultureInfo.InvariantCulture);}
+  public static void Report(string folder,int seeds){
+   Directory.CreateDirectory(folder);const string head="politica,simulacoes,cruzaram,atraso_p50_s,atraso_p90_s,atraso_p95_s,atraso_p99_s,atraso_max_s,sem_venda,vendas_falsas,vendas_apos_a_volta,registrado_menos_real_pp,perda_media_pp,perda_p95_pp,consultas_dex_extra,consultas_cadeia";
+   Func<FallResult[],string> row=x=>{var d=x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value).ToArray();var l=x.Where(r=>r.Lost.HasValue).Select(r=>r.Lost.Value).ToArray();int n=x.Count(r=>r.Cross.HasValue);
+    return string.Join(",",x.Length,n,F(Pc(d,.5)),F(Pc(d,.9)),F(Pc(d,.95)),F(Pc(d,.99)),F(Pc(d,1)),x.Count(r=>r.Cross.HasValue&&!r.Sold.HasValue),x.Count(r=>r.False),x.Count(r=>r.Recovered),F(x.Any(r=>r.Sold.HasValue)?x.Where(r=>r.Sold.HasValue).Average(r=>(r.Paper-r.Real)/r.Before*100):double.NaN),F(l.Length==0?double.NaN:l.Average()),F(Pc(l,.95)),F(x.Average(r=>r.DexCalls)),F(x.Average(r=>r.ChainCalls)));};
+   double share;var calm=Waits(seeds,out share);File.WriteAllText(Path.Combine(folder,"esperas.csv"),"cotacoes_incertas,parcela_pct,p50_s,p90_s,p95_s,p99_s,max_s\r\n"+string.Join(",",calm.Length,F(share),F(Pc(calm,.5)),F(Pc(calm,.9)),F(Pc(calm,.95)),F(Pc(calm,.99)),F(Pc(calm,1)))+"\r\n");
+   using(var w=new StreamWriter(Path.Combine(folder,"quedas.csv"),false,new UTF8Encoding(true))){w.WriteLine("queda_pct,duracao_s,forma,posicao,"+head);
+    foreach(var back in new[]{false,true})foreach(var trail in new[]{false,true})foreach(var d in Depths)foreach(var s in Durations)foreach(var p in Policies)
+     w.WriteLine(d+","+s+","+(back?"Cai e volta":"Cai e fica")+","+(trail?"Trailing":"Stop")+","+Name(p)+","+row(Many(new FallCase{Depth=d,Seconds=s,Back=back,Trail=trail},p,1,seeds)));}
+   using(var w=new StreamWriter(Path.Combine(folder,"falhas.csv"),false,new UTF8Encoding(true))){w.WriteLine("falha,"+head);foreach(var f in Faults)foreach(var p in Policies)w.WriteLine("\""+f+"\","+Name(p)+","+row(Many(Fault(f),p,1,seeds*2)));}
+  }
+ }
+
+ public partial class MainForm {
+  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: conexoes separadas",()=>GuardConnections(net)}};}
+
+  static void Falls(){
+   const int n=40;Func<FallCase,FallPolicy,FallResult[]> run=(c,p)=>FallLab.Many(c,p,1,n);Func<FallResult[],double,double> late=(x,p)=>FallLab.Pc(x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value),p);
+   var fall=new FallCase{Depth=50,Seconds=10};var old=run(fall,FallPolicy.Original524);var chain=run(fall,FallPolicy.Continua);
+   Check(old.All(r=>r.Cross.HasValue&&r.Sold.HasValue)&&late(old,.5)>10&&late(old,1)>30&&late(old,1)<60,"524: a queda demora a aparecer na fonte: "+late(old,.5)+" / "+late(old,1));
+   Check(chain.All(r=>r.Sold.HasValue&&!r.False)&&late(chain,1)<7,"a leitura do pool a cada passada responde em ate uma passada: "+late(chain,1));
+   Check(chain.Average(r=>r.Lost.Value)<old.Average(r=>r.Lost.Value),"e perde menos na mesma queda");
+   double share;var waits=FallLab.Waits(n,out share);Check(waits.Length>50&&FallLab.Pc(waits,.5)>8&&FallLab.Pc(waits,.5)<20&&FallLab.Pc(waits,.99)<40,"a espera simulada fica perto da medida em uso real: "+FallLab.Pc(waits,.5)+" / "+FallLab.Pc(waits,.99));
+   foreach(var trail in new[]{false,true})Check(FallLab.Policies.All(p=>run(new FallCase{Depth=10,Seconds=10,Trail=trail},p).All(r=>r.Cross.HasValue||!r.Sold.HasValue)),"sem cruzar a regra ninguem vende");
+   // A wrong quote of the source is not a fall. The order of the copy says when, not whether it is true.
+   Func<string,FallPolicy,FallResult[]> fault=(name,p)=>run(FallLab.Fault(name),p);string wrong="Cotação errada de -50% no scanner";
+   var accepted=fault(wrong,FallPolicy.Original524);int already=accepted.Count(r=>r.False);Check(already<n/4,"524: a espera barra quase toda cotacao errada: "+already);
+   foreach(var p in new[]{FallPolicy.Cadeia,FallPolicy.Combinada,FallPolicy.Continua,FallPolicy.ContinuaDupla})Check(fault(wrong,p).Count(r=>r.False)==already,"a cadeia nao cria venda falsa alem das que a 524 ja faria: "+p);
+   Check(fault(wrong,FallPolicy.Idade).Count(r=>r.False)>n/2,"limite conhecido: a idade prova a ordem, nao o preco");
+   foreach(var p in FallLab.Policies)Check(fault("Primeiro nó errado, -50%",p).All(r=>!r.Sold.HasValue),"um no errado sozinho nao vende: "+p);
+   // Without any source there is no price, and no sale is invented.
+   foreach(var p in FallLab.Policies)Check(fault("DNS: nenhuma fonte responde por 60 s",p).All(r=>r.Sold.HasValue&&r.Delay>=55),"sem fonte ninguem vende: "+p);
+   Check(late(fault("DEX Screener sem resposta por 60 s",FallPolicy.Cadeia),1)<7&&late(fault("DEX Screener sem resposta por 60 s",FallPolicy.Original524),.5)>50,"a cadeia cobre a falta da fonte");
+   Check(late(fault("Cache congelado por 120 s",FallPolicy.Continua),1)<7,"cache congelado nao atrasa a leitura continua");
+   Check(fault("BNB Chain sem resposta por 60 s",FallPolicy.Continua).Zip(fault("BNB Chain sem resposta por 60 s",FallPolicy.Original524),(a,b)=>a.Sold==b.Sold).All(x=>x),"sem a cadeia, tudo volta a ser como na 524");
+  }
+
+  // The same quotes, given to the program's own window: it must sell in the same step, for the same reason and value, and not in the step before.
+  static void FallsLikeEngine(){
+   int sales=0;foreach(double depth in new double[]{30,50,80})for(int seed=1;seed<=4;seed++){
+    var trace=new List<Tuple<double,Token>>();var r=FallLab.Run(new FallCase{Depth=depth,Seconds=5},FallPolicy.Original524,seed,(at,t)=>trace.Add(Tuple.Create(at,t)));Check(r.Sold.HasValue,"a simulacao vendeu");
+    foreach(bool before in new[]{true,false}){
+     var steps=trace.Take(trace.Count-(before?1:0)).ToArray();string data=NewFolder();
+     using(var f=Open(data)){
+      Check((double)f.autoSL.Value==FallLab.Rules.Stop&&(double)f.autoTP.Value==FallLab.Rules.TakeProfit&&(double)f.trailGap.Value==FallLab.Rules.Trail&&(double)f.gas.Value==FallLab.Rules.Gas&&(double)f.fee.Value==FallLab.Rules.Fee&&(double)f.slip.Value==FallLab.Rules.Slip,"a simulacao usa os valores padrao do agente");
+      f.book=f.books[W];var p=FallLab.Held(false);var now=DateTime.UtcNow;p.Created=now.AddMinutes(-10);f.book.Positions.Add(p);double last=steps.Last().Item1;
+      foreach(var s in steps){var t=s.Item2.Copy();var shift=now-FallWorld.Zero.AddSeconds(last);t.Photo=Photo.Unjudged;t.Seen=t.Seen+shift;t.Asked=t.Asked+shift;f.TrackQuotes(new[]{t},"Monitor");}
+      f.InBook(W,()=>f.ManageExits());var sale=f.LastSale(W);
+      if(before)Check(sale==null,"o motor tambem nao vende um passo antes ("+depth+"%, "+seed+")");else{Check(sale!=null&&sale.Thesis.Contains(r.Why)&&Math.Abs(sale.Amount-r.Paper)<1e-9,"o motor vende no mesmo passo ("+depth+"%, "+seed+"): "+(sale==null?"nao vendeu":sale.Thesis+" "+sale.Amount+" x "+r.Paper));sales++;}
+     }Directory.Delete(data,true);
+    }
+   }Check(sales==12,"doze vendas comparadas");
+  }
+
+  // The double as 32 bytes in hexadecimal. The precision of a double is enough here.
+  static string Hex64(double x){var b=new StringBuilder();x=Math.Floor(x);while(x>0){double q=Math.Floor(x/16);b.Insert(0,"0123456789abcdef"[(int)(x-q*16)]);x=q;}return b.ToString().PadLeft(64,'0');}
+  static string Words(params double[] v){return "\"0x"+string.Join("",v.Select(Hex64))+"\"";}
+  static void GuardChain(FakeNet net){
+   net.ResetChain();net.Reserve=1e18;net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";double tokens=1e24,bnb=20e18;bool v3=false;
+   net.Extra=(to,data)=>data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):v3?"\"0x\"":Words(tokens,bnb,0):data=="0x3850c7bd"&&v3?Words(Math.Sqrt(bnb/tokens)*Math.Pow(2,96),0,0,0,0,0,1):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(bnb):null;
+   PublicApi.ResetLimits();PublicApi.ResetGuard();var pool=PublicApi.GuardPool(CA,PoolA);Check(pool.Issue==null&&pool.First&&pool.Bnb&&!pool.V3,"pool V2 lido: "+pool.Issue);
+   int calls=net.Count("publicnode");var r=PublicApi.GuardRead(pool);Check(r.Ok&&Math.Abs(r.Price.Value/.012-1)<1e-9&&Math.Abs(r.Liquidity.Value/24000-1)<1e-9,"preco e liquidez das reservas, em dolar pelo pool de BNB: "+r.Price+" "+r.Liquidity+" "+r.Issue);Check(net.Count("publicnode")==calls+1,"uma consulta por leitura");
+   bnb/=2;tokens*=2;r=PublicApi.GuardRead(pool);Check(Math.Abs(r.Price.Value/.003-1)<1e-9&&Math.Abs(r.Liquidity.Value/12000-1)<1e-9,"a queda aparece na leitura seguinte");
+   net.ChainLag=200;r=PublicApi.GuardRead(pool);Check(!r.Ok&&!r.Price.HasValue&&r.Issue.Contains("atrasado"),"no parado nao vale: "+r.Issue);net.ChainLag=0;
+   bnb=0;r=PublicApi.GuardRead(pool);Check(!r.Ok&&r.Issue!=null,"reserva zerada nao vira preco");bnb=20e18;tokens=1e24;
+   net.Down.Add("publicnode");r=PublicApi.GuardRead(pool);Check(!r.Ok&&r.Issue!=null&&!r.Price.HasValue,"sem resposta nao ha preco");Check(PublicApi.GuardRead(pool,PublicApi.GuardNode(1)).Ok,"o segundo no responde sozinho");net.Down.Clear();
+   net.Limited.Add("publicnode");r=PublicApi.GuardRead(pool);calls=net.Count("publicnode");r=PublicApi.GuardRead(pool);Check(!r.Ok&&net.Count("publicnode")==calls&&r.Issue.Contains("pausa"),"429 pausa o estudo");net.Limited.Clear();
+   Check(PublicApi.PoolReserve(Quote(PoolA,1))!=null&&net.Count("publicnode")>calls,"e nao pausa o agente");PublicApi.ResetGuard();
+   v3=true;pool=PublicApi.GuardPool(CA,PoolA);r=PublicApi.GuardRead(pool);Check(pool.V3&&r.Ok&&!r.Liquidity.HasValue&&Math.Abs(r.Price.Value/.012-1)<1e-9,"pool V3: preco pela raiz, liquidez nao comparavel: "+r.Price+" "+pool.Issue+r.Issue);v3=false;
+   net.Quote=FakeNet.Usdt;pool=PublicApi.GuardPool(CA,PoolA);r=PublicApi.GuardRead(pool);Check(!pool.Bnb&&r.Ok&&Math.Abs(r.Price.Value/2e-5-1)<1e-9,"pool pago em USDT");
+   net.Quote="0x"+new string('7',40);Check(PublicApi.GuardPool(CA,PoolA).Issue.Contains("sem referencia"),"pool pago em token desconhecido fica sem leitura");Check(PublicApi.GuardPool(CA,"0x"+new string('b',64)).Issue!=null,"pool sem contrato proprio fica sem leitura");
+   var exact=PublicApi.GuardExact(CA,PoolA,Dex);Check(exact!=null&&exact.Pair==PoolA&&exact.Route.EndsWith(PoolA),"pool exato pelo proprio endereco");
+   net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
+
+  static void GuardEvidence(){
+   var r=FallLab.Rules;var twin=new GuardTwin(FallLab.Held(false));Func<double,ChainReading> at=p=>new ChainReading{Price=p,Liquidity=30000*Math.Sqrt(p),Age=1};Func<double,Token> hint=p=>new Token{Price=p,Liquidity=30000*Math.Sqrt(p)};
+   Func<Token,ChainReading,ChainReading,GuardVerdict> judge=(h,a,b)=>ExitGuard.Judge(twin,r,1,30000,h,a,b);
+   Check(judge(hint(.6),at(.6),null)==GuardVerdict.Confirmed,"cotacao incerta e cadeia concordam");Check(judge(hint(.6),at(1),null)==GuardVerdict.Denied,"cadeia nega a queda");
+   Check(judge(null,at(.6),null)==GuardVerdict.Unknown&&judge(null,at(.6),at(1))==GuardVerdict.Unknown&&judge(null,at(.6),at(.6))==GuardVerdict.Confirmed,"sem a cotacao, so dois nos concordando");
+   Check(judge(hint(.6),null,null)==GuardVerdict.Unknown&&judge(hint(.6),new ChainReading{Issue="x"},null)==GuardVerdict.Unknown,"sem leitura nao ha confirmacao");
+   var old=at(.6);old.Age=GuardRules.ChainAge+1;Check(judge(hint(.6),old,null)==GuardVerdict.Unknown,"leitura velha nao confirma");
+   double edge=.7;while(twin.Crossing(r,edge,30000,1)!=null)edge+=.001;Check(twin.Crossing(r,edge+.005,30000,1)==null&&twin.Crossing(r,edge+.005,30000,1,GuardRules.Margin)!=null&&twin.Crossing(r,edge+.1,30000,1,GuardRules.Margin)==null,"a margem so antecipa o pedido de leitura");
+   Check(twin.Crossing(r,double.NaN,30000,1)==null&&twin.Crossing(r,.5,null,1)==null&&twin.Crossing(r,.5,0,1)==null,"dado ausente nao cruza nada");
+   var held=FallLab.Held(false);var copy=new GuardTwin(held);copy.Take(r,.5,20000,1,FallWorld.Zero);Check(copy.Closed&&held.Proceeds==0&&held.Qty>0,"a copia nunca altera a posicao");
+   Check(!ExitGuard.Comparable(null)&&!ExitGuard.Comparable(20)&&ExitGuard.Comparable(-3)&&ExitGuard.GapOf(1,null)==null,"pool que a leitura nao reproduz fica de fora");
+   Check(ExitGuard.HoldEntries(true,GuardVerdict.Unknown,0)&&!ExitGuard.HoldEntries(true,GuardVerdict.Denied,0)&&ExitGuard.HoldEntries(false,GuardVerdict.Unknown,16)&&!ExitGuard.HoldEntries(false,GuardVerdict.Unknown,5),"regra candidata para novas entradas");
+   var now=DateTime.UtcNow;Check(HttpOrigin.Of(new Token{Seen=now})==null&&HttpOrigin.Of(new Token{Seen=now,CacheAge=20})==now.AddSeconds(-20),"sem Age a origem fica desconhecida");
+   Check(HttpOrigin.Newer(now,now.AddSeconds(-5))==true&&HttpOrigin.Newer(now.AddSeconds(-5),now)==false&&HttpOrigin.Newer(now,now.AddSeconds(-1))==null&&HttpOrigin.Newer(null,now)==null,"ordem pela idade da copia");
+  }
+
+  // The agent does exactly the same with the study on and off. Only the study's own file changes.
+  static void GuardStudy(FakeNet net){
+   string logs=NewFolder();DiagnosticsLog.Init(logs);double price=1;string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";net.ResetChain();net.Reserve=1e18;net.Extra=(to,data)=>data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):Words(25000e18/Math.Sqrt(price),25000e18/600*Math.Sqrt(price),0):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(25000e18/600*Math.Sqrt(price)):null;
+   var pool=new FakePool{CA=CA,Pair=PoolA,Price=1,Liquidity=50000};net.Pools.Add(pool);var ends=new List<string>();
+   foreach(bool on in new[]{false,true}){
+    price=pool.Price=1;PublicApi.ResetGuard();string data=NewFolder();
+    using(var f=Open(data)){
+     Check(!f.Prefs.ExitStudy,"o estudo vem desligado");f.Prefs.ExitStudy=on;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();if(f.exitStudy!=null)Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
+     pass();pass();Check(on?f.GuardReads>=2&&f.guardPools.Values.Single().Gap.HasValue:f.GuardReads==0&&f.guardPools.Count==0,"desligado nao consulta nada, ligado compara o pool");
+     price=.5;string before=State(f);pass();Check(State(f)==before,"a cadeia caiu, a fonte ainda nao: o agente espera");Check(f.guardCases.Count==(on?1:0),"o estudo registra a queda confirmada por dois nos");
+     pool.Price=.5;pool.Liquidity=50000*Math.Sqrt(.5);pass();Check(f.books[W].Positions.Count==0&&f.LastSale(W).Thesis.Contains("Stop loss"),"o agente vende quando a fonte mostra");pass();
+     Check(f.guardCases.Count==0,"caso encerrado com a venda do agente");ends.Add(f.books[W].Cash.ToString("R",CultureInfo.InvariantCulture)+f.LastSale(W).Thesis);
+     if(on){DiagnosticsLog.Flush();string file=Directory.GetFiles(DiagnosticsLog.Root,"estudo_saidas*.csv",SearchOption.AllDirectories).OrderBy(x=>File.GetLastWriteTimeUtc(x)).Last();string text;using(var s=new StreamReader(new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)))text=s.ReadToEnd();foreach(var e in new[]{"Pool comparado","Confirmado","Agente vendeu"})Check(text.Contains(e),"registro do estudo: "+e);}
+    }Directory.Delete(data,true);
+   }
+   Check(ends[0]==ends[1],"mesma venda com o estudo ligado e desligado: "+ends[0]+" x "+ends[1]);net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
+
+  // .NET opens two connections per provider unless told otherwise, and the program never says. Two slow requests hold the queue of the monitor.
+  static void GuardConnections(FakeNet net){
+   net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});PublicApi.ResetLimits();PublicApi.ResetGuard();PublicApi.FetchQuoteBatch(new[]{CA});var point=ServicePointManager.FindServicePoint(PublicApi.Route(new Uri("https://api.dexscreener.com/")));int limit=point.ConnectionLimit;
+   try{point.ConnectionLimit=2;net.SlowPath="/search";net.SlowMs=1500;var slow=Enumerable.Range(0,2).Select(i=>Task.Run(()=>{using(var w=new WebClient())return w.DownloadString(PublicApi.Route(new Uri("https://api.dexscreener.com/latest/dex/search?q="+i)));})).ToArray();System.Threading.Thread.Sleep(300);
+    var clock=System.Diagnostics.Stopwatch.StartNew();var own=Task.Run(()=>PublicApi.GuardExact(CA,PoolA,Dex));Wait(own);double mine=clock.Elapsed.TotalMilliseconds;Check(own.Result!=null&&mine<900,"a leitura prioritaria nao entra na fila: "+mine);
+    var shared=Task.Run(()=>PublicApi.FetchQuoteBatch(new[]{CA}));Wait(shared);double queue=clock.Elapsed.TotalMilliseconds;Wait(Task.WhenAll(slow));Console.WriteLine("  leitura propria "+mine.ToString("0")+" ms, monitor na fila comum "+queue.ToString("0")+" ms");Check(shared.Result.Rows.Count==1&&queue>=900,"hipotese confirmada: com duas conexoes ocupadas o monitor espera: "+queue);
+   }finally{point.ConnectionLimit=limit;net.SlowPath=null;net.Pools.Clear();}
+  }
+ }
+}
