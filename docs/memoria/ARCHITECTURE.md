@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 27/12/2026, sobre a integração da 524 (`df42f7b`).
+Atualizado em 27/12/2026, sobre a build 525 (`0120187`).
 
 ## Visão geral
 
@@ -49,7 +49,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `97`, `98` | Laboratório de estratégias |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
-Os PRs 16 a 19 acrescentam `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
+Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
 
 ## Dados no computador
 
@@ -82,6 +82,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Build521`, `Revisao521`, `Validacao521` | Funil, custos, exportação e regras das 72 horas |
 | `Build522`, `Revisao522`, `Revisao524` | Cotações, confirmação, quarentena e fichas |
 | `Operacoes521` | Operações da 521 como regressão permanente |
+| `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
 

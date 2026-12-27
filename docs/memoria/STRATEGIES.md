@@ -1,6 +1,6 @@
 # Regras e valores padrão
 
-Atualizado em 27/12/2026, sobre o motor V7.4 (`df42f7b`). A 524 publicada usa o V7.4, e a 521 usava o V7.3. As diferenças estão no fim.
+Atualizado em 27/12/2026, sobre o motor V7.4. A 524 e a 525 usam o V7.4, e a 521 usava o V7.3. As diferenças estão no fim.
 
 Os valores são os **padrões do código**, não a configuração de ninguém. São hipóteses de teste, não recomendações. Mudar qualquer regra exige autorização e coorte nova.
 

@@ -2,9 +2,18 @@
 
 Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autorizado assumir sem depender de conversas antigas.
 
+## O projeto em um minuto
+
+- **O quê:** aplicativo Windows em C# 5 que procura meme tokens na BNB Chain e simula compras e vendas. Nunca opera dinheiro real.
+- **Para quê:** descobrir se existe vantagem depois dos custos. Até agora não está provado.
+- **Como decide:** scanner de 30 s, observação, confirmação com cotação nova, compra simulada e monitor de saídas de 5 s.
+- **Como sai uma versão:** merge na `main` assina e publica. Quem usa recebe na próxima abertura. Por isso, só com autorização do Kauan.
+- **Dono:** Kauan define, autoriza e usa. Claude e ChatGPT implementam e revisam.
+- **Onde costuma dar errado:** dado ausente virando valor, hora errada, cópia contada como prova nova e caso sem dados fora da conta.
+
 ## Assumir em cinco passos
 
-1. Leia [AGENTS.md](../../AGENTS.md) e [PROJECT_STATE](PROJECT_STATE.md). Juntos têm menos de 10 KB.
+1. Leia [AGENTS.md](../../AGENTS.md) e [PROJECT_STATE](PROJECT_STATE.md). Bastam para começar.
 2. Confira se o estado ainda vale:
 
    ```bash
@@ -14,7 +23,7 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
    gh api 'repos/ozkauan/bnb-intelligence-agent/pulls?state=open' -q '.[]|[.number,.base.ref,.head.ref,.title]|@tsv'
    ```
 
-3. Escolha a base certa. A 524 está na `main`, então trabalho novo parte dela. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
+3. Escolha a base certa. Trabalho novo parte da `main`. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
 4. Leia só o documento da tarefa, pela tabela de [AGENTS.md](../../AGENTS.md#o-que-ler).
 5. Antes de mudar o código, leia as [armadilhas](ARCHITECTURE.md#armadilhas).
 
@@ -22,7 +31,7 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
 
 | Item | Onde fica |
 |---|---|
-| Diagnósticos em ZIP e relatórios com horários e valores das operações | Nos arquivos privados do projeto do Kauan. Peça quando precisar e nunca envie ao GitHub |
+| Diagnósticos em ZIP e relatórios com horários e valores das operações | Nos arquivos privados do projeto do Kauan. Peça quando precisar e siga a [política de privacidade](PRIVACY.md) |
 | Carteiras, configurações e histórico | No computador do Kauan, em `%LOCALAPPDATA%\BNBIntelligenceAgentV2` |
 | Chave de assinatura | Secret do GitHub. Nenhum agente precisa dela |
 | Conversas e pedidos | No projeto do Kauan. As conclusões ficam nesta memória |
@@ -35,7 +44,7 @@ Se uma tarefa depender de um item que você não tem, marque o resultado como "d
 
 1. O Kauan define o pedido e autoriza publicações.
 2. Um agente implementa em branch própria e abre o PR com um `REVISAO-*.md`.
-3. Outro agente revisa de forma independente. Até aqui, o Claude implementou e o ChatGPT revisou.
+3. Outro agente revisa de forma independente. Em geral o Claude implementa e o ChatGPT revisa. A 525 foi revisada por outra sessão do Claude, a pedido do Kauan.
 4. Cada ponto da revisão é reproduzido no commit revisado **antes** de corrigir, e ganha teste de regressão.
 5. O Kauan decide. Só então há merge na `main`.
 
@@ -48,7 +57,9 @@ Quando duas frentes trabalham ao mesmo tempo, só uma altera a branch de integra
 3. Peça ao Kauan para exportar o diagnóstico e copiar a pasta de dados.
 4. Faça o merge e acompanhe o workflow `Publicar versao paper` até o fim.
 5. Confira a versão no `update.json` da branch `updates`.
-6. Registre a interrupção ou conclusão das 72 horas anteriores e atualize [PROJECT_STATE](PROJECT_STATE.md).
+6. Registre a interrupção ou conclusão das 72 horas anteriores e atualize [PROJECT_STATE](PROJECT_STATE.md) e [BUILDS](BUILDS.md).
+
+Para desfazer, siga [RECOVERY](RECOVERY.md#no-canal-de-publicação).
 
 ## Entregar o trabalho
 

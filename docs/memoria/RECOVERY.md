@@ -1,0 +1,34 @@
+# Recuperação e reversão
+
+Atualizado em 27/12/2026. O que fazer quando algo dá errado, sem perder o histórico.
+
+**Antes de qualquer passo:** feche o programa e copie a pasta `%LOCALAPPDATA%\BNBIntelligenceAgentV2` inteira. Nenhum agente mexe nessa pasta sem o Kauan pedir.
+
+## No computador
+
+| Problema | O que fazer |
+|---|---|
+| Versão nova com defeito | Feche o programa e execute `Restaurar-versao.cmd`, na pasta do aplicativo. Ele volta ao código anterior à última atualização e não reinstala a versão rejeitada. Os dados não são apagados |
+| Arquivo de carteira danificado ou ausente | O programa recupera sozinho da cópia `.bak` ou das cópias diárias de 7 dias, avisa na tela e guarda o original. Operações posteriores à cópia podem faltar |
+| Nenhuma cópia legível | O programa não recria nada. Restaure a pasta de um backup |
+| Falta de espaço | Libere espaço. Os registros voltam, e o trecho perdido aparece como omitido e interrompe a validação |
+| Hora do Windows errada | Feche o programa, sincronize a hora e abra de novo. A partir da 524, o programa corrige as comparações com a rede e avisa |
+| Voltar de motor (V7.4 para V7.3) | As carteiras abrem, testado com dados fictícios. As operações seguintes são de outra coorte |
+
+`F12` para tudo no aplicativo.
+
+## No canal de publicação
+
+O workflow recusa número igual ou menor que o publicado. Para desfazer uma versão:
+
+1. Abra um PR que reverta o commit, com número **maior** em `release-version.txt` e em `BuildNumber`.
+2. Espere a suíte do Windows e a autorização do Kauan.
+3. Faça o merge. O conteúdo antigo sai com número novo.
+
+Se o workflow falhar, nada chega aos usuários e o canal continua na versão anterior.
+
+## No repositório
+
+- Nunca reescreva a `main` nem a branch `updates`. O histórico público só muda com autorização do Kauan.
+- Trabalho perdido em uma sessão: procure a branch no GitHub. O que não teve push não existe.
+- PR experimental com defeito: feche ou corrija na própria branch. Ele não afeta quem usa o programa.
