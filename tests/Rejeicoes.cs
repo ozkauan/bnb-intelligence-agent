@@ -89,7 +89,7 @@ namespace BNBIntelligence {
    File.WriteAllLines(Path.Combine(dir,"shadow_trades.csv"),new[]{"data_utc,evento,id,perfil,ca,par,dex,token,motivo,config,experimento,inicio_utc,preco_inicial,liquidez_inicial,valor_hipotetico,gas,fee,slippage,tp,sl,buy_tax,sell_tax,qtd_estimada",at(0)+",Inicio hipotetico,s1,"+W+","+id+",X,Nenhum perfil: Momentum nao confirmado,c,,"+at(0)+",1,50000,5,.06,.8,1,30,20,1,1,4.8"});
    File.WriteAllLines(Path.Combine(dir,"execution.csv"),new[]{"data_utc,evento,ca"});File.WriteAllLines(Path.Combine(dir,"shadow_gaps.csv"),new[]{"data_utc,id"});
    File.WriteAllLines(Path.Combine(dir,"quotes.csv"),new[]{"ca,par,dex,fonte,cotacao_utc,preco,mc,liquidez,vol5m,buy5m,sell5m,variacao5m,contexto"}.Concat(Enumerable.Range(1,242).Select(i=>id+",DEX Screener (publico),"+at(i*.5)+","+(i<20?"1":"1.8")+",50000,50000,20000,"+(50+i)+",20,1,Shadow")));
-   Check(OldRejections(dir,csv,null)==0,"ferramenta");var lines=File.ReadAllLines(csv);var head=lines[0].TrimStart('\uFEFF').Split(',');Check(lines.Length==2&&lines[1].Contains("Oportunidade hipotética")&&lines[1].Contains("desconhecida")&&!lines[1].Contains("Potencialmente"),"seguranca aprovada so depois nao torna o caso executavel: "+lines[lines.Length-1]);
+   Check(OldRejections(dir,csv,null)==0,"ferramenta");var lines=File.ReadAllLines(csv);var head=lines[0].TrimStart('\uFEFF').Split(',');Check(lines.Length==2&&lines[1].Contains("Oportunidade perdida")&&lines[1].Contains("desconhecida")&&!lines[1].Contains("Potencialmente"),"seguranca aprovada so depois nao torna o caso executavel: "+lines[lines.Length-1]);
   }
   static void Emptied(){
    Func<double,double> flat=m=>1,rug=m=>m<20?1:.0000001,gone=m=>m<20?50000:.05;
