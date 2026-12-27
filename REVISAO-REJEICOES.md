@@ -161,6 +161,7 @@ O alvo e o stop são os do próprio estudo, sobre o preço líquido de taxas, im
 - **Decisões:** `--decisoes` comparado com o PR 15 (98faac7) em 12.000 tokens fictícios e 4 carteiras: 84.076 linhas e 1.954 operações idênticas.
 - **Linux, suíte completa** em um só processo, já com as correções do PR 15 até 98faac7: 294.375 verificações, nenhuma falha. A gravação de MP4 só é testada no Windows.
 - **Windows, primeira rodada:** 294.265 verificações e um grupo com falha, `rejeicoes sem vaga`. O teste pedia 22 endereços de uma vez ao servidor local simulado, e o Windows recusa endereços com mais de 260 caracteres entre barras nesse servidor. O teste passou a usar cinco. O programa não mudou por isso.
+- **Windows, segunda rodada:** os cinco grupos `rejeicoes` passaram. Falhou `524 revisao estudos sociais`, um teste do PR 15 com a mesma causa, já corrigido lá (df42f7b) e trazido para cá.
 - **Windows, rodada final:** o resultado está na verificação do PR 18.
 
 ## 7. Limitações restantes
