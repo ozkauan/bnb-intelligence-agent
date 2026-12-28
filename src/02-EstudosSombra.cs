@@ -17,6 +17,7 @@ namespace BNBIntelligence {
  public class ShadowStudy {
   public string Experiment;public string Id,Profile,Address,Pair,Dex,Source,Symbol,Reason,Config,Barrier="Nao observado";public Dictionary<string,string> RelatedProfiles=new Dictionary<string,string>();
   public DateTime Started,LastQuote,LastAttempt,RetryAt;public DateTime LastDirect;public int MissingStreak;public double Entry,Amount,Gas,Fee,Slip,TP,SL,MaxRaw,MinRaw;public double? BuyTax,SellTax,EntryLiq,Qty,LastRaw,LastNet;public bool Gap,Complete,Extreme;
+  public StudyTrace Trace; // null in studies from before the quality of the refusals existed
   public int Samples,Misses;public Dictionary<string,double?> Raw=new Dictionary<string,double?>(),Net=new Dictionary<string,double?>();public Dictionary<string,string> Quality=new Dictionary<string,string>();public Dictionary<string,DateTime> HorizonQuote=new Dictionary<string,DateTime>();
   public static readonly int[] Horizons={5,15,30,60,120};
   public string Key {get{return Profile+"|"+ObservationResearch.Key(Address,Pair,Dex);}}
