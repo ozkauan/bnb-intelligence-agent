@@ -23,7 +23,7 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94"}};
   // Parts of this build. Update with: Testes.exe --contrato
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,"cc1dafadfd4059be"},{Counting,"d08a32155a967f31"},{Study,"52abc791979fb18b"}};
+   {Decision,"cc1dafadfd4059be"},{Counting,"f3d4aa1b1f9c72e9"},{Study,"6cae1e223f4a8a6b"}};
   // Builds published before this table existed, computed from their commits.
   static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
@@ -32,7 +32,7 @@ namespace BNBIntelligence {
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
   public static readonly Proof[] Proofs={
-   new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="d08a32155a967f31",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
+   new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="f3d4aa1b1f9c72e9",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 
   public static string PartOf(string file){
