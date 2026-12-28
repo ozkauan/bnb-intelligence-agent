@@ -32,12 +32,14 @@ Pedida pelo Kauan em 27/12/2026. Autoriza branches, PRs e testes. **Não autoriz
 
 | Frente | Conteúdo | PR | Situação |
 |---|---|---|---|
-| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `cb3d557`, aguardando revisão. Nunca usada em atualização real |
-| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `0479300`, aguardando revisão. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
-| C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `27882c4`, sobre o PR 23, aguardando revisão. Regras de rejeição R3. Nunca rodou com fontes reais |
+| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `ea2643d`, aguardando nova revisão. Nunca usada em atualização real |
+| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `9bae264`, aguardando nova revisão. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
+| C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `911a688`, sobre o PR 23, aguardando nova revisão. As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
 | D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Implementada, aguardando revisão. Só documentos |
 
-As quatro juntas estão no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/pull/26), só para teste, **não mesclar**. No código dele, as decisões do motor são idênticas às da 525 (84.076 linhas). A suíte completa do Windows passou em `af822b9` (297.869 verificações). O relatório para a revisão independente é o [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
+As quatro juntas estão no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/pull/26), só para teste, **não mesclar**. Candidato: `676cf3b`. As decisões do motor são idênticas às da 525 (84.076 linhas). A suíte completa do Windows passou nesse commit (298.114 verificações). O relatório para a revisão independente é o [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
+
+O ChatGPT revisou a primeira versão em 27/12/2026 e **não aprovou a publicação**. A rodada corretiva respondeu a todos os itens dele, e falta a nova conferência.
 
 Ao juntar de verdade, a ordem sugerida é 23, 18 e 24, em uma única publicação. O 20 pode entrar a qualquer momento. Rode `Testes.exe --contrato src` no fim e atualize a prova em `src/40-Compatibilidade.cs`.
 
@@ -62,7 +64,6 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Integrar e publicar a rodada estrutural | Kauan | Revisão independente e autorização |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
-| Validação: manter 72 horas seguidas ou aceitar 72 horas acumuladas na mesma coorte | Kauan | A escolha. Hoje são seguidas, e o PR 23 manteve |
 | Usar a leitura da BNB Chain em vendas | Kauan | Ligar o estudo da frente B e juntar dados reais. Seria motor novo |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
 | Reescrever o histórico público dos commits | Kauan | Avaliação da exposição. Ver observação 3 |

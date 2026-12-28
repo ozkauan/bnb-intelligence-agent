@@ -40,6 +40,22 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 
 Relatórios: [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), [522](../../REVISAO-522.md) e [523](../../REVISAO-523.md).
 
+## Corrigidos na rodada corretiva, não publicados
+
+Apontados pelo ChatGPT em 27/12/2026. Os itens 1 e 7 dependem de código que ainda não foi publicado, então não afetam a 525.
+
+| Defeito | Causa raiz | Teste |
+|---|---|---|
+| Trecho em pausa voltava depois de queda ou com outros parâmetros | O estado salvo não era conferido na abertura seguinte | `526 retomada reaberta` |
+| Exportação seguinte podia pular acontecimentos | O marcador avançava sem a tabela entregue, e tamanho igual valia como conteúdo igual | `526 entrega das exportacoes` |
+| Um 429 do Shadow deixava as posições sem preço | Pausa e cota comuns | `rejeicoes isolamento` |
+| Estudo das saídas usava o nó principal do agente | Mesma ordem de nós | `saidas: reserva do agente` |
+| Tamanho da entrada avaliado com outra coorte | Escolhia a última com posições encerradas | `evolucao na janela` |
+| Três dias de calendário valiam como três dias observados | Não usava o tempo válido | `evolucao leituras` |
+| Hora com duas configurações ia inteira para a última | Um só resumo por hora | `526 horas divididas` |
+
+Relatório: [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
+
 ## Corrigidos no PR 18, regras R2
 
 Achados pela revisão do ChatGPT no laboratório de rejeições. Nenhuma compra ou venda dependia deles.
