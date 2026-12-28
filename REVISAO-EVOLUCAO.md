@@ -82,3 +82,24 @@ Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para
 **Prova.** Em 40 simulações de três horas, contra uma fonte que recusa a consulta 61 de cada minuto, o estudo fez 3.042 consultas e nenhuma foi recusada. O programa teve 1.041 recusas sem o estudo e as mesmas 1.041 com ele. Com um 429 real no servidor de teste, a consulta seguinte da posição trouxe preço.
 
 **Limite da prova.** É simulação. O limite real da fonte e outros programas no mesmo endereço de internet não são conhecidos. Por isso as consultas a mais continuam desligadas por padrão.
+
+## 9. Segunda auditoria: de quem é cada rejeição
+
+**Confirmado.** Nas comparações por coorte e por estratégia, valia só o horário da rejeição. Em um teste com parâmetros A, B e A de novo, a coorte A recebia 90 rejeições, 30 delas de B, com 30 oportunidades perdidas que não eram dela. Nenhuma das quatro comparações separava as carteiras. A build gravada era a do fim do estudo, duas horas depois da rejeição.
+
+**Correção.** Build, motor, parâmetros, coorte, carteira e estratégia são gravados no momento da rejeição e não mudam depois.
+
+| Indicador | Regra |
+|---|---|
+| Rejeitados e oportunidades perdidas | Só entram rejeições desta carteira, com a build, o motor, a coorte ou a estratégia do grupo comprovados pelo registro |
+| Rejeições sem atribuição | Contadas à parte. Não entram em nenhum resultado |
+| Variação dos rejeitados nestas condições | Mesma build, motor ou coorte, em todas as carteiras. Por estratégia não existe, porque estratégias simultâneas veem o mesmo mercado |
+| Referência geral do período | Todas as rejeições do intervalo, identificada como referência que não é resultado do grupo |
+
+- **Critérios de comparação:** a diferença de mercado impede a conclusão quando cada lado tem a própria amostra. Sem ela, a referência geral só é usada entre períodos separados, com o aviso de que não pertence a nenhum lado. Em períodos sobrepostos ela contém as mesmas rejeições dos dois lados, então vira apenas uma nota.
+- **Carteiras que dividem um estudo:** a segunda carteira só recebe a rejeição se as condições eram as mesmas do início do estudo. Se não eram, fica sem atribuição.
+- **Parâmetro recém-trocado:** até o histórico permanente registrar a troca, a coorte fica desconhecida.
+- **Registros antigos:** sem esses campos, servem só como referência geral, exceto pelo motor na variação dos rejeitados, que já era gravado na rejeição.
+- **Limite:** sem setup reconhecido no token, a estratégia fica desconhecida. É o caso de toda rejeição por falta de setup.
+
+**Prova.** O teste "evolucao atribuicao" cobre coortes intercaladas, estratégias simultâneas, carteiras, motores, registros antigos, troca de parâmetro com o programa aberto e a releitura do estudo salvo. Com a regra antiga de volta, ele falha. As decisões continuam idênticas às da build 525 em 84.076 linhas e 1.954 operações fictícias.

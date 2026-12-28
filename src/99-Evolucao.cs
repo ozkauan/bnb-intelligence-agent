@@ -42,7 +42,7 @@ namespace BNBIntelligence {
   public EvoKind Kind;public string Name,Wallet;public List<EvoItem> Items=new List<EvoItem>();
   // Unknown = positions without recorded parameters. Plain = parameters without the name of the engine, null when some text is not known.
   public int Crossed,Open,Lost,NoEntry;public double Realized;public double? Unrealized,Exposure;public Watched Watch;public int Unknown;public string[] Plain;public DateTime From=DateTime.MaxValue,To=DateTime.MinValue;public string[] Engines=new string[0],Configs=new string[0];
-  public int Refused,RefusedSettled,RefusedLost;public Estimate Market; // median conditions come from the contracts the agent refused, which exist with or without purchases
+  public int Refused,RefusedSettled,RefusedLost,RefusedUnknown;public Estimate Market,Around; // Market = refusals proven to be of these conditions. Around = every refusal of the period, a reference of the market that belongs to no group
   public EvoItem[] Closed=new EvoItem[0];
   public int Contracts{get{return Closed.Select(i=>i.Contract).Distinct(StringComparer.OrdinalIgnoreCase).Count();}}
   // Share of the finished positions of this version whose result can be used.
@@ -102,6 +102,29 @@ namespace BNBIntelligence {
    }
    return groups.Values.OrderBy(g=>g.From==DateTime.MaxValue?DateTime.MinValue:g.From).ThenBy(g=>g.Name,StringComparer.Ordinal).ToList();
   }
+  // The hours of a refusal do not say whose it was: sets of parameters may alternate and strategies run side by side. Only what was written at the refusal counts.
+  // Three answers: true = of this group, false = of another, null = not known.
+  internal static bool? Belongs(RejectionRecord x,EvoGroup g,bool anyWallet){
+   if(g.Kind!=EvoKind.Strategy){
+    // Without this record the build may be the one that finished the study, and a cohort can only be compared with another written by the same source.
+    if(x.By==null&&g.Kind!=EvoKind.Engine||g.Kind==EvoKind.Cohort&&g.Closed.Length>0&&string.IsNullOrEmpty(g.Closed[0].First.Cohort)!=string.IsNullOrEmpty(x.Cohort))return null;
+    string key=g.Kind==EvoKind.Build?x.Build:g.Kind==EvoKind.Engine?x.Engine:string.IsNullOrEmpty(x.Cohort)&&string.IsNullOrEmpty(x.Config)?null:KeyOf(new RunContext{Engine=x.Engine??"",Config=x.Config??"",Cohort=x.Cohort??""},EvoKind.Cohort);
+    if(string.IsNullOrEmpty(key))return null;if(key!=g.Name)return false;if(anyWallet)return true;
+   }
+   else if(g.Engines.Length>0&&!string.IsNullOrEmpty(x.Engine)&&!g.Engines.Contains(x.Engine))return false;
+   if(x.By==null)return null;string setup;if(!x.By.TryGetValue(g.Wallet,out setup))return false;if(setup==null)return null;if(g.Kind!=EvoKind.Strategy)return true;return string.IsNullOrEmpty(setup)||g.Engines.Length==0?(bool?)null:setup==g.Name;
+  }
+  // One vote for each pool. The variation in two hours uses complete studies only, so that the two sides are measured alike.
+  public static void Refusals(IEnumerable<EvoGroup> groups,IEnumerable<RejectionRecord> records){
+   var all=records.Where(x=>x.Rules==Rejections.Version).ToArray();Func<IEnumerable<RejectionRecord>,RejectionRecord[]> pools=x=>RejectionSummary.Of(x,0,0).Pools;
+   Func<IEnumerable<RejectionRecord>,Estimate> move=x=>Sampling.Mean(pools(x).Where(r=>!r.Light&&r.Raw120.HasValue).Select(r=>new KeyValuePair<string,double>(r.CA,Math.Min(200,r.Raw120.Value))),95);
+   foreach(var g in groups){
+    var mine=pools(all.Where(x=>Belongs(x,g,false)==true));g.Refused=mine.Length;g.RefusedLost=mine.Count(x=>x.Value==RejectionKind.Hypothetical||x.Value==RejectionKind.Executable);g.RefusedSettled=g.RefusedLost+mine.Count(x=>x.Value==RejectionKind.Correct||x.Value==RejectionKind.Probable||x.Value==RejectionKind.Security);
+    var near=all.Where(x=>x.Started.ToUniversalTime()>=g.From&&x.Started.ToUniversalTime()<=g.To).ToArray();g.RefusedUnknown=pools(near.Where(x=>!Belongs(x,g,false).HasValue)).Length;g.Around=move(near);
+    // The condition of the market is the same for every wallet. A strategy has none of its own: another one saw the same market at the same time.
+    g.Market=g.Kind==EvoKind.Strategy?new Estimate():move(all.Where(x=>Belongs(x,g,true)==true));
+   }
+  }
   static void Stretch(EvoGroup g,DateTime a,DateTime b){if(a<g.From)g.From=a;if(b>g.To)g.To=b;}
 
   sealed class Measure {
@@ -140,9 +163,11 @@ namespace BNBIntelligence {
    if(a.Length>0&&b.Length>0){
     if(now.Kind!=EvoKind.Strategy)foreach(var s in a.Concat(b).Select(i=>i.Strategy??"Manual").Distinct()){double x=100.0*a.Count(i=>(i.Strategy??"Manual")==s)/a.Length,y=100.0*b.Count(i=>(i.Strategy??"Manual")==s)/b.Length;if(Math.Abs(x-y)>MixGap){c.Confounders.Add("a parte da estratégia "+Names.Label(s)+" foi de "+Fmt.Pct(y,0)+" para "+Fmt.Pct(x,0));break;}}
     if(now.Exposure>0&&before.Exposure>0&&Math.Max(now.Exposure.Value,before.Exposure.Value)/Math.Min(now.Exposure.Value,before.Exposure.Value)>TimesGap)c.Confounders.Add("a exposição média foi de "+Fmt.Money(before.Exposure)+" para "+Fmt.Money(now.Exposure));
-    var m=Sampling.Difference(now.Market,before.Market,95);if(m.Low>0||m.High<0)c.Confounders.Add("o mercado estava diferente: os tokens rejeitados variaram "+Fmt.Change(before.Market.Value)+" antes e "+Fmt.Change(now.Market.Value)+" agora em 2 horas");
-    if(now.From>=before.To||before.From>=now.To)c.Notes.Add("Os períodos não se sobrepõem. A diferença pode vir do mercado e não da versão.");
-    if(!now.Market.Value.HasValue||!before.Market.Value.HasValue)c.Notes.Add("Sem medida das condições de mercado nos dois períodos.");
+    bool apart=now.From>=before.To||before.From>=now.To,own=now.Market.Value.HasValue&&before.Market.Value.HasValue;var x0=own?before.Market:before.Around;var x1=own?now.Market:now.Around;var m=Sampling.Difference(x1,x0,95);
+    // The reference of the period only tells two separate periods apart. When they overlap it holds the same refusals on both sides.
+    if((own||apart)&&(m.Low>0||m.High<0))c.Confounders.Add("o mercado estava diferente: "+(own?"os tokens rejeitados em cada lado":"os tokens rejeitados em cada período, sem atribuição a um dos lados,")+" variaram "+Fmt.Change(x0.Value)+" antes e "+Fmt.Change(x1.Value)+" agora em 2 horas");
+    if(apart)c.Notes.Add("Os períodos não se sobrepõem. A diferença pode vir do mercado e não da versão.");
+    if(!own)c.Notes.Add(now.Kind==EvoKind.Strategy?"O mercado não é medido por estratégia. A variação dos rejeitados no período é só uma referência geral.":"Sem medida das condições de mercado comprovadamente de cada lado. A variação dos rejeitados no período é só uma referência geral.");
     if(now.Unknown>0||before.Unknown>0||now.Kind==EvoKind.Engine&&(now.Plain==null||before.Plain==null))c.Confounders.Add("os parâmetros de parte das posições não foram registrados");if(now.Configs.Length>1||before.Configs.Length>1)c.Confounders.Add("um dos lados reúne mais de um conjunto de parâmetros");
     if(now.Coverage<90||before.Coverage<90)c.Confounders.Add("faltam resultados em mais de 10% das posições de um dos lados");
    }
@@ -193,7 +218,10 @@ namespace BNBIntelligence {
    add("frequencia","Operações por 24 h com o programa aberto",g=>g.UpHours>0?Two(g.Closed.Length*24/g.UpHours.Value,""):Fmt.None,"Mais operações não é melhor por si só.");
    add("exposicao","Exposição média",g=>g.Exposure.HasValue?Fmt.Money(g.Exposure):Fmt.None,"Dinheiro em posições, em média, em cada hora com o programa aberto.");
    add("reacao","Reação nas saídas",g=>Fmt.None,"O programa não registra quanto tempo passou entre o preço cruzar o stop e a venda. Este dado depende da Frente B.");
-   add("rejeitadas","Pools rejeitados e acompanhados",g=>g.Refused==0?Fmt.None:g.Refused.ToString(Inv),"Resultado hipotético, separado das operações.");
+   add("rejeitadas","Pools rejeitados por esta carteira nestas condições",g=>g.Refused==0?Fmt.None:g.Refused.ToString(Inv),"Só entram as rejeições em que a carteira, o motor, a coorte ou a estratégia foram gravados na hora. Resultado hipotético, separado das operações.");
+   add("sem_atribuicao","Rejeições do período sem atribuição",g=>g.RefusedUnknown.ToString(Inv),"Não se sabe de quem são, então não entram em nenhum resultado deste grupo.");
+   add("mercado","Variação em 2 h dos rejeitados nestas condições",g=>g.Market.Value.HasValue?Fmt.Change(g.Market.Value):Fmt.None,"Todas as carteiras. Muda com o mercado e também com os filtros em uso.");
+   add("referencia","Referência geral: rejeitados do período em 2 h",g=>g.Around.Value.HasValue?Fmt.Change(g.Around.Value):Fmt.None,"Todas as rejeições entre a primeira e a última operação, de qualquer carteira, coorte ou estratégia. Não é resultado deste grupo.");
    add("perdidas","Oportunidades perdidas entre as rejeitadas",g=>g.RefusedSettled==0?Fmt.None:g.RefusedLost+" de "+g.RefusedSettled,"Estimativa do Shadow. Não é lucro que deixou de ser ganho.");
    add("validas","Posições válidas e contratos",g=>g.Closed.Length+" de "+g.Contracts+" contratos","O mesmo token em mais de uma compra não conta como observação independente.");
    add("atravessaram","Atravessaram uma atualização",g=>g.Crossed.ToString(Inv),"Abertas em uma versão e encerradas em outra: ficam fora do julgamento das duas.");
