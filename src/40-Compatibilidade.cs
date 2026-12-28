@@ -25,7 +25,7 @@ namespace BNBIntelligence {
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
    {Decision,"cc1dafadfd4059be"},{Counting,"18823eeb06489e39"},{Study,"5e9ef46d678f577d"}};
   // Builds published before this table existed, computed from their commits.
-  static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
+  internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
    {"525",new Dictionary<string,string>{{Decision,"cc1dafadfd4059be"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}  // 0120187
   };

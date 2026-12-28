@@ -80,11 +80,21 @@ O tempo válido do trecho em andamento da 525 inicia a soma da coorte só quando
 
 **Teste:** `526 refazer com identidade` (71 verificações): lacunas diferentes com a mesma quantidade, histórico indisponível, conteúdo alterado com o mesmo tamanho, recuperação total e parcial, reconstrução legítima de novidades e completa, original sem histórico e exportação antiga. Cada caso confere a tela, o LEIA-ME e a tabela dentro do ZIP.
 
+## 2d. Achado na preparação da 526: coorte após perda do arquivo de controle
+
+**Confirmado.** Sem `ultima-execucao-v1.json`, a versão anterior era lida dos registros, mas o código dela só era conhecido por uma tabela de builds publicadas, que nunca contém a build em execução. A coorte trocava e a observação acumulada recomeçava em zero.
+
+**Correção.** Cada sessão grava no histórico permanente a identificação do próprio código e a raiz da coorte. A recuperação usa esse registro, só da própria sessão, gravado ao vivo e coerente com a coorte que ele nomeia. Sem ele, a coorte é nova. As outras duas leituras da tabela tinham o mesmo problema, sem mudar a contagem: sessões que caíram ficavam sem coorte no histórico, e marcadores refeitos apareciam como não provados.
+
+Se o histórico não responder em 15 s nesse caso, a abertura dele é tentada de novo, em vez de começar outra coorte.
+
+**Teste:** `526 controle perdido`, que não depende do número da build e confere coorte, raiz e horas somadas.
+
 ## 3. Testes realmente executados
 
 O resultado da rodada final no Windows está na descrição da PR. Uma rodada anterior teve 296.322 verificações e uma falha, no teste de tamanhos de tela: o monitor pequeno da máquina do GitHub limitava a janela. O teste passou a redimensionar de verdade e a conferir o tamanho.
 
-- Linux, todos os grupos: 99 grupos, 295.227 verificações, 0 falhas.
+- Linux, todos os grupos: 100 grupos, 295.238 verificações, 0 falhas.
 - Dois testes antigos mudaram de expectativa: a hora com troca de parâmetros agora tem uma linha por configuração, com a soma conferida, e a identificação do código foi atualizada com a prova.
 - Decisões do motor comparadas com a build 525: 84.076 linhas idênticas.
 - Validação com o relógio certo: 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas e trechos da 525. O caso artificial "sem leitura dos serviços", que o programa nunca produz, ficou fora dessa comparação.

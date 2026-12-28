@@ -32,7 +32,7 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> History526(){return new Dictionary<string,Action>{{"526 retomada reaberta",HeldReopened},{"526 dois indicadores",TwoAnswers},{"526 horas divididas",SplitHours},{"526 espaco e cobertura",SpaceAlerts},{"526 entrega das exportacoes",Deliveries},{"526 refazer com identidade",RedoProof},{"526 historico arquivo",HistoryFiles},{"526 historico falhas",HistoryFailures},{"526 contagem igual a da 525",CountingEqual},{"526 validacao e atualizacoes",CohortTimes},{"526 marcadores e operacoes",HistoryMarks},{"526 exportacoes e auditorias",HistoryExports},{"526 importacao",HistoryImports},{"526 tela do historico",HistoryScreen},{"526 desempenho",HistorySpeed}};}
+  static Dictionary<string,Action> History526(){return new Dictionary<string,Action>{{"526 retomada reaberta",HeldReopened},{"526 dois indicadores",TwoAnswers},{"526 horas divididas",SplitHours},{"526 espaco e cobertura",SpaceAlerts},{"526 entrega das exportacoes",Deliveries},{"526 refazer com identidade",RedoProof},{"526 controle perdido",LostControl},{"526 historico arquivo",HistoryFiles},{"526 historico falhas",HistoryFailures},{"526 contagem igual a da 525",CountingEqual},{"526 validacao e atualizacoes",CohortTimes},{"526 marcadores e operacoes",HistoryMarks},{"526 exportacoes e auditorias",HistoryExports},{"526 importacao",HistoryImports},{"526 tela do historico",HistoryScreen},{"526 desempenho",HistorySpeed}};}
   static readonly DateTime T526=new DateTime(2026,1,5,10,0,0,DateTimeKind.Utc);
   static HistoryEvent Fact(int i,string type=History.Hour,string build="1"){return new HistoryEvent{Id="id"+i,Type=type,At=History.Text(T526.AddMinutes(i)),Run=new RunContext{Build=build,Engine="V1",Session="s",Config="c",Cohort="k"+build},Data=new Dictionary<string,object>{{"n",i},{"texto","linha \"com\" acentuação, e\nquebra"}}};}
   static HistoryStore Store(string dir,DateTime? now=null){var s=new HistoryStore(dir);if(now.HasValue)s.Clock=()=>now.Value;return s;}
@@ -211,7 +211,7 @@ namespace BNBIntelligence {
     f.HealthHeartbeat("Inicio");Check(f.journal!=null&&f.journal.Store.Flush(),"historico aberto");var h=f.journal;var marks=h.Marks;var last=marks.Last();
     Check(marks.Length==3&&marks.Take(2).All(m=>m.Origin==History.FromLogs&&!m.Equity.HasValue)&&marks[0].Before.Build=="521"&&marks[0].After.Build=="525"&&marks[0].Impact=="nova coorte"&&marks[1].Reason.Contains("parâmetros")&&marks[1].Changes.Contains("take_profit_percent: 25 → 40"),"mudancas antigas reconstruidas dos registros: "+string.Join(" / ",marks.Select(m=>m.Reason+"="+m.Impact+" "+m.Changes)));
     Check(last.Before.Build=="525"&&last.Before.Session==s3&&last.After.Build==BuildNumber&&last.Open.Count==1&&last.Cash.HasValue&&last.Origin==History.Live&&last.Justification.Length>20,"marcador desta abertura");
-    // The code of this branch still carries the number 525, so the proof of the counting decides: same decisions, same parameters.
+    // The number of the build does not decide. The proof does: same decisions, same parameters.
     Check(last.Impact.StartsWith("compatível")&&last.Before.Cohort==last.After.Cohort&&marks[0].Before.Cohort!=last.After.Cohort,"mesma decisao, mesma coorte: "+last.Impact+" "+last.Justification);
     Check(f.stability.Cohort==h.Now.Cohort&&h.Cohorts.Single().Id==h.Now.Cohort,"a validacao usa a mesma coorte");
     var ops=h.Read(new HistoryFilter{Types=new[]{History.Operation}}).Select(OperationFact.Of).ToArray();Check(ops.Length==3&&ops.Single(o=>o.Buy&&o.Address==ca).Run.Build=="521"&&ops.Single(o=>!o.Buy).Run.Build=="525"&&ops.Single(o=>!o.Buy).Run.Session==s2&&ops.All(o=>o.Origin==History.FromWallet),"compra na 521 e venda parcial na 525, cada uma com a sua origem");
@@ -219,7 +219,7 @@ namespace BNBIntelligence {
     Check(!h.Read(null).Any(e=>e.Data.Values.Any(v=>Convert.ToString(v).Contains("tese privada"))),"a tese manual fica fora");
     // Live: new trades arrive at the next beat, without any call from the code of the orders.
     b.History.Add(Deal(ca,"UM",false,now.AddSeconds(5),3.5,.5,.7));b.Positions.Clear();b.History.Add(Deal(cb,"DOIS",true,now.AddSeconds(6),5));f.HealthHeartbeat("Heartbeat");h.Store.Flush();ops=h.Read(new HistoryFilter{Types=new[]{History.Operation}}).Select(OperationFact.Of).ToArray();
-    Check(ops.Length==5&&h.Operations==5&&ops.Where(o=>o.Origin==History.Live).All(o=>o.Run.Session==DiagnosticsLog.Session),"operacoes novas ao vivo");Check(ops.Count(o=>o.Address==ca)==3&&ops.Where(o=>o.Address==ca).Select(o=>o.Run.Build).Distinct().Count()==2&&ops.Single(o=>o.Final).PositionPnl==.7,"uma posicao so, atravessando as builds");
+    Check(ops.Length==5&&h.Operations==5&&ops.Where(o=>o.Origin==History.Live).All(o=>o.Run.Session==DiagnosticsLog.Session),"operacoes novas ao vivo");Check(ops.Count(o=>o.Address==ca)==3&&ops.Where(o=>o.Address==ca).Select(o=>o.Run.Build).OrderBy(x=>x,StringComparer.Ordinal).SequenceEqual(new[]{"521","525",BuildNumber})&&ops.Single(o=>o.Final).PositionPnl==.7,"uma posicao so, atravessando as builds");
     // A switch that changes no rule is recorded and keeps the cohort. A parameter of the engine starts another.
     string cohort=h.Now.Cohort;f.autoScan.Checked=!f.autoScan.Checked;f.HealthHeartbeat("Heartbeat");Check(h.Now.Cohort==cohort,"ligar o scanner nao muda a coorte");f.autoTP.Value+=1;f.HealthHeartbeat("Heartbeat");h.Store.Flush();Check(h.Now.Cohort!=cohort&&h.Marks.Length==4&&h.Marks.Last().Reason=="Mudança de parâmetros"&&h.Marks.Last().Changes.Contains("take_profit_percent")&&h.Read(new HistoryFilter{Types=new[]{History.Settings}}).Count()==2,"parametro novo, coorte nova: "+h.Marks.Last().Changes);
     f.autoTP.Value-=1;f.HealthHeartbeat("Heartbeat");Check(h.Now.Cohort==cohort,"voltar aos parametros volta a coorte");
@@ -240,6 +240,33 @@ namespace BNBIntelligence {
    OldSession(log,DateTime.UtcNow,.0001,"525",engine,tail,mode,true);Thread.Sleep(1100);using(var f=open("4")){f.HealthHeartbeat("Inicio");f.journal.Store.Flush();Check(f.journal.Marks.Last().Before.Session.Length>0&&f.updateVerdict.KeepsCohort,"volta de uma build anterior lida dos registros");
     // A lost control file is not a lost history.
     Close526(f);}foreach(var x in Directory.GetFiles(Path.Combine(dir,"historico"),"ultima-execucao*"))File.WriteAllText(x,"{quebrado");using(var f=open("5")){f.HealthHeartbeat("Inicio");f.journal.Store.Flush();Check(f.updateVerdict.KeepsCohort&&f.journal.Operations==5,"controle ilegivel: vale o registro da sessao");Close526(f);}
+   DiagnosticsLog.Close();Directory.Delete(dir,true);
+  }
+  // The control file of the last run is lost. The number of the running build is not in the table of published builds, whatever it is, so only the journal can tell what it was.
+  static void LostControl(){
+   string dir=NewFolder(),log=Path.Combine(dir,"diagnosticos-v57"),home=Path.Combine(dir,"historico");Dictionary<string,string> published;bool listed=Compatibility.Published.TryGetValue(BuildNumber,out published);Compatibility.Published.Remove(BuildNumber);
+   Func<MainForm> open=()=>{DiagnosticsLog.Close();DiagnosticsLog.Init(log);return Open(dir);};Action lose=()=>{foreach(var x in Directory.GetFiles(home,"ultima-execucao*"))File.WriteAllText(x,"{quebrado");};Func<string,LastRun> last=x=>new JavaScriptSerializer().Deserialize<LastRun>(File.ReadAllText(Path.Combine(home,x)));const string control="ultima-execucao-v1.json",root="0123456789abcdef";
+   try{
+    using(var f=open()){f.HealthHeartbeat("Inicio");Close526(f);}
+    // The cohort began in an earlier build with another code of decision, joined to this one by a proof: its name comes from that root.
+    var first=last(control);first.Root=root;first.Run.Cohort=HistoryKeeper.Rooted(first.Run,root);string cohort=first.Run.Cohort;File.WriteAllText(Path.Combine(home,control),new JavaScriptSerializer().Serialize(first));
+    using(var f=open()){f.HealthHeartbeat("Inicio");Check(f.stability.Cohort==cohort&&f.lastRun.Root==root,"coorte com a raiz da build de origem");f.stability.Time.ValidSeconds=40*3600;Close526(f);}
+    lose();string session;using(var f=open()){f.HealthHeartbeat("Inicio");Check(f.updateVerdict.Change==Change.Same&&f.stability.Cohort==cohort&&f.lastRun.Root==root&&Math.Abs(f.stability.Time.ValidSeconds-40*3600)<120,"controle perdido: mesma coorte, mesma raiz e 40 h somadas: "+f.updateVerdict.Label+", "+f.stability.Cohort+", "+f.stability.Time.ValidSeconds);
+     f.journal.Store.Flush();f.journal.Store.Flush();Check(f.journal.Marks.Length==1&&f.stability.Data.Cohorts.Count==2,"nenhum marcador nem coorte a mais: "+f.journal.Marks.Length+", "+f.stability.Data.Cohorts.Count);session=DiagnosticsLog.Session;f.SaveStability();f.closing=true;DiagnosticsLog.Close();Thread.Sleep(1100);}
+    // After a crash as well. What is told later about that session has its cohort.
+    lose();using(var f=open()){f.HealthHeartbeat("Inicio");f.journal.Store.Flush();f.journal.Store.Flush();Check(f.stability.Cohort==cohort&&Math.Abs(f.stability.Time.ValidSeconds-40*3600)<120,"depois de uma queda tambem");
+     var end=f.journal.Read(new HistoryFilter{Types=new[]{History.SessionEnd}}).Single(e=>e.Run.Session==session);Check(end.Run.Cohort==cohort&&Equals(end["fechou_bem"],false),"a sessao que caiu fica na coorte dela: "+end.Run.Cohort);
+     // Other parameters go to a cohort of the same root, and without the control file it is still that one.
+     decimal tp=f.autoTP.Value;f.autoTP.Value=tp+5;f.HealthHeartbeat("Heartbeat");string other=f.stability.Cohort;Check(other!=cohort&&f.stability.Time.ValidSeconds<120,"outros parametros, outra coorte");Close526(f);
+     lose();using(var g=open()){g.autoTP.Value=tp+5;g.HealthHeartbeat("Inicio");Check(g.stability.Cohort==other&&g.lastRun.Root==root,"parametros mudados durante a sessao: vale o ultimo registro: "+g.stability.Cohort);Close526(g);}
+     lose();using(var g=open()){g.autoTP.Value=tp+10;g.HealthHeartbeat("Inicio");Check(g.updateVerdict.Change==Change.NewCohort&&g.stability.Cohort!=cohort&&g.stability.Cohort!=other&&g.stability.Time.ValidSeconds<120,"parametros diferentes nao continuam");Close526(g);}}
+    // Without the journal there is no proof, so it is another cohort.
+    foreach(var x in Directory.GetFiles(home))File.Delete(x);using(var f=open()){f.HealthHeartbeat("Inicio");Check(f.updateVerdict.Change==Change.Unknown&&f.stability.Cohort!=cohort&&f.stability.Time.ValidSeconds<120,"sem prova, coorte nova: "+f.updateVerdict.Label);Close526(f);}
+    // What does not hold together, or came from another computer, proves nothing.
+    var k=new HistoryKeeper(Path.Combine(dir,"k"));Func<string,string,string,RunContext> tell=(s,build,name)=>{var r=new RunContext{Build="9",Engine="V",Config="c",Session=s};r.Cohort=name??HistoryKeeper.Rooted(r,root);var e=HistoryKeeper.Event(History.SessionStart,T526,r,s,"partes",Compatibility.Current,"raiz",root);if(build=="importado")e.Origin=History.FromPackage;k.Store.Add(e);k.Store.Flush();r=r.Copy();if(build!="importado")r.Build=build;return r;};
+    Check(k.Of(tell("s1","9",null)).Root==root&&k.Of(tell("s2","10",null))==null&&k.Of(tell("s3","9","outra"))==null&&k.Of(tell("s4","importado",null))==null&&k.Of(new RunContext{Session="s5",Build="9"})==null,"so a propria sessao, com a coorte que a raiz da");
+    k=new HistoryKeeper(Path.Combine(dir,"k"));k.Store.Flush();Check(k.Of(new RunContext{Session="s1",Build="9"}).Parts[Compatibility.Decision]==Compatibility.Current[Compatibility.Decision],"tambem depois de reler do disco");
+   }finally{if(listed)Compatibility.Published[BuildNumber]=published;}
    DiagnosticsLog.Close();Directory.Delete(dir,true);
   }
   static void Deliveries(){

@@ -84,13 +84,27 @@ namespace BNBIntelligence {
   // The values that a filter can offer: builds, engines, cohorts, strategies, wallets and sessions seen in the journal.
   public string[] Known(string what){lock(gate)return (what=="build"?builds:what=="motor"?engines:what=="coorte"?cohortNames:what=="estratégia"?strategies:what=="sessão"?sessions:wallets).OrderByDescending(x=>x,StringComparer.Ordinal).ToArray();}
   static void Put(HashSet<string> set,string v){if(!string.IsNullOrEmpty(v))set.Add(v);}
+  // The identity of the code that each session wrote about itself when it opened. The table of published builds only knows earlier builds, never the one that is running,
+  // and it does not know from which code a cohort came. Only live events count, and only when the cohort they name is the one that the root gives.
+  public sealed class Identity {public string Build="",Root="";public Dictionary<string,string> Parts;}
+  readonly Dictionary<string,Identity> identities=new Dictionary<string,Identity>(StringComparer.Ordinal);
+  void Identify(HistoryEvent e){
+   var d=e["partes"] as System.Collections.IDictionary;string root=e.Text("raiz");if(d==null||root==""||e.Origin!=History.Live||string.IsNullOrEmpty(e.Run.Session))return;var parts=new Dictionary<string,string>();foreach(System.Collections.DictionaryEntry x in d)parts[Convert.ToString(x.Key)]=Convert.ToString(x.Value);
+   if(!parts.ContainsKey(Compatibility.Decision)||e.Run.Cohort!=Rooted(e.Run,root))return;identities[e.Run.Session]=new Identity{Build=e.Run.Build,Root=root,Parts=parts};
+  }
+  public static string Rooted(RunContext run,string root){return Compatibility.CohortId(run,new Dictionary<string,string>{{Compatibility.Decision,root}});}
+  // Null = nothing was proven about this session.
+  public Identity Of(RunContext run){Identity x;lock(gate)return run!=null&&run.Session!=null&&identities.TryGetValue(run.Session,out x)&&x.Build==run.Build?x:null;}
+  Dictionary<string,string> PartsOf(RunContext run){var x=Of(run);return Compatibility.Known(run.Build,x==null?null:x.Parts);}
+  // The logs name the build and the parameters. The cohort comes from the root that the session recorded.
+  SessionFacts Named(SessionFacts f){foreach(var s in f.Steps){var x=Of(s.Run);if(x!=null&&s.Run.Config!="")s.Run.Cohort=Rooted(s.Run,x.Root);}return f;}
   // Runs in the background task of the store.
   void Learn(HistoryEvent e){
    VersionMark mark=null;if(e.Type==History.Version)try{mark=Js.Deserialize<VersionMark>(Js.Serialize(e["marca"]));}catch(Exception){}
    lock(gate){
     Put(builds,e.Run.Build);Put(engines,e.Run.Engine);Put(cohortNames,e.Run.Cohort);Put(sessions,e.Run.Session);if(e.Type!=History.Hour)events.Add(e.Seq);
     if(mark!=null&&mark.Before!=null&&mark.After!=null)marks.Add(mark);if(e.Type==History.Operation){operations.Add(e.Seq);Put(strategies,e.Text("setup"));Put(wallets,e.Text("carteira"));}
-    if(e.Type==History.Hour&&learned.Add(e.Id)){Watch(hours,e);if(e.Number("registros_omitidos").HasValue)measured++;long gone=(long)(e.Number("registros_omitidos")??0);if(gone>0){omitted+=gone;omittedHours++;if(string.CompareOrdinal(e.At,omittedLast)>0)omittedLast=e.At;}}var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
+    if(e.Type==History.SessionStart)Identify(e);if(e.Type==History.Hour&&learned.Add(e.Id)){Watch(hours,e);if(e.Number("registros_omitidos").HasValue)measured++;long gone=(long)(e.Number("registros_omitidos")??0);if(gone>0){omitted+=gone;omittedHours++;if(string.CompareOrdinal(e.At,omittedLast)>0)omittedLast=e.At;}}var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
    }
   }
   // ---- Making events
@@ -117,7 +131,7 @@ namespace BNBIntelligence {
   // ---- The past: sessions, changes between them and operations that the journal does not have yet. Runs in the background task of the store.
   // root = folder with the sessions. pending = events of the wallets whose moment must still be joined to a session.
   public void Backfill(string[] roots,string current,List<HistoryEvent> pending,string origin){
-   var place=new Dictionary<string,string>(StringComparer.Ordinal);foreach(var r in roots)foreach(var n in SessionFacts.Names(r))if(n!=current&&!place.ContainsKey(n))place[n]=r;var names=place.Keys.OrderBy(n=>n,StringComparer.Ordinal).ToArray();bool freshBefore=false;var read=new Dictionary<string,SessionFacts>();Func<string,SessionFacts> facts=n=>{SessionFacts f;if(!read.TryGetValue(n,out f))read[n]=f=SessionFacts.Read(place[n],n);return f;};
+   var place=new Dictionary<string,string>(StringComparer.Ordinal);foreach(var r in roots)foreach(var n in SessionFacts.Names(r))if(n!=current&&!place.ContainsKey(n))place[n]=r;var names=place.Keys.OrderBy(n=>n,StringComparer.Ordinal).ToArray();bool freshBefore=false;var read=new Dictionary<string,SessionFacts>();Func<string,SessionFacts> facts=n=>{SessionFacts f;if(!read.TryGetValue(n,out f))read[n]=f=Named(SessionFacts.Read(place[n],n));return f;};
    for(int i=0;i<names.Length;i++){
     bool fresh=!Store.Has(EndId(names[i])),joined=freshBefore;freshBefore=fresh;if(!fresh&&!joined)continue;var f=facts(names[i]);if(fresh)foreach(var e in Of(f,origin))Store.Add(e);
     // A change is only told when both sides are known.
@@ -140,8 +154,8 @@ namespace BNBIntelligence {
    var start=Event(History.SessionStart,f.Start,f.At(DateTime.MinValue),null);start.Id=SessionId(f.Name);start.Origin=origin;yield return start;
    var end=Event(History.SessionEnd,f.End,f.At(DateTime.MaxValue.AddDays(-1)),null,"fechou_bem",f.ClosedWell,"duracao_s",Math.Max(0,(f.End-f.Start).TotalSeconds));end.Id=EndId(f.Name);end.Origin=origin;yield return end;
   }
-  public static VersionMark Between(SessionFacts.Step a,SessionFacts.Step b,string id){
-   var parts=Compatibility.Known(b.Run.Build);var v=parts==null?new Compatibility.Verdict{Change=a.Run.Build==b.Run.Build&&a.Run.Engine==b.Run.Engine&&a.Run.Config==b.Run.Config?Change.Same:Change.Unknown,Why="O código da build "+(b.Run.Build==""?"desconhecida":b.Run.Build)+" não tem identificação registrada."}:Compatibility.Judge(a.Run,Compatibility.Known(a.Run.Build),b.Run,parts);
+  VersionMark Between(SessionFacts.Step a,SessionFacts.Step b,string id){
+   var parts=PartsOf(b.Run);var v=parts==null?new Compatibility.Verdict{Change=a.Run.Build==b.Run.Build&&a.Run.Engine==b.Run.Engine&&a.Run.Config==b.Run.Config?Change.Same:Change.Unknown,Why="O código da build "+(b.Run.Build==""?"desconhecida":b.Run.Build)+" não tem identificação registrada."}:Compatibility.Judge(a.Run,PartsOf(a.Run),b.Run,parts);
    if(v.Change==Change.Same)return null;return new VersionMark{Id=History.Hash(id),At=History.Text(b.At),Before=a.Run.Copy(),After=b.Run.Copy(),Reason=Reason(a.Run,b.Run),Impact=v.Label,Justification=v.Why,Changes=Changed(a,b),Rules=Compatibility.Rules,LogSchema=0,Parts=parts??new Dictionary<string,string>(),Parameters=b.Key};
   }
   // ---- The last run
@@ -167,13 +181,16 @@ namespace BNBIntelligence {
    RunContext before=null;Dictionary<string,string> parts=null,settings=null;bool closed=false;string from="";
    // A build without this journal may have run in between, after going back to an earlier version: then its own logs are the newest record.
    if(old!=null&&(facts==null||facts.Steps.Count==0||string.CompareOrdinal(facts.Name,old.Run.Session)<=0)){before=old.Run;parts=old.Parts;settings=old.Settings;closed=old.Closed;from=old.Root;}
-   else if(facts!=null&&facts.Steps.Count>0){var s=facts.Steps.Last();before=s.Run;parts=Compatibility.Known(s.Run.Build);settings=s.Settings;closed=facts.ClosedWell;}
+   else if(facts!=null&&facts.Steps.Count>0){
+    // The control file is lost or older. What that session wrote about itself in the journal says which code it was and from which root its cohort came.
+    var s=facts.Steps.Last();before=s.Run;settings=s.Settings;closed=facts.ClosedWell;if(!journal.Store.Flush(15000))throw new IOException("O histórico não respondeu.");var own=journal.Of(before);parts=Compatibility.Known(before.Build,own==null?null:own.Parts);if(own!=null){from=own.Root;before.Cohort=HistoryKeeper.Rooted(before,own.Root);}
+   }
    var v=updateVerdict=Compatibility.Judge(before,parts,run,Compatibility.Current);string rootHash=RootOf(from,parts);run.Cohort=CohortOf(run,rootHash);if(v.KeepsCohort&&!string.IsNullOrEmpty(before.Cohort))run.Cohort=before.Cohort;journal.Now=run;
    lastRun=new LastRun{Run=run,Parts=Compatibility.Current,Settings=HistorySettings(),Root=rootHash,At=History.Text(now),Key=ReplayKey()};
    var pending=new List<HistoryEvent>();foreach(var b in books){historySeen[b.Key]=b.Value.History.Count;foreach(var t in b.Value.History){var e=HistoryKeeper.Of(b.Key,t,new RunContext());e.Origin=History.FromWallet;pending.Add(e);}}
    foreach(var h in stability.Data.Hours.Where(h=>!h.Sliced&&h.Hour.ToUniversalTime().AddHours(1)<=now)){var e=HourEvent(h,new RunContext{Build=h.Builds.Count==1?h.Builds[0]:""});e.Origin=History.FromLogs;pending.Add(e);}
    journal.Store.After(s=>journal.Backfill(new[]{root}.Concat(HistoryImport.Roots(journal.Folder)).ToArray(),run.Session,pending,History.FromLogs));
-   journal.Store.Add(new HistoryEvent{Id=HistoryKeeper.SessionId(run.Session),Type=History.SessionStart,At=History.Text(now),Run=run.Copy(),Data=new Dictionary<string,object>{{"sessao_anterior",before==null?"":before.Session},{"anterior_fechou_bem",before==null?(bool?)null:closed},{"ultimo_sinal_anterior",facts==null?"":History.Text(facts.End)},{"sem_registro_s",facts==null?(double?)null:Math.Max(0,(now-facts.End).TotalSeconds)},{"esquema_logs",ConfigRecord.Schema},{"esquema_historico",History.Schema}}});
+   journal.Store.Add(new HistoryEvent{Id=HistoryKeeper.SessionId(run.Session),Type=History.SessionStart,At=History.Text(now),Run=run.Copy(),Data=new Dictionary<string,object>{{"sessao_anterior",before==null?"":before.Session},{"anterior_fechou_bem",before==null?(bool?)null:closed},{"ultimo_sinal_anterior",facts==null?"":History.Text(facts.End)},{"sem_registro_s",facts==null?(double?)null:Math.Max(0,(now-facts.End).TotalSeconds)},{"partes",Compatibility.Current},{"raiz",rootHash},{"esquema_logs",ConfigRecord.Schema},{"esquema_historico",History.Schema}}});
    if(v.Change!=Change.Same)HistoryMark(now,before??new RunContext(),run,v,settings,"marca|"+run.Session);
    // Build 525 did not end a stretch when the parameters changed. Its logs tell if they were the same since the stretch began.
    bool steady=true;var going=stability.Data.Run;if(going!=null&&string.IsNullOrEmpty(going.Cohort)){var began=going.Start.ToUniversalTime();steady=facts!=null&&facts.Steps.Count>0&&facts.Start<=began.AddSeconds(5)&&facts.At(began).Config==run.Config&&facts.Steps.Where(s=>s.At>=began).All(s=>s.Run.Config==run.Config);}
