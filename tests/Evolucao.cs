@@ -8,7 +8,7 @@ using System.Linq;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  static Dictionary<string,Action> TestsEvolucao(){return new Dictionary<string,Action>{{"evolucao rejeicoes R3",AfterRefusal},{"evolucao intervalos",Intervals},{"evolucao posicoes",EvoPositions},{"evolucao leituras",EvoReadings},{"evolucao tamanho",EvoSize},{"evolucao na janela",EvoWindow},{"evolucao desempenho",EvoSpeed}};}
+  static Dictionary<string,Action> TestsEvolucao(){return new Dictionary<string,Action>{{"evolucao rejeicoes R3",AfterRefusal},{"evolucao intervalos",Intervals},{"evolucao posicoes",EvoPositions},{"evolucao leituras",EvoReadings},{"evolucao tamanho",EvoSize},{"evolucao atribuicao",EvoOwners},{"evolucao na janela",EvoWindow},{"evolucao desempenho",EvoSpeed}};}
 
   sealed class FakeHistory:IHistory {
    public List<HistoryEvent> Events=new List<HistoryEvent>();public VersionMark[] MarkList=new VersionMark[0];public CohortTime[] CohortList=new CohortTime[0];
@@ -116,6 +116,43 @@ namespace BNBIntelligence {
    // Text
    var changes=EvolutionReport.Changes("V1|profiles-v2|60|0/1|5|0.8|0.06|1|45|30|20|1|10000|500|30|10|15|15|10|3|12|1","V1|profiles-v2|60|0/1|5|0.8|0.06|1|45|40|20|1|10000|500|30|10|15|15|10|3|12|1");Check(changes.Count==1&&changes[0]=="Take profit: 30 para 40.","parametro que mudou: "+string.Join(" ",changes));Check(EvolutionReport.Changes(null,"x")[0].Contains("não foram registrados"),"parametro desconhecido");
    var words=EvoWords(EvolutionReport.Sections(up,changes,EvolutionReport.Persistent(up,new Dictionary<string,double>(),new Dictionary<string,double>()),new List<FilterRow>(),new List<RuleResult>(),null));foreach(var t in new[]{"O QUE MUDOU","MELHORARAM","PIORARAM","PERSISTEM","FILTROS QUE MERECEM","HIPÓTESES","AMOSTRAS","LIMITAÇÕES","Melhorou"})Check(words.Contains(t),"parte do relatorio: "+t);
+  }
+
+  // Whose refusal it was. Hours prove nothing: parameters alternate, strategies and wallets run side by side.
+  static void EvoOwners(){
+   var a=Run("1","pA");var b=Run("1","pB");Func<int,double> flat=i=>i%2==0?.2:-.25;int id=0;
+   Func<RunContext,double,string,string,bool,RejectionRecord> rec=(run,hour,wallet,setup,lost)=>{id++;return new RejectionRecord{Id="o"+id,CA=Coin(5000+id),Pair="0x"+(9000+id),Dex=Dex,Rules=Rejections.Version,Build=run.Build,Engine=run.Engine,Config=run.Config,Cohort=run.Cohort,By=new Dictionary<string,string>{{wallet,setup}},Kind=(lost?RejectionKind.Hypothetical:RejectionKind.Correct).ToString(),Raw120=lost?80+id%3:-40-id%3,Started=Evo0.AddHours(hour)};};
+   Func<List<EvoGroup>,string,EvoGroup> of=(l,n)=>l.Single(x=>x.Name==n);
+   // A, then B, then A again. Every refusal of A was right and every one of B lost an opportunity.
+   var facts=Series(0,20,0,a,flat).Concat(Series(100,20,100,b,flat)).Concat(Series(200,20,200,a,flat)).ToArray();
+   var rows=Enumerable.Range(0,30).Select(i=>rec(a,1+i,W,"Momentum",false)).Concat(Enumerable.Range(0,30).Select(i=>rec(b,101+i,W,"Momentum",true))).Concat(Enumerable.Range(0,30).Select(i=>rec(a,201+i,W,"Momentum",false))).ToList();
+   var g=Grouped(facts,EvoKind.Cohort);Evolution.Refusals(g,rows);var ga=of(g,a.Cohort);var gb=of(g,b.Cohort);
+   Check(ga.From<gb.From&&ga.To>gb.To&&ga.Refused==60&&ga.RefusedLost==0&&ga.RefusedSettled==60&&gb.Refused==30&&gb.RefusedLost==30&&ga.RefusedUnknown==0,"A, B e A de novo: cada coorte so com o que e dela: "+ga.Refused+" "+ga.RefusedLost+" "+gb.Refused);
+   Check(ga.Market.Value<-39&&gb.Market.Value>79&&ga.Market.N==60&&ga.Around.N==90&&ga.Around.Value>ga.Market.Value,"o mercado de A nao recebe os de B, e a referencia geral fica separada: "+ga.Market.Value+" "+ga.Around.Value);
+   Check(Evolution.Compare(gb,ga).Confounders.Any(c=>c.Contains("rejeitados em cada lado")),"condicoes diferentes continuam impedindo a conclusao");
+   // The same rows without the record made at the refusal: a reference of the period, of nobody.
+   foreach(var r in rows){r.By=null;r.Config=r.Cohort=null;}Evolution.Refusals(g,rows);var blind=Evolution.Compare(gb,ga);
+   Check(ga.Refused==0&&gb.Refused==0&&gb.RefusedLost==0&&!ga.Market.Value.HasValue&&ga.RefusedUnknown==90&&gb.RefusedUnknown==30&&ga.Around.N==90,"registro antigo nao e atribuido: "+ga.Refused+" "+ga.RefusedUnknown);
+   Check(!blind.Confounders.Any(c=>c.Contains("mercado estava"))&&blind.Notes.Any(n=>n.Contains("referência geral"))&&blind.Rows.Single(r=>r.Key=="perdidas").Now==Fmt.None&&blind.Rows.Single(r=>r.Key=="referencia").Now!=Fmt.None,"periodos sobrepostos nao dizem que o mercado mudou");
+   var build=Grouped(facts,EvoKind.Build);Evolution.Refusals(build,rows);Check(build[0].Refused==0&&build[0].RefusedUnknown==90&&!build[0].Market.Value.HasValue,"a build que terminou o estudo nao prova a que rejeitou");
+   // Two separate periods: the general reference may say that the market changed, and says that it belongs to neither.
+   var apart=Grouped(Series(0,20,0,a,flat).Concat(Series(100,20,100,b,flat)),EvoKind.Cohort);Evolution.Refusals(apart,rows);Check(Evolution.Compare(of(apart,b.Cohort),of(apart,a.Cohort)).Confounders.Any(c=>c.Contains("sem atribuição")),"periodos separados usam a referencia, com aviso");
+   // Two strategies at the same time, in the same wallet.
+   facts=Series(0,30,0,a,flat).Concat(Series(100,30,2,a,flat,5,"Narrativa")).ToArray();rows=Enumerable.Range(0,20).Select(i=>rec(a,1+i,W,"Momentum",true)).Concat(Enumerable.Range(0,30).Select(i=>rec(a,1+i,W,"Narrativa",false))).Concat(Enumerable.Range(0,7).Select(i=>rec(a,3+i,W,"",true))).ToList();
+   g=Grouped(facts,EvoKind.Strategy);Evolution.Refusals(g,rows);var gm=of(g,"Momentum");var gn=of(g,"Narrativa");Check(gm.Refused==20&&gm.RefusedLost==20&&gn.Refused==30&&gn.RefusedLost==0&&gm.RefusedUnknown==7&&gn.RefusedUnknown==7,"estrategias simultaneas: "+gm.Refused+" "+gn.Refused+" "+gm.RefusedUnknown);
+   var side=Evolution.Compare(gn,gm);Check(!gm.Market.Value.HasValue&&gm.Around.N==57&&!side.Confounders.Any(c=>c.Contains("mercado estava"))&&side.Notes.Any(n=>n.Contains("não é medido por estratégia")),"o mercado e o mesmo para as duas");
+   // Wallets and engines.
+   rows=Enumerable.Range(0,9).Select(i=>rec(a,1+i,W,"Momentum",false)).Concat(Enumerable.Range(0,14).Select(i=>rec(a,1+i,"outra","Momentum",true))).Concat(Enumerable.Range(0,5).Select(i=>rec(Run("1","pA","V8"),1+i,W,"Momentum",true))).ToList();rows[0].By["outra"]=null;rows[1].By["outra"]="Momentum";
+   foreach(var kind in new[]{EvoKind.Build,EvoKind.Cohort,EvoKind.Engine,EvoKind.Strategy}){g=Grouped(facts,kind);Evolution.Refusals(g,rows);var one=kind==EvoKind.Strategy?of(g,"Momentum"):g.Single();bool all=kind==EvoKind.Build;Check(one.Refused==(all?14:9)&&one.RefusedLost==(all?5:0)&&one.Around.N==28,"carteira e motor, por "+kind+": "+one.Refused+" "+one.RefusedLost);if(kind==EvoKind.Cohort)Check(one.Market.N==23,"o mercado da coorte usa todas as carteiras: "+one.Market.N);}
+   var other=Evolution.Groups(new[]{new EvoItem{Wallet="outra",First=a,Last=a,Opened=Evo0,Closed=Evo0.AddHours(30),Address=Coin(1),Net=1,Bought=5,Sells=1}},EvoKind.Cohort,"outra",null);Evolution.Refusals(other,rows);Check(other.Single().Refused==15&&other.Single().RefusedUnknown==1,"a outra carteira tem as dela, e uma sem prova: "+other.Single().Refused+" "+other.Single().RefusedUnknown);
+   // In the window: the context is of the refusal, not of the end of the study, and survives a restart.
+   using(var f=Open(NewFolder())){
+    foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();f.HistoryOpen(DateTime.UtcNow);var list=new[]{f.Refusal(1),f.Refusal(2),f.Refusal(3)};f.shadows.Clear();f.shadowCompleted.Clear();string why="Nenhum perfil: Volume 5m abaixo de 150";
+    string s1=PortfolioRules.Shared,s2=ProfileNames[0],s3=ProfileNames[1];f.ViewBook(s1,()=>f.TryShadow(s1,list[0],why));f.ViewBook(s2,()=>f.TryShadow(s2,list[0],why));var first=f.shadows.Single().Trace;var began=f.journal.Now;Check(first.Config==began.Config&&first.Cohort==began.Cohort&&first.Cohort!=""&&first.Build==BuildNumber&&first.By.Count==2&&first.By.Values.All(v=>v!=null),"contexto gravado na rejeicao, com as duas carteiras");
+    f.autoTP.Value+=1;f.ViewBook(s3,()=>f.TryShadow(s3,list[0],why));f.ViewBook(s1,()=>f.TryShadow(s1,list[1],why));var gap=f.shadows.Last().Trace;Check(first.By[s3]==null&&string.IsNullOrEmpty(gap.Config)&&string.IsNullOrEmpty(gap.Cohort),"parametro trocado e ainda nao visto pelo historico fica desconhecido");
+    f.HistoryBefore("",DateTime.UtcNow);f.ViewBook(s1,()=>f.TryShadow(s1,list[2],why));var third=f.shadows.Last().Trace;Check(third.Cohort==f.journal.Now.Cohort&&third.Cohort!=first.Cohort&&third.Config!=first.Config,"coorte nova");
+    var back=f.js.Deserialize<ShadowStudy>(f.js.Serialize(f.shadows[0]));back.Trace.Build="antes";var r=RejectionRecord.Of(back,DateTime.UtcNow);Check(r.Build=="antes"&&r.Cohort==began.Cohort&&r.By.Count==3&&r.By[s3]==null&&r.Cells().Length==RejectionRecord.Header.Split(',').Length,"o fim do estudo nao troca a build, a coorte nem a carteira");f.closing=true;
+   }
   }
 
   static void EvoSize(){

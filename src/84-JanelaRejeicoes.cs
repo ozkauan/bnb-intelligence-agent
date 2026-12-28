@@ -37,9 +37,17 @@ namespace BNBIntelligence {
    string key=ObservationResearch.Key(t);CoverageRow c;if(!coverage.TryGetValue(key,out c)){if(coverage.Count>=20000)return new CoverageRow();coverage[key]=c=new CoverageRow{Outside="?"};}
    if(c.Outside!=null){c.Outside=OutsideSample(t,reason);if(c.Outside==null){c.Score=t.Opportunity;c.Liquidity=t.Liquidity;c.Age=t.Age;}}return c;
   }
-  void StartTrace(ShadowStudy a,Token t,string reason,bool light){a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
+  // The conditions in use now. When the parameters have just changed and the permanent history did not see it yet, they are not known.
+  RunContext RefusalRun(){
+   var run=new RunContext{Build=BuildNumber,Engine=ObservationResearch.CurrentEngine};if(journal==null){run.Config=EvoConfig(ReplayKey());return run;}
+   var now=journal.Now;string config=RunContext.ConfigId(ReplayKey(),ChosenMode());if(now.Config==config&&now.Build==run.Build){run.Config=config;run.Cohort=now.Cohort;}return run;
+  }
+  // Another wallet that refuses the same pool shares the study. It is attributed to that wallet only when the conditions are the same ones in which the study began.
+  void RefusedBy(ShadowStudy a,string name,Token t){var x=a.Trace;string known;if(x==null||x.By==null||x.By.TryGetValue(name,out known)&&known!=null)return;var run=RefusalRun();bool same=!string.IsNullOrEmpty(x.Config)&&run.Build==x.Build&&run.Config==x.Config&&run.Cohort==x.Cohort;x.By[name]=same?Strategy(t)??"":null;}
+  void StartTrace(ShadowStudy a,Token t,string reason,bool light){a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);var run=RefusalRun();a.Trace.Build=run.Build;a.Trace.Config=run.Config;a.Trace.Cohort=run.Cohort;a.Trace.By=new Dictionary<string,string>{{a.Profile,Strategy(t)??""}};if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
   void WithoutPlace(string name,Token t,string reason,string experiment){
    Covers(t,reason).Refused=true;if(!Prefs.LightFollow||censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
+   foreach(var a in census.Where(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase)))RefusedBy(a,name,t);
    if(census.Any(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase))||rejections.Any(r=>r.Engine==ObservationResearch.CurrentEngine&&now-r.Started<TimeSpan.FromMinutes(130)&&string.Equals(r.Key,key,StringComparison.OrdinalIgnoreCase)))return;
    if(census.Count>=CensusLimit)return;
    var s=ShadowStudy.Start(name,t,reason,ReplayKey(),(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,now);s.Experiment=experiment;s.RelatedProfiles[name]=reason;if(t.Blocked||t.EffectiveHoney!=0||t.CannotSell!=0)s.Qty=null;StartTrace(s,t,reason,true);census.Add(s);Covers(t,reason).Light=true;
@@ -51,7 +59,7 @@ namespace BNBIntelligence {
    if(!had&&a.Trace.Priced&&!a.Trace.Light&&!shadowOld.Contains(a.Id??""))pricedLater++;
   }
   void FinishRejection(ShadowStudy a,DateTime now){
-   if(a.Trace==null||!StudyRules.Current(a))return;var r=RejectionRecord.Of(a,now);r.Build=BuildNumber;rejections.Add(r);DiagnosticsLog.Write("rejeicoes",RejectionRecord.Header,r.Cells());
+   if(a.Trace==null||!StudyRules.Current(a))return;var r=RejectionRecord.Of(a,now);rejections.Add(r);DiagnosticsLog.Write("rejeicoes",RejectionRecord.Header,r.Cells());
    if(!censusFault)try{RejectionFile.Add(RejectionPath(),r);}catch(Exception e){CensusFailed(e);}
    if(rejections.Count>20000)rejections.RemoveRange(0,2000);
   }

@@ -67,12 +67,7 @@ namespace BNBIntelligence {
   string[] PlainOf(EvoGroup g){var list=new List<string>();foreach(var c in g.Configs){string text;if(!evoConfigs.TryGetValue(c,out text))return null;int i=text.IndexOf('|');list.Add(i<0?text:text.Substring(i));}return g.Configs.Length==0?null:list.Distinct().ToArray();}
   internal List<EvoGroup> EvoGroupsOf(string wallet,EvoKind kind,List<EvoItem> items=null){
    var all=Evolution.Groups(items??EvoItems(wallet),kind,wallet,WatchBy(EvoWatch()));
-   foreach(var g in all){
-    g.Plain=PlainOf(g);
-    // The refusals of the same time and engine. One vote for each pool, complete studies only, so that the two sides are measured alike.
-    var r=RejectionSummary.Of(rejections.Where(x=>x.Rules==Rejections.Version&&(kind==EvoKind.Build?x.Build==g.Name:kind==EvoKind.Engine?x.Engine==g.Name:x.Started.ToUniversalTime()>=g.From&&x.Started.ToUniversalTime()<=g.To)),0,0).Pools;
-    g.Refused=r.Length;g.RefusedLost=r.Count(x=>x.Value==RejectionKind.Hypothetical||x.Value==RejectionKind.Executable);g.RefusedSettled=g.RefusedLost+r.Count(x=>x.Value==RejectionKind.Correct||x.Value==RejectionKind.Probable||x.Value==RejectionKind.Security);g.Market=Sampling.Mean(r.Where(x=>!x.Light&&x.Raw120.HasValue).Select(x=>new KeyValuePair<string,double>(x.CA,Math.Min(200,x.Raw120.Value))),95);
-   }return all;
+   foreach(var g in all)g.Plain=PlainOf(g);Evolution.Refusals(all,rejections);return all;
   }
   Dictionary<string,double> CausesOf(string wallet,EvoGroup g){
    var d=new Dictionary<string,double>();if(g==null||g.Closed.Length==0)return d;var ids=new HashSet<string>(g.Closed.Select(i=>i.Contract+"|"+i.Closed.Ticks/TimeSpan.TicksPerSecond),StringComparer.OrdinalIgnoreCase);

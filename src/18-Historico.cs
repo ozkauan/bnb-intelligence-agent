@@ -159,8 +159,10 @@ namespace BNBIntelligence {
   public int Csv(string path,Cut cut,long after,DateTime until,List<long[]> again=null,List<long[]> missing=null){
    if(!cut.Ready())throw new IOException("O histórico não respondeu.");var want=(again??new List<long[]>()).Where(x=>x[0]<=after).Select(x=>new[]{x[0],Math.Min(x[1],after)}).ToList();long low=want.Count==0?after:Math.Min(after,want.Min(x=>x[0])-1);var got=new List<long[]>();
    int n=0;var w=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};using(var o=new StreamWriter(path,false,new UTF8Encoding(true))){o.WriteLine(Header);foreach(var e in Read(new HistoryFilter{To=until},cut,low)){if(e.Seq<=after&&!want.Any(x=>e.Seq>=x[0]&&e.Seq<=x[1]))continue;if(got.Count>0&&got[got.Count-1][1]+1==e.Seq)got[got.Count-1][1]=e.Seq;else got.Add(new[]{e.Seq,e.Seq});o.WriteLine(string.Join(",",new object[]{e.Seq,e.Id,e.Type,e.At,e.Origin,e.Run.Build,e.Run.Engine,e.Run.Session,e.Run.Config,e.Run.Cohort,new FullText(w.Serialize(e.Data))}.Select(DiagnosticsLog.Cell)));n++;}}
-   if(missing!=null){if(cut.Seq>after)want.Add(new[]{after+1,cut.Seq});foreach(var x in want){long at=x[0];foreach(var g in got.Where(g=>g[1]>=x[0]&&g[0]<=x[1])){if(g[0]>at)missing.Add(new[]{at,g[0]-1});at=Math.Max(at,g[1]+1);}if(at<=x[1])missing.Add(new[]{at,x[1]});}}return n;
+   if(missing!=null){if(cut.Seq>after)want.Add(new[]{after+1,cut.Seq});missing.AddRange(Holes(want,got));}return n;
   }
+  // What was asked for and is not there. Both are lists of "from, to".
+  public static List<long[]> Holes(IEnumerable<long[]> want,List<long[]> got){var missing=new List<long[]>();foreach(var x in want){long at=x[0];foreach(var g in got.Where(g=>g[1]>=x[0]&&g[0]<=x[1])){if(g[0]>at)missing.Add(new[]{at,g[0]-1});at=Math.Max(at,g[1]+1);}if(at<=x[1])missing.Add(new[]{at,x[1]});}return missing;}
   public static HistoryEvent FromRow(Dictionary<string,string> r,JavaScriptSerializer js){
    Func<string,string> get=k=>{string v;return r.TryGetValue(k,out v)?v:"";};return new HistoryEvent{Id=get("id"),Type=get("tipo"),At=get("data_utc"),Origin=get("origem"),Run=new RunContext{Build=get("build"),Engine=get("motor"),Session=get("sessao"),Config=get("configuracao"),Cohort=get("coorte")},Data=js.Deserialize<Dictionary<string,object>>(get("dados_json"))};
   }

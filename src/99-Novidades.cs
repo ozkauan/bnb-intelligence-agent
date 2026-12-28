@@ -72,6 +72,7 @@ namespace BNBIntelligence {
  public sealed class DeltaPoint {
   public int Version=1,Seq;public long HistorySeq; // last event of the permanent history inside the export. 0 = none was delivered
   public List<long[]> HistoryMissing=new List<long[]>(); // events up to HistorySeq that could not be read, "from, to": the next export tries them again
+  public string HistorySha;public long HistoryFrom; // identity of the history that was delivered (HistorySeal) and the event after which it starts. Null = an export from before this record, empty = the history did not go
   public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<FileMark> Files=new List<FileMark>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
   public bool Whole(){return Seq>0&&HistoryMissing!=null&&HistoryMissing.All(x=>x!=null&&x.Length==2)&&!string.IsNullOrEmpty(Id)&&Files!=null&&Files.All(f=>f!=null&&f.Name!=null&&f.Bytes>=0)&&Stats!=null&&Stats.All(s=>s!=null&&s.Rows!=null&&s.Funnel!=null&&s.Reasons!=null&&s.Coverage!=null&&s.Api!=null)&&Memory!=null&&Memory.Lots!=null&&Memory.Faults!=null&&Memory.Config!=null;}
  }
@@ -134,6 +135,7 @@ namespace BNBIntelligence {
   static FileMark Kept(FileMark f,bool missing){return new FileMark{Name=f.Name,Sha=f.Sha,Last=f.Last,Seen=f.Seen,Bytes=f.Bytes,Length=f.Length,Sum=f.Sum,Lines=f.Lines,Missing=missing};}
   // The old cut stays, so the next export tries the same bytes again.
   void Unread(DeltaPoint point,LogFileRef f,FileMark before,Exception e){if(before!=null)point.Files.Add(before);result.Files.Add(new ManifestFile{arquivo=f.Name,estado="não lido ("+e.GetType().Name+")",byte_inicial=before==null?0:before.Bytes,byte_final=before==null?0:before.Bytes});result.Problems.Add(f.Name+": não pôde ser lido ("+e.GetType().Name+"). As linhas novas ficam para a próxima exportação");}
+  // Only the logs. The permanent history has its own identity (HistorySeal), so the exports of earlier builds can still be compared.
   static string Identity(DeltaPoint p){return Hash(Encoding.UTF8.GetBytes(p.Previous+"\n"+string.Join("\n",p.Files.OrderBy(f=>f.Name,StringComparer.Ordinal).Select(f=>f.Name+"|"+f.Bytes+"|"+f.Sha)))).Substring(0,16);}
   static string Hex(byte[] b){return string.Concat(b.Select(x=>x.ToString("x2",Inv)));}
   static string Hash(byte[] b){using(var h=SHA256.Create())return Hex(h.ComputeHash(b));}
