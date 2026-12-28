@@ -200,11 +200,11 @@ Nas três últimas, a leitura da cadeia não serve e o resultado volta a ser o d
 
 A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em um nó público e gratuito. O estudo acompanha até 3 pools e tem um **limite próprio de 60 consultas por minuto**. O que passa disso é evitado e contado à parte, sem culpar a fonte. Ele tem conexões e pausa próprias: um limite recebido por ele não pausa o agente, e ele não consulta uma fonte que o agente já pausou. O PublicNode não publica um [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit). Os nós da BNB Chain, usados como segunda evidência, aceitam [10 mil consultas em 5 minutos](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/). O uso contínuo precisa ser observado.
 
-No teste com servidor local, o estudo gastou cerca de 0,1 a 0,3 ms da interface por passada do monitor. Na rede real ainda não foi medido. A memória é limitada: 6 minutos de leituras por pool acompanhado, e tudo sai quando a posição fecha.
+No teste com servidor local, o estudo gastou cerca de 0,1 a 0,3 ms da interface por passada do monitor. Na rede real ainda não foi medido. As leituras são feitas uma de cada vez, em thread própria. **O estudo não ocupa nenhuma thread do conjunto que o monitor usa.** Antes desta correção, ocupava no máximo uma, por até 4 s em cada leitura. A memória é limitada: 6 minutos de leituras por pool acompanhado, e tudo sai quando a posição fecha.
 
 ## Testes de regressão
 
-Onze grupos, com 597 verificações, rodam em todo PR:
+Onze grupos, com 599 verificações, rodam em todo PR:
 
 - quedas, falhas, cotação errada, nó errado, nó parado e pool errado no simulador;
 - **12 quedas repetidas na janela real do programa**, com a mesma venda, no mesmo passo, pelo mesmo valor;

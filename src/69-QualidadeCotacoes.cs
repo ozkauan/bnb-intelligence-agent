@@ -134,7 +134,8 @@ namespace BNBIntelligence {
   readonly Dictionary<string,SourceWatch> sources=new Dictionary<string,SourceWatch>(StringComparer.Ordinal);
   // Time of the interface thread spent by the study. It is stopped while an answer is awaited.
   readonly Stopwatch guardClock=new Stopwatch();DateTime studySince;int studyPasses;double studyLongest;internal static int StudyReportSeconds=300;
-  async Task<T> Away<T>(Func<T> ask){guardClock.Stop();try{return await Task.Run(ask);}finally{guardClock.Start();}}
+  // Each reading has a thread of its own. The monitor takes its threads from the common pool, and a slow server of the study must not hold one of them.
+  async Task<T> Away<T>(Func<T> ask){guardClock.Stop();try{return await Task.Factory.StartNew(ask,System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);}finally{guardClock.Start();}}
   SourceWatch Source(string name,string origin){SourceWatch s;if(!sources.TryGetValue(name,out s))sources[name]=s=new SourceWatch(name,origin);return s;}
   void StudyAlert(string what,string ca,string pair,string source,DateTime since,double seconds,double? a,double? b,string detail){DiagnosticsLog.Write("estudo_alertas","evento,ca,par,fonte,inicio_utc,duracao_s,valor_fonte,valor_cadeia,detalhe",what,ca,pair,source,since,seconds,a,b,detail);}
   // Every reading of the study passes here: it feeds the quality of its server.
