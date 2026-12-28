@@ -15,7 +15,12 @@
 
 ## 2. Diferença para o commit aprovado
 
-O ChatGPT aprovou `f06ad6b`. Em `src/`, `tests/`, `juntar.ps1` e `.github/`, a única diferença é o número da build em `src/19-JanelaEstado.cs`. Fora do código, mudaram `release-version.txt` (526) e documentos. Para conferir:
+O ChatGPT aprovou `f06ad6b`. Em `src/`, `tests/`, `juntar.ps1` e `.github/`, há só duas diferenças:
+
+- **Programa:** o número da build em `src/19-JanelaEstado.cs`.
+- **Teste:** em `tests/Historico526.cs`, a posição que atravessa versões agora exige exatamente as builds 521, 525 e a atual. Antes o teste contava duas, porque a versão em teste ainda se chamava 525. Ficou mais rigoroso. O programa estava certo.
+
+Fora do código, mudaram `release-version.txt` (526) e documentos. Para conferir:
 
 ```bash
 git diff f06ad6b -- src tests juntar.ps1 .github release-version.txt
