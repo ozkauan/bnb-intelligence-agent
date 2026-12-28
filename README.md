@@ -130,6 +130,7 @@ A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos d
 | `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
 | `.github/workflows/verificar.yml` | Compilação e testes em cada pull request, sem publicar |
 | `ROADMAP.md`, `REVISAO-*.md` | Planejamento e notas de cada versão |
+| `AGENTS.md`, `CLAUDE.md`, `docs/memoria/` | Memória do projeto, para pessoas e agentes de IA |
 | `downloads/` | Atualizador para Windows |
 
 Nunca envie ao repositório a chave de assinatura, o arquivo `.env` ou seu histórico de paper trading.

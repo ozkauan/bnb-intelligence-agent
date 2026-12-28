@@ -1,0 +1,73 @@
+# Validação e compatibilidade entre versões
+
+Atualizado em 27/12/2026. Diz o que conta como validado e quando uma versão nova exige começar de novo.
+
+## Três perguntas diferentes
+
+| Pergunta | Critério | Onde |
+|---|---|---|
+| O programa é estável? | 72 horas seguidas com todos os serviços funcionando | Abaixo |
+| As regras dão resultado? | Amostra grande na mesma coorte, com período separado para validar | [EXPERIMENTS](EXPERIMENTS.md) e [ROADMAP](../../ROADMAP.md#critérios-antes-de-sequer-discutir-dinheiro-real) |
+| O código faz o que diz? | Suíte do Windows e decisões idênticas quando nada deveria mudar | [ARCHITECTURE](ARCHITECTURE.md#testes) |
+
+Uma não prova a outra. Nenhuma build concluiu as 72 horas até a data deste documento.
+
+## Regra publicada (até a 525)
+
+- A contagem é de 72 horas **seguidas** da **mesma build**. Qualquer build nova recomeça, mesmo que só mude a tela.
+- Os limites que interrompem estão em [DECISIONS](DECISIONS.md#prazos-da-validação-de-72-horas). Compra ou venda não é exigida.
+- Computador desligado ou programa fechado não conta como observação.
+- Uma validação interrompida nunca é chamada de concluída.
+
+## Continuidade entre versões
+
+**Situação: em desenvolvimento** no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
+
+O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de validação e período de fato observado. A mudança de número da build, sozinha, deixa de recomeçar a contagem.
+
+| A mudança afeta | Efeito pedido |
+|---|---|
+| Só telas, cores, cartões, áudio, vídeo, documentos ou exportação que não altera os dados | Pode continuar a coorte |
+| Estratégia, entrada, saída, stop, alvo, tamanho, risco, critérios, cálculo financeiro, cotação usada em decisão ou motor | Avaliação de compatibilidade ou coorte nova |
+| Há dúvida | Preserva o histórico e abre coorte nova, com a justificativa |
+
+O nome da versão e a descrição do commit não provam equivalência.
+
+### Como o PR 23 decide (regra 1, `dee03e6`)
+
+- **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
+- Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.
+
+| O que mudou | Resultado |
+|---|---|
+| Motor ou parâmetros | Coorte nova |
+| Código de decisão | Coorte nova, salvo prova registrada em `Proofs` com a evidência |
+| Só a contagem da validação | Mesma coorte, e o tempo válido recomeça |
+| Só estudos ou telas | Mesma coorte, e a contagem continua. Estudos mudados não se comparam com os anteriores |
+| Falta registro da versão anterior | Coorte nova |
+
+**O tempo na atualização:** a contagem continua sendo de 72 horas seguidas.
+
+- Atualização compatível, com o programa fechado normalmente e reaberto em até 30 minutos: a contagem pausa e continua. O tempo fechado não conta.
+- Acima de 30 minutos, depois de uma queda ou sem prova de compatibilidade: o trecho termina.
+- Salto do relógio do Windows acima de 30 s: o trecho termina. O tempo observado vem de um contador que o relógio não altera.
+
+Na primeira atualização a partir da 525, a versão anterior é lida dos registros dela. Isso foi testado com dados fictícios, não na máquina do Kauan.
+
+**Ao juntar branches,** os hashes mudam. Rode `Testes.exe --contrato`, grave os valores do código juntado e refaça as provas, porque cada uma vale só para dois hashes exatos. Todo arquivo novo em `src/` precisa de uma parte.
+
+## Como provar que uma versão é compatível
+
+1. Compare os arquivos alterados. Mudança em regra, cálculo ou cotação exige análise, mesmo que pareça pequena. O mapa está em [ARCHITECTURE](ARCHITECTURE.md#mapa-do-código).
+2. Rode `Testes.exe --decisoes saida.txt` nas duas versões e compare os arquivos inteiros. Eles precisam ser idênticos.
+3. Rode a suíte completa no Windows.
+4. Registre a conclusão em [BUILDS](BUILDS.md) e no PR.
+
+**Limite:** `--decisoes` usa entradas fixas. Ele não prova que a cotação chega no mesmo instante, então mudanças em rede, relógio ou agendamento precisam de teste próprio.
+
+## Amostras
+
+- Resultados de motores diferentes não se somam. As coortes conhecidas estão em [BUILDS](BUILDS.md).
+- Uma posição comprada em uma versão e vendida em outra continua sendo **uma** posição, com a origem de cada evento.
+- Realizado, não realizado e hipotético (Shadow e laboratórios) ficam sempre separados.
+- Retorno da carteira não é a soma dos percentuais das operações.

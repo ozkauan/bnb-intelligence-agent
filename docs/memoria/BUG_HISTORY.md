@@ -1,0 +1,88 @@
+# Histórico de defeitos
+
+Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+
+## Conhecidos e ainda abertos
+
+| Defeito ou limite | Onde afeta | Situação |
+|---|---|---|
+| Compra e venda com cotação repetida ou antiga | 521 | Corrigido na 524, publicada |
+| Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
+| Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`443e8d9`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
+| O ZIP completo podia incluir relatórios automáticos feitos depois do instante de referência | 524 e 525 | Corrigido no PR 23 (`dee03e6`), não publicado |
+| A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
+| Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
+| Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
+| Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 | Corrigido na 524, publicada |
+| Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
+| O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+
+## Corrigidos na 524
+
+| Defeito | Causa raiz | Teste |
+|---|---|---|
+| Cotação antiga substituía a mais nova | Hora de recebimento usada como hora do preço, e a fonte repete a mesma resposta por até 30 s | `522 cotacoes` |
+| Compra com a mesma cotação que criou a ordem | A confirmação não exigia preço novo | `522 confirmacao da compra` |
+| Liquidez suspeita travava a carteira sem prazo | Não havia estado intermediário entre suspeita e perda | `522 quarentena` |
+| Quarentena liberada com conteúdo congelado ou copiado | Ordem das verificações e repetição contada como observação | `524 revisao quarentena` |
+| Criador com percentual inválido passava | Sem validação de faixa | `522` |
+| Estudos usavam cotação recusada pelo motor | O retorno da conferência era ignorado | `522 revisao acompanhamento` |
+| Laboratório comprava o que o motor recusaria | Aceitava foto repetida e leitura velha | `524 lab revisao GMC` |
+| Imposto desconhecido contava como zero no laboratório e no replay | Ausência convertida em valor | `524 lab`, `522` |
+| Relógio do computador errado em mais de 60 s impedia confirmar perda total e sair da quarentena | Hora da rede comparada com a hora local. Agora vem do cabeçalho `Date`, com dois servidores de acordo | `524 relogio do computador` |
+| ZIP misturava dois instantes: carteiras do início e operações do fim | Cópias em momentos diferentes da exportação em segundo plano. Só existia na 524 | `524 exportacao durante operacoes` |
+| Consulta lenta dos estudos segurava a cotação de uma posição | O .NET abre só duas conexões por servidor. Agora são oito | `524 consultas simultaneas` |
+| Relatório automático anterior era apagado | Controle atrasado reutilizava o número | `524 diagnostico numeracao` |
+| Narrativa "orgânica" com a fonte desligada | Não havia registro de cobertura | `523 cobertura` |
+| Estudos sociais recebiam tentativa que não houve | Todos os pendentes eram atualizados | `524 revisao estudos sociais` |
+| Exportação travava a tela por 5 s | Escrita na thread da tela | `524` |
+| Resumo dizia "0 falhas" de RPC | Erro do nó classificado como resposta vazia | `524` |
+
+Relatórios: [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), [522](../../REVISAO-522.md) e [523](../../REVISAO-523.md).
+
+## Corrigidos no PR 18, regras R2
+
+Achados pela revisão do ChatGPT no laboratório de rejeições. Nenhuma compra ou venda dependia deles.
+
+| Defeito | Causa raiz | Teste |
+|---|---|---|
+| Alvo confirmado depois de uma lacuna | A sequência só recomeçava se o preço caísse abaixo do alvo | `rejeicoes auditoria do PR 18` |
+| Queda extrema contada como alta anterior ao esvaziamento | Alta e queda usavam o mesmo horário | `rejeicoes auditoria do PR 18` |
+| A leitura de registros antigos podia usar decisão posterior ao estudo. Sem ocorrência nos dados vistos | A busca aceitava 5 s depois do início ou a primeira decisão | `rejeicoes sem informacao futura` |
+| Cobertura parcial aparecia como rejeição correta | Não havia categoria própria | `rejeicoes auditoria do PR 18` |
+
+## Corrigidos na 521
+
+| Defeito | Causa raiz |
+|---|---|
+| Configuração cortada em 1.500 caracteres no diagnóstico | Limite por célula |
+| Validação de 72 h aceitava resposta vazia como monitor em dia | Contava ausência de falha, não avaliação por posição |
+| Silêncio do scanner escondido ou inventado | A hora gravada era a do fim do ciclo, não a da coleta |
+| Conteúdo sensível podia sair no ZIP | A conferência avisava, mas não retirava |
+| Registros não voltavam depois de faltar espaço | Falta de espaço e erro de disco eram o mesmo estado |
+
+Relatório: [REVISAO-521](../../REVISAO-521.md).
+
+## Corrigidos na 515 a 518
+
+| Defeito | Causa raiz |
+|---|---|
+| Limite diário errado depois das 21h no Brasil | Datas voltavam em UTC após reiniciar |
+| Stop não disparava sem GoPlus | A saída exigia auditoria recente |
+| Compra manual com poder crítico do dono ativo | Não passava pelos mesmos bloqueios |
+| Venda com imposto desconhecido tratado como zero | Ausência convertida em valor |
+| Um arquivo danificado travava tudo | Sem recuperação por cópia |
+| Falha no replay bloqueava posições | Estados misturados |
+| Pool zerado deixava a posição aberta sem mostrar a perda | A resposta sem liquidez era descartada |
+| Contrato aprovado sem conferência no RPC | Só os reprovados eram consultados |
+
+Relatórios: [515](../../REVISAO-515.md), [516](../../REVISAO-516.md) e [518](../../REVISAO-518.md).
+
+## Padrões que se repetem
+
+Verifique estes quatro primeiro ao revisar código novo:
+
+1. **Ausência virando valor:** imposto, liquidez ou resposta vazia tratados como zero ou como sucesso.
+2. **Hora errada:** recebimento, processamento e fim do ciclo usados como hora do dado.
+3. **Cópia contada como evidência nova:** a mesma resposta recebida outra vez.
+4. **Caso sem dados fora do denominador:** a amostra parece melhor do que é.
