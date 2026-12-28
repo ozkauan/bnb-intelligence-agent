@@ -77,8 +77,8 @@ namespace BNBIntelligence {
    historyFigures.Set(
     new Figure("Tempo aberto, total",span(total),null,journal.Sessions+" sessões","Soma do tempo com o programa aberto, de todas as builds. O que veio antes deste histórico conta só o que o registro por hora ainda guardava."),
     new Figure("Tempo aberto, sessão",Fmt.Span(stability.Streak),null,"desde "+sessionStarted.ToLocalTime().ToString("dd/MM HH:mm")),
-    new Figure("Válido nesta coorte",mine==null?"0m":span(mine.ValidSeconds),null,mine==null?null:"de "+span(mine.UpSeconds)+" aberto","Soma do tempo com todos os serviços funcionando sob as mesmas regras e parâmetros. Mostra quanto foi observado, mas a validação continua exigindo 72 h seguidas."),
-    new Figure("Validação de 72 h",Math.Min(100,Math.Floor(done/StabilityLog.Target*100))+"%",stability.Complete?Theme.Green:run!=null?Theme.Amber:Theme.Red,stability.Complete?"concluída":done.ToString("0.0",CultureInfo.InvariantCulture)+" de 72 h seguidas",stability.Verdict),
+    new Figure("Observação acumulada",mine==null?"0%":Math.Min(100,Math.Floor(mine.ValidSeconds/36/StabilityLog.Target))+"%",mine!=null&&mine.Observed?Theme.Green:(Color?)null,mine==null?null:(mine.ValidSeconds/3600).ToString("0.0",CultureInfo.InvariantCulture)+" de 72 h somadas",stability.Observation),
+    new Figure("Estabilidade seguida",Math.Min(100,Math.Floor(done/StabilityLog.Target*100))+"%",stability.Complete?Theme.Green:run!=null?Theme.Amber:Theme.Red,stability.Complete?"72 h concluídas":done.ToString("0.0",CultureInfo.InvariantCulture)+" de 72 h seguidas",stability.Verdict),
     new Figure("Sem observação",mine==null?"0m":span(mine.NoDataSeconds),null,mine==null?null:mine.Interruptions+" interrupções, "+mine.Resumes+" retomadas","Tempo de calendário desta coorte em que o programa ficou fechado ou sem registro. Nunca conta como validado."),
     new Figure("Build",BuildNumber,null,journal.Builds+(journal.Builds==1?" build":" builds")+" no histórico"),
     new Figure("Motor",ObservationResearch.CurrentEngine,null,"coorte "+journal.Now.Cohort,mine==null?null:"Por que esta coorte começou: "+mine.Why),
@@ -88,7 +88,8 @@ namespace BNBIntelligence {
     new Figure("Novidades sem auditoria",journal.OperationsAfter(after)+" operações",null,journal.EventsAfter(after)+" eventos",audit==null?"Sem auditoria registrada, conta tudo.":"Depois da exportação que foi auditada."),
     new Figure("Tipos de erro",fresh+" novos",fresh>0?Theme.Amber:(Color?)null,again+" recorrentes",audit==null?"Sem auditoria registrada, todos aparecem como novos. Contados por hora fechada.":"Novo: apareceu pela primeira vez depois da última auditoria. Recorrente: já existia e voltou."),
     new Figure("Integridade",!journal.Store.Loaded?"conferindo":problems.Length==0&&journal.Store.Issue==null?"íntegro":"atenção",!journal.Store.Loaded?(Color?)null:problems.Length==0&&journal.Store.Issue==null?Theme.Green:Theme.Amber,journal.Store.Rows+" registros",problems.Length==0?"Cada linha confere com a anterior. Conferido ao abrir o programa.":string.Join("\n",problems.Take(8))),
-    new Figure("Espaço usado",(journal.Store.Bytes/1048576.0).ToString("0.0",CultureInfo.InvariantCulture)+" MB",null,DiagnosticsLog.UsedMb.ToString("0",CultureInfo.InvariantCulture)+" de "+DiagnosticsLog.Quota/1048576+" MB nos registros","O histórico permanente fica fora do limite dos registros detalhados. Nada é apagado: no limite, os registros detalhados param e a lacuna fica anotada."),
+    new Figure("Detalhe dos registros",DiagnosticsLog.Stopped?"parado":journal.Omitted>0?"incompleto":"completo",DiagnosticsLog.Stopped?Theme.Red:journal.Omitted>0?Theme.Amber:Theme.Green,journal.Omitted>0?journal.Omitted+" omitidos":null,journal.OmittedText==null?"Nenhum registro detalhado omitido nas horas fechadas deste histórico. Horas anteriores a ele podem não ter essa informação.":journal.OmittedText+". O período sem registros não pode ser analisado linha a linha."),
+    new Figure("Espaço usado",(journal.Store.Bytes/1048576.0).ToString("0.0",CultureInfo.InvariantCulture)+" MB",SpaceNow(DateTime.UtcNow)==0?(Color?)null:SpaceNow(DateTime.UtcNow)==3?Theme.Red:Theme.Amber,DiagnosticsLog.UsedMb.ToString("0",CultureInfo.InvariantCulture)+" de "+DiagnosticsLog.Quota/1048576+" MB nos registros",SpaceText(DateTime.UtcNow,SpaceNow(DateTime.UtcNow))+" O histórico permanente fica fora do limite dos registros detalhados. Nada é apagado: no limite, os registros detalhados param e a lacuna fica anotada."),
     new Figure("Relógio",!behind.HasValue?"sem medida":Math.Abs(behind.Value)<=WorldClock.Tolerance?"certo":Math.Round(Math.Abs(behind.Value))+" s "+(behind>0?"atrasado":"adiantado"),behind.HasValue&&Math.Abs(behind.Value)>=WorldClock.Warn?Theme.Amber:(Color?)null,"contra os servidores",WorldClock.Notice()));
   }
   async Task SaveHistoryList(){
@@ -97,6 +98,22 @@ namespace BNBIntelligence {
   }
   internal Task<int> SaveHistoryTo(string path){
    var f=HistoryView(DateTime.UtcNow);return Task.Run(()=>{int n=0;string tmp=path+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true))){w.WriteLine("data_utc,evento,assunto,valor,build,motor,coorte,detalhe,origem");foreach(var e in journal.Read(f)){var l=HistoryLine.Of(e);w.WriteLine(string.Join(",",new object[]{l.When,l.Event,l.Subject,l.Value,l.Build,l.Engine,l.Cohort,l.Detail,l.Origin}.Select(DiagnosticsLog.Cell)));n++;}}if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);return n;});
+  }
+  // ---- Space of the detailed logs. The pace is what the folder really grew, compression included, so it only exists after some hours of the session.
+  DateTime spaceFrom;double spaceBase;int spaceTold;
+  internal static double? SpaceDays(double usedMb,double limitMb,double baseMb,double hours){return hours<3||usedMb-baseMb<1?(double?)null:Math.Max(0,limitMb-usedMb)/((usedMb-baseMb)/hours)/24;}
+  double? SpaceDays(DateTime now){return spaceFrom==DateTime.MinValue?null:SpaceDays(DiagnosticsLog.UsedMb,DiagnosticsLog.Quota/1048576.0,spaceBase,(now-spaceFrom).TotalHours);}
+  // 0 = nothing to say, 1 = it will end soon, 2 = it is about to end, 3 = it ended or the disk has no room.
+  internal static int SpaceLevel(double usedMb,double limitMb,double? days,double? freeMb,bool stopped){
+   if(stopped||freeMb<200)return 3;if(days<1||usedMb>=limitMb*.95||freeMb<1024)return 2;return days<7||usedMb>=limitMb*.7||freeMb<limitMb-usedMb?1:0;
+  }
+  static double? FreeMb(string folder){try{return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))).AvailableFreeSpace/1048576.0;}catch(Exception){return null;}}
+  internal string SpaceText(DateTime now,int level){double? days=SpaceDays(now),free=FreeMb(folder);
+   return "Registros detalhados: "+DiagnosticsLog.UsedMb.ToString("0",CultureInfo.InvariantCulture)+" de "+DiagnosticsLog.Quota/1048576+" MB"+(days.HasValue?", cheios em cerca de "+(days<1?"menos de um dia":Math.Floor(days.Value)+(days<2?" dia":" dias")):"")+(free.HasValue?", disco com "+(free.Value/1024).ToString("0.0",CultureInfo.InvariantCulture)+" GB livres":"")+(level==3?". A gravação do detalhe parou ou vai parar; o histórico permanente continua se houver disco":"")+". Aumente o limite em Diagnósticos > Histórico ou libere espaço. Nada é apagado.";}
+  int SpaceNow(DateTime now){return DiagnosticsLog.Root==null?0:SpaceLevel(DiagnosticsLog.UsedMb,DiagnosticsLog.Quota/1048576.0,SpaceDays(now),FreeMb(folder),DiagnosticsLog.Stopped);}
+  // Once for each level that got worse, and again only after it had improved.
+  internal void WatchSpace(DateTime now){
+   if(spaceFrom==DateTime.MinValue&&now-sessionStarted>TimeSpan.FromHours(1)){spaceFrom=now;spaceBase=DiagnosticsLog.UsedMb;}int level=SpaceNow(now);if(level>spaceTold)Notify(SpaceText(now,level),"triangle-alert",level==3?Theme.Red:Theme.Amber);spaceTold=level;
   }
   // More room for the detailed logs. Less than what is already used is refused, because nothing is deleted here.
   void LimitPicked(){

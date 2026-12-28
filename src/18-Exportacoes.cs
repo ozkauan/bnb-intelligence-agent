@@ -11,16 +11,33 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // The permanent history at the moment of an export. Taken on the screen thread in the same step as the wallets and the logs, and read later.
  public sealed class HistoryCut {
-  public HistoryStore Store;public HistoryStore.Cut Cut;public RunContext Now=new RunContext();public CohortTime[] Cohorts=new CohortTime[0];public string Verdict="";public double? Behind;
+  public HistoryStore Store;public HistoryStore.Cut Cut;public RunContext Now=new RunContext();public CohortTime[] Cohorts=new CohortTime[0];public string Verdict="",Observation="";public double? Behind;public string Omitted;
   // A history that cannot be read never stops an export. The package says that this part is missing.
-  public void Write(string stage,long after){
+  // Delivered = the table is written and was read back. Until then nothing of the history counts as exported.
+  public bool Asked,Delivered;public readonly List<long[]> Missing=new List<long[]>();internal static Func<bool> Broken; // only the tests set it: the table cannot be written
+  static string Numbers(IEnumerable<long[]> all){return string.Join(", ",all.Take(20).Select(x=>x[0]==x[1]?"nº "+x[0]:"nº "+x[0]+" a "+x[1]))+(all.Count()>20?" e outros":"");}
+  public void Write(string stage,DeltaPoint from){
+   Asked=true;long after=from==null?0:from.HistorySeq;
    if(Store==null){File.WriteAllText(Path.Combine(stage,"historico-ausente.txt"),"O histórico permanente não estava disponível nesta exportação.",new UTF8Encoding(true));return;}
-   string path=Path.Combine(stage,"historico.csv");try{Store.Csv(path,Cut,after,DateTime.MaxValue);}catch(Exception e){try{File.Delete(path);}catch(IOException){}File.WriteAllText(Path.Combine(stage,"historico-ausente.txt"),"O histórico permanente não foi lido nesta exportação ("+e.GetType().Name+").",new UTF8Encoding(true));}
+   string path=Path.Combine(stage,"historico.csv");try{
+    if(Broken!=null&&Broken())throw new IOException("teste");int n=Store.Csv(path,Cut,after,DateTime.MaxValue,from==null?null:from.HistoryMissing,Missing);using(var r=new StreamReader(path,Encoding.UTF8))if(CsvFile.Rows(r).Count()!=n+1)throw new IOException("tabela incompleta");
+    if(Missing.Count>0)File.WriteAllText(Path.Combine(stage,"historico-incompleto.txt"),"Eventos do histórico permanente que não puderam ser lidos: "+Numbers(Missing)+". O restante está em historico.csv, e a próxima exportação tenta esses de novo.",new UTF8Encoding(true));Delivered=true;
+   }catch(Exception e){try{File.Delete(path);}catch(IOException){}File.WriteAllText(Path.Combine(stage,"historico-ausente.txt"),"O histórico permanente não foi lido nesta exportação ("+e.GetType().Name+").",new UTF8Encoding(true));}
   }
   public void Give(DeltaInput i){if(Store==null)return;long after=i.Base==null?0:i.Base.HistorySeq;i.History=()=>{if(!Cut.Ready())throw new IOException("histórico");i.HistorySeq=Cut.Seq;return new[]{Section(after)};};}
+  // The place of the history in the new point: only what is really inside the finished package. Without the table, the next export starts from the same event.
+  public void Settle(DeltaPoint p,DeltaPoint from,IntegrityReport check){
+   if(Delivered&&!check.Excluded.Any(x=>x.StartsWith("historico.csv:",StringComparison.Ordinal))){p.HistorySeq=Cut.Seq;p.HistoryMissing=Missing.Select(x=>x.ToArray()).ToList();return;}
+   p.HistorySeq=from==null?0:from.HistorySeq;p.HistoryMissing=from==null?new List<long[]>():from.HistoryMissing.Select(x=>x.ToArray()).ToList();
+  }
+  // The package made again must also have the same part of the history.
+  public bool Whole(DeltaPoint p,IntegrityReport check){return !Asked||Delivered&&Missing.Count<=p.HistoryMissing.Count&&!check.Excluded.Any(x=>x.StartsWith("historico.csv:",StringComparison.Ordinal));}
   static string Clock(string t){return t!=null&&t.Length>=19?t.Substring(0,10)+" "+t.Substring(11,8):"ND";}
   static string Or(string v){return string.IsNullOrEmpty(v)?"desconhecido":v;}
   ReportSection Section(long after){
+   var s=Events(after);if(Asked&&!Delivered)s.Note("historico.csv não pôde ser gerado neste pacote. A próxima exportação leva os eventos a partir do nº "+(after+1)+".");else if(Missing.Count>0)s.Note("Eventos que não puderam ser lidos: "+Numbers(Missing)+". A próxima exportação tenta de novo.");return s;
+  }
+  ReportSection Events(long after){
    var s=new ReportSection("Versão e coorte","UTC","Evento","De","Para","Efeito","Motivo");int marks=0,stops=0,resumes=0,exports=0,audits=0;VersionMark last=null;var js=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=int.MaxValue};
    foreach(var e in Store.Read(new HistoryFilter{Types=new[]{History.Version,History.Validation,History.Export,History.Audit}},Cut)){
     if(e.Type==History.Version){var m=js.Deserialize<VersionMark>(js.Serialize(e["marca"]));if(last==null||string.CompareOrdinal(m.At,last.At)>=0)last=m;if(e.Seq>after&&marks++<12)s.Row(Clock(m.At),m.Reason,Or(m.Before.Build)+", "+Or(m.Before.Engine),Or(m.After.Build)+", "+Or(m.After.Engine),m.Impact,m.Justification+(m.Changes==""?"":" Parâmetros: "+(m.Changes.Length>200?m.Changes.Substring(0,200)+"…":m.Changes)));}
@@ -29,13 +46,13 @@ namespace BNBIntelligence {
    if(marks==0)s.Note("Nenhuma mudança de versão, motor ou parâmetros no período."+(last==null?"":" A última foi em "+Clock(last.At)+"."));else if(marks>12)s.Note("Mais "+(marks-12)+" em historico.csv, tipo marcador.");
    var c=Cohorts.FirstOrDefault(x=>x.Id==Now.Cohort);Func<double,string> h=v=>(v/3600).ToString("0.0",CultureInfo.InvariantCulture)+" h";s.Note("Agora: build "+Now.Build+", motor "+Now.Engine+", configuração "+Now.Config+", coorte "+Now.Cohort+".");
    if(c!=null)s.Note("Coorte desde "+Clock(c.FirstAt)+": "+h(c.CalendarSeconds)+" de calendário, "+h(c.UpSeconds)+" com o programa aberto, "+h(c.ValidSeconds)+" de observação válida, "+h(c.NoDataSeconds)+" sem dados. Builds "+string.Join(", ",c.Builds)+", "+c.Sessions+" sessões, "+c.Interruptions+" interrupções e "+c.Resumes+" retomadas.");
-   s.Note(Verdict+" No período: "+stops+" interrupções, "+resumes+" retomadas, "+exports+" exportações e "+audits+" auditorias registradas.");s.Note("Relógio do computador contra os servidores: "+(Behind.HasValue?Math.Abs(Behind.Value).ToString("0",CultureInfo.InvariantCulture)+" s "+(Behind>0?"atrasado":"adiantado"):"sem medida")+".");return s;
+   s.Note(Observation);s.Note("Cobertura dos registros detalhados: "+(Omitted==null?"nenhuma omissão nas horas fechadas do histórico.":"INCOMPLETA. "+Omitted+"."));s.Note(Verdict+" No período: "+stops+" interrupções, "+resumes+" retomadas, "+exports+" exportações e "+audits+" auditorias registradas.");s.Note("Relógio do computador contra os servidores: "+(Behind.HasValue?Math.Abs(Behind.Value).ToString("0",CultureInfo.InvariantCulture)+" s "+(Behind>0?"atrasado":"adiantado"):"sem medida")+".");return s;
   }
  }
 
  public partial class MainForm {
   // Everything already done goes into the queue first, so the cut has every trade that the wallets of the same package have.
-  HistoryCut CutHistory(){var c=new HistoryCut();Guard("Histórico permanente",()=>{if(journal==null)return;HistoryTrades();c.Now=journal.Now;c.Cohorts=CohortCopies();c.Verdict=stability.Verdict;c.Behind=WorldClock.Behind();c.Cut=journal.Store.Mark();c.Store=journal.Store;});return c;}
+  HistoryCut CutHistory(){var c=new HistoryCut();Guard("Histórico permanente",()=>{if(journal==null)return;HistoryTrades();c.Now=journal.Now;c.Cohorts=CohortCopies();c.Verdict=stability.Verdict;c.Behind=WorldClock.Behind();c.Observation=stability.Observation;c.Omitted=journal.OmittedText;c.Cut=journal.Store.Mark();c.Store=journal.Store;});return c;}
 
   // ---- Audits. Only the person says that an export was analysed.
   internal bool RegisterAudit(int number,string note){
@@ -62,13 +79,13 @@ namespace BNBIntelligence {
    try{
     Directory.CreateDirectory(stage);DiagnosticsLog.Flush();string root=DiagnosticsLog.Root;var past=CutHistory();DeltaResult r=null;bool same=false;var trades=AllTradeRows(History.Time(p.At));
     await Task.Run(()=>{
-     var size=p.Files.ToDictionary(f=>f.Name,f=>f.Length);var files=LogFileRef.In(root).Where(f=>size.ContainsKey(f.Name)).ToArray();foreach(var f in files){f.Measure();if(f.Length<size[f.Name])throw new InvalidDataException("registro menor do que na exportação original");f.Length=size[f.Name];}
+     var size=p.Files.Where(f=>!f.Missing).ToDictionary(f=>f.Name,f=>f.Length);var files=LogFileRef.In(root).Where(f=>size.ContainsKey(f.Name)).ToArray();foreach(var f in files){f.Measure();if(f.Length<size[f.Name])throw new InvalidDataException("registro menor do que na exportação original");f.Length=size[f.Name];}
      // Exports of earlier builds have no place in the permanent history, so they go out without it.
      var input=new DeltaInput{Files=files,Base=from,At=History.Time(p.At),Session=p.Session,Build=p.Build,Engine=past.Now.Engine,Kind="refeita, nº "+p.Seq,Seq=p.Seq,RawTo=Path.Combine(stage,"novos"),HistorySeq=p.HistorySeq};
-     if(past.Store!=null&&p.HistorySeq>0){past.Cut.Ready();past.Cut.Seq=Math.Min(past.Cut.Seq,p.HistorySeq);past.Write(stage,from==null?0:from.HistorySeq);}
+     if(past.Store!=null&&p.HistorySeq>0){past.Cut.Ready();past.Cut.Seq=Math.Min(past.Cut.Seq,p.HistorySeq);past.Write(stage,from);}
      File.WriteAllText(Path.Combine(stage,"operacoes.csv"),trades,new UTF8Encoding(true));r=DeltaReader.Run(input);same=r.Point.Id==p.Id;WriteNews(r,stage);
      File.WriteAllText(Path.Combine(stage,"LEIA-ME.txt"),"Exportação nº "+p.Seq+" refeita, build "+BuildNumber+" | paper only\r\nInstante original UTC: "+p.At+"\r\n"+(same?"Conferida: os registros são os mesmos da exportação original, pela identidade do corte "+p.Id+".":"ATENÇÃO: a identidade do corte não é a original ("+p.Id+"). Algum registro mudou depois; veja os problemas em RESUMO.txt.")+"\r\nA lista de pontos de corte não mudou. Posições e telas do momento original não são refeitas.\r\n",new UTF8Encoding(true));
-     ExportCleaner.Finish(stage,p.Session,tempZip);if(File.Exists(path))File.Replace(tempZip,path,null);else File.Move(tempZip,path);
+     var check=ExportCleaner.Finish(stage,p.Session,tempZip);same&=LeftOut(check)==null&&past.Whole(p,check);Deliver(tempZip,path);
     });
     return same?null:"O pacote foi salvo, mas algum registro mudou depois da exportação original. Os detalhes estão no RESUMO.txt.";
    }finally{try{if(Directory.Exists(tmpRoot))Directory.Delete(tmpRoot,true);if(File.Exists(tempZip))File.Delete(tempZip);}catch{}NewsBusy(false);}

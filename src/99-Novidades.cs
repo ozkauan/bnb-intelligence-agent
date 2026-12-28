@@ -27,6 +27,15 @@ namespace BNBIntelligence {
   public void Measure(){if(Length<0)Length=Inside(Path);}
   // Size of the original inside a .gz: the last four bytes. The parts of the logs are far below the 4 GB in which this number wraps.
   static long Inside(string gz){using(var s=new FileStream(gz,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete)){if(s.Length<18)return 0;s.Seek(-4,SeekOrigin.End);var b=new byte[4];int n=0;while(n<4){int r=s.Read(b,n,4-n);if(r<=0)break;n+=r;}return BitConverter.ToUInt32(b,0);}}
+  // CRC-32 of the first Length bytes. Of a compressed file it is read from the end of the .gz, where the original was signed when it was compressed: old sessions are not opened again.
+  public long Sum(){
+   string gz=Path.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?Path:File.Exists(Path)?null:Path+".gz";
+   if(gz!=null)using(var s=new FileStream(gz,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete)){if(s.Length>=18){s.Seek(-8,SeekOrigin.End);var b=new byte[8];int n=0;while(n<8){int r=s.Read(b,n,8-n);if(r<=0)break;n+=r;}if(n==8&&BitConverter.ToUInt32(b,4)==Length)return BitConverter.ToUInt32(b,0);}}
+   uint c=0xFFFFFFFF;long left=Length;var part=new byte[65536];using(var s=Open())while(left>0){int n=s.Read(part,0,(int)Math.Min(part.Length,left));if(n<=0)throw new IOException("arquivo menor do que no corte");c=Crc(part,n,c);left-=n;}return c^0xFFFFFFFF;
+  }
+  static readonly uint[] Table=Enumerable.Range(0,256).Select(i=>{uint v=(uint)i;for(int k=0;k<8;k++)v=(v&1)!=0?0xEDB88320^(v>>1):v>>1;return v;}).ToArray();
+  static uint Crc(byte[] b,int count,uint c){for(int i=0;i<count;i++)c=Table[(c^b[i])&0xFF]^(c>>8);return c;}
+  public static long Sum(byte[] b,int count){return Crc(b,count,0xFFFFFFFF)^0xFFFFFFFF;}
   public static LogFileRef[] In(string root){
    var list=new Dictionary<string,LogFileRef>(StringComparer.Ordinal);if(root==null||!Directory.Exists(root))return new LogFileRef[0];
    foreach(var dir in Directory.GetDirectories(root)){string s=System.IO.Path.GetFileName(dir);
@@ -44,7 +53,8 @@ namespace BNBIntelligence {
  }
 
  // Where the reading of one file stopped. Bytes ends at a line break; Length is the size on disk, larger when the last line was cut.
- public sealed class FileMark {public string Name,Sha="",Last="";public long Bytes,Length;public int Lines;}
+ // Sum = CRC-32 of all the Length bytes, -1 when unknown. Seen = latest line already counted, also after the file shrank. Missing = it was not there at the last cut.
+ public sealed class FileMark {public string Name,Sha="",Last="",Seen="";public long Bytes,Length,Sum=-1;public int Lines;public bool Missing;}
 
  public sealed class ApiPeriod {public int Asked,Useful,Bad,Cached;public double? P50,P95;}
  // What one period of one session looked like. Only counts, so that the next export can compare without reading the old files again.
@@ -60,9 +70,10 @@ namespace BNBIntelligence {
  }
  // The state after an export. The next one continues from here.
  public sealed class DeltaPoint {
-  public int Version=1,Seq;public long HistorySeq; // last event of the permanent history inside the export. 0 = exports of earlier builds
+  public int Version=1,Seq;public long HistorySeq; // last event of the permanent history inside the export. 0 = none was delivered
+  public List<long[]> HistoryMissing=new List<long[]>(); // events up to HistorySeq that could not be read, "from, to": the next export tries them again
   public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<FileMark> Files=new List<FileMark>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
-  public bool Whole(){return Seq>0&&!string.IsNullOrEmpty(Id)&&Files!=null&&Files.All(f=>f!=null&&f.Name!=null&&f.Bytes>=0)&&Stats!=null&&Stats.All(s=>s!=null&&s.Rows!=null&&s.Funnel!=null&&s.Reasons!=null&&s.Coverage!=null&&s.Api!=null)&&Memory!=null&&Memory.Lots!=null&&Memory.Faults!=null&&Memory.Config!=null;}
+  public bool Whole(){return Seq>0&&HistoryMissing!=null&&HistoryMissing.All(x=>x!=null&&x.Length==2)&&!string.IsNullOrEmpty(Id)&&Files!=null&&Files.All(f=>f!=null&&f.Name!=null&&f.Bytes>=0)&&Stats!=null&&Stats.All(s=>s!=null&&s.Rows!=null&&s.Funnel!=null&&s.Reasons!=null&&s.Coverage!=null&&s.Api!=null)&&Memory!=null&&Memory.Lots!=null&&Memory.Faults!=null&&Memory.Config!=null;}
  }
   // An audit is a decision of the person: this export was read and analysed. Exporting never makes one. It keeps its own copy of the point, so the point does not get lost with the old exports.
  public sealed class AuditMark {public string At="",Note="";public DeltaPoint Point;}
@@ -107,29 +118,35 @@ namespace BNBIntelligence {
    var point=result.Point=new DeltaPoint{Seq=input.Seq,HistorySeq=input.HistorySeq,Kind=input.Kind,At=Stamp(input.At),Session=input.Session,Build=input.Build,Previous=input.Base==null?"":input.Base.Id,Memory=memory};
    foreach(var f in files){
     f.Measure();FileMark before;old.TryGetValue(f.Name,out before);
-    if(before!=null&&before.Length==f.Length){point.Files.Add(before);result.Unchanged.Add(f.Name);continue;}
+    // The same size is not the same content: the checksum decides.
+    bool altered=false;if(before!=null&&before.Length==f.Length&&before.Sum>=0)try{if(f.Sum()==before.Sum){point.Files.Add(before.Missing?Kept(before,false):before);result.Unchanged.Add(f.Name);continue;}altered=true;}
+    catch(IOException e){Unread(point,f,before,e);continue;}catch(UnauthorizedAccessException e){Unread(point,f,before,e);continue;}
     // Without a previous cut, the earlier sessions are only marked: the first export of news covers the current session.
-    if(input.Base==null&&f.Session!=input.Session){point.Files.Add(new FileMark{Name=f.Name,Bytes=f.Length,Length=f.Length});result.Files.Add(new ManifestFile{arquivo=f.Name,estado="marcado, sem leitura",byte_inicial=f.Length,byte_final=f.Length});continue;}
-    try{point.Files.Add(One(f,before));}
+    if(input.Base==null&&f.Session!=input.Session){long sum=-1;try{sum=f.Sum();}catch(IOException){}catch(UnauthorizedAccessException){}catch(InvalidDataException){}point.Files.Add(new FileMark{Name=f.Name,Bytes=f.Length,Length=f.Length,Sum=sum,Seen=point.At});result.Files.Add(new ManifestFile{arquivo=f.Name,estado="marcado, sem leitura",byte_inicial=f.Length,byte_final=f.Length});continue;}
+    try{point.Files.Add(One(f,before,altered));}
     catch(IOException e){Unread(point,f,before,e);}catch(UnauthorizedAccessException e){Unread(point,f,before,e);}catch(InvalidDataException e){Unread(point,f,before,e);}
    }
-   foreach(var gone in old.Values.Where(o=>!files.Any(f=>f.Name==o.Name)).OrderBy(o=>o.Name,StringComparer.Ordinal)){result.Files.Add(new ManifestFile{arquivo=gone.Name,estado="ausente",byte_inicial=gone.Bytes,byte_final=gone.Bytes});result.Problems.Add(gone.Name+": existia no corte anterior e não existe mais");}
+   foreach(var gone in old.Values.Where(o=>!files.Any(f=>f.Name==o.Name)).OrderBy(o=>o.Name,StringComparer.Ordinal)){result.Files.Add(new ManifestFile{arquivo=gone.Name,estado="ausente",byte_inicial=gone.Bytes,byte_final=gone.Bytes});point.Files.Add(Kept(gone,true));if(!gone.Missing)result.Problems.Add(gone.Name+": existia no corte anterior e não existe mais. O corte dele fica guardado para quando voltar");}
    Parts(files);foreach(var w in work.Values)Finish(w);Trades();Snapshot();
    memory.Faults=known.Concat(faults.Keys).Distinct().OrderBy(x=>x,StringComparer.Ordinal).Take(3000).ToList();point.Stats=work.Values.Select(w=>w.S).OrderBy(s=>s.Session,StringComparer.Ordinal).ToList();point.Id=Identity(point);
    result.NewRows=result.Files.Sum(f=>f.linhas_novas);result.NewFaults=faults.Values.Count(f=>f.New);result.Trades=fills.Count;Write();return result;
   }
+  static FileMark Kept(FileMark f,bool missing){return new FileMark{Name=f.Name,Sha=f.Sha,Last=f.Last,Seen=f.Seen,Bytes=f.Bytes,Length=f.Length,Sum=f.Sum,Lines=f.Lines,Missing=missing};}
   // The old cut stays, so the next export tries the same bytes again.
   void Unread(DeltaPoint point,LogFileRef f,FileMark before,Exception e){if(before!=null)point.Files.Add(before);result.Files.Add(new ManifestFile{arquivo=f.Name,estado="não lido ("+e.GetType().Name+")",byte_inicial=before==null?0:before.Bytes,byte_final=before==null?0:before.Bytes});result.Problems.Add(f.Name+": não pôde ser lido ("+e.GetType().Name+"). As linhas novas ficam para a próxima exportação");}
   static string Identity(DeltaPoint p){return Hash(Encoding.UTF8.GetBytes(p.Previous+"\n"+string.Join("\n",p.Files.OrderBy(f=>f.Name,StringComparer.Ordinal).Select(f=>f.Name+"|"+f.Bytes+"|"+f.Sha)))).Substring(0,16);}
   static string Hex(byte[] b){return string.Concat(b.Select(x=>x.ToString("x2",Inv)));}
   static string Hash(byte[] b){using(var h=SHA256.Create())return Hex(h.ComputeHash(b));}
-  FileMark One(LogFileRef f,FileMark before){
+  FileMark One(LogFileRef f,FileMark before,bool altered){
    byte[] all;using(var s=f.Open())all=Take(s,f.Length);if(all.Length<f.Length)throw new IOException("arquivo menor do que no corte");
    long from=before==null?0:before.Bytes;string state=before==null?"novo":"cresceu",skip="";
    if(before!=null){
-    bool shorter=all.Length<before.Bytes,changed=!shorter&&before.Sha.Length>0&&Hash(all,0,(int)before.Bytes)!=before.Sha;
-    if(shorter||changed){from=0;skip=before.Last;state=shorter?"encolheu":"alterado";result.Problems.Add(f.Name+(shorter?": ficou menor do que no corte anterior":": o trecho já exportado mudou")+". O arquivo vai inteiro e as linhas até "+Clock(skip)+" não entram de novo nas contas");}
-    else if(before.Sha.Length==0)state="cresceu, início não conferido";
+    bool shorter=all.Length<before.Bytes,changed=!shorter&&(before.Sha.Length>0?Hash(all,0,(int)before.Bytes)!=before.Sha:altered||before.Sum>=0&&LogFileRef.Sum(all,(int)before.Length)!=before.Sum);
+    string counted=string.CompareOrdinal(before.Seen,before.Last)>0?before.Seen:before.Last;
+    if(shorter||changed){from=0;skip=counted;state=shorter?"encolheu":"alterado";result.Problems.Add(f.Name+(shorter?": ficou menor do que no corte anterior":": o trecho já exportado mudou")+". O arquivo vai inteiro e as linhas até "+Clock(skip)+" não entram de novo nas contas");}
+    else if(before.Sha.Length==0&&before.Sum<0)state="cresceu, início não conferido";
+    // It shrank before and now has more lines again. The ones that were already counted go in the package, and are not counted twice.
+    if(!shorter&&!changed&&before.Sha.Length>0&&string.CompareOrdinal(counted,before.Last)>0){skip=counted;state="reconstruído";result.Problems.Add(f.Name+": voltou a crescer depois de ter ficado menor. As linhas até "+Clock(skip)+" vão no pacote e não entram de novo nas contas");}
    }
    int end=all.Length;while(end>0&&all[end-1]!=(byte)'\n')end--;if(end<from)end=(int)from;
    int head=0;while(head<end&&all[head]!=(byte)'\n')head++;head=Math.Min(end,head+1);string[] columns=Split(Text(all,0,head));int start=Math.Max((int)from,head);int line=1;for(int i=head;i<start;i++)if(all[i]==(byte)'\n')line++;
@@ -145,7 +162,7 @@ namespace BNBIntelligence {
    m.linha_final=line;m.sha256_ate_o_corte=Hash(all,0,end);result.Files.Add(m);
    if(m.linhas_malformadas>0)result.Problems.Add(f.Name+": "+m.linhas_malformadas+" linhas com formato inesperado, fora das contas");if(m.horarios_invertidos>0)result.Problems.Add(f.Name+": "+m.horarios_invertidos+" linhas com horário anterior ao da linha de cima");if(m.bytes_sem_fim_de_linha>0)result.Problems.Add(f.Name+": última linha incompleta, com "+m.bytes_sem_fim_de_linha+" bytes. Ela não foi contada e será lida se for completada");
    if(input.RawTo!=null&&end>start){string to=Path.Combine(input.RawTo,f.Name.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(to));using(var o=File.Create(to)){o.Write(all,0,head);o.Write(all,start,end-start);}}
-   return new FileMark{Name=f.Name,Bytes=end,Length=f.Length,Lines=line,Sha=m.sha256_ate_o_corte,Last=last};
+   return new FileMark{Name=f.Name,Bytes=end,Length=f.Length,Lines=line,Sha=m.sha256_ate_o_corte,Last=last,Sum=LogFileRef.Sum(all,all.Length),Seen=before!=null&&string.CompareOrdinal(before.Seen,last)>0?before.Seen:before!=null&&string.CompareOrdinal(before.Last,last)>0?before.Last:last};
   }
   static byte[] Take(Stream s,long length){var b=new byte[length];int n=0;while(n<b.Length){int r=s.Read(b,n,b.Length-n);if(r<=0)break;n+=r;}if(n<b.Length)Array.Resize(ref b,n);return b;}
   static string Hash(byte[] b,int from,int count){using(var h=SHA256.Create())return Hex(h.ComputeHash(b,from,count));}

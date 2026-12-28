@@ -57,10 +57,9 @@ namespace BNBIntelligence {
     yield return new OperationFact{Id=evoIds.GetValue(t,x=>HistoryKeeper.Of(wallet,x,new RunContext()).Id),PositionId=t.PositionId??"",Wallet=wallet,Symbol=t.Symbol,Address=t.Address,Pair=t.Pair,Strategy=t.Strategy,Profile=t.EntryProfile,Origin=History.FromWallet,Run=new RunContext{Build=build??"",Engine=t.Engine??"Legado",Config=EvoConfig(config)},At=at,Buy=t.Side==Ledger.Purchase,Final=t.OutcomePnl.HasValue,Amount=t.Amount,Pnl=t.Pnl,PositionPnl=t.OutcomePnl,Costs=t.Costs==null?(double?)null:t.Costs.Total(),PlannedPrice=t.PlannedPrice,FillPrice=t.FillPrice,DelayMs=t.DelayMs,QuoteAgeMs=t.QuoteAgeMs};
    }
   }
-  internal Func<IEnumerable<WatchedHour>> EvoWatchSource; // only the tests set it
-  // Hours by version. Without the permanent history only the hours with a single build are known, and only by build.
+  // Hours by version, as the permanent history proves them. Without it only the hours with a single build are known, and only by build.
   internal WatchedHour[] EvoWatch(){
-   if(EvoWatchSource!=null)return EvoWatchSource().ToArray();
+   if(EvoHistory!=null)return EvoHistory.Observed.Select(h=>new WatchedHour{Hour=h.Hour,Build=h.Build,Engine=h.Engine,Config=h.Config,Cohort=h.Cohort,Up=h.UpSeconds,Valid=h.ValidSeconds,Interruptions=h.Interruptions}).ToArray();
    return stability.Data.Hours.Where(h=>h.Builds.Count==1).Select(h=>new WatchedHour{Hour=h.Hour.ToUniversalTime(),Build=h.Builds[0],Up=h.UpSeconds,Valid=h.ValidSeconds,Interruptions=h.Interruptions}).ToArray();
   }
   static Func<EvoKind,string,Watched> WatchBy(WatchedHour[] all){return (kind,name)=>Watched.Of(all.Where(h=>Evolution.NameOf(new RunContext{Build=h.Build,Engine=h.Engine,Config=h.Config,Cohort=h.Cohort},kind)==name));}

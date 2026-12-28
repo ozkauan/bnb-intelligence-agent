@@ -48,9 +48,9 @@ Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para
 
 ## 5. Testes
 
-- Suíte completa no Linux: 297.156 verificações, já com o histórico permanente do PR 23, nenhuma falha. A do Windows está na verificação do PR 18.
+- Suíte completa no Linux, na rodada corretiva: 297.392 verificações, nenhuma falha. O resultado do Windows está na descrição do PR 18.
 - Decisões contra a build 525: 12.000 tokens fictícios em 4 carteiras e 1.954 operações, 84.076 linhas idênticas.
-- Sete grupos `evolucao`: posições parciais entre builds, posições abertas na atualização, registros ausentes e repetidos, PnL e patrimônio conferidos com o livro, Shadow separado, leituras e tamanho da entrada.
+- Dez grupos novos (`evolucao` e `rejeicoes` da cota): computador desligado entre operações, versões parcialmente observadas, parâmetros misturados, 429 do próprio estudo, posições parciais entre builds, posições abertas na atualização, registros ausentes e repetidos, PnL e patrimônio conferidos com o livro, Shadow separado, leituras e tamanho da entrada.
 - Desempenho no Linux, 12 posições por dia: com 365 dias (13.140 registros), a tela leva 253 ms, a exportação 439 ms e a memória cresce 5,5 MB. O arquivo exportado tem menos de 30 KB.
 - Telas verificadas em 1366×768, 1920×1080 e 2560×1440 com escala de 150%.
 

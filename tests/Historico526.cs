@@ -32,7 +32,7 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> History526(){return new Dictionary<string,Action>{{"526 historico arquivo",HistoryFiles},{"526 historico falhas",HistoryFailures},{"526 contagem igual a da 525",CountingEqual},{"526 validacao e atualizacoes",CohortTimes},{"526 marcadores e operacoes",HistoryMarks},{"526 exportacoes e auditorias",HistoryExports},{"526 importacao",HistoryImports},{"526 tela do historico",HistoryScreen},{"526 desempenho",HistorySpeed}};}
+  static Dictionary<string,Action> History526(){return new Dictionary<string,Action>{{"526 retomada reaberta",HeldReopened},{"526 dois indicadores",TwoAnswers},{"526 horas divididas",SplitHours},{"526 espaco e cobertura",SpaceAlerts},{"526 entrega das exportacoes",Deliveries},{"526 historico arquivo",HistoryFiles},{"526 historico falhas",HistoryFailures},{"526 contagem igual a da 525",CountingEqual},{"526 validacao e atualizacoes",CohortTimes},{"526 marcadores e operacoes",HistoryMarks},{"526 exportacoes e auditorias",HistoryExports},{"526 importacao",HistoryImports},{"526 tela do historico",HistoryScreen},{"526 desempenho",HistorySpeed}};}
   static readonly DateTime T526=new DateTime(2026,1,5,10,0,0,DateTimeKind.Utc);
   static HistoryEvent Fact(int i,string type=History.Hour,string build="1"){return new HistoryEvent{Id="id"+i,Type=type,At=History.Text(T526.AddMinutes(i)),Run=new RunContext{Build=build,Engine="V1",Session="s",Config="c",Cohort="k"+build},Data=new Dictionary<string,object>{{"n",i},{"texto","linha \"com\" acentuação, e\nquebra"}}};}
   static HistoryStore Store(string dir,DateTime? now=null){var s=new HistoryStore(dir);if(now.HasValue)s.Clock=()=>now.Value;return s;}
@@ -113,6 +113,85 @@ namespace BNBIntelligence {
    // Parameters changed with the program open, and changed back.
    var p=new StabilityLog("1");p.Enter(Run526("1","k"),New526,false,T526);m=T526;p.Beat(m,Working(m));m=Go(p,m,3);p.Enter(Run526("1","k9"),null,true,m);Check(p.Data.Stops.Single().Reason=="parâmetros do agente alterados"&&p.Current==null,"parametro novo encerra o trecho");m=Go(p,m,1);p.Enter(Run526("1","k"),null,true,m);m=Go(p,m,1);Check(p.Data.Cohorts.Count==2&&Math.Round(p.Time.UpSeconds/3600,2)==4&&p.Time.Sessions==1&&p.Official.Length.TotalHours>2.9,"voltar aos parametros volta a coorte, sem juntar os trechos");
   }
+  static T Again<T>(T x){var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};return js.Deserialize<T>(js.Serialize(x));}
+  static RunContext Real526(string build,string config="c"){var r=new RunContext{Build=build,Engine="V",Session="s"+build+config,Config=config};r.Cohort=Compatibility.CohortId(r,Compatibility.Current);return r;}
+  static readonly ServiceState Off526=new ServiceState{Scanner=false};
+  // Every step is written to a file format and read back, as the program does. The verdict is the real one, never given by the test.
+  sealed class Life526 {
+   public StabilityData Data=new StabilityData();public DateTime Now=T526;public double Up=1000;public StabilityLog Log;public RunContext Last;public Dictionary<string,string> Parts;public bool Well;
+   public void Pass(double s,double clock=0){Now=Now.AddSeconds(s+clock);Up+=s;}
+   public void Open(RunContext run,Dictionary<string,string> parts=null,bool working=true){
+    parts=parts??Compatibility.Current;Log=new StabilityLog(run.Build){Data=Again(Data),Uptime=()=>Up};Check(Log.Data.Whole(),"arquivo inteiro");Log.Enter(run,Compatibility.Judge(Last,Parts,run,parts),Well,Now,Last,Parts);Last=run;Parts=parts;Well=false;Log.Beat(Now,working?Working(Now):Off526);Data=Again(Log.Data);}
+   public void Work(double hours,bool working=true){for(int i=0,n=(int)Math.Round(hours*120);i<n;i++){Pass(30);Log.Beat(Now,working?Working(Now):Off526,30);}Data=Again(Log.Data);}
+   public void Close(bool well=true){Well=well;Data=Again(Log.Data);}
+   public double Run{get{return Log.Current==null?-1:Math.Round(Log.Current.Length.TotalHours,2);}}
+  }
+  static void HeldReopened(){
+   var next=new Dictionary<string,string>(Compatibility.Current);next[Compatibility.Study]="outro estudo";var third=new Dictionary<string,string>(next);third[Compatibility.Study]="terceiro estudo";
+   Func<Life526> waiting=()=>{var l=new Life526();l.Open(Real526("1"));l.Work(40);l.Close();l.Pass(120);l.Open(Real526("2"),next,false);l.Work(.02,false);Check(l.Log.Data.Held!=null&&l.Log.Current==null&&l.Data.Stops.Count==0&&l.Data.Held.From.Build=="1","40 h guardadas, esperando os servicos");return l;};
+   Action<Life526,string,string> ended=(l,why,name)=>{Check(l.Log.Data.Held==null&&l.Run<=0&&l.Data.Stops.Count==1&&l.Data.Stops[0].Reason==why&&Math.Abs(l.Data.Stops[0].Hours-40)<.01&&l.Data.Runs.Single().Length.TotalHours>39.9,name+": "+l.Run+" "+string.Join("; ",l.Data.Stops.Select(x=>x.Text)));
+    Check(l.Log.Data.Run==null||l.Log.Data.Run.Cohort==l.Log.Cohort,name+": o trecho atual e da coorte atual");Check(l.Data.Runs[0].Cohort==Real526("1").Cohort,name+": as 40 h ficam na coorte delas");};
+   var ok=waiting();ok.Work(.02,false);ok.Pass(30);ok.Log.Beat(ok.Now,Working(ok.Now),30);Check(ok.Run==40&&ok.Log.Current.Builds.Count==2&&ok.Log.Current.From==null,"sem fechar de novo, continua: "+ok.Run);
+   // The same build again: after a crash, after a normal closing, and with the services still off.
+   var l1=waiting();l1.Close(false);l1.Pass(60);l1.Open(Real526("2"),next);ended(l1,"queda antes da retomada","queda enquanto esperava");
+   l1=waiting();l1.Close();l1.Pass(60);l1.Open(Real526("2"),next);ended(l1,"programa reiniciado antes da retomada","reinicio da mesma build");
+   l1=waiting();l1.Close();l1.Pass(60);l1.Open(Real526("2"),next,false);ended(l1,"programa reiniciado antes da retomada","reinicio com os servicos desligados");
+   // Successive crashes never bring the 40 hours back.
+   l1=waiting();for(int i=0;i<4;i++){l1.Close(false);l1.Pass(20);l1.Open(Real526("2"),next,i==3);}ended(l1,"queda antes da retomada","quedas seguidas");
+   // Other parameters, and another code of decision.
+   l1=waiting();l1.Close();l1.Pass(60);l1.Open(Real526("2","c2"),next);ended(l1,"versão ou parâmetros incompatíveis antes da retomada","outros parametros");Check(l1.Log.Time.ValidSeconds==0&&l1.Data.Cohorts.Count==2&&Math.Abs(l1.Data.Cohorts[0].ValidSeconds-40*3600)<1,"nenhum tempo passa para a outra coorte");
+   var rule=new Dictionary<string,string>(next);rule[Compatibility.Decision]="outra decisao";l1=waiting();l1.Close();l1.Pass(60);l1.Open(Real526("3"),rule);ended(l1,"versão ou parâmetros incompatíveis antes da retomada","outra regra de decisao");
+   // A third build, compatible with the second and with the first, inside the same 30 minutes.
+   l1=waiting();l1.Close();l1.Pass(60);l1.Open(Real526("3"),third);Check(l1.Run==40&&l1.Data.Stops.Count==0,"duas atualizacoes compativeis seguidas, cada uma verificada: "+l1.Run);
+   l1=waiting();l1.Close();l1.Pass(29*60);l1.Open(Real526("3"),third);ended(l1,"atualização sem retomada em 30 minutos","o prazo conta desde o fim do trecho, nao desde a ultima abertura");
+   // Without the origin nothing is resumed, and the origin must be the build of the stretch.
+   l1=waiting();l1.Data.Held.From=null;l1.Log.Data=l1.Data;l1.Close();l1.Pass(60);l1.Open(Real526("3"),third);ended(l1,"origem do trecho sem registro","sem origem");
+   l1=waiting();l1.Data.Held.Parts=new Dictionary<string,string>{{Compatibility.Decision,"x"}};l1.Log.Data=l1.Data;l1.Close();l1.Pass(60);l1.Open(Real526("3"),third);ended(l1,"sem prova de compatibilidade com a origem do trecho","origem incompativel");
+   // The clock was put back while the program was closed, so two hours look like five minutes. Also after a restart of the computer.
+   l1=waiting();l1.Close();l1.Pass(7200,-6900);l1.Open(Real526("3"),third);ended(l1,"relógio do computador alterado com o programa fechado","relogio atrasado na segunda pausa");
+   l1=waiting();l1.Close();l1.Pass(7200,-6900);l1.Up=5000;l1.Open(Real526("3"),third);ended(l1,"relógio do computador alterado com o programa fechado","relogio atrasado e computador reiniciado");
+   var first=new Life526();first.Open(Real526("1"));first.Work(40);first.Close();first.Pass(7200,-6900);first.Open(Real526("2"),next);ended(first,"relógio do computador alterado com o programa fechado","relogio atrasado na primeira pausa");
+   var boot=new Life526();boot.Open(Real526("1"));boot.Work(40);boot.Close();boot.Pass(300);boot.Up=60;boot.Open(Real526("2"),next);Check(boot.Run==40,"reiniciar o computador para atualizar nao perde o trecho: "+boot.Run);
+   // The history could not open, so nobody checked the origin: the stretch is not resumed by default.
+   l1=waiting();l1.Pass(60);var blind=new StabilityLog("2"){Data=Again(l1.Data)};blind.Beat(l1.Now,Working(l1.Now));Check(blind.Data.Held==null&&blind.Data.Stops.Single().Reason=="retomada sem verificação da origem","sem verificacao nao ha retomada");
+   // An earlier stretch whose parameters changed on the way does not enter the cohort of the last ones.
+   var old=new StabilityLog("1");var u=T526;old.Beat(u,Working(u));u=Go(old,u,5);var mixed=new StabilityLog("2"){Data=Again(old.Data)};mixed.Enter(Real526("2"),Compatibility.Judge(Real526("1"),Compatibility.Current,Real526("2"),next),true,u.AddMinutes(1),Real526("1"),Compatibility.Current,false);mixed.Beat(u.AddMinutes(1),Working(u.AddMinutes(1)));Check(mixed.Time.ValidSeconds==0&&mixed.Current.Length==TimeSpan.Zero&&mixed.Data.Stops.Count==1,"trecho com parametros misturados nao e adotado");
+  }
+  static void TwoAnswers(){
+   var next=new Dictionary<string,string>(Compatibility.Current);next[Compatibility.Study]="outro estudo";var l=new Life526();l.Open(Real526("1"));l.Work(30);
+   // Closing at night, a restart and the computer off: the added time goes on, the stretch begins again.
+   l.Close();l.Pass(8*3600);l.Open(Real526("1"));Check(l.Run==0&&Math.Abs(l.Log.Time.ValidSeconds-30*3600)<1,"computador desligado: soma guardada, trecho novo");l.Work(20);l.Work(3,false);l.Work(2);Check(Math.Abs(l.Log.Time.ValidSeconds-52*3600)<61&&Math.Abs(l.Log.Time.IdleSeconds-3*3600)<61&&Math.Abs(l.Log.Time.NoDataSeconds-8*3600)<61,"aberto sem servicos e fechado nao contam: "+l.Log.Time.ValidSeconds/3600);
+   l.Close(false);l.Pass(3600);l.Open(Real526("2"),next);l.Work(21);var c=l.Log.Time;Check(c.Observed&&!l.Log.Complete&&l.Run==21&&Math.Round(l.Log.Official.Length.TotalHours)==30,"72 h somadas nao concluem as 72 h seguidas");
+   Check(l.Log.Observation.Contains("meta alcançada")&&l.Log.Observation.Contains("não prova")&&l.Log.Verdict.Contains("pendente"),"cada indicador diz o seu: "+l.Log.Observation+" "+l.Log.Verdict);Check(c.Interruptions==3&&c.Stops["scanner desligado"]==1&&c.Stops["programa reiniciado"]==2&&Math.Abs(c.BestSeconds-30*3600)<1,"motivos e melhor trecho por coorte");
+   var rows=CsvFile.Rows(new StringReader(l.Log.CohortsCsv())).ToArray();Func<string,string> cell=k=>rows[1][Array.IndexOf(rows[0],k)];Check(rows.Length==2&&rows[0].Length==rows[1].Length&&cell("acumulado_concluido")=="True"&&cell("72h_seguidas_concluidas")=="False"&&cell("motivos_das_interrupcoes").Contains("programa reiniciado (2)"),"tabela por coorte");string report=l.Log.Report(new Trade[0]);Check(report.Contains("A) Observação")&&report.Contains("B) Estabilidade"),"o relatorio traz os dois");
+   // 72 hours in a row do finish both. Other parameters begin both again, and coming back finds the added time.
+   l.Work(51.1);Check(l.Log.Complete&&l.Log.Time.Observed,"72 h seguidas");double had=l.Log.Time.ValidSeconds;l.Close();l.Pass(60);l.Open(Real526("2","outra"),next);l.Work(1);Check(!l.Log.Complete&&!l.Log.Time.Observed&&Math.Abs(l.Log.Time.ValidSeconds-3600)<31,"outra coorte comeca do zero nos dois");
+   l.Close();l.Pass(60);l.Open(Real526("2"),next);l.Work(1);Check(Math.Abs(l.Log.Time.ValidSeconds-had-3600)<31&&l.Log.Time.Observed,"voltar aos parametros volta a soma deles");
+   // Another rule of counting without a proof: same decisions, but the time is measured again.
+   var count=new Dictionary<string,string>(next);count[Compatibility.Counting]="outra contagem";l.Close();l.Pass(60);l.Open(Real526("3"),count);l.Work(1);Check(Math.Abs(l.Log.Time.ValidSeconds-3600)<31&&l.Log.Time.SetAside>had&&!l.Log.Time.Observed&&!l.Log.Complete,"contagem diferente nao aproveita o tempo antigo em nenhum dos dois: "+l.Log.Official.Length);
+  }
+  static void SplitHours(){
+   var next=new Dictionary<string,string>(Compatibility.Current);next[Compatibility.Study]="outro estudo";var l=new Life526();l.Open(Real526("1"));l.Work(.25);l.Log.Add(l.Now,h=>h.Evaluated+=7);l.Close();l.Pass(60);l.Open(Real526("2"),next);l.Work(.25);l.Log.Enter(Real526("2","outra"),null,true,l.Now);l.Work(.25);l.Log.Error("teste");l.Log.Add(l.Now,h=>h.Evaluated+=5);l.Data=Again(l.Log.Data);
+   var s=l.Data.Slices.Where(x=>x.Of.Hour.ToUniversalTime()==T526).ToArray();var all=l.Log.At(T526);Check(s.Length==3&&s.Select(x=>x.Run.Build+x.Run.Config).SequenceEqual(new[]{"1c","2c","2outra"}),"duas builds e duas configuracoes na mesma hora: "+string.Join(" ",s.Select(x=>x.Run.Build+x.Run.Config)));
+   Check(s[0].Of.Evaluated==7&&s[1].Of.Evaluated==0&&s[2].Of.Evaluated==5&&all.Evaluated==12&&Math.Abs(s.Sum(x=>x.Of.UpSeconds)-all.UpSeconds)<1e-6&&Math.Abs(s.Sum(x=>x.Of.ValidSeconds)-all.ValidSeconds)<1e-6&&s.Sum(x=>x.Of.Stops.Values.Sum())==all.Stops.Values.Sum(),"cada numero em uma parte so, e a soma e a hora");
+   // An hour that an earlier build left without parts keeps them apart from the new ones, and says that they are earlier.
+   var old=new StabilityData();old.Hours.Add(new StabilityHour{Hour=T526,Beats=10,UpSeconds=600,ValidSeconds=500,Evaluated=3,Builds=new List<string>{"525"}});var log=new StabilityLog("526"){Data=Again(old)};var n=T526.AddMinutes(20);log.Add(n,h=>h.Evaluated+=2);log.Enter(Real526("526"),New526,false,n);log.Beat(n,Working(n));log.Beat(n.AddSeconds(30),Working(n.AddSeconds(30)),30);
+   Check(log.Data.Slices.Count==2&&log.Data.Slices[0].Earlier&&log.Data.Slices[0].Run.Build=="525"&&log.Data.Slices[0].Of.Evaluated==3&&log.Data.Slices[1].Run.Config=="c"&&log.Data.Slices[1].Of.Evaluated==2&&log.Data.Slices[1].Of.UpSeconds==30,"o que foi contado antes de abrir o historico recebe o nome certo");
+   // Old hours rebuilt from the logs: a name only when the whole hour had one.
+   string dir=NewFolder(),logs=Path.Combine(dir,"s");var day=T526.Date;OldSession(logs,day.AddHours(1).AddMinutes(5),.5,"524","V7.4","|p","m",true);OldSession(logs,day.AddHours(1).AddMinutes(40),2.5,"525","V7.4","|p","m",true);var k=new HistoryKeeper(Path.Combine(dir,"h"));
+   Func<int,string,HistoryEvent> hour=(h,b)=>HistoryKeeper.Event(History.Hour,day.AddHours(h),new RunContext{Build=b},"hora|"+h,"ativo_s",1800.0,"valido_s",1700.0);var pending=new List<HistoryEvent>{hour(1,""),hour(2,"525"),hour(8,"")};k.Store.After(x=>k.Backfill(new[]{logs},"",pending,History.FromLogs));k.Store.Flush();k.Store.Flush();
+   var seen=k.Observed;Check(seen.Length==3&&seen[0].Build==""&&seen[0].Config!=""&&seen[0].Cohort==""&&seen[1].Build=="525"&&seen[1].Cohort!=""&&seen[2].Build=="","hora com duas builds fica sem nome, nunca com o da ultima: "+string.Join(" / ",seen.Select(x=>x.Build+","+x.Cohort)));
+   k.Store.After(x=>k.Backfill(new[]{logs},"",new List<HistoryEvent>{HistoryKeeper.Event(History.Hour,day.AddHours(2),new RunContext(),"outro id","ativo_s",9.0)},History.FromLogs));k.Store.Flush();k.Store.Flush();Check(k.Observed.Length==3&&k.Observed[1].UpSeconds==1800,"a mesma hora nao entra duas vezes");Directory.Delete(dir,true);
+  }
+  static void SpaceAlerts(){
+   Check(SpaceDays(500,1024,400,2)==null&&SpaceDays(400,1024,400,10)==null&&Math.Abs(SpaceDays(500,1100,400,24).Value-6)<1e-9,"dias restantes pelo crescimento medido");
+   Check(SpaceLevel(100,1024,60,50000,false)==0&&SpaceLevel(100,1024,null,null,false)==0&&SpaceLevel(100,1024,6,50000,false)==1&&SpaceLevel(720,1024,null,50000,false)==1&&SpaceLevel(100,20480,60,5000,false)==1&&SpaceLevel(980,1024,60,50000,false)==2&&SpaceLevel(100,1024,.5,50000,false)==2&&SpaceLevel(100,1024,60,800,false)==2&&SpaceLevel(100,1024,60,100,false)==3&&SpaceLevel(100,1024,60,50000,true)==3,"avisos antes de acabar");
+   string dir=NewFolder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"diagnosticos-v57"));using(var f=Open(dir)){
+    f.HealthHeartbeat("Inicio");int before=f.notices.Count;f.WatchSpace(DateTime.UtcNow);long quota=DiagnosticsLog.Quota;try{DiagnosticsLog.Quota=(long)(DiagnosticsLog.UsedMb*1048576/.8);f.WatchSpace(DateTime.UtcNow);f.WatchSpace(DateTime.UtcNow);Check(f.notices.Count==before+1&&f.notices[0].Text.Contains("Nada é apagado"),"um aviso por nivel: "+(f.notices.Count-before));}finally{DiagnosticsLog.Quota=quota;}
+    var h=new RunContext{Build="1"};f.journal.Store.Add(HistoryKeeper.Event(History.Hour,T526,h,"x1","registros_omitidos",40));f.journal.Store.Add(HistoryKeeper.Event(History.Hour,T526.AddHours(1),h,"x2","registros_omitidos",2));f.journal.Store.Flush();Check(f.journal.Omitted==42&&f.journal.OmittedText.Contains("2 horas"),"omissoes somadas");
+    var text=f.NewsText();Pump(text);Check(text.Result.Contains("INCOMPLETA")&&text.Result.Contains("42 registros"),"o resumo diz que a cobertura esta incompleta");f.HistoryFigures();f.closing=true;f.journal.Store.Flush();}
+   DiagnosticsLog.Close();Directory.Delete(dir,true);
+  }
   static T Private526<T>(MainForm f,string name){return (T)typeof(MainForm).GetField(name,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(f);}
   static Trade Deal(string ca,string symbol,bool buy,DateTime at,double amount,double? pnl=null,double? total=null,string position=null){return new Trade{Side=buy?"Compra virtual":"Venda virtual",Address=ca,Symbol=symbol,Pair=Hash(77),Amount=amount,Pnl=pnl,OutcomePnl=total,Time=at.ToLocalTime(),Strategy="Momentum",EntryProfile="Moderado",Engine="V7.4",PositionId=position,Thesis="tese privada",Costs=new CostSheet{Gas=.1}};}
   // A session of the logs as another build would have left it.
@@ -145,7 +224,10 @@ namespace BNBIntelligence {
     string cohort=h.Now.Cohort;f.autoScan.Checked=!f.autoScan.Checked;f.HealthHeartbeat("Heartbeat");Check(h.Now.Cohort==cohort,"ligar o scanner nao muda a coorte");f.autoTP.Value+=1;f.HealthHeartbeat("Heartbeat");h.Store.Flush();Check(h.Now.Cohort!=cohort&&h.Marks.Length==4&&h.Marks.Last().Reason=="Mudança de parâmetros"&&h.Marks.Last().Changes.Contains("take_profit_percent")&&h.Read(new HistoryFilter{Types=new[]{History.Settings}}).Count()==2,"parametro novo, coorte nova: "+h.Marks.Last().Changes);
     f.autoTP.Value-=1;f.HealthHeartbeat("Heartbeat");Check(h.Now.Cohort==cohort,"voltar aos parametros volta a coorte");
     // One closed hour, with the numbers of the wallets.
-    var hour=Hour(now);f.stability.At(hour.AddHours(1));f.HistoryAfter("Heartbeat",hour.AddHours(1).AddSeconds(5));h.Store.Flush();var e1=h.Read(new HistoryFilter{Types=new[]{History.Hour}}).Last();Check(e1.When==hour&&e1["carteiras"]!=null,"hora fechada com as carteiras");f.HistoryAfter("Heartbeat",hour.AddHours(1).AddSeconds(35));h.Store.Flush();Check(h.Read(new HistoryFilter{Types=new[]{History.Hour}}).Count(e=>e.When==hour)==1,"uma linha por hora");
+    var hour=Hour(now);f.stability.At(hour.AddHours(1));f.HistoryAfter("Heartbeat",hour.AddHours(1).AddSeconds(5));h.Store.Flush();var e1=h.Read(new HistoryFilter{Types=new[]{History.Hour}}).Last();Check(e1.When==hour&&e1["carteiras"]!=null,"hora fechada com as carteiras");f.HistoryAfter("Heartbeat",hour.AddHours(1).AddSeconds(35));h.Store.Flush();var parts=h.Read(new HistoryFilter{Types=new[]{History.Hour}}).Where(e=>e.When==hour).ToArray();
+    // The parameters changed and came back inside this hour: one part for each set, none twice, and together they are the hour.
+    var total=f.stability.At(hour);Check(parts.Length==2&&parts.Select(e=>e.Run.Config).Distinct().Count()==2&&parts.All(e=>e.Run.Session==DiagnosticsLog.Session)&&Math.Abs(parts.Sum(e=>e.Number("ativo_s").Value)-total.UpSeconds)<=2&&!f.stability.Data.Slices.Any(x=>x.Of.Hour==hour),"cada configuracao com a sua parte da hora: "+parts.Length);
+    Check(h.Observed.Count(o=>o.Hour==hour)==2,"a leitura do tempo observado traz as duas partes");
     f.SaveAll();Close526(f);
    }
    // Restart: nothing twice, and the closing was seen.
@@ -159,6 +241,45 @@ namespace BNBIntelligence {
     // A lost control file is not a lost history.
     Close526(f);}foreach(var x in Directory.GetFiles(Path.Combine(dir,"historico"),"ultima-execucao*"))File.WriteAllText(x,"{quebrado");using(var f=open("5")){f.HealthHeartbeat("Inicio");f.journal.Store.Flush();Check(f.updateVerdict.KeepsCohort&&f.journal.Operations==5,"controle ilegivel: vale o registro da sessao");Close526(f);}
    DiagnosticsLog.Close();Directory.Delete(dir,true);
+  }
+  static void Deliveries(){
+   // ---- The files, without a window. Same size, other content: found in plain and in compressed files, in read files and in files only marked.
+   string dir=NewFolder();var logs=new FakeLogs(Path.Combine(dir,"r"));string ca=Addr('a');Action more=()=>{logs.Now=logs.Now.AddSeconds(10);logs.Beat();};
+   for(int i=0;i<200;i++){logs.Now=logs.Now.AddSeconds(10);logs.Line("quotes","contexto,preco","linha "+i,1.5);}logs.Trade("Carteira unica",ca,true,1,1,5,4.8,null,null,"Momentum",.1);var one=logs.Cut(null,1);var idle=logs.Cut(one.Point,2);Check(idle.NewRows==0&&idle.Files.Count==0&&idle.Unchanged.Count==4-1&&idle.Problems.Count==0,"nada mudou: "+idle.Unchanged.Count);
+   string quotes=logs.At("quotes");var good=File.ReadAllBytes(quotes);var bad=(byte[])good.Clone();int spot=Encoding.UTF8.GetString(good).IndexOf("linha 50");bad[spot+6]=(byte)'9';File.WriteAllBytes(quotes,bad);
+   var two=logs.Cut(one.Point,2,Path.Combine(dir,"n2"));Check(two.Files.Single().estado=="alterado"&&two.Problems.Single().Contains("mudou")&&File.ReadAllBytes(Path.Combine(dir,"n2",logs.Session,"quotes.csv")).SequenceEqual(bad),"mesmo tamanho, outro conteudo: vai inteiro");
+   Check(logs.Cut(two.Point,3).Files.Count==0,"e o novo conteudo passa a ser o conhecido");File.WriteAllBytes(quotes,good);Check(LogArchive.Pack(quotes)&&logs.Cut(one.Point,3).Files.Count==0,"compactar nao e mudar");
+   File.WriteAllBytes(quotes,bad);File.Delete(quotes+".gz");Check(LogArchive.Pack(quotes)&&logs.Cut(one.Point,3).Files.Single().estado=="alterado","mesmo tamanho dentro do compactado");File.Delete(quotes+".gz");File.WriteAllBytes(quotes,good);
+   string first=logs.Session;logs.Session=FakeLogs.S2;more();var marked=logs.Cut(null,1);Check(marked.Files.Count(x=>x.estado=="marcado, sem leitura")==3,"sessao antiga so marcada");File.WriteAllBytes(quotes,bad);var found=logs.Cut(marked.Point,2);Check(found.Files.Single().estado=="alterado"&&found.Trades==0,"mudanca em arquivo so marcado");File.WriteAllBytes(quotes,good);
+   // Cut in the middle, then rebuilt, then growing: every line goes, and no trade is counted twice.
+   logs.Session=first;string deals=logs.At("position_events");var full=File.ReadAllBytes(deals);var p1=logs.Cut(null,1).Point;Check(p1.Memory.Lots.Count==1,"uma posicao aberta");File.WriteAllBytes(deals,full.Take(Array.IndexOf(full,(byte)'\n')+1).ToArray());var p2=logs.Cut(p1,2);Check(p2.Files.Single().estado=="encolheu"&&p2.Point.Memory.Lots.Count==1,"arquivo cortado");
+   File.WriteAllBytes(deals,full);var p3=logs.Cut(p2.Point,3,Path.Combine(dir,"n3"));Check(p3.Files.Single().estado=="reconstruído"&&p3.Trades==0&&p3.Point.Memory.Lots.Count==1&&File.ReadAllBytes(Path.Combine(dir,"n3",first,"position_events.csv")).SequenceEqual(full),"reconstruido: vai no pacote sem contar outra vez: "+p3.Files.Single().estado+" "+p3.Trades+" "+string.Join("; ",p3.Problems));
+   logs.Now=logs.Now.AddSeconds(5);logs.Trade("Carteira unica",ca,false,2,1,5,8,3,3,"Saida virtual: Trailing stop",.2);var p4=logs.Cut(p3.Point,4);Check(p4.Trades==1&&p4.Point.Memory.Lots.Count==0&&p4.Files.All(x=>x.estado=="cresceu"),"depois segue normal: "+string.Join("; ",p4.Problems));
+   // Gone and back: the place is kept.
+   var body=File.ReadAllBytes(deals);File.Delete(deals);var p5=logs.Cut(p4.Point,5);var p6=logs.Cut(p5.Point,6);Check(p5.Problems.Count==1&&p6.Problems.Count==0,"ausencia avisada uma vez");File.WriteAllBytes(deals,body);var p7=logs.Cut(p6.Point,7);Check(p7.Files.Count==0&&p7.Trades==0&&p7.Unchanged.Contains(first+"/position_events.csv"),"voltou igual: nada se repete");
+   // ---- The journal with a damaged line: the number is told and asked again, until it can be read.
+   string h=Path.Combine(dir,"h");var s=Store(h,T526);for(int i=0;i<30;i++)s.Add(Fact(i));s.Flush();string file=Directory.GetFiles(h,"*.jsonl").Single();var whole=File.ReadAllBytes(file);var lines=File.ReadAllLines(file);lines[11]=lines[11].Replace("\"n\":11","\"n\":12");File.WriteAllText(file,string.Join("\n",lines)+"\n",new UTF8Encoding(false));
+   var none=new IntegrityReport();Func<HistoryStore,DeltaPoint,string,DeltaPoint> export=(store,from,name)=>{string stage=Path.Combine(dir,name);Directory.CreateDirectory(stage);var c=new HistoryCut{Store=store,Cut=store.Mark()};c.Write(stage,from);var p=new DeltaPoint();c.Settle(p,from,none);return p;};Func<string,string[]> ids=name=>File.ReadAllLines(Path.Combine(dir,name,"historico.csv")).Skip(1).Select(x=>x.Split(',')[0].Trim('"')).ToArray();
+   var e1=export(Store(h,T526),null,"e1");Check(ids("e1").Length==29&&e1.HistorySeq==30&&e1.HistoryMissing.Single().SequenceEqual(new long[]{12,12})&&File.Exists(Path.Combine(dir,"e1","historico-incompleto.txt")),"linha danificada e contada como nao entregue");var e2=export(Store(h,T526),e1,"e2");Check(ids("e2").Length==0&&e2.HistoryMissing.Count==1,"continua pedida");File.WriteAllBytes(file,whole);var e3=export(Store(h,T526),e2,"e3");Check(ids("e3").SequenceEqual(new[]{"12"})&&e3.HistoryMissing.Count==0,"recuperada na exportacao seguinte");
+   // ---- The window. Each failure keeps the cut of what was not delivered, and the next export brings it.
+   string home=Path.Combine(dir,"app");Directory.CreateDirectory(home);DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(home,"diagnosticos-v57"));Func<string,string> at=x=>Path.Combine(home,x);int n=0;string W=PortfolioRules.Shared;
+   using(var f=Open(home)){
+    Action deal=()=>{f.books[W].History.Add(Deal(Hash(2000+n),"T"+n,true,DateTime.UtcNow,5));f.books[W].Positions.Add(new Position{Address=Hash(2000+n),Symbol="T"+n,EntryPair=Hash(77),EntryDex="pancakeswap",Cost=5,InitialCost=5,Qty=1,Created=DateTime.UtcNow});n++;DiagnosticsLog.Write("quotes","contexto,preco","linha "+n,1.5);};Func<string,long[]> seqs=z=>{Table526(at(z),"historico.csv");string x=Path.Combine(at(z)+".aberto","historico.csv");return File.Exists(x)?CsvFile.Rows(new StringReader(File.ReadAllText(x))).Skip(1).Select(r=>long.Parse(r[0])).ToArray():new long[0];};
+    f.HealthHeartbeat("Inicio");deal();Pump(f.ExportNewsTo(at("a.zip")));var a=f.news.Points.Last();Check(a.HistorySeq>0&&seqs("a.zip").Last()==a.HistorySeq,"o marcador e o ultimo evento entregue");
+    // The table cannot be written, in both kinds of export.
+    foreach(bool complete in new[]{false,true}){string z=complete?"c.zip":"b.zip",next=complete?"c2.zip":"b2.zip";var from=f.news.Points.Last();deal();try{HistoryCut.Broken=()=>true;Pump(complete?f.ExportTo(at(z)):f.ExportNewsTo(at(z)));}finally{HistoryCut.Broken=null;}
+     var kept=f.news.Points.Last();Check(kept.Seq==from.Seq+1&&kept.HistorySeq==from.HistorySeq&&seqs(z).Length==0&&File.Exists(Path.Combine(at(z)+".aberto","historico-ausente.txt"))&&File.ReadAllText(Path.Combine(at(z)+".aberto","RESUMO.txt")).Contains("a partir do nº "+(from.HistorySeq+1)),"sem a tabela o marcador do historico nao anda, "+z+": "+kept.HistorySeq+" "+from.HistorySeq);
+     Pump(f.ExportNewsTo(at(next)));var got=seqs(next);Check(got.First()==from.HistorySeq+1&&got.SequenceEqual(Enumerable.Range(0,got.Length).Select(i=>from.HistorySeq+1+i))&&got.Last()==f.news.Points.Last().HistorySeq,"a seguinte traz tudo desde la, sem falta: "+next);}
+    // The cleaning leaves a file out: the history alone, or a part of the logs.
+    var p=f.news.Points.Last();var c1=f.CutHistory();string st=at("limpo");Directory.CreateDirectory(st);c1.Write(st,p);var report=new IntegrityReport();report.Excluded.Add("historico.csv: teste");var q=new DeltaPoint{Seq=99};c1.Settle(q,p,report);Check(c1.Delivered&&q.HistorySeq==p.HistorySeq,"historico retirado pela limpeza nao conta como entregue");
+    int points=f.news.Points.Count;var x1=new DeltaResult{Point=new DeltaPoint{Seq=99,Id="x"}};foreach(var name in new[]{"novos/s/quotes.csv","sessoes/s/quotes.csv","manifesto.json","RESUMO.txt"}){var r=new IntegrityReport();r.Excluded.Add(name+": teste");f.KeepPoint(x1,r);Check(f.news.Points.Count==points&&f.newsIssue.Contains("não avançou"),"arquivo fora do ZIP segura o corte: "+name);}
+    // The ZIP was made and then something failed: the place is taken by a folder, or the list of points cannot be written.
+    deal();Directory.CreateDirectory(at("pasta.zip"));Pump(f.ExportNewsTo(at("pasta.zip")));Check(f.news.Points.Count==points,"ZIP que nao chegou ao destino nao move o corte");
+    string list=f.NewsPath(),before=File.ReadAllText(list);File.Delete(list);if(File.Exists(list+".bak"))File.Delete(list+".bak");Directory.CreateDirectory(list);var memory=f.news.Points.Select(x=>x.Id).ToArray();Pump(f.ExportNewsTo(at("d.zip")));Check(File.Exists(at("d.zip"))&&f.news.Points.Select(x=>x.Id).SequenceEqual(memory)&&f.newsIssue.Contains("repete este período"),"ZIP pronto e corte nao gravado: "+f.newsIssue);Directory.Delete(list,true);File.WriteAllText(list,before);
+    Pump(f.ExportNewsTo(at("e.zip")));var last=seqs("e.zip");Check(last.First()==p.HistorySeq+1&&last.Last()==f.news.Points.Last().HistorySeq&&last.Length==last.Last()-last.First()+1&&File.ReadAllText(Path.Combine(at("e.zip")+".aberto","novos",DiagnosticsLog.Session,"quotes.csv")).Contains("linha "+n),"a recuperacao traz o periodo inteiro");
+    f.closing=true;f.journal.Store.Flush();
+   }
+   DiagnosticsLog.Close();Thread.Sleep(300);Directory.Delete(dir,true);
   }
   static string[] Table526(string zip,string name){string to=zip+".aberto";if(!Directory.Exists(to))DiagnosticZip.Extract(zip,to);string f=Path.Combine(to,name);return File.Exists(f)?CsvFile.Rows(new StringReader(File.ReadAllText(f))).Skip(1).Select(r=>r[1]).ToArray():null;}
   static void HistoryExports(){
@@ -185,7 +306,7 @@ namespace BNBIntelligence {
     // A failure while the package is written: no ZIP, no point, no event. The next one covers the same period.
     int before=f.news.Points.Count;f.journal.Store.Flush();int events=f.journal.EventsAfter(0);Pump(f.ExportNewsTo(Path.Combine(dir,"nao","existe.zip")));f.journal.Store.Flush();Check(f.news.Points.Count==before&&f.journal.EventsAfter(0)==events,"exportacao que falhou nao deixa rastro de concluida");
     // The history that does not answer never stops an export.
-    try{HistoryStore.Broken=x=>true;var stage=at("sem");Directory.CreateDirectory(stage);var c=new HistoryCut{Store=f.journal.Store,Cut=new HistoryStore.Cut()};c.Cut.Done.TrySetResult(false);c.Write(stage,0);Check(File.Exists(Path.Combine(stage,"historico-ausente.txt"))&&!File.Exists(Path.Combine(stage,"historico.csv")),"pacote sai com o aviso de que falta o historico");}finally{HistoryStore.Broken=null;}
+    try{HistoryStore.Broken=x=>true;var stage=at("sem");Directory.CreateDirectory(stage);var c=new HistoryCut{Store=f.journal.Store,Cut=new HistoryStore.Cut()};c.Cut.Done.TrySetResult(false);c.Write(stage,null);Check(File.Exists(Path.Combine(stage,"historico-ausente.txt"))&&!File.Exists(Path.Combine(stage,"historico.csv")),"pacote sai com o aviso de que falta o historico");}finally{HistoryStore.Broken=null;}
     f.closing=true;f.journal.Store.Flush();
    }
    // The ZIP is read back before the export counts as done.

@@ -12,7 +12,7 @@ namespace BNBIntelligence {
 
   sealed class FakeHistory:IHistory {
    public List<HistoryEvent> Events=new List<HistoryEvent>();public VersionMark[] MarkList=new VersionMark[0];public CohortTime[] CohortList=new CohortTime[0];
-   public IEnumerable<HistoryEvent> Read(HistoryFilter f){return Events.Where(f.Has);}public VersionMark[] Marks{get{return MarkList;}}public CohortTime[] Cohorts{get{return CohortList;}}public RunContext Now{get{return new RunContext();}}
+   public IEnumerable<HistoryEvent> Read(HistoryFilter f){return Events.Where(f.Has);}public VersionMark[] Marks{get{return MarkList;}}public CohortTime[] Cohorts{get{return CohortList;}}public RunContext Now{get{return new RunContext();}}public ObservedHour[] Watched=new ObservedHour[0];public ObservedHour[] Observed{get{return Watched;}}
   }
   static readonly DateTime Evo0=new DateTime(2026,3,2,12,0,0,DateTimeKind.Utc);
   static string Coin(int i){return "0x"+i.ToString("x").PadLeft(40,'0');}
@@ -163,7 +163,7 @@ namespace BNBIntelligence {
     f.EvoSource=fake;foreach(var e in fake.Read(new HistoryFilter{Types=new[]{History.Operation}}))f.LearnEvolution(OperationFact.Of(e));var again=f.EvoGroupsOf(PortfolioRules.Shared,EvoKind.Build);Check(again.Select(g=>g.Name+Math.Round(g.Realized,6)+"|"+g.Closed.Length).SequenceEqual(groups.Select(g=>g.Name+Math.Round(g.Realized,6)+"|"+g.Closed.Length)),"historico permanente e carteira dao o mesmo, sem contar duas vezes");
     Check(f.EvoChanges(Evolution.Compare(again.Last(),again[0])).Single().Contains("So a interface")&&f.EvoGroupsOf(PortfolioRules.Shared,EvoKind.Cohort).Single(g=>g.Closed.Length>0).Closed.Length==96,"marcadores e coorte");
     // The size looks only at the cohort in use and at the wallet shown.
-    f.EvoWatchSource=()=>Enumerable.Range(0,240).SelectMany(h=>new[]{"k",f.ActiveCohort()}.Select(c=>new WatchedHour{Hour=DateTime.UtcNow.AddHours(-h),Cohort=c,Up=3600,Valid=3600}));
+    fake.Watched=Enumerable.Range(0,240).SelectMany(h=>new[]{"k",f.ActiveCohort()}.Select(c=>new ObservedHour{Hour=DateTime.UtcNow.AddHours(-h),Cohort=c,UpSeconds=3600,ValidSeconds=3600})).ToArray();
     var size1=f.SizeOf(PortfolioRules.Shared);Check(f.ActiveCohort()!="k"&&size1.Positions==0&&size1.Elsewhere==96&&size1.Verdict.Contains("96 posições de outras coortes")&&size1.Rows.All(r=>!r.Return.HasValue&&!r.Reading.StartsWith("Pode")),"a coorte ativa vazia nao usa a anterior: "+size1.Verdict);
     foreach(var x in fake.Read(new HistoryFilter{Types=new[]{History.Operation}}).Skip(144)){x.Run.Cohort=f.ActiveCohort();f.LearnEvolution(OperationFact.Of(x));}var size2=f.SizeOf(PortfolioRules.Shared);Check(size2.Positions==48&&size2.Elsewhere==48&&size2.ValidHours==240,"so as posicoes da coorte ativa: "+size2.Positions);Check(f.SizeOf("Conservador").Positions==0,"outra carteira nao empresta resultados");
     // What the wallet lost is still in the permanent history.

@@ -25,7 +25,7 @@ namespace BNBIntelligence {
   // Called by the background task for every stored event, first the ones already in the files and then the new ones.
   internal Action<HistoryEvent> Seen;
   // Only for work given to After: at that moment every earlier event is stored.
-  public bool Has(string id){return ids.Contains(id);}
+  public bool Has(string id){lock(gate)return ids.Contains(id);}
   public string Last{get{lock(gate)return last;}}
   public long LastSeq{get{lock(gate)return seq;}}
   public int Files{get{lock(gate)return segments.Count;}}
@@ -120,7 +120,7 @@ namespace BNBIntelligence {
     using(var f=OpenFile(path))foreach(var x in Lines(f,long.MaxValue,plain?(Action)null:()=>{lock(gate)problems.Add(name+": o arquivo compactado está danificado. O que foi lido antes do dano continua valendo");})){
      total+=x.Value;number++;var l=Split(x.Key);HistoryEvent e=null;if(l!=null&&l.Good)try{e=js.Deserialize<HistoryEvent>(l.Body);}catch(Exception){}
      if(l==null||e==null||e.Run==null||e.Data==null){if(l!=null&&!l.Good)changed++;else bad++;if(l!=null){last=l.Hash;}continue;}
-     if(l.Before!=last)holes++;last=l.Hash;if(s.FirstHash=="")s.FirstHash=l.Hash;if(s.FirstSeq==0)s.FirstSeq=e.Seq;s.LastSeq=Math.Max(s.LastSeq,e.Seq);seq=Math.Max(seq,e.Seq);if(!ids.Add(e.Id))lock(gate)repeated++;lock(gate)Count(s,e);if(Seen!=null)Seen(e);
+     if(l.Before!=last)holes++;last=l.Hash;if(s.FirstHash=="")s.FirstHash=l.Hash;if(s.FirstSeq==0)s.FirstSeq=e.Seq;s.LastSeq=Math.Max(s.LastSeq,e.Seq);seq=Math.Max(seq,e.Seq);lock(gate){if(!ids.Add(e.Id))repeated++;Count(s,e);}if(Seen!=null)Seen(e);
     }
     s.Bytes=total;s.LastHash=last;
     // The end of a line that was being written when the computer stopped. It goes to a file of its own and the journal continues after the last complete line.
@@ -155,8 +155,11 @@ namespace BNBIntelligence {
   const string AtMark="\"At\":\"";
   public const string Header="seq,id,tipo,data_utc,origem,build,motor,sessao,configuracao,coorte,dados_json";
   // The journal as a table for the diagnostic packages.
-  public int Csv(string path,Cut cut,long after,DateTime until){
-   int n=0;var w=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};using(var o=new StreamWriter(path,false,new UTF8Encoding(true))){o.WriteLine(Header);foreach(var e in Read(new HistoryFilter{To=until},cut,after)){o.WriteLine(string.Join(",",new object[]{e.Seq,e.Id,e.Type,e.At,e.Origin,e.Run.Build,e.Run.Engine,e.Run.Session,e.Run.Config,e.Run.Cohort,new FullText(w.Serialize(e.Data))}.Select(DiagnosticsLog.Cell)));n++;}}return n;
+  // again = earlier numbers that an export could not read. missing = what was asked for and is not in the table: a damaged line is told, never skipped in silence.
+  public int Csv(string path,Cut cut,long after,DateTime until,List<long[]> again=null,List<long[]> missing=null){
+   if(!cut.Ready())throw new IOException("O histórico não respondeu.");var want=(again??new List<long[]>()).Where(x=>x[0]<=after).Select(x=>new[]{x[0],Math.Min(x[1],after)}).ToList();long low=want.Count==0?after:Math.Min(after,want.Min(x=>x[0])-1);var got=new List<long[]>();
+   int n=0;var w=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};using(var o=new StreamWriter(path,false,new UTF8Encoding(true))){o.WriteLine(Header);foreach(var e in Read(new HistoryFilter{To=until},cut,low)){if(e.Seq<=after&&!want.Any(x=>e.Seq>=x[0]&&e.Seq<=x[1]))continue;if(got.Count>0&&got[got.Count-1][1]+1==e.Seq)got[got.Count-1][1]=e.Seq;else got.Add(new[]{e.Seq,e.Seq});o.WriteLine(string.Join(",",new object[]{e.Seq,e.Id,e.Type,e.At,e.Origin,e.Run.Build,e.Run.Engine,e.Run.Session,e.Run.Config,e.Run.Cohort,new FullText(w.Serialize(e.Data))}.Select(DiagnosticsLog.Cell)));n++;}}
+   if(missing!=null){if(cut.Seq>after)want.Add(new[]{after+1,cut.Seq});foreach(var x in want){long at=x[0];foreach(var g in got.Where(g=>g[1]>=x[0]&&g[0]<=x[1])){if(g[0]>at)missing.Add(new[]{at,g[0]-1});at=Math.Max(at,g[1]+1);}if(at<=x[1])missing.Add(new[]{at,x[1]});}}return n;
   }
   public static HistoryEvent FromRow(Dictionary<string,string> r,JavaScriptSerializer js){
    Func<string,string> get=k=>{string v;return r.TryGetValue(k,out v)?v:"";};return new HistoryEvent{Id=get("id"),Type=get("tipo"),At=get("data_utc"),Origin=get("origem"),Run=new RunContext{Build=get("build"),Engine=get("motor"),Session=get("sessao"),Config=get("configuracao"),Cohort=get("coorte")},Data=js.Deserialize<Dictionary<string,object>>(get("dados_json"))};
