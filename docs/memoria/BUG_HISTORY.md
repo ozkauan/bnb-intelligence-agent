@@ -9,10 +9,10 @@ Atualizado em 28/12/2026. Resume causa e correção. A prova completa está no r
 | Compra e venda com cotação repetida ou antiga | 521 | Corrigido na 524, publicada |
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
-| O ZIP completo podia incluir relatórios automáticos feitos depois do instante de referência | 524 e 525 | Corrigido no PR 23 (`cb3d557`), não publicado |
+| O ZIP completo podia incluir relatórios automáticos feitos depois do instante de referência | 524 e 525 | Corrigido na 526 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
-| Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
-| Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido no PR 18 |
+| Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido na 526 |
+| Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido na 526 |
 | Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 | Corrigido na 524, publicada |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
@@ -40,9 +40,9 @@ Atualizado em 28/12/2026. Resume causa e correção. A prova completa está no r
 
 Relatórios: [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), [522](../../REVISAO-522.md) e [523](../../REVISAO-523.md).
 
-## Corrigidos na rodada corretiva, não publicados
+## Corrigidos na 526, na rodada corretiva
 
-Apontados pelo ChatGPT nas auditorias de 27 e 28/12/2026. Os itens 1 e 7 dependem de código que ainda não foi publicado, então não afetam a 525.
+Apontados pelo ChatGPT nas auditorias de 27 e 28/12/2026. O último sobre a coorte foi achado pelo Claude ao trocar o número da build.
 
 | Defeito | Causa raiz | Teste |
 |---|---|---|

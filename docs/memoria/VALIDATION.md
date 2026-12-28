@@ -7,13 +7,13 @@ Atualizado em 28/12/2026. Diz o que conta como validado e quando uma versão nov
 | Pergunta | Critério | Onde |
 |---|---|---|
 | O programa é estável? | 72 horas **seguidas** com todos os serviços funcionando | Abaixo |
-| As regras foram observadas tempo suficiente? | 72 horas **somadas** na mesma coorte, só com os serviços funcionando (candidata 526, não publicada) | Abaixo |
+| As regras foram observadas tempo suficiente? | 72 horas **somadas** na mesma coorte, só com os serviços funcionando (a partir da 526) | Abaixo |
 | As regras dão resultado? | Amostra grande na mesma coorte, com período separado para validar | [EXPERIMENTS](EXPERIMENTS.md) e [ROADMAP](../../ROADMAP.md#critérios-antes-de-sequer-discutir-dinheiro-real) |
 | O código faz o que diz? | Suíte do Windows e decisões idênticas quando nada deveria mudar | [ARCHITECTURE](ARCHITECTURE.md#testes) |
 
 Uma não prova a outra. Nenhuma build concluiu as 72 horas até a data deste documento.
 
-## Regra publicada (até a 525)
+## Regra até a 525
 
 - A contagem é de 72 horas **seguidas** da **mesma build**. Qualquer build nova recomeça, mesmo que só mude a tela.
 - Os limites que interrompem estão em [DECISIONS](DECISIONS.md#prazos-da-validação-de-72-horas). Compra ou venda não é exigida.
@@ -31,7 +31,7 @@ Aparecem sempre separados. Um nunca completa o outro, e nenhum prova rentabilida
 
 ## Continuidade entre versões
 
-**Situação: aprovada na revisão, na candidata 526, não publicada.** Feita no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
+**Situação: publicada na 526.** Feita no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. A regra acima vale só enquanto a 525 estiver em uso.
 
 O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de validação e período de fato observado. A mudança de número da build, sozinha, deixa de recomeçar a contagem.
 

@@ -1,6 +1,6 @@
-# Build 526: candidata à publicação
+# Build 526
 
-28/12/2026. **Não publicada.** Paper Mode. Espera a autorização explícita do Kauan. Base: `main` na build 525 (`0120187`).
+**Publicada em 28/12/2026**, pelo PR 27 (`c0e001a`), com autorização do Kauan. Paper Mode. Base: `main` na build 525 (`0120187`).
 
 ## 1. O que entra
 
@@ -15,7 +15,7 @@
 
 ## 2. Diferença para o commit aprovado
 
-O ChatGPT aprovou `f06ad6b`. **O programa difere dele em dois pontos, e o segundo ainda não foi revisado pelo ChatGPT:**
+O ChatGPT aprovou `f06ad6b`. **O programa difere dele em dois pontos. O ChatGPT aprovou os dois na auditoria final:**
 
 1. **Número da build,** em `src/19-JanelaEstado.cs`.
 2. **Correção de um defeito que o número 525 escondia** (`e235f87`, no PR 23), quase toda em `src/18-JanelaHistorico.cs`. Em `src/40-Compatibilidade.cs`, só a visibilidade de uma tabela mudou.

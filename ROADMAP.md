@@ -12,7 +12,7 @@ Atualizado em 28/12/2026. Este documento diz o que vem depois. O que está publi
 
 | Ordem | Etapa | Antes chamada de | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
-| 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Aprovada pelo ChatGPT e reunida na candidata 526, sem publicar. Ver [estado atual](docs/memoria/PROJECT_STATE.md#candidata-526) |
+| 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Publicada na 526. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
 | Próxima | [Prevenção de rug pulls](#prevenção-de-rug-pulls) | | Autorização do Kauan | A definir | **Não iniciada** |
 | 2 | [Inteligência on-chain](#inteligência-on-chain), com bundles e insiders | 525 | Histórico contínuo | Grátis, com chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
