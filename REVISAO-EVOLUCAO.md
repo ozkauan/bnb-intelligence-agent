@@ -32,9 +32,10 @@ Laboratório, Evolução. Compara builds, motores, estratégias e coortes, uma c
 - **Unidade:** a posição inteira. Vendas parciais entram uma vez. Uma posição aberta em uma versão e encerrada em outra não conta para o julgamento de nenhuma das duas; o dinheiro de cada venda aparece na versão que vendeu.
 - **Retorno:** soma dos resultados dividida pela soma dos valores investidos. Percentuais nunca são somados.
 - **Separação:** realizado, não realizado e hipotético em linhas diferentes. O Shadow não entra em nenhum PnL.
-- **Melhorou ou Piorou:** exige 20 contratos diferentes e 3 dias de cada lado, com o intervalo da diferença fora do zero (95% na medida principal, 99% nas demais), e que a conclusão resista à retirada de um único contrato.
+- **Melhorou ou Piorou:** exige, de cada lado, 20 contratos diferentes, 72 horas observadas com os serviços funcionando e operações em 3 dias, com o intervalo da diferença fora do zero (95% na medida principal, 99% nas demais), e que a conclusão resista à retirada de um único contrato.
 - **Comparação incompatível:** valor por entrada, parâmetros, motor ou estratégias diferentes.
-- **Sem diferença conclusiva por condição diferente:** mistura de estratégias, exposição acima do dobro, mercado diferente (medido pelos tokens rejeitados) ou mais de 10% de resultados faltando.
+- **Tempo observado:** o calendário entre a primeira e a última operação não conta. Uma versão sem tempo registrado fica em "Dados insuficientes". A tela mostra tempo válido, tempo aberto, parte do período observada e interrupções.
+- **Sem diferença conclusiva por condição diferente:** mistura de estratégias, exposição acima do dobro, mercado diferente (medido pelos tokens rejeitados), mais de 10% de resultados faltando, parâmetros não registrados ou misturados, serviços funcionando em menos de 80% do tempo aberto, horários do dia com menos de metade em comum ou mais da metade dos contratos em um único dia.
 - **Só descritivo:** PnL total, drawdown, frequência e exposição dependem do tempo de uso e não recebem julgamento.
 
 ## 3. Relatório de evolução
@@ -43,13 +44,13 @@ Aparece na mesma tela, em `evolucao.txt` e `evolucao.csv` no diagnóstico export
 
 ## 4. Tamanho da entrada
 
-Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para US$ 5, 10, 15, 25 e 50, com os mesmos preços. Exige 60 contratos em 7 dias, resultado positivo comprovado, duas metades positivas, liquidez registrada em 90% das posições, saída com impacto de até 2% em 95% delas, drawdown projetado dentro do limite e exposição que caiba no limite atual. O valor de US$ 5 não é alterado e nada entra no PnL. O laboratório do PR 16 responde outra pergunta, com replay de saídas diferentes, e não foi incorporado.
+Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para US$ 5, 10, 15, 25 e 50, com os mesmos preços. Usa só a coorte ativa e a carteira exibida; se elas não têm dados, diz isso e informa quantas posições de outras coortes ficaram de fora. Exige 60 contratos, operações em 7 dias diferentes, 168 horas observadas com os serviços funcionando em 80% do tempo aberto, resultado positivo comprovado, duas metades positivas, liquidez registrada em 90% das posições, saída com impacto de até 2% em 95% delas, drawdown projetado dentro do limite e exposição que caiba no limite atual. O valor de US$ 5 não é alterado e nada entra no PnL. O laboratório do PR 16 responde outra pergunta, com replay de saídas diferentes, e não foi incorporado.
 
 ## 5. Testes
 
-- Suíte completa no Linux: 297.156 verificações, já com o histórico permanente do PR 23, nenhuma falha. A do Windows está na verificação do PR 18.
+- Suíte completa no Linux, na rodada corretiva: 297.392 verificações, nenhuma falha. O resultado do Windows está na descrição do PR 18.
 - Decisões contra a build 525: 12.000 tokens fictícios em 4 carteiras e 1.954 operações, 84.076 linhas idênticas.
-- Sete grupos `evolucao`: posições parciais entre builds, posições abertas na atualização, registros ausentes e repetidos, PnL e patrimônio conferidos com o livro, Shadow separado, leituras e tamanho da entrada.
+- Dez grupos novos (`evolucao` e `rejeicoes` da cota): computador desligado entre operações, versões parcialmente observadas, parâmetros misturados, 429 do próprio estudo, posições parciais entre builds, posições abertas na atualização, registros ausentes e repetidos, PnL e patrimônio conferidos com o livro, Shadow separado, leituras e tamanho da entrada.
 - Desempenho no Linux, 12 posições por dia: com 365 dias (13.140 registros), a tela leva 253 ms, a exportação 439 ms e a memória cresce 5,5 MB. O arquivo exportado tem menos de 30 KB.
 - Telas verificadas em 1366×768, 1920×1080 e 2560×1440 com escala de 150%.
 
@@ -64,6 +65,20 @@ Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para
 ## 7. Risco, validação e reversão
 
 - Risco baixo no motor: só dois arquivos de decisão mudam (19 e 25), apenas para ligar o acompanhamento das rejeições. A equivalência está declarada em `src/40-Compatibilidade.cs`, com a prova acima.
-- As consultas do acompanhamento leve usam o limite gratuito da DEX Screener, uma a cada 15 segundos no máximo. É a mesma cota que dá preço às posições. Por isso ele é o primeiro a parar: não consulta durante o limite da fonte (HTTP 429), nos dez minutos seguintes, nem enquanto houver posição aberta e a última leitura do monitor tiver falhado. Resta um caso: se a própria consulta dele for a que atinge o limite, a pausa vale para todos. A comparação de decisões usa entradas fixas e não mede esse efeito de rede.
+- O acompanhamento leve, que faz consultas a mais na DEX Screener, fica desligado por padrão (seção 8). Os estudos completos do Shadow já existiam na build 525 e continuam com o mesmo volume de consultas.
 - Registros antigos continuam legíveis. Campos novos ficam vazios neles. Estudos R2 não se somam aos R3.
 - Para reverter, basta voltar ao programa anterior: os arquivos novos (`shadow-censo.json`, `rejeicoes.ndjson`) são ignorados por ele e as carteiras não mudam de formato.
+
+## 8. Rodada corretiva: itens 4, 5 e 6
+
+| Apontamento | Resultado | O que mudou |
+|---|---|---|
+| 4. O estudo pode consumir a cota das posições | Confirmado. Um HTTP 429 causado pelo estudo iniciava a pausa comum e deixava as posições sem preço; o teste "rejeicoes isolamento" reproduz o caminho antigo | Desligado por padrão, com chave em Laboratório, Filtros. Cota própria, conexão própria e pausa própria |
+| 5. O indicador de tamanho pode usar outra coorte | Confirmado. Escolhia a última coorte com posições encerradas | Só a coorte ativa. Os sete dias passaram a ser tempo observado |
+| 6. O calendário não prova três dias observados | Confirmado. Também havia só um aviso, e não um impedimento, com parâmetros desconhecidos ou misturados | 72 horas válidas por lado e os impedimentos listados na seção 2 |
+
+**Cota do estudo.** A DEX Screener não informa quanto resta. O programa supõe 60 consultas por minuto, o menor limite que a documentação oficial cita, e reserva 24 para as posições, mais 24 a cada 30 contratos monitorados. O estudo só consulta quando o último minuto medido deixa essa reserva intacta, no máximo uma vez por minuto. Ele também cede quando o monitor está consultando ou quando a fonte falhou nos últimos dez minutos. O primeiro 429 dele o para por uma hora, e o segundo até o programa reabrir.
+
+**Prova.** Em 40 simulações de três horas, contra uma fonte que recusa a consulta 61 de cada minuto, o estudo fez 3.042 consultas e nenhuma foi recusada. O programa teve 1.041 recusas sem o estudo e as mesmas 1.041 com ele. Com um 429 real no servidor de teste, a consulta seguinte da posição trouxe preço.
+
+**Limite da prova.** É simulação. O limite real da fonte e outros programas no mesmo endereço de internet não são conhecidos. Por isso as consultas a mais continuam desligadas por padrão.

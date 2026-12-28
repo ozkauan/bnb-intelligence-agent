@@ -62,6 +62,19 @@ namespace BNBIntelligence {
   public VersionMark[] Marks{get{lock(gate)return marks.OrderBy(m=>m.At,StringComparer.Ordinal).ToArray();}}
   public CohortTime[] Cohorts{get{lock(gate)return cohorts;}set{lock(gate)cohorts=value;}}
   public IEnumerable<HistoryEvent> Read(HistoryFilter filter){return Store.Read(filter);}
+  // The closed hours come from the journal. The ones it does not have yet are given by the window.
+  readonly Dictionary<string,ObservedHour> hours=new Dictionary<string,ObservedHour>(StringComparer.Ordinal);readonly HashSet<string> learned=new HashSet<string>(StringComparer.Ordinal);HistoryEvent[] open=new HistoryEvent[0];
+  public HistoryEvent[] OpenHours{set{lock(gate)open=value;}}
+  static void Watch(Dictionary<string,ObservedHour> all,HistoryEvent e){
+   var r=e.Run;string key=e.At+"|"+r.Build+"|"+r.Engine+"|"+r.Config+"|"+r.Cohort;ObservedHour h;if(!all.TryGetValue(key,out h))all[key]=h=new ObservedHour{Hour=e.When,Build=r.Build??"",Engine=r.Engine??"",Config=r.Config??"",Cohort=r.Cohort??""};
+   h.UpSeconds+=e.Number("ativo_s")??0;h.ValidSeconds+=e.Number("valido_s")??0;h.LostSeconds+=e.Number("sem_registro_s")??0;h.Interruptions+=(int)(e.Number("interrupcoes")??0);
+  }
+  public ObservedHour[] Observed{get{lock(gate){
+   var all=hours.ToDictionary(x=>x.Key,x=>new ObservedHour{Hour=x.Value.Hour,Build=x.Value.Build,Engine=x.Value.Engine,Config=x.Value.Config,Cohort=x.Value.Cohort,UpSeconds=x.Value.UpSeconds,ValidSeconds=x.Value.ValidSeconds,LostSeconds=x.Value.LostSeconds,Interruptions=x.Value.Interruptions},StringComparer.Ordinal);
+   foreach(var e in open)if(!learned.Contains(e.Id))Watch(all,e);return all.Values.OrderBy(h=>h.Hour).ToArray();
+  }}}
+  // Lines of the detailed logs that were not written, by closed hour. The coverage of the detail is only complete when this is zero.
+  long omitted;int omittedHours,measured;public int Measured{get{lock(gate)return measured;}}string omittedLast="";public long Omitted{get{lock(gate)return omitted;}}public string OmittedText{get{lock(gate)return omitted==0?null:omitted+" registros detalhados não gravados, em "+omittedHours+(omittedHours==1?" hora":" horas")+", a última em "+omittedLast.Substring(0,10)+" "+omittedLast.Substring(11,5)+" UTC";}}
   public int Operations{get{lock(gate)return operations.Count;}}
   public int OperationsAfter(long seq){lock(gate)return operations.Count(x=>x>seq);}
   public int EventsAfter(long seq){lock(gate)return events.Count(x=>x>seq);}
@@ -77,7 +90,7 @@ namespace BNBIntelligence {
    lock(gate){
     Put(builds,e.Run.Build);Put(engines,e.Run.Engine);Put(cohortNames,e.Run.Cohort);Put(sessions,e.Run.Session);if(e.Type!=History.Hour)events.Add(e.Seq);
     if(mark!=null&&mark.Before!=null&&mark.After!=null)marks.Add(mark);if(e.Type==History.Operation){operations.Add(e.Seq);Put(strategies,e.Text("setup"));Put(wallets,e.Text("carteira"));}
-    var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
+    if(e.Type==History.Hour&&learned.Add(e.Id)){Watch(hours,e);if(e.Number("registros_omitidos").HasValue)measured++;long gone=(long)(e.Number("registros_omitidos")??0);if(gone>0){omitted+=gone;omittedHours++;if(string.CompareOrdinal(e.At,omittedLast)>0)omittedLast=e.At;}}var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
    }
   }
   // ---- Making events
@@ -112,9 +125,16 @@ namespace BNBIntelligence {
     if(fresh)for(int k=1;k<f.Steps.Count;k++){var m=Between(f.Steps[k-1],f.Steps[k],"marca|"+f.Name+"|"+History.Text(f.Steps[k].At));if(m!=null)Store.Add(From(m,origin));}
    }
    foreach(var e in pending){
-    if(Store.Has(e.Id))continue;var at=e.When;string n=names.LastOrDefault(x=>SessionFacts.Begin(x)<=at);bool found=false;if(n!=null){var f=facts(n);if(at<=f.End.AddSeconds(120)){var r=f.At(at);if(e.Type!=History.Hour||e.Run.Build==""||e.Run.Build==r.Build){e.Run=r.Copy();found=true;}}}
+    if(Store.Has(e.Id))continue;var at=e.When;if(e.Type==History.Hour){if(!KnowsHour(e.At)){Attribute(e,names,facts);Store.Add(e);}continue;}string n=names.LastOrDefault(x=>SessionFacts.Begin(x)<=at);bool found=false;if(n!=null){var f=facts(n);if(at<=f.End.AddSeconds(120)){var r=f.At(at);e.Run=r.Copy();found=true;}}
     if(!found&&e.Type==History.Operation)e.Run=new RunContext{Engine=e.Text("motor_da_operacao")};Store.Add(e);
    }
+  }
+  bool KnowsHour(string at){lock(gate)return hours.Keys.Any(k=>k.StartsWith(at+"|",StringComparison.Ordinal));}
+  // An old hour has one set of numbers. It gets a name only when every session and every set of parameters inside it was the same; otherwise the hour stays without one.
+  static void Attribute(HistoryEvent e,string[] names,Func<string,SessionFacts> facts){
+   var from=e.When;var to=from.AddHours(1);var runs=new List<RunContext>();bool blind=false;foreach(var n in names.Where(n=>SessionFacts.Begin(n)<to)){var f=facts(n);if(f.End<from)continue;if(f.Steps.Count==0){blind=true;continue;}runs.Add(f.At(from>f.Start?from:f.Start));runs.AddRange(f.Steps.Where(s=>s.At>=from&&s.At<to).Select(s=>s.Run));}
+   Func<Func<RunContext,string>,string> one=get=>{var all=runs.Select(r=>get(r)??"").Distinct().ToArray();return !blind&&all.Length==1?all[0]:"";};string known=e.Run.Build;e.Run=new RunContext{Build=one(r=>r.Build),Engine=one(r=>r.Engine),Session=one(r=>r.Session),Config=one(r=>r.Config),Cohort=one(r=>r.Cohort)};
+   if(known!=""&&e.Run.Build!=known)e.Run=new RunContext{Build=known};if(runs.Select(r=>r.Build+"|"+r.Config).Distinct().Count()>1)e.Data["atribuicao"]="hora com mais de uma configuração";
   }
   public static IEnumerable<HistoryEvent> Of(SessionFacts f,string origin){
    var start=Event(History.SessionStart,f.Start,f.At(DateTime.MinValue),null);start.Id=SessionId(f.Name);start.Origin=origin;yield return start;
@@ -134,13 +154,15 @@ namespace BNBIntelligence {
 
  public partial class MainForm {
   // ---- The permanent journal. Everything here is called by the heartbeat or by an export, never by an order: the engine does not know that it exists.
-  internal HistoryKeeper journal;LastRun lastRun;Compatibility.Verdict updateVerdict;readonly Dictionary<string,int> historySeen=new Dictionary<string,int>();DateTime historyHour,historyRetry;bool historyDone;
+  internal HistoryKeeper journal;LastRun lastRun;Compatibility.Verdict updateVerdict;readonly Dictionary<string,int> historySeen=new Dictionary<string,int>();DateTime historyRetry;bool historyDone,historySeenAll;
   Dictionary<string,string> HistorySettings(){return SessionFacts.Flat(Secrets.Clean(js.Serialize(Configuration())));}
   static string RootOf(string root,Dictionary<string,string> before){string d;if(before==null||!before.TryGetValue(Compatibility.Decision,out d))return Compatibility.Current[Compatibility.Decision];string mine=Compatibility.Current[Compatibility.Decision];return d==mine||Compatibility.Proofs.Any(p=>p.Part==Compatibility.Decision&&p.From==d&&p.To==mine)?string.IsNullOrEmpty(root)?d:root:mine;}
   static string CohortOf(RunContext run,string root){return Compatibility.CohortId(run,new Dictionary<string,string>{{Compatibility.Decision,root}});}
   // Before the first beat: what ran before, what changed and what this means for the validation.
-  void HistoryOpen(DateTime now){
-   journal=new HistoryKeeper(Path.Combine(folder,"historico"));ApplyQuota();var run=new RunContext{Build=BuildNumber,Engine=ObservationResearch.CurrentEngine,Session=DiagnosticsLog.Session,Config=RunContext.ConfigId(ReplayKey(),ChosenMode())};
+  // A failure in the middle leaves nothing half open: the next attempt does everything again, and what was already stored is not repeated.
+  void HistoryOpen(DateTime now){try{HistoryOpenNow(now);}catch{lastRun=null;throw;}}
+  void HistoryOpenNow(DateTime now){
+   if(journal==null)journal=new HistoryKeeper(Path.Combine(folder,"historico"));ApplyQuota();var run=new RunContext{Build=BuildNumber,Engine=ObservationResearch.CurrentEngine,Session=DiagnosticsLog.Session,Config=RunContext.ConfigId(ReplayKey(),ChosenMode())};
    var old=journal.LoadLast();string root=DiagnosticsLog.Root;string name=SessionFacts.Names(root).LastOrDefault(n=>n!=run.Session);SessionFacts facts=name==null?null:SessionFacts.Read(root,name);
    RunContext before=null;Dictionary<string,string> parts=null,settings=null;bool closed=false;string from="";
    // A build without this journal may have run in between, after going back to an earlier version: then its own logs are the newest record.
@@ -149,11 +171,13 @@ namespace BNBIntelligence {
    var v=updateVerdict=Compatibility.Judge(before,parts,run,Compatibility.Current);string rootHash=RootOf(from,parts);run.Cohort=CohortOf(run,rootHash);if(v.KeepsCohort&&!string.IsNullOrEmpty(before.Cohort))run.Cohort=before.Cohort;journal.Now=run;
    lastRun=new LastRun{Run=run,Parts=Compatibility.Current,Settings=HistorySettings(),Root=rootHash,At=History.Text(now),Key=ReplayKey()};
    var pending=new List<HistoryEvent>();foreach(var b in books){historySeen[b.Key]=b.Value.History.Count;foreach(var t in b.Value.History){var e=HistoryKeeper.Of(b.Key,t,new RunContext());e.Origin=History.FromWallet;pending.Add(e);}}
-   foreach(var h in stability.Data.Hours.Where(h=>h.Hour.ToUniversalTime().AddHours(1)<=now)){var e=HourEvent(h,new RunContext{Build=h.Builds.Count==1?h.Builds[0]:""});e.Origin=History.FromLogs;pending.Add(e);}
+   foreach(var h in stability.Data.Hours.Where(h=>!h.Sliced&&h.Hour.ToUniversalTime().AddHours(1)<=now)){var e=HourEvent(h,new RunContext{Build=h.Builds.Count==1?h.Builds[0]:""});e.Origin=History.FromLogs;pending.Add(e);}
    journal.Store.After(s=>journal.Backfill(new[]{root}.Concat(HistoryImport.Roots(journal.Folder)).ToArray(),run.Session,pending,History.FromLogs));
    journal.Store.Add(new HistoryEvent{Id=HistoryKeeper.SessionId(run.Session),Type=History.SessionStart,At=History.Text(now),Run=run.Copy(),Data=new Dictionary<string,object>{{"sessao_anterior",before==null?"":before.Session},{"anterior_fechou_bem",before==null?(bool?)null:closed},{"ultimo_sinal_anterior",facts==null?"":History.Text(facts.End)},{"sem_registro_s",facts==null?(double?)null:Math.Max(0,(now-facts.End).TotalSeconds)},{"esquema_logs",ConfigRecord.Schema},{"esquema_historico",History.Schema}}});
    if(v.Change!=Change.Same)HistoryMark(now,before??new RunContext(),run,v,settings,"marca|"+run.Session);
-   stability.Enter(run,v,closed,now);historyHour=Hour(now);historyDone=stability.Complete;journal.Cohorts=CohortCopies();journal.SaveLast(lastRun);
+   // Build 525 did not end a stretch when the parameters changed. Its logs tell if they were the same since the stretch began.
+   bool steady=true;var going=stability.Data.Run;if(going!=null&&string.IsNullOrEmpty(going.Cohort)){var began=going.Start.ToUniversalTime();steady=facts!=null&&facts.Steps.Count>0&&facts.Start<=began.AddSeconds(5)&&facts.At(began).Config==run.Config&&facts.Steps.Where(s=>s.At>=began).All(s=>s.Run.Config==run.Config);}
+   stability.Enter(run,v,closed,now,before,parts,steady);historyDone=stability.Complete;historySeenAll=stability.Time.Observed;journal.Cohorts=CohortCopies();journal.SaveLast(lastRun);
   }
   static DateTime Hour(DateTime t){return new DateTime(t.Year,t.Month,t.Day,t.Hour,0,0,DateTimeKind.Utc);}
   void HistoryMark(DateTime now,RunContext before,RunContext after,Compatibility.Verdict v,Dictionary<string,string> settings,string id){
@@ -164,7 +188,7 @@ namespace BNBIntelligence {
    foreach(var b in books)foreach(var p in b.Value.Positions)m.Open.Add(new HeldPosition{Wallet=b.Key,Symbol=p.Symbol,Address=p.Address,Pair=p.EntryPair,PositionId=p.PositionId??"",Opened=History.Text(p.Created),Cost=p.Cost});
    journal.Store.Add(HistoryKeeper.From(m,History.Live));
   }
-  CohortTime[] CohortCopies(){return stability.Data.Cohorts.Select(c=>new CohortTime{Id=c.Id,Engine=c.Engine,Config=c.Config,FirstAt=c.FirstAt,LastAt=c.LastAt,Why=c.Why,Builds=c.Builds.ToList(),UpSeconds=c.UpSeconds,ValidSeconds=c.ValidSeconds,Sessions=c.Sessions,Interruptions=c.Interruptions,Resumes=c.Resumes}).ToArray();}
+  CohortTime[] CohortCopies(){return stability.Data.Cohorts.Select(c=>new CohortTime{Id=c.Id,Engine=c.Engine,Config=c.Config,FirstAt=c.FirstAt,LastAt=c.LastAt,Why=c.Why,Builds=c.Builds.ToList(),UpSeconds=c.UpSeconds,ValidSeconds=c.ValidSeconds,Sessions=c.Sessions,Interruptions=c.Interruptions,Resumes=c.Resumes,BestSeconds=c.BestSeconds,SetAside=c.SetAside,Stops=new Dictionary<string,int>(c.Stops)}).ToArray();}
   // Before the beat of the validation: a new set of parameters ends the stretch of the earlier one.
   void HistoryBefore(string kind,DateTime now){
    if(strategyMode==null)return;if(lastRun==null){if(now<historyRetry)return;historyRetry=now.AddMinutes(10);HistoryOpen(now);return;}
@@ -175,12 +199,22 @@ namespace BNBIntelligence {
   }
   // After the beat: trades, closed hours and, at the end, the closing itself.
   void HistoryAfter(string kind,DateTime now){
-   if(journal==null||lastRun==null)return;HistoryTrades();var hour=Hour(now);
-   if(hour>historyHour){foreach(var h in stability.Data.Hours.Where(h=>h.Hour.ToUniversalTime()>=historyHour&&h.Hour.ToUniversalTime()<hour).ToArray()){var e=HourEvent(h,lastRun.Run);if(h.Hour.ToUniversalTime()==hour.AddHours(-1))e.Data["carteiras"]=HistoryWallets();journal.Store.Add(e);}historyHour=hour;}
+   if(journal==null||lastRun==null)return;HistoryTrades();HistoryHours(now);WatchSpace(now);
    if(stability.Complete&&!historyDone){historyDone=true;var r=stability.Official;journal.Store.Add(HistoryKeeper.Event(History.Validation,now,lastRun.Run,"concluida|"+lastRun.Run.Cohort+"|"+History.Text(r.Start),"evento","concluída","motivo","72 horas seguidas com os serviços funcionando","detalhe","","horas",r.Length.TotalHours));}else if(!stability.Complete)historyDone=false;
+   var c=stability.Time;if(c!=null&&c.Observed&&!historySeenAll)journal.Store.Add(HistoryKeeper.Event(History.Validation,now,lastRun.Run,"acumulada|"+c.Id+"|"+Math.Round(c.SetAside),"evento","observação acumulada","motivo","72 horas somadas com os serviços funcionando","detalhe","não substitui as 72 horas seguidas","horas",c.ValidSeconds/3600));historySeenAll=c!=null&&c.Observed;
    journal.Cohorts=CohortCopies();
    if(kind=="Encerramento"){var e=HistoryKeeper.Event(History.SessionEnd,now,lastRun.Run,null,"fechou_bem",true,"duracao_s",Math.Max(0,(now-sessionStarted).TotalSeconds),"carteiras",HistoryWallets(),"posicoes_abertas",books.Sum(b=>b.Value.Positions.Count));e.Id=HistoryKeeper.EndId(lastRun.Run.Session);journal.Store.Add(e);lastRun.Closed=true;lastRun.At=History.Text(now);journal.SaveLast(lastRun);journal.Store.Flush(3000);}
    else journal.Store.Open(); // tries again what the disk refused
+  }
+  // Each part of an hour goes with who produced it, once the hour is over. It leaves the file of the validation only when the journal has it.
+  void HistoryHours(DateTime now){
+   var hour=Hour(now);var slices=stability.Data.Slices;slices.RemoveAll(x=>x.Of.Hour.ToUniversalTime()<hour&&journal.Store.Has(SliceEvent(x).Id));var ready=slices.Where(x=>x.Of.Hour.ToUniversalTime()<hour).ToArray();
+   foreach(var x in ready){if(!slicesSent.Add(SliceEvent(x).Id))continue;var e=SliceEvent(x);if(x==ready.Last()&&x.Of.Hour.ToUniversalTime()==hour.AddHours(-1)&&x.Run.Session==lastRun.Run.Session)e.Data["carteiras"]=HistoryWallets();journal.Store.Add(e);}
+   journal.OpenHours=slices.Select(SliceEvent).ToArray();
+  }
+  readonly HashSet<string> slicesSent=new HashSet<string>(StringComparer.Ordinal);
+  static HistoryEvent SliceEvent(HourSlice x){
+   var e=HourEvent(x.Of,x.Run);e.Id=History.Hash("hora|"+History.Text(x.Of.Hour)+"|"+x.Run.Build+"|"+x.Run.Session+"|"+x.Run.Config+"|"+x.Run.Cohort+"|"+x.Earlier);e.Data["de"]=History.Text(x.From);e.Data["ate"]=History.Text(x.To);if(x.Earlier){e.Origin=History.FromLogs;e.Data["atribuicao"]="parte da hora anterior a este histórico";}return e;
   }
   // The wallets are compared with what was already sent, so no code of the orders has to call the journal.
   void HistoryTrades(){
@@ -192,7 +226,7 @@ namespace BNBIntelligence {
   }
   // The numbers of one closed hour. They stay for good; the lines behind them are in the logs of the session.
   static HistoryEvent HourEvent(StabilityHour h,RunContext run){
-   return HistoryKeeper.Event(History.Hour,h.Hour,run,"hora|"+History.Text(h.Hour),"ativo_s",Math.Round(h.UpSeconds),"valido_s",Math.Round(h.ValidSeconds),"sem_registro_s",Math.Round(h.LostSeconds),"reinicios",h.Restarts,"ciclos",h.Cycles,"ciclos_falhos",h.Failed,"ciclos_atrasados",h.Delayed,"auditorias",h.Audits,"auditorias_falhas",h.AuditFailures,"contratos",h.Different,"avaliacoes",h.Evaluated,"decisoes",new Dictionary<string,int>(h.Gates),"rejeicoes",h.Reasons.OrderByDescending(x=>x.Value).Take(15).ToDictionary(x=>x.Key,x=>x.Value),"erros",new Dictionary<string,int>(h.Errors),"paradas",new Dictionary<string,int>(h.Stops),"fontes",h.Sources.ToDictionary(x=>x.Key,x=>(object)new Dictionary<string,int>{{"consultas",x.Value[0]},{"uteis",x.Value[2]},{"falhas",x.Value[3]}}),"registros_omitidos",h.LogsDropped,"cpu_max",Math.Round(h.CpuMax,1),"ram_max_mb",Math.Round(h.RamMax/1048576));
+   return HistoryKeeper.Event(History.Hour,h.Hour,run,"hora|"+History.Text(h.Hour),"ativo_s",Math.Round(h.UpSeconds),"valido_s",Math.Round(h.ValidSeconds),"sem_registro_s",Math.Round(h.LostSeconds),"reinicios",h.Restarts,"ciclos",h.Cycles,"ciclos_falhos",h.Failed,"ciclos_atrasados",h.Delayed,"auditorias",h.Audits,"auditorias_falhas",h.AuditFailures,"contratos",h.Different,"avaliacoes",h.Evaluated,"decisoes",new Dictionary<string,int>(h.Gates),"rejeicoes",h.Reasons.OrderByDescending(x=>x.Value).Take(15).ToDictionary(x=>x.Key,x=>x.Value),"erros",new Dictionary<string,int>(h.Errors),"interrupcoes",h.Stops.Values.Sum(),"paradas",new Dictionary<string,int>(h.Stops),"fontes",h.Sources.ToDictionary(x=>x.Key,x=>(object)new Dictionary<string,int>{{"consultas",x.Value[0]},{"uteis",x.Value[2]},{"falhas",x.Value[3]}}),"registros_omitidos",h.LogsDropped,"cpu_max",Math.Round(h.CpuMax,1),"ram_max_mb",Math.Round(h.RamMax/1048576));
   }
  }
 }

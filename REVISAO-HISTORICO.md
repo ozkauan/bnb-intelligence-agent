@@ -10,16 +10,20 @@ Todos os dados dos testes do repositório são fictícios.
 | A.1 Histórico permanente | `historico/eventos-AAAAMM.jsonl`, um arquivo por mês, com cada linha encadeada à anterior por SHA-256. Guarda operações (compra, venda parcial e final), sessões, marcadores, coortes, exportações, auditorias, importações, validação e um resumo por hora de carteira, decisões, rejeições, Shadow, erros e fontes. A leitura é um evento por vez, com filtros. |
 | A.2 Marcadores de versão | Automáticos em toda mudança de build, motor, código ou parâmetros, com caixa, equity, posições abertas, motivo, justificativa, diferenças e coorte. |
 | A.3 Continuidade da validação | A coorte só continua quando a compatibilidade está provada. A prova compara a identificação do código que decide e do que conta a validação, nunca o nome da versão. Na dúvida começa outra coorte, e o histórico fica. |
-| A.4 Tela | Diagnósticos > Histórico: 15 indicadores, linha do tempo, 8 filtros, lista paginada e CSV. |
+| A.4 Tela | Diagnósticos > Histórico: 16 indicadores, linha do tempo, 8 filtros, lista paginada e CSV. |
 | A.5 Exportações | Completa, novidades, resumo, registrar auditoria, exportar desde uma auditoria e refazer uma exportação anterior. O corte da exportação e o da auditoria são separados. O corte só avança depois de o ZIP ser relido e conferido. |
 | A.6 Importação | Lê ZIP ou pasta antiga, mostra uma prévia e só grava depois da confirmação. Repetir não duplica. Conflitos e registros incompletos ficam fora e aparecem no relatório. Faz cópia de segurança antes. |
 | A.7 Integridade | Linha cortada, alterada, retirada ou ilegível é encontrada e avisada. Meses fechados são compactados e conferidos. Nada é apagado. |
 | Relatórios automáticos | A lista é fixada no instante do corte. Um relatório feito depois não entra no ZIP. |
 
 Regras da validação, para auditoria:
-- As 72 h continuam **seguidas**, com os mesmos critérios de parada.
+- São **dois indicadores separados**, e um nunca substitui o outro:
+  - **Observação acumulada**: 72 h de observação válida somadas na mesma coorte. Sobrevive a fechamento, reinício, computador desligado e atualização compatível. Só conta tempo com os serviços funcionando.
+  - **Estabilidade seguida**: 72 h consecutivas, com os mesmos critérios de parada de antes.
+- Nenhum dos dois prova rentabilidade, e a soma não prova estabilidade.
 - Uma atualização compatível, depois de um fechamento normal, pausa a contagem por até 30 minutos. O tempo fechado não conta.
 - Acima de 30 minutos, em queda, ou sem prova de compatibilidade, o trecho termina.
+- Um trecho em pausa que foi salvo é verificado de novo em cada abertura: encerramento, origem, compatibilidade, coorte, parâmetros, relógio e prazo.
 - Um salto do relógio do Windows acima de 30 s termina o trecho. O tempo observado vem de um contador que o relógio não altera.
 - Mudar parâmetros começa outra coorte.
 
@@ -31,11 +35,39 @@ Regras da validação, para auditoria:
 4. A lista mostrava os últimos gravados, não os mais recentes por data. Um histórico importado empurraria o presente para fora da primeira página.
 5. O filtro por período lia e interpretava o ano inteiro (6,6 s). Agora um dia de um ano leva 0,15 s.
 
+## 2b. Rodada corretiva após a revisão independente
+
+| Item | Resultado | O que acontecia | Correção | Testes |
+| --- | --- | --- | --- | --- |
+| 1 Retomada de pausas | Confirmado | Um trecho salvo em pausa voltava sem nova verificação: uma queda era ignorada, e outros parâmetros deixavam o trecho preso à coorte antiga. | Verificação completa em cada abertura, comparando direto com a build de origem. Sem prova, o trecho termina com o motivo. | `526 retomada reaberta` |
+| 2 Modelo híbrido | Implementado | Só existia a validação seguida. | Dois indicadores na tela, nos diagnósticos (`estabilidade_coortes.csv`) e nos relatórios, com trecho atual, melhor trecho, tempo sem observação, interrupções e motivos. | `526 dois indicadores` |
+| 3 Exportações | Confirmado | O marcador do histórico avançava sem `historico.csv`. Arquivo retirado pela limpeza também movia o corte. "Mesmo tamanho" valia como "sem mudança". Arquivo cortado e refeito era contado duas vezes. | Os marcadores só avançam para o que foi escrito, relido e entregue. O conteúdo é conferido por soma. O número que faltou é pedido de novo. | `526 entrega das exportacoes` |
+| 7 Resumo por hora | Confirmado | A hora inteira ia para a última configuração. | Uma parte por build, motor, parâmetros, sessão e coorte. Hora antiga misturada fica sem atribuição. | `526 horas divididas` |
+| 7 Armazenamento | Parcial | O aviso só vinha no limite. | Avisos antecipados (7 dias, 1 dia, pouco disco) e indicação de cobertura incompleta. | `526 espaco e cobertura` |
+
+**Arquivamento compactado, avaliado:** já existe. Os registros fechados são compactados no lugar, e o original só sai depois de a cópia ser relida e conferida. Uma segunda pasta de arquivo não foi criada: usaria o mesmo disco e quebraria a leitura contínua da exportação e da importação. O limite pode ir até 20 GB.
+
+**Achados desta rodada, também corrigidos:** se o histórico não abrisse, um trecho em pausa podia continuar sem verificação; um trecho da 525 com parâmetros trocados no meio seria creditado aos últimos.
+
+**Atualização real da 525:** o código da 525 gravou o estado, envelhecido para 40 h com dados fictícios, e a candidata abriu cópias isoladas.
+
+| Cenário | Estabilidade seguida |
+| --- | --- |
+| Fechamento normal, mesma configuração | continua com 40 h |
+| Reabrir a mesma build | recomeça (programa reiniciado) |
+| A 525 caiu | recomeça |
+| Outros parâmetros | recomeça em outra coorte |
+| Em pausa, fecha e abre com outros parâmetros | termina, incompatível |
+| Em pausa, cai e reabre | termina, queda antes da retomada |
+
+O tempo válido do trecho em andamento da 525 inicia a soma da coorte só quando os registros dela provam os mesmos parâmetros desde o início do trecho.
+
 ## 3. Testes realmente executados
 
 O resultado da rodada final no Windows está na descrição da PR. Uma rodada anterior teve 296.322 verificações e uma falha, no teste de tamanhos de tela: o monitor pequeno da máquina do GitHub limitava a janela. O teste passou a redimensionar de verdade e a conferir o tamanho.
 
-- Linux, todos os grupos: 93 grupos, 294.986 verificações, 0 falhas. Depois dela só o teste do Shadow foi acrescentado, e o grupo dele passou.
+- Linux, todos os grupos: 98 grupos, 295.156 verificações, 0 falhas.
+- Dois testes antigos mudaram de expectativa: a hora com troca de parâmetros agora tem uma linha por configuração, com a soma conferida, e a identificação do código foi atualizada com a prova.
 - Decisões do motor comparadas com a build 525: 84.076 linhas idênticas.
 - Validação com o relógio certo: 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas e trechos da 525. O caso artificial "sem leitura dos serviços", que o programa nunca produz, ficou fora dessa comparação.
 - Dois pacotes antigos reais, em cópias isoladas e fora do repositório, importados duas vezes cada: nenhuma duplicação, histórico íntegro ao reabrir.
@@ -65,6 +97,10 @@ Abrir, gravar, ler e exportar acontecem fora da tela. O motor não conhece o his
 - Builds anteriores à 525 não têm identificação de código, então cada uma vira uma coorte separada.
 - A prova de compatibilidade depende de testes anotados em `src/40-Compatibilidade.cs`. Quem mudar o código da validação precisa atualizar a identificação; um teste falha se isso for esquecido.
 
+- Depois de reiniciar o computador, o contador que não segue o relógio recomeça. Nesse caso só parte das alterações de relógio durante a pausa pode ser percebida.
+- Em arquivo `.gz`, a soma vem do final do próprio arquivo. Um arquivo danificado que mantenha esse final só é percebido quando for lido inteiro.
+- Horas antigas com mais de uma configuração não podem ser divididas depois.
+
 ## 6. Riscos, compatibilidade e retorno
 
 - Risco principal: `src/75-Estabilidade.cs`, que conta a validação, mudou. A igualdade com a 525 foi testada como descrito acima.
@@ -75,7 +111,7 @@ Abrir, gravar, ler e exportar acontecem fora da tela. O motor não conhece o his
 ## 7. Pendências
 
 - Medir no uso real o crescimento dos registros.
-- Decisão de política, só do Kauan: manter 72 h seguidas ou aceitar 72 h acumuladas na mesma coorte. Aqui ficou como estava.
+- Decisão de política já tomada pelo Kauan: os dois indicadores, sempre separados.
 
 ## 8. Arquivos
 

@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  static Dictionary<string,Action> TestsRejeicoes(FakeNet net){return new Dictionary<string,Action>{{"rejeicoes classificacao",Kinds},{"rejeicoes auditoria do PR 18",Audit18},{"rejeicoes sem informacao futura",NoFuture},{"rejeicoes pool vazio",Emptied},{"rejeicoes registro e resumo",Records},{"rejeicoes sem vaga",()=>Census(net)},{"rejeicoes vagas e cobertura",()=>PlacesAndCoverage(net)}};}
+  static Dictionary<string,Action> TestsRejeicoes(FakeNet net){return new Dictionary<string,Action>{{"rejeicoes cota da fonte",QuotaRules},{"rejeicoes cota simulada",QuotaSimulation},{"rejeicoes isolamento",()=>SpareIsolation(net)},{"rejeicoes classificacao",Kinds},{"rejeicoes auditoria do PR 18",Audit18},{"rejeicoes sem informacao futura",NoFuture},{"rejeicoes pool vazio",Emptied},{"rejeicoes registro e resumo",Records},{"rejeicoes sem vaga",()=>Census(net)},{"rejeicoes vagas e cobertura",()=>PlacesAndCoverage(net)}};}
 
   static readonly DateTime Rej0=new DateTime(2026,1,5,12,0,0,DateTimeKind.Utc);
   // A refusal of the market filter, in a contract whose security was approved, unless the case changes it.
@@ -131,22 +131,64 @@ namespace BNBIntelligence {
    foreach(var t in tokens.Values.Where(x=>PoolIdentity.Executable(x)).Take(14).ToArray())ViewBook(W,()=>TryShadow(W,t,"Nenhum perfil: Momentum nao confirmado"));
   }
   Token Refusal(int i){var t=Safe(Quote(PoolA,1));t.Address="0x"+i.ToString("x").PadLeft(40,'0');t.Pair="0x"+(i+50000).ToString("x").PadLeft(40,'0');t.Permission.Address=t.Address;return t;}
+  // The study turned on, with the source already measured for more than a minute and nobody else asking.
+  void SpareOn(){Prefs.LightFollow=true;spare=new SpareQuota();long sent,bad;PublicApi.DexUse(out sent,out bad);var now=DateTime.UtcNow;foreach(int s in new[]{90,45,1})spare.See(now.AddSeconds(-s),sent,bad);}
+  static void QuotaRules(){
+   var t=new DateTime(2030,1,1,0,0,0,DateTimeKind.Utc);Func<int,int,SpareQuota> with=(perMinute,bad)=>{var q=new SpareQuota();for(int s=0;s<=120;s+=15)q.See(t.AddSeconds(s-120),1000+perMinute*s/60,s<60?0:bad);return q;};
+   Check(new SpareQuota().Refusal(t,0)!=null,"sem medida nao consulta");var young=new SpareQuota();young.See(t.AddSeconds(-30),5,0);young.See(t,5,0);Check(young.Refusal(t,0)!=null,"menos de um minuto medido nao basta");
+   Check(with(20,0).Used(t)==20&&with(20,0).Refusal(t,1)==null&&with(35,0).Refusal(t,1)==null,"com folga consulta: "+with(20,0).Used(t));Check(with(36,0).Refusal(t,1).Contains("posições")&&with(200,0).Refusal(t,0)!=null,"a reserva nunca e usada");
+   Check(with(12,0).Refusal(t,30)==null&&with(12,0).Refusal(t,31)!=null&&with(0,0).Refusal(t,61)!=null,"mais posicoes, reserva maior");Check(with(5,1).Refusal(t,0).Contains("falhou"),"falha recente da fonte para o estudo");
+   var a=with(5,0);a.Take(t);Check(a.Used(t)==6&&a.Refusal(t.AddSeconds(59),0)!=null,"uma por minuto, e a propria conta");
+   var b=with(5,0);b.Limited(t);for(int s=15;s<=3700;s+=15)b.See(t.AddSeconds(s),2000,0);Check(b.Refusal(t.AddMinutes(1),0).Contains("uma hora")&&b.Refusal(t.AddSeconds(3700),0)==null,"um limite: uma hora parado");b.Limited(t.AddSeconds(3700));Check(b.Refusal(t.AddHours(9),0).Contains("reabrir"),"dois limites: parado ate reabrir");
+   var c=with(5,0);c.See(t.AddMinutes(5),1005,0);Check(c.Refusal(t.AddMinutes(5),0)!=null,"computador suspenso: mede outra vez");var d=with(5,0);d.See(t.AddSeconds(15),3,0);Check(d.Refusal(t.AddSeconds(15),0)!=null,"contador reiniciado: mede outra vez");
+  }
+  // A source that refuses the request number 61 of any minute. The same days of requests of the program, with and without the study.
+  static void QuotaSimulation(){
+   var random=new Random(526);int asked=0,extra=0,refusedWith=0,refusedAlone=0,busy=0,days=40;
+   for(int day=0;day<days;day++){
+    var t0=new DateTime(2030,1,1,0,0,0,DateTimeKind.Utc);int positions=random.Next(0,70);int load=random.Next(0,8);var needs=new List<int>(); // seconds of each request of the program, for three hours
+    for(int s=0;s<10800;s++){if(s%600==0)load=Math.Max(0,Math.Min(12,load+random.Next(-2,3)));if(s%5==0)for(int i=0;i<(positions+29)/30;i++)needs.Add(s);if(s%15==0)for(int i=0;i<load/2;i++)needs.Add(s+random.Next(0,3));if(s%60==0)for(int i=0;i<load;i++)needs.Add(s+random.Next(0,10));}
+    foreach(bool study in new[]{false,true}){
+     var quota=new SpareQuota();var window=new Queue<int>();long sent=0,bad=0;int at=0;var list=needs.OrderBy(x=>x).ToArray();Func<int,bool> server=s=>{while(window.Count>0&&s-window.Peek()>=60)window.Dequeue();if(window.Count>=60)return false;window.Enqueue(s);return true;};
+     for(int s=0;s<10800;s++){while(at<list.Length&&list[at]<=s){at++;sent++;if(!server(s)){bad++;if(study)refusedWith++;else refusedAlone++;}}
+      if(!study||s%15!=7)continue;quota.See(t0.AddSeconds(s),sent,bad);if(quota.Refusal(t0.AddSeconds(s),positions)!=null){busy++;continue;}quota.Take(t0.AddSeconds(s));asked++;if(!server(s)){extra++;quota.Limited(t0.AddSeconds(s));}}
+    }
+   }
+   Console.WriteLine("  "+days+" simulacoes de 3 h: "+asked+" consultas do estudo, "+extra+" limitadas; consultas do programa recusadas: "+refusedAlone+" sem o estudo, "+refusedWith+" com ele; "+busy+" vezes o estudo cedeu");
+   Check(asked>500&&extra==0&&refusedAlone>0&&refusedWith==refusedAlone,"o estudo nao tira nenhuma consulta do programa: "+asked+" "+extra+" "+refusedAlone+" "+refusedWith);
+  }
+  // The limit is caused by the study itself: the monitor of the positions goes on asking and pricing.
+  static void SpareIsolation(FakeNet net){
+   net.ResetChain();net.Pools.Clear();PublicApi.ResetLimits();using(var f=Open(NewFolder())){
+    foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();Check(!f.Prefs.LightFollow&&!new UiPrefs().Clean().LightFollow,"desligado por padrao");
+    Action<int,int> refuse=(from,to)=>f.ViewBook(W,()=>{for(int i=from;i<=to;i++)f.TryShadow(W,f.Refusal(i),"Nenhum perfil: Momentum nao confirmado");});refuse(1,60);Check(f.shadows.Count==48&&f.census.Count==0&&f.RejectionNow().Uncovered==12,"desligado: ninguem entra e a falta aparece: "+f.census.Count+" "+f.RejectionNow().Uncovered);
+    f.SpareOn();refuse(49,60);Check(f.census.Count==12,"ligado: os sem vaga entram");Action due=()=>{foreach(var a in f.census.Take(3)){a.Started=a.LastQuote=DateTime.UtcNow.AddMinutes(-5.2);a.LastAttempt=DateTime.MinValue;}};
+    f.Prefs.LightFollow=false;due();int calls=net.Count("dexscreener");Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls,"desligar para as consultas de quem ja estava na lista");
+    f.SpareOn();due();long sent,bad,sent2,bad2;PublicApi.DexUse(out sent,out bad);var clock=WorldClock.Now-DateTime.UtcNow;net.Limited.Add("dexscreener");calls=net.Count("dexscreener");Wait(f.FollowCensus());net.Limited.Clear();PublicApi.DexUse(out sent2,out bad2);
+    Check(net.Count("dexscreener")==calls+1&&f.spare.Limits==1&&!PublicApi.Pressed(DateTime.UtcNow)&&sent2==sent&&bad2==bad,"429 do estudo: a pausa das posicoes nao comeca e a saude da fonte nao muda");
+    net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});var batch=PublicApi.FetchQuoteBatch(new[]{CA});Check(batch.Rows.Count==1&&batch.Failed.Count==0,"logo depois do 429 do estudo, a posicao tem preco");
+    due();calls=net.Count("dexscreener");Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls&&f.CensusYields(DateTime.UtcNow).Contains("uma hora"),"depois do proprio 429 o estudo para: "+f.CensusYields(DateTime.UtcNow));
+    // Before this change the study used the common request, and its limit stopped the positions too.
+    net.Limited.Add("dexscreener");PublicApi.FetchQuoteBatch(new[]{f.census[0].Address});net.Limited.Clear();Check(PublicApi.FetchQuoteBatch(new[]{CA}).Failed.Count==1,"o defeito que havia: um 429 no caminho comum deixa a posicao sem preco");PublicApi.ResetLimits();
+    f.SpareOn();f.monitoring=true;Check(f.CensusYields(DateTime.UtcNow).Contains("monitor"),"o monitor passa primeiro");f.monitoring=false;Check(f.CensusYields(DateTime.UtcNow)==null,"livre outra vez: "+f.CensusYields(DateTime.UtcNow));f.closing=true;
+   }net.Pools.Clear();
+  }
   static void Census(FakeNet net){
    net.ResetChain();net.Pools.Clear();string data=NewFolder();DiagnosticsLog.Init(Path.Combine(data,"registros"));string home=NewFolder();
    using(var f=Open(home)){
     foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();string before=State(f);
-    f.ViewBook(W,()=>{for(int round=0;round<3;round++)for(int i=1;i<=70;i++)f.TryShadow(W,f.Refusal(i),"Nenhum perfil: Momentum nao confirmado");});
+    f.SpareOn();f.ViewBook(W,()=>{for(int round=0;round<3;round++)for(int i=1;i<=70;i++)f.TryShadow(W,f.Refusal(i),"Nenhum perfil: Momentum nao confirmado");});
     Check(f.shadows.Count==48&&f.census.Count==22&&f.census.All(a=>a.Trace.Light)&&f.shadows.All(a=>!a.Trace.Light)&&f.shadowRefused.Count==22,"22 sem vaga passam ao acompanhamento leve, uma vez cada: "+f.shadows.Count+" "+f.census.Count);
-    var one=f.census[0];net.Pools.Add(new FakePool{CA=one.Address,Pair=one.Pair,Price=1});int calls=net.Count("dexscreener");Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls,"fora da janela nada e consultado");
-    /* five only: the local server of Windows refuses more than 260 characters between slashes, which the real source accepts */foreach(var a in f.census.Take(5))a.Started=a.LastQuote=DateTime.UtcNow.AddMinutes(-5.2);calls=net.Count("dexscreener");Wait(f.FollowCensus());
+    var one=f.census[0];net.Pools.Add(new FakePool{CA=one.Address,Pair=one.Pair,Price=1});int calls=net.Count("dexscreener");f.SpareOn();Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls,"fora da janela nada e consultado");
+    /* five only: the local server of Windows refuses more than 260 characters between slashes, which the real source accepts */foreach(var a in f.census.Take(5))a.Started=a.LastQuote=DateTime.UtcNow.AddMinutes(-5.2);calls=net.Count("dexscreener");f.SpareOn();Wait(f.FollowCensus());
     Check(net.Count("dexscreener")==calls+1&&one.Raw.ContainsKey("5")&&one.Trace.Readings==1&&f.census.Count(a=>a.Trace.Readings>0)==1,"uma consulta para os cinco, so o par certo e medido: "+(net.Count("dexscreener")-calls));
     Check(State(f)==before&&f.queues.Count==0&&f.watches.Count==0&&f.trackedQuotes.Count==0&&f.tokens.Count==0,"carteiras, filas e cotacoes do motor nao mudam");
     // A source that fails says nothing about the pool.
-    var two=f.census[1];two.Trace.DrainReads=1;two.Trace.DrainFirst=DateTime.UtcNow.AddMinutes(-20);two.LastAttempt=DateTime.MinValue;net.Down.Add("dexscreener");Wait(f.FollowCensus());net.Down.Clear();Check(two.Trace.DrainReads==1,"falha da fonte nao conta como pool ausente");two.LastAttempt=DateTime.MinValue;PublicApi.ResetLimits();Wait(f.FollowCensus());Check(two.Trace.DrainReads==2,"resposta sem o par conta: "+two.Trace.DrainReads);
+    var two=f.census[1];two.Trace.DrainReads=1;two.Trace.DrainFirst=DateTime.UtcNow.AddMinutes(-20);two.LastAttempt=DateTime.MinValue;net.Down.Add("dexscreener");f.SpareOn();Wait(f.FollowCensus());net.Down.Clear();Check(two.Trace.DrainReads==1,"falha da fonte nao conta como pool ausente");two.LastAttempt=DateTime.MinValue;PublicApi.ResetLimits();f.SpareOn();Wait(f.FollowCensus());Check(two.Trace.DrainReads==2,"resposta sem o par conta: "+two.Trace.DrainReads);
     // The positions come first: after a limit of the source this study stops asking, and also while the monitor fails with a position open.
-    two.LastAttempt=DateTime.MinValue;net.Limited.Add("dexscreener");Wait(f.FollowCensus());net.Limited.Clear();var hit=DateTime.UtcNow;Check(f.CensusYields(hit)&&f.CensusYields(hit.AddMinutes(9))&&!f.CensusYields(hit.AddMinutes(13)),"depois de um limite da fonte, espera");two.LastAttempt=DateTime.MinValue;calls=net.Count("dexscreener");Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls&&two.LastAttempt==DateTime.MinValue,"nada e consultado nem marcado na espera");
-    PublicApi.ResetLimits();f.monitorFailures=1;Check(!f.CensusYields(hit),"falha do monitor sem posicao nao muda nada");f.books[W].Positions.Add(new Position{Address=one.Address});Check(f.CensusYields(hit),"posicao aberta e monitor falhando: cede a vez");f.monitorFailures=0;Check(!f.CensusYields(hit),"monitor de volta");f.books[W].Positions.Clear();
-    f.SaveCensus();one.Started=DateTime.UtcNow.AddMinutes(-126);Wait(f.FollowCensus());Check(f.census.Count==21&&f.rejections.Count==1&&f.rejections[0].Light&&File.Exists(f.RejectionPath()),"terminado sai da lista e vai para o registro");
+    f.SpareOn();net.Limited.Add("dexscreener");PublicApi.FetchQuoteBatch(new[]{one.Address});net.Limited.Clear();var hit=DateTime.UtcNow;Check(PublicApi.Pressed(hit)&&PublicApi.Pressed(hit.AddMinutes(9))&&!PublicApi.Pressed(hit.AddMinutes(13)),"depois de um limite da fonte, espera");two.LastAttempt=DateTime.MinValue;calls=net.Count("dexscreener");f.SpareOn();Wait(f.FollowCensus());Check(net.Count("dexscreener")==calls&&two.LastAttempt==DateTime.MinValue,"nada e consultado nem marcado na espera");
+    PublicApi.ResetLimits();f.monitorFailures=1;f.SpareOn();hit=DateTime.UtcNow;Check(f.CensusYields(hit)==null,"falha do monitor sem posicao nao muda nada: "+f.CensusYields(hit));f.books[W].Positions.Add(new Position{Address=one.Address});Check(f.CensusYields(hit)!=null,"posicao aberta e monitor falhando: cede a vez");f.monitorFailures=0;Check(f.CensusYields(hit)==null,"monitor de volta");f.books[W].Positions.Clear();
+    f.SaveCensus();one.Started=DateTime.UtcNow.AddMinutes(-126);f.SpareOn();Wait(f.FollowCensus());Check(f.census.Count==21&&f.rejections.Count==1&&f.rejections[0].Light&&File.Exists(f.RejectionPath()),"terminado sai da lista e vai para o registro");
     f.ViewBook(W,()=>{var t=f.Refusal(0);t.Address=t.Permission.Address=one.Address;t.Pair=one.Pair;f.TryShadow(W,t,"Nenhum perfil: Momentum nao confirmado");});Check(f.census.Count==21,"o mesmo contrato nao recomeca logo depois");
     var now=f.RejectionNow();Check(now.Pools.Length==1&&now.Running==69&&now.Uncovered==0,"resumo sem contar ninguem duas vezes: "+now.Pools.Length+" "+now.Running+" "+now.Uncovered);
     f.ViewBook(W,()=>{for(int i=100;i<500;i++)f.TryShadow(W,f.Refusal(i),"Nenhum perfil: Momentum nao confirmado");});Check(f.census.Count==CensusLimit&&f.RejectionNow().Uncovered==400-(CensusLimit-21),"o excedente aparece como sem acompanhamento: "+f.RejectionNow().Uncovered);f.SaveCensus();f.SaveShadows();f.closing=true;
@@ -158,7 +200,7 @@ namespace BNBIntelligence {
   }
   static void PlacesAndCoverage(FakeNet net){
    net.ResetChain();net.Pools.Clear();using(var f=Open(NewFolder())){
-    foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();const string why="Nenhum perfil: Momentum nao confirmado";
+    foreach(var t in new[]{f.timer,f.monitorTimer,f.followTimer,f.pulseTimer,f.healthTimer})t.Stop();f.SpareOn();const string why="Nenhum perfil: Momentum nao confirmado";
     f.ViewBook(W,()=>{for(int i=1;i<=50;i++)f.TryShadow(W,f.Refusal(i),why);});Check(f.shadows.Count==48&&f.UsedPlaces()==48,"48 vagas comuns");
     for(int i=0;i<10;i++)f.shadows[i].Trace.Drained=DateTime.UtcNow;Check(f.UsedPlaces()==38,"pool vazio devolve a vaga");f.ViewBook(W,()=>{for(int i=60;i<80;i++)f.TryShadow(W,f.Refusal(i),why);});Check(f.shadows.Count==58&&f.UsedPlaces()==48,"dez contratos novos entram e os vazios continuam medidos: "+f.shadows.Count);
     // Outside the sample, by reason, and never counted as lack of places.

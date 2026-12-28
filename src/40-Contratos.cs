@@ -62,9 +62,19 @@ namespace BNBIntelligence {
  // Time of one cohort. Calendar time is LastAt-FirstAt. Up = program running. Valid = every expected service working. What is left has no data.
  public sealed class CohortTime {
   public string Id="",Engine="",Config="",FirstAt="",LastAt="",Why="";public List<string> Builds=new List<string>();public double UpSeconds,ValidSeconds;public int Sessions,Interruptions,Resumes;
+  // BestSeconds = longest closed stretch in a row. Stops = why the stretches ended. SetAside = valid time of an earlier rule of counting, not added.
+  public double BestSeconds,SetAside;public Dictionary<string,int> Stops=new Dictionary<string,int>();
   internal double CalendarSeconds{get{var a=History.Time(FirstAt);var b=History.Time(LastAt);return a==DateTime.MinValue||b<a?0:(b-a).TotalSeconds;}}
+  // Two answers that never replace each other. Observed adds every valid second under equal rules, across closings and compatible updates. It says how much was
+  // seen, not that the program can stay up: that is the stretch of 72 hours in a row, kept by the validation. Neither says anything about profit.
+  internal bool Observed{get{return ValidSeconds>=StabilityLog.Target*3600;}}
+  internal double IdleSeconds{get{return Math.Max(0,UpSeconds-ValidSeconds-SetAside);}} // open, with some service missing
   internal double NoDataSeconds{get{return Math.Max(0,CalendarSeconds-UpSeconds);}}
  }
+
+ // What was observed in one hour of the clock under one build, engine, set of parameters and cohort. An hour in which something changed has one of these for each side.
+ // Empty = not known, never the latest one. Up = program running. Valid = every expected service working. Lost = without a record. A missing hour was not observed. Interruptions = times that the validation in progress was interrupted, for any reason.
+ public sealed class ObservedHour {public DateTime Hour;public string Build="",Engine="",Config="",Cohort="";public double UpSeconds,ValidSeconds,LostSeconds;public int Interruptions;}
 
  // Every condition that is null or empty accepts everything. To is not included.
  public sealed class HistoryFilter {
@@ -85,5 +95,6 @@ namespace BNBIntelligence {
   VersionMark[] Marks{get;}      // oldest first
   CohortTime[] Cohorts{get;}     // oldest first
   RunContext Now{get;}
+  ObservedHour[] Observed{get;}  // oldest first, with the hour in progress. A cheap copy, safe on the screen thread
  }
 }
