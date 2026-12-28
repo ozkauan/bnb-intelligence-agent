@@ -40,13 +40,15 @@ namespace BNBIntelligence {
  // All the positions of one build, engine, strategy or cohort, in one wallet.
  public sealed class EvoGroup {
   public EvoKind Kind;public string Name,Wallet;public List<EvoItem> Items=new List<EvoItem>();
-  public int Crossed,Open,Lost,NoEntry;public double Realized;public double? Unrealized,UpHours,Exposure;public DateTime From=DateTime.MaxValue,To=DateTime.MinValue;public string[] Engines=new string[0],Configs=new string[0];
+  // Unknown = positions without recorded parameters. Plain = parameters without the name of the engine, null when some text is not known.
+  public int Crossed,Open,Lost,NoEntry;public double Realized;public double? Unrealized,Exposure;public Watched Watch;public int Unknown;public string[] Plain;public DateTime From=DateTime.MaxValue,To=DateTime.MinValue;public string[] Engines=new string[0],Configs=new string[0];
   public int Refused,RefusedSettled,RefusedLost;public Estimate Market; // median conditions come from the contracts the agent refused, which exist with or without purchases
   public EvoItem[] Closed=new EvoItem[0];
   public int Contracts{get{return Closed.Select(i=>i.Contract).Distinct(StringComparer.OrdinalIgnoreCase).Count();}}
   // Share of the finished positions of this version whose result can be used.
   public double? Coverage{get{int all=Closed.Length+Lost+NoEntry;return all==0?(double?)null:100.0*Closed.Length/all;}}
-  public double Days{get{return To>From?(To-From).TotalDays:0;}}
+  public double? UpHours{get{return Watch==null?(double?)null:Watch.UpHours;}}
+  public int Days{get{return Watched.TradeDays(Closed);}} // days with trades, not the calendar between them
   public double? Fall{get{if(Closed.Length==0)return null;double sum=0,top=0,fall=0;foreach(var i in Closed.OrderBy(i=>i.Closed)){sum+=i.Net.Value;top=Math.Max(top,sum);fall=Math.Max(fall,top-sum);}return fall;}}
   public double Net{get{return Closed.Sum(i=>i.Net.Value);}}
   public double Amount{get{var a=Closed.Select(i=>i.Bought).OrderBy(v=>v).ToArray();return a.Length==0?0:a[a.Length/2];}}
@@ -58,9 +60,9 @@ namespace BNBIntelligence {
  }
 
  // Comparison between versions. It reads finished records and changes nothing. Shadow studies and laboratories never enter as operations.
- // The limits were written before any comparison was seen: 20 contracts and 3 days on each side, 95% for the main measure and 99% for the others, because they are many.
+ // The limits were written before any comparison was seen: 20 contracts, 72 hours watched and trades in 3 days on each side, 95% for the main measure and 99% for the others, because they are many.
  public static class Evolution {
-  public const int Enough=20,MinDays=3;public const double MixGap=30,TimesGap=2,AmountGap=.1;
+  public const int Enough=20,MinDays=3;public const double MixGap=30,TimesGap=2,AmountGap=.1,BusyDay=50,SameHours=50;
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
   public static string Label(EvoVerdict v){switch(v){case EvoVerdict.Better:return "Melhorou";case EvoVerdict.Worse:return "Piorou";case EvoVerdict.Unclear:return "Sem diferença conclusiva";case EvoVerdict.Few:return "Dados insuficientes";case EvoVerdict.Incompatible:return "Comparação incompatível";default:return "Só descritivo";}}
   public static string Label(EvoKind k){return k==EvoKind.Build?"Build":k==EvoKind.Engine?"Motor":k==EvoKind.Strategy?"Estratégia":"Coorte";}
@@ -80,8 +82,9 @@ namespace BNBIntelligence {
    foreach(var i in all)if(!i.CostKnown)i.Costs=null;return all;
   }
   static string KeyOf(RunContext r,EvoKind k){return k==EvoKind.Build?r.Build:k==EvoKind.Engine?r.Engine:string.IsNullOrEmpty(r.Cohort)?r.Engine+(string.IsNullOrEmpty(r.Config)?"":", parâmetros "+r.Config):r.Cohort;}
-  // up = hours with the program running in that version. A position that began in one version and ended in another belongs to neither: it is counted apart.
-  public static List<EvoGroup> Groups(IEnumerable<EvoItem> items,EvoKind kind,string wallet,Func<EvoKind,string,double?> up){
+  internal static string NameOf(RunContext r,EvoKind k){return KeyOf(r,k);}
+  // watch = the time really watched in that version, null when nothing was recorded. A position that began in one version and ended in another belongs to neither: it is counted apart.
+  public static List<EvoGroup> Groups(IEnumerable<EvoItem> items,EvoKind kind,string wallet,Func<EvoKind,string,Watched> watch){
    var mine=items.Where(i=>i.Wallet==wallet).ToArray();var groups=new Dictionary<string,EvoGroup>(StringComparer.Ordinal);
    Func<string,EvoGroup> get=name=>{EvoGroup g;if(string.IsNullOrEmpty(name))name="Não registrada";if(!groups.TryGetValue(name,out g))groups[name]=g=new EvoGroup{Kind=kind,Name=name,Wallet=wallet};return g;};
    // Strategies are compared inside the newest engine only: another engine is another experiment.
@@ -94,7 +97,7 @@ namespace BNBIntelligence {
     if(i.Lost){g.Lost++;continue;}if(a!=b){g.Crossed++;get(b).Crossed++;continue;}if(!i.Done){g.NoEntry++;continue;}g.Items.Add(i);Stretch(g,i.Opened,i.Closed);
    }
    foreach(var g in groups.Values){
-    g.Closed=g.Items.OrderBy(i=>i.Closed).ToArray();g.Engines=g.Closed.Select(i=>i.First.Engine??"").Distinct().ToArray();g.Configs=g.Closed.Select(i=>i.First.Config??"").Where(c=>c!="").Distinct().ToArray();g.UpHours=up==null||kind==EvoKind.Strategy?null:up(kind,g.Name);
+    g.Closed=g.Items.OrderBy(i=>i.Closed).ToArray();g.Engines=g.Closed.Select(i=>i.First.Engine??"").Distinct().ToArray();g.Configs=g.Closed.Select(i=>i.First.Config??"").Where(c=>c!="").Distinct().ToArray();g.Unknown=g.Closed.Count(i=>string.IsNullOrEmpty(i.First.Config));g.Watch=watch==null?null:kind!=EvoKind.Strategy?watch(kind,g.Name):g.Engines.Length==1?watch(EvoKind.Engine,g.Engines[0]):null;
     if(g.UpHours>0)g.Exposure=g.Closed.Sum(i=>i.Bought*i.Minutes)/60/g.UpHours;
    }
    return groups.Values.OrderBy(g=>g.From==DateTime.MaxValue?DateTime.MinValue:g.From).ThenBy(g=>g.Name,StringComparer.Ordinal).ToList();
@@ -130,6 +133,7 @@ namespace BNBIntelligence {
     if(now.Kind==EvoKind.Build&&!now.Engines.Intersect(before.Engines).Any())c.Blocks.Add("as builds usam motores diferentes; veja a comparação por motor");
     // An engine changes its name inside the identity of the parameters, so between engines they cannot be matched.
     if(now.Kind!=EvoKind.Cohort&&now.Kind!=EvoKind.Engine&&now.Configs.Length>0&&before.Configs.Length>0&&!now.Configs.Intersect(before.Configs).Any())c.Blocks.Add("os parâmetros do agente são diferentes");
+    if(now.Kind==EvoKind.Engine&&now.Plain!=null&&before.Plain!=null&&!now.Plain.Intersect(before.Plain).Any())c.Blocks.Add("os motores rodaram com parâmetros diferentes");
     if(now.Kind!=EvoKind.Strategy&&!a.Select(i=>i.Strategy??"Manual").Intersect(b.Select(i=>i.Strategy??"Manual")).Any())c.Blocks.Add("as estratégias usadas são diferentes");
    }
    // 2. Differences that could explain a result by themselves. They do not forbid the reading, they forbid the conclusion.
@@ -139,12 +143,19 @@ namespace BNBIntelligence {
     var m=Sampling.Difference(now.Market,before.Market,95);if(m.Low>0||m.High<0)c.Confounders.Add("o mercado estava diferente: os tokens rejeitados variaram "+Fmt.Change(before.Market.Value)+" antes e "+Fmt.Change(now.Market.Value)+" agora em 2 horas");
     if(now.From>=before.To||before.From>=now.To)c.Notes.Add("Os períodos não se sobrepõem. A diferença pode vir do mercado e não da versão.");
     if(!now.Market.Value.HasValue||!before.Market.Value.HasValue)c.Notes.Add("Sem medida das condições de mercado nos dois períodos.");
-    if(now.Configs.Length==0||before.Configs.Length==0)c.Notes.Add("Os parâmetros de um dos lados não foram registrados.");if(now.Configs.Length>1||before.Configs.Length>1)c.Notes.Add("Um dos lados reúne mais de um conjunto de parâmetros.");
+    if(now.Unknown>0||before.Unknown>0||now.Kind==EvoKind.Engine&&(now.Plain==null||before.Plain==null))c.Confounders.Add("os parâmetros de parte das posições não foram registrados");if(now.Configs.Length>1||before.Configs.Length>1)c.Confounders.Add("um dos lados reúne mais de um conjunto de parâmetros");
     if(now.Coverage<90||before.Coverage<90)c.Confounders.Add("faltam resultados em mais de 10% das posições de um dos lados");
    }
-   bool few=now.Contracts<Enough||before.Contracts<Enough||now.Days<MinDays||before.Days<MinDays;
+   if(a.Length>0&&b.Length>0&&now.Watch!=null&&before.Watch!=null){
+    var low=new[]{before,now}.FirstOrDefault(g=>g.Watch.Health<Watched.Healthy);if(low!=null)c.Confounders.Add("em "+low.Name+" os serviços funcionaram em só "+Fmt.Pct(low.Watch.Health,0)+" do tempo aberto");
+    double same=Watched.Overlap(now.Watch,before.Watch);if(now.Kind!=EvoKind.Strategy&&same<SameHours)c.Confounders.Add("as versões foram observadas em horários do dia diferentes, com "+Fmt.Pct(same,0)+" em comum");
+    var busy=new[]{before,now}.FirstOrDefault(g=>Watched.BusiestDay(g.Closed)>BusyDay);if(busy!=null)c.Confounders.Add("mais da metade dos contratos de "+busy.Name+" veio de um único dia");
+    if(now.Watch.Interruptions+before.Watch.Interruptions>0)c.Notes.Add("Interrupções na observação: "+before.Watch.Interruptions+" antes e "+now.Watch.Interruptions+" agora.");
+   }
+   var lacks=new List<string>();foreach(var g in new[]{before,now}){if(g.Contracts<Enough)lacks.Add(g.Name+" tem "+g.Contracts+" contratos");if(g.Watch==null)lacks.Add("o tempo observado de "+g.Name+" não foi registrado");else if(g.Watch.ValidHours<MinDays*24)lacks.Add(g.Name+" foi observada por "+Two(g.Watch.ValidHours,"")+" h válidas");if(g.Days<MinDays)lacks.Add(g.Name+" tem operações em "+g.Days+(g.Days==1?" dia":" dias"));}
+   bool few=lacks.Count>0;
    Describe(c);foreach(var m in Measures)c.Rows.Add(Judge(c,m,few));
-   var main=c.Rows.First(r=>r.Key=="retorno");c.Verdict=main.Verdict;c.Why=c.Blocks.Count>0?"Não dá para comparar: "+string.Join("; ",c.Blocks)+".":few?"São necessários "+Enough+" contratos diferentes e "+MinDays+" dias de cada lado. Há "+before.Contracts+" e "+now.Contracts+" contratos, em "+Two(before.Days,"")+" e "+Two(now.Days,"")+" dias.":main.Why.Replace(Measures[0].About,"Medida principal: retorno líquido sobre o valor investido.");
+   var main=c.Rows.First(r=>r.Key=="retorno");c.Verdict=main.Verdict;c.Why=c.Blocks.Count>0?"Não dá para comparar: "+string.Join("; ",c.Blocks)+".":few?"São necessários, de cada lado, "+Enough+" contratos, "+MinDays*24+" h observadas com os serviços funcionando e operações em "+MinDays+" dias. "+char.ToUpper(lacks[0][0])+string.Join("; ",lacks).Substring(1)+".":main.Why.Replace(Measures[0].About,"Medida principal: retorno líquido sobre o valor investido.");
    return c;
   }
   static EvoRow Judge(EvoComparison c,Measure m,bool few){
@@ -174,6 +185,11 @@ namespace BNBIntelligence {
    add("aberto","PnL não realizado das abertas",g=>g.Open==0?"nenhuma aberta":Fmt.Signed(g.Unrealized),"Estimativa pelo preço de agora, depois dos custos da venda. Não entra em nenhum outro número.");
    add("drawdown","Drawdown máximo do resultado realizado",g=>g.Fall.HasValue?Fmt.Money(g.Fall):Fmt.None,"Maior queda da soma dos resultados desde um topo. Cresce com o número de operações.");
    add("relacao","Relação ganho/perda",g=>{var w=g.Closed.Where(i=>i.Net>0).ToArray();var l=g.Closed.Where(i=>i.Net<0).ToArray();return w.Length==0||l.Length==0?Fmt.None:Two(w.Average(i=>i.Net.Value)/-l.Average(i=>i.Net.Value),"");},"Ganho médio dividido pela perda média.");
+   add("observado","Tempo observado válido",g=>Watched.Text(g.Watch),"Horas com o programa aberto e os serviços necessários funcionando. O computador desligado não conta.");
+   add("aberto_h","Tempo com o programa aberto",g=>g.Watch==null?"não registrado":Fmt.Span(TimeSpan.FromSeconds(g.Watch.Up)),"Inclui o tempo com algum serviço parado.");
+   add("calendario","Parte do período que foi observada",g=>g.Watch==null?Fmt.None:Fmt.Pct(g.Watch.Coverage,0),"Tempo válido dividido pelo calendário entre a primeira e a última hora desta versão.");
+   add("interrupcoes","Interrupções na observação",g=>g.Watch==null?Fmt.None:g.Watch.Interruptions.ToString(Inv),"Quedas e pausas registradas dentro do período.");
+   add("dias","Dias com operações",g=>g.Days.ToString(Inv),"Dias diferentes em que uma posição foi aberta.");
    add("frequencia","Operações por 24 h com o programa aberto",g=>g.UpHours>0?Two(g.Closed.Length*24/g.UpHours.Value,""):Fmt.None,"Mais operações não é melhor por si só.");
    add("exposicao","Exposição média",g=>g.Exposure.HasValue?Fmt.Money(g.Exposure):Fmt.None,"Dinheiro em posições, em média, em cada hora com o programa aberto.");
    add("reacao","Reação nas saídas",g=>Fmt.None,"O programa não registra quanto tempo passou entre o preço cruzar o stop e a venda. Este dado depende da Frente B.");
