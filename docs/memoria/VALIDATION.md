@@ -6,7 +6,8 @@ Atualizado em 27/12/2026. Diz o que conta como validado e quando uma versão nov
 
 | Pergunta | Critério | Onde |
 |---|---|---|
-| O programa é estável? | 72 horas seguidas com todos os serviços funcionando | Abaixo |
+| O programa é estável? | 72 horas **seguidas** com todos os serviços funcionando | Abaixo |
+| As regras foram observadas tempo suficiente? | 72 horas **somadas** na mesma coorte, só com os serviços funcionando (PR 23, não publicado) | Abaixo |
 | As regras dão resultado? | Amostra grande na mesma coorte, com período separado para validar | [EXPERIMENTS](EXPERIMENTS.md) e [ROADMAP](../../ROADMAP.md#critérios-antes-de-sequer-discutir-dinheiro-real) |
 | O código faz o que diz? | Suíte do Windows e decisões idênticas quando nada deveria mudar | [ARCHITECTURE](ARCHITECTURE.md#testes) |
 
@@ -18,6 +19,15 @@ Uma não prova a outra. Nenhuma build concluiu as 72 horas até a data deste doc
 - Os limites que interrompem estão em [DECISIONS](DECISIONS.md#prazos-da-validação-de-72-horas). Compra ou venda não é exigida.
 - Computador desligado ou programa fechado não conta como observação.
 - Uma validação interrompida nunca é chamada de concluída.
+
+## Dois indicadores, decididos pelo Kauan em 27/12/2026
+
+| Indicador | O que conta | O que sobrevive |
+|---|---|---|
+| Observação acumulada | Soma do tempo com os serviços funcionando, por coorte | Fechamento, reinício, computador desligado e atualização compatível |
+| Estabilidade seguida | Trecho sem interrupção | Só atualização compatível, com fechamento normal e até 30 min |
+
+Aparecem sempre separados. Um nunca completa o outro, e nenhum prova rentabilidade. Tempo não passa entre coortes incompatíveis.
 
 ## Continuidade entre versões
 
@@ -33,7 +43,7 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
-### Como o PR 23 decide (regra 1, `cb3d557`)
+### Como o PR 23 decide (regra 1, `ea2643d`)
 
 - **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
 - Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.
@@ -51,6 +61,8 @@ O nome da versão e a descrição do commit não provam equivalência.
 - Atualização compatível, com o programa fechado normalmente e reaberto em até 30 minutos: a contagem pausa e continua. O tempo fechado não conta.
 - Acima de 30 minutos, depois de uma queda ou sem prova de compatibilidade: o trecho termina.
 - Salto do relógio do Windows acima de 30 s: o trecho termina. O tempo observado vem de um contador que o relógio não altera.
+
+Um trecho salvo em pausa é conferido de novo a cada abertura: encerramento, build de origem, coorte, parâmetros, relógio e prazo. O trecho da 525 só é aproveitado se os registros dela provarem os mesmos parâmetros desde o início.
 
 Na primeira atualização a partir da 525, a versão anterior é lida dos registros dela. Isso foi testado com dados fictícios, não na máquina do Kauan.
 

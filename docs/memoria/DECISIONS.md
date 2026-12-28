@@ -17,6 +17,7 @@ Tomadas pelo Kauan. Só ele muda.
 | K7 | Preferir fontes gratuitas e avisar antes de qualquer custo | |
 | K8 | O laboratório pode sugerir, nunca aplicar | Nenhuma estratégia muda sozinha |
 | K9 | Nenhum modelo de IA altera regras de risco ou autoriza operações (27/12/2026) | Vale também para integrações futuras |
+| K11 | A validação tem dois indicadores separados: 72 h de observação somada por coorte e 72 h de estabilidade seguida (27/12/2026) | Fechar o computador não apaga o que foi observado, e a soma não prova estabilidade |
 | K10 | Gas de US$ 0,005 é só hipótese de sensibilidade | Falta comparar com transações reais equivalentes |
 | K11 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
 
@@ -34,7 +35,7 @@ Tomadas pelo Kauan. Só ele muda.
 | T8 | O Shadow nunca alimenta compras nem saídas | Ele mede, e seus preços não seguem a regra do motor | Build 521 |
 | T9 | Laboratório, viabilidade, social e concorrentes só observam | Um sinal só vira regra depois de medido, com coorte nova | [EXPERIMENTS](EXPERIMENTS.md) |
 | T10 | Limites de estudos têm versão (S1, E1, R1) | Mudar um limite sem trocar a versão mistura amostras | Builds 522 e 523 |
-| T11 | A validação de 72 horas pertence a uma única build | Outra versão tem outro comportamento | [REVISAO-521](../../REVISAO-521.md), seção 5 |
+| T11 | Até a 525, a validação de 72 horas pertence a uma única build. O PR 23 troca isso por coorte | Outra versão tem outro comportamento | [REVISAO-521](../../REVISAO-521.md), seção 5 |
 | T12 | Stop usa resultado líquido | Mede o que sobraria de fato. Os custos aproximam o stop | [STRATEGIES](STRATEGIES.md) |
 | T13 | Memória do projeto em Markdown no repositório, com links relativos | Funciona no GitHub, no Obsidian e em qualquer agente, sem dependência | Este conjunto |
 | T14 | `CLAUDE.md` só importa `AGENTS.md` | Uma fonte de regras para todos. [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) lê `AGENTS.md`, e o [Claude Code](https://code.claude.com/docs/en/memory) aceita o import | |

@@ -1,99 +1,98 @@
 # Rodada estrutural: relatório consolidado para revisão independente
 
-27/12/2026. Base: `main` na build 525 (`0120187`, motor V7.4). Só Paper Mode. **Nada foi mesclado, publicado nem instalado.** Escrito pelo Claude, que também escreveu o código. Não houve revisor independente até aqui.
+27/12/2026, segunda versão, depois da rodada corretiva pedida pela revisão do ChatGPT. Base: `main` na build 525 (`0120187`, motor V7.4). Só Paper Mode. **Nada foi mesclado, publicado nem instalado.** Escrito pelo Claude, que também escreveu o código.
 
-Cada afirmação abaixo diz se foi **medida**, **estimada** ou se é **hipótese**. Os dados dos testes do repositório são fictícios. Só os totais das hipóteses do Shadow vêm de um diagnóstico real da build 521, sem valores nem horários de operações.
+Cada afirmação diz se foi **medida**, **estimada** ou se é **hipótese**. Os testes usam só dados fictícios. Os totais das hipóteses do Shadow vêm de um diagnóstico real da 521, sem valores nem horários de operações.
 
 ## 1. Conclusão
 
-- As quatro frentes funcionam juntas no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/pull/26), commit `af822b9`. Ele serve só para teste e **não deve ser mesclado**.
-- **Medido:** com as quatro juntas, as decisões do motor são idênticas às da 525 nas 84.076 linhas comparadas. A comparação e a rodada do Linux foram feitas em `2ac401e`. Depois disso só mudaram testes, o workflow e a forma como o estudo das saídas usa threads, e a identificação do código de decisão continua a mesma (`e40193a7311eaaef`).
-- **Medido:** no Linux, 144 grupos, 297.020 verificações, 0 falhas. No Windows, no commit final: 147 grupos, **297.869 verificações, 0 falhas** ([rodada](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52200612788)).
-- **Não medido:** rede real, uso contínuo, computador do Kauan e a atualização de verdade da 525 para uma versão nova.
-- **Recomendação:** revisar os pontos da seção 4 antes de qualquer merge. Depois, juntar PR 23, PR 18 e PR 24, nesta ordem, em **uma única publicação**. O PR 20 só tem documentos e não publica nada.
+- Os apontamentos foram avaliados: **cinco defeitos confirmados e corrigidos** (itens 1, 3, 4, 5 e 6), a atribuição de horas do item 7 também, e o modelo híbrido do item 2 foi implementado. Duas partes não se confirmaram (seção 2).
+- Commit candidato único: `676cf3b`, no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/pull/26), que serve só para teste e **não deve ser mesclado**.
+- **Recomendação:** ainda não publicar. Pedir ao ChatGPT que confira as correções da seção 2 e os pontos da seção 5. Se aprovar, publicar os PRs 23, 18 e 24 em uma só versão, com autorização explícita do Kauan.
 
-## 2. Entrega por frente
+## 2. Rodada corretiva
+
+| Item | Resultado | O que acontecia | Correção | Teste | Código |
+|---|---|---|---|---|---|
+| 1. Retomada de pausas | **Confirmado** | Um trecho salvo em pausa voltava sem nova verificação. Uma queda era ignorada. Com outros parâmetros, as horas ficavam presas à coorte antiga, sem motivo registrado | Toda abertura confere encerramento, build de origem, compatibilidade direta com ela, coorte, parâmetros, relógio e prazo de 30 min. Sem prova, o trecho termina com o motivo | `526 retomada reaberta` | [`Refused`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/75-Estabilidade.cs#L134), [`ClockMoved`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/75-Estabilidade.cs#L145) |
+| 2. Modelo híbrido | **Implementado** | Só existia a contagem seguida | Observação acumulada por coorte e estabilidade seguida, separadas na tela, nos diagnósticos e nos relatórios. Uma nunca completa a outra | `526 dois indicadores` | [`Observation`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/75-Estabilidade.cs#L244) |
+| 3. Exportações | **Confirmado** | O marcador avançava sem `historico.csv`, ou com arquivo retirado pela limpeza. Tamanho igual valia como conteúdo igual | O marcador só avança para o que foi escrito, relido e entregue. O conteúdo é conferido por soma. O que faltou é pedido de novo | `526 entrega das exportacoes`, `novidades` | [`Write` e `Settle`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/18-Exportacoes.cs#L19) |
+| 4. Isolamento do Shadow | **Confirmado** no PR 18 | Um 429 do acompanhamento leve pausava também as cotações das posições | Desligado por padrão. Cota, conexão e pausa próprias, reserva para o monitor e parada de uma hora no primeiro 429 | `rejeicoes isolamento`, `rejeicoes cota` | [`SpareQuota`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/84-CotaExperimental.cs#L11), [`CensusYields`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/84-JanelaRejeicoes.cs#L63) |
+| 4. Estudo das saídas e DEX Screener | **Não confirmado** | O estudo do PR 24 não consulta essa fonte. Só observa as cotações que o motor já pediu | A função que consultava, sem uso no programa, foi para os testes | `saidas: reserva do agente` | [`src/69-ProtecaoSaidas.cs`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/69-ProtecaoSaidas.cs) |
+| 4. Estudo das saídas e BNB Chain | **Achado na conferência** | Lia primeiro o mesmo nó principal do agente, e uma recusa parava só aquele nó | Não usa mais esse nó, e a primeira recusa para o estudo inteiro por 5 min ou mais | `saidas: reserva do agente` | O mesmo arquivo |
+| 5. Tamanho da entrada | **Confirmado** | Usava a última coorte com posições encerradas | Só a coorte ativa e a carteira exibida. Sem dados, a tela diz isso. Os sete dias viraram 168 h observadas e operações em 7 dias. Os US$ 5 não mudam | `evolucao tamanho`, `evolucao na janela` | [`SizeOf`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/99-JanelaEvolucao.cs#L89) |
+| 6. Comparação entre versões | **Confirmado** | Valia o calendário. Parâmetros desconhecidos ou misturados só geravam aviso | 72 h válidas de cada lado, operações em 3 dias, e impedimento com parâmetros desconhecidos ou misturados, cobertura ruim ou amostra concentrada | `evolucao leituras` | [`Compare`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/99-Evolucao.cs#L127) |
+| 7. Resumo por hora | **Confirmado** | A hora inteira ia para a última configuração | Uma parte por build, motor, parâmetros, sessão e coorte. Hora antiga misturada fica sem atribuição | `526 horas divididas` | [`HistoryHours`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/18-JanelaHistorico.cs#L210) |
+| 7. Espaço | **Complementado** | O aviso só vinha no limite | Avisos com 7 dias, com 1 dia e com pouco disco, e indicação de cobertura incompleta | `526 espaco e cobertura` | [`WatchSpace`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/18-TelaHistorico.cs#L117) |
+| 7. Arquivamento em outra pasta | **Avaliado e recusado** | Os registros fechados já são compactados no lugar, e o original só sai depois de a cópia ser conferida | Nenhuma. Outra pasta usaria o mesmo disco. O limite pode ir até 20 GB, e nada é apagado | | |
+
+## 3. Evidências no mesmo commit `676cf3b`
+
+| Teste | Resultado medido |
+|---|---|
+| Suíte completa, Windows | 156 grupos, **298.114 verificações, 0 falhas** ([rodada](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52212119067)) |
+| Suíte completa, Linux | 153 grupos, 297.271 verificações, 0 falhas |
+| Decisões contra a 525 | 84.076 linhas idênticas: 12.000 tokens fictícios, 4 carteiras, 1.954 operações |
+| Contrato | decisão `e40193a7311eaaef`, contagem `18823eeb06489e39`, estudos `7e784932d7e1f479` |
+| Persistência e migração, exportação, isolamento | Grupos da seção 2, dentro das duas suítes |
+
+**Atualização real a partir da 525.** O código publicado da 525 gravou uma pasta fictícia, com um trecho envelhecido para 40 h. O candidato, numerado 526, abriu cópias isoladas dela em outro processo:
+
+| Cenário | Estabilidade seguida | Observação acumulada |
+|---|---|---|
+| Fechamento normal, mesma configuração | Continua com 40 h | 40 h |
+| A mesma versão nova é fechada e aberta de novo | Recomeça | 40 h |
+| A 525 caiu | Recomeça | 40 h |
+| Outros parâmetros | Recomeça em outra coorte | 0 h na coorte nova |
+| Em pausa, fecha e abre com outros parâmetros | Termina, com o motivo | 40 h ficam na coorte antiga, 0 h na nova |
+| Em pausa, cai e reabre | Termina, com o motivo | 40 h |
+
+No candidato anterior, `af822b9`, os dois últimos casos falhavam. **Portanto a atualização compatível continua elegível para preservar o progresso.** Isso foi provado com cópias e dados fictícios, não no computador do Kauan.
+
+## 4. Entrega por frente
 
 | Item | A. Histórico e validação | B. Saídas e cotações | C. Análise e comparação | D. Memória |
 |---|---|---|---|---|
-| 1. PR | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18), sobre o 23 | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) |
-| 2. Commit final | `cb3d557` | `0479300` | `27882c4` | O último do PR 20 |
-| 3. Implementado | Histórico mensal encadeado, marcadores de versão, coortes, pausa em atualização compatível, tela Histórico, exportações com corte, auditorias, importação de pacotes antigos | Detecção de cópia congelada, divergência persistente e nó atrasado, confirmação do pool, placar de cinco políticas de saída | Rejeições R3, comparação de build, motor, estratégia e coorte, relatório de evolução, indicador de tamanho da entrada | AGENTS, CLAUDE, 14 documentos de memória, roadmap, recuperação, privacidade |
-| 4. Pendente | Medir o crescimento dos registros em uso real | Rodar com a rede real. Impacto e retirada em pools V3 ficam "ND". Sem terceira fonte independente | Repetir as hipóteses em outra sessão. Tempo de reação das saídas não é registrado pelo programa | Atualizar depois da decisão do Kauan |
-| 5. Arquivos | 25, com 9 novos em `src/` | 8, com 2 novos em `src/` | 22 além do PR 23, com 6 novos em `src/` | 20, nenhum em `src/` |
-| 6. Testes (medido) | Windows: 296.334 verificações, 0 falhas | Windows: 294.836 verificações, 0 falhas | Windows: 297.260 verificações, 0 falhas | Links e varredura de privacidade |
-| 7. Limitações | Decisões e cotações só em resumo por hora no histórico permanente | Quedas simuladas. Impacto estimado não prova execução | Uma única sessão real, com regras escritas depois de vê-la | Depende de cada PR atualizar o documento do seu assunto |
-| 8. Risco de regressão | Médio: mudou a contagem da validação (`src/75`) | Baixo desligado, que é o padrão | Baixo no motor, médio na rede: o acompanhamento leve está sempre ligado | Nenhum no programa |
-| 9. Validação | Coorte continua após fechamento normal de até 30 min | Nenhum arquivo de decisão mudou | Dois arquivos de decisão mudaram, com prova de equivalência | Nenhum |
-| 10. Desempenho (medido) | 365 dias: 25,2 MB, abre em 1,2 s no Windows, em segundo plano | 0,11 ms da interface por passada no Windows, com servidor local | 365 dias: tela em 253 ms, exportação em 439 ms, mais 5,5 MB, no Linux | Nenhum |
-| 11. Registros antigos | Lidos como antes. Campos novos opcionais | Nenhum formato muda | Legíveis. R2 e R3 não se somam | Não se aplica |
-| 12. Reversão | Voltar à build anterior, que ignora `historico/`. A continuidade da validação ao voltar **não foi testada** | Desligar a opção ou reverter o PR | Voltar à build anterior, que ignora os dois arquivos novos | Reverter o commit |
-| 13. Plugins | Nenhum | Nenhum | Nenhum | Nenhum |
+| PR | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18), sobre o 23 | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) |
+| Commit final | `ea2643d` | `9bae264` | `911a688` | O último do PR 20 |
+| Windows no próprio PR | 296.499 verificações, 0 falhas | 294.854 verificações, 0 falhas | 297.487 verificações, 0 falhas | Só documentos |
+| Pendente | Medir o crescimento dos registros em uso real | Rodar com a rede real | Repetir as hipóteses em outra sessão | |
+| Risco de regressão | Médio: mudou a contagem da validação | Baixo, desligado por padrão | Baixo, consultas a mais desligadas por padrão | Nenhum no programa |
+| Impacto na validação | Continua após fechamento normal de até 30 min | Nenhum arquivo de decisão mudou | Dois arquivos de decisão mudaram, com prova de equivalência | Nenhum |
+| Desempenho, medido na primeira rodada | 365 dias: 25,2 MB, abre em 1,2 s no Windows, em segundo plano | 0,11 ms da interface por passada | 365 dias: tela em 253 ms, exportação em 439 ms, no Linux | Nenhum |
+| Registros antigos | Abrem. Campos novos são opcionais | Nenhum formato muda | Legíveis. R2 e R3 não se somam | Não se aplica |
+| Reversão | Voltar à build anterior, que ignora `historico/`. A continuidade da validação ao voltar **não foi testada** | Desligar a opção ou reverter | Voltar à build anterior, que ignora os arquivos novos | Reverter o commit |
+| Plugins | Nenhum | Nenhum | Nenhum | Nenhum |
 
-O servidor de linguagem C# não existe no ambiente usado. Nenhuma dependência nova foi acrescentada.
+O detalhe de cada frente, com funcionalidades e arquivos, está em `REVISAO-HISTORICO.md`, `REVISAO-PROTECAO-SAIDAS.md`, `REVISAO-EVOLUCAO.md` e `REVISAO-REJEICOES.md`, no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/tree/676cf3b).
 
-Detalhes no código de cada PR: `REVISAO-HISTORICO.md`, `REVISAO-PROTECAO-SAIDAS.md`, `REVISAO-EVOLUCAO.md` e `REVISAO-REJEICOES.md`, todos também no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/tree/af822b9).
+## 5. Pontos que merecem nova auditoria
 
-## 3. O que é medido, estimado e hipótese
+1. **A retomada** cobre todos os caminhos? Confira [`Enter`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/75-Estabilidade.cs#L112) e [`Beat`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/75-Estabilidade.cs#L165), e a equivalência da contagem com a 525, provada em 300 sequências aleatórias.
+2. **A classificação dos arquivos** em [`src/40-Compatibilidade.cs`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/40-Compatibilidade.cs#L18). Um arquivo fora de "decisão" que influencie compras escaparia da prova. Confira `01` e `33`.
+3. **O corte das exportações** quando algo falha depois do ZIP pronto: [`KeepPoint`](https://github.com/ozkauan/bnb-intelligence-agent/blob/676cf3b/src/99-JanelaNovidades.cs#L43).
+4. **Os limites da comparação** são razoáveis? 20 contratos, 72 h válidas e 3 dias são escolhas, não resultados medidos.
+5. **A comparação de decisões** usa entradas fixas. Ela não mede efeito de rede nem de horário.
 
-**Medido**
+## 6. Limitações restantes
 
-- Decisões iguais: 12.000 tokens fictícios em 4 carteiras e 1.954 operações. Repita com `Testes.exe --decisoes` na 525 e no PR 26.
-- Contagem da validação igual à da 525 em 300 sequências aleatórias com o relógio certo.
-- Uma cotação de queda pode ficar incerta por 60, 120 e 300 s, enquanto a fonte repetir a cópia antiga. **O defeito existe na 525 e não foi corrigido no motor**, porque corrigir muda decisões.
-- Tamanho do `Agent.cs` reunido: 1.541.838 bytes, contra 1.201.007 na 525. O limite dos instaladores é 2.097.152.
+- **Não testado:** rede real por tempo longo, uso contínuo, queda real de energia e atualização no computador do Kauan.
+- **Cota da DEX Screener:** a fonte não informa o que resta. O isolamento foi provado em simulação (3.042 consultas do estudo, nenhuma recusada, e as mesmas 1.041 recusas do programa com e sem ele). Por isso segue desligado.
+- **Trecho da 525:** só é aproveitado quando os registros dela provam os mesmos parâmetros desde o início. Se a primeira abertura for com outros parâmetros, essas horas não voltam para a soma depois.
+- **Relógio:** depois de reiniciar o computador durante a pausa, só parte das alterações do relógio pode ser percebida.
+- **Arquivo `.gz`:** a soma vem do final do próprio arquivo. Um dano que preserve esse final só aparece na leitura completa.
+- **Defeito conhecido no motor, sem correção:** uma cotação de queda pode ficar incerta por 60, 120 e 300 s enquanto a fonte repetir a cópia antiga (medido em teste). Corrigir muda decisões e exige motor e coorte novos.
+- **Tamanho:** o `Agent.cs` reunido tem 1.586.473 bytes, contra 1.201.007 na 525. O limite dos instaladores é 2.097.152.
+- **Estimativa:** os registros detalhados enchem 1 GB em 9 a 10 dias.
+- **Hipóteses:** os filtros podem descartar oportunidades (13 perdidas em 723 pools, nenhuma potencialmente executável, uma só sessão), e ler o pool na BNB Chain melhoraria as saídas. Nada aqui prova rentabilidade nem autoriza mudar filtro.
 
-**Estimado**
+## 7. Integração e publicação
 
-- Os registros detalhados enchem 1 GB em 9 a 10 dias. No limite param de ser gravados, e a lacuna é anotada. Nada é apagado.
-- Em queda de 50% em 10 s, a venda simulada sai em 25,9 s de mediana. Com leitura do pool na BNB Chain a cada passada, 3,4 s. É simulação, não execução.
+1. **PR 23**, depois **PR 18**, depois **PR 24**, em **uma única publicação**. Os conflitos em `src/40` e `src/54` estão resolvidos no PR 26 como referência.
+2. No commit final: `Testes.exe --contrato src`, atualizar `src/40-Compatibilidade.cs`, repetir `--decisoes` e a suíte do Windows.
+3. **PR 20** a qualquer momento. Só documentos, não publica nada.
+4. **Não publicar junto:** os PRs 16, 17, 19 e 22, nem qualquer correção do motor.
 
-**Defeitos achados só com tudo junto**
+**Validação em andamento:** o caminho mais prudente continua sendo terminar as 72 horas seguidas da 525 antes. Se o Kauan preferir publicar antes, precisa fechar a 525 normalmente e abrir a nova em até 30 minutos, com os mesmos parâmetros.
 
-- Um teste de tempo da frente B falhou uma vez no Windows, por falta de threads livres no próprio teste. Foi corrigido em `0479300` sem mudar o limite exigido. De quebra, o estudo deixou de usar as threads do monitor.
-- A suíte passou do tempo do workflow. Nenhum teste foi retirado; só o limite aumentou, no PR 26.
-- Um teste de tela da frente A dependia do monitor da máquina. Foi corrigido em `cb3d557`.
-
-**Hipótese**
-
-- Os filtros atuais podem descartar oportunidades: 13 perdidas em 723 pools, nenhuma potencialmente executável, em uma só sessão. Não autoriza mudar filtro.
-- Ler o pool na BNB Chain melhoraria as saídas reais.
-- Nenhum resultado aqui prova rentabilidade.
-
-## 4. Pontos que merecem auditoria
-
-Os links apontam para o código das quatro frentes juntas.
-
-| # | Pergunta | Onde |
-|---|---|---|
-| 1 | A nova contagem só prolonga a validação quando deve? A pausa de 30 min pode esconder uma falha? A equivalência não cobre o caso sem leitura dos serviços, que o programa não produz | [`Enter`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/75-Estabilidade.cs#L103), [`Beat`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/75-Estabilidade.cs#L123) |
-| 2 | A classificação dos arquivos está certa? Um arquivo fora de "decisão" que influencie compras escaparia da prova. Confira `01` e `33` | [`src/40-Compatibilidade.cs`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/40-Compatibilidade.cs#L18) |
-| 3 | As identificações da 524 e da 525 e as duas provas estão corretas? Na revisão interna, a frente C havia trocado as antigas por engano, o que dispensava a prova. Foi corrigido em `db8eaab`, com teste | [`Proofs`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/40-Compatibilidade.cs#L34) |
-| 4 | O acompanhamento leve das rejeições divide a cota gratuita da DEX Screener com as posições. Ele cede em erro 429 e em falha do monitor, mas se a consulta dele atingir o limite, a pausa vale para todos. **A comparação de decisões usa entradas fixas e não mede esse efeito** | [`CensusYields` e `FollowCensus`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/84-JanelaRejeicoes.cs#L64) |
-| 5 | A primeira abertura depois da 525 lê a versão anterior nos registros dela. Só foi testada com dados fictícios | [`HistoryOpen`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/18-JanelaHistorico.cs#L142) |
-| 6 | Uma queda de energia pode perder ou duplicar um evento do histórico? Foi simulada cortando arquivos | [`Append`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/18-Historico.cs#L68), [`Load`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/18-Historico.cs#L115) |
-| 7 | A importação pode misturar carteiras ou duplicar operações parecidas? | [`Reconcile` e `Apply`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/18-ImportacaoHistorico.cs#L100) |
-| 8 | O estudo das saídas está mesmo isolado das ordens? Ele escuta as cotações por um gancho em `src/01` e, ligado, faz até 60 consultas por minuto | [`StudyExits`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/69-ProtecaoSaidas.cs#L209), [`Judge`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/69-ProtecaoSaidas.cs#L72) |
-| 9 | Os limites de 20 contratos e 3 dias e os intervalos bastam para dizer "melhorou"? Amostras pequenas e muito desiguais tornam o intervalo aproximado | [`Compare` e `Judge`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/99-Evolucao.cs#L124) |
-| 10 | As classes de rejeição usam só o que se sabia na hora? | [`Judge`](https://github.com/ozkauan/bnb-intelligence-agent/blob/af822b9/src/83-Rejeicoes.cs#L126) |
-
-## 5. Ordem de integração e publicação
-
-1. **PR 23**, que define os contratos de dados.
-2. **PR 18**, que depende do 23.
-3. **PR 24**. Há conflitos pequenos com os anteriores em `src/54` e `src/40`, já resolvidos no PR 26 como referência.
-4. Levar o limite de tempo de `.github/workflows/verificar.yml` do PR 26. A suíte somada leva cerca de 18 minutos, e o limite atual, de 18, corta o último grupo. Quase metade é um só teste, o do vídeo com som.
-5. Rodar `Testes.exe --contrato src`, atualizar a prova em `src/40-Compatibilidade.cs`, repetir `--decisoes` e a suíte do Windows no commit final.
-6. **PR 20** a qualquer momento.
-
-**O que pode sair junto:** 23, 18 e 24, em uma só versão. Pelas regras do PR 23, as decisões são as mesmas da 525, então a coorte e as 72 horas em andamento devem continuar se o programa for fechado normalmente e reaberto em até 30 minutos. Isso foi testado com dados fictícios, **nunca em uma atualização real**.
-
-**O que é mais prudente:** se a prioridade for não arriscar a validação, terminar as 72 horas da 525 antes de publicar. Se o Kauan preferir separar os riscos, o PR 23 pode sair sozinho. O PR 18 é o único com consultas novas ligadas por padrão. Cada publicação extra é mais uma interrupção.
-
-**Não publicar junto:** os PRs 16, 17, 19 e 22, que são de outra rodada, e qualquer correção do motor para a cotação incerta, que exige motor e coorte novos.
-
-## 6. Decisões que são do Kauan
-
-- Autorizar ou não a integração e a publicação, depois da revisão.
-- Manter 72 horas seguidas, como está, ou aceitar 72 horas acumuladas na mesma coorte.
-- Ligar o estudo das saídas para juntar dados reais.
+**Decisões do Kauan:** aprovar a integração e a publicação, o momento dela, e se quer ligar os estudos para juntar dados reais. O modelo de validação já foi decidido: dois indicadores separados.

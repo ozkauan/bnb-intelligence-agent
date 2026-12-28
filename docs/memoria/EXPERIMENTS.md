@@ -32,7 +32,7 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | Laboratório › Risco | Monte Carlo, limites e atrasos | | 19 |
 | Narrativas › Concorrentes e Disputas | Contratos com o mesmo nome | R1 | 17 |
 | Laboratório › Oportunidades rejeitadas | Qualidade das rejeições | R3 | 18 |
-| Laboratório › Evolução | Compara builds, motores, estratégias e coortes, com 20 contratos e 3 dias de cada lado no mínimo | | 18 |
+| Laboratório › Evolução | Compara builds, motores, estratégias e coortes, com 20 contratos, 72 h válidas e 3 dias de cada lado no mínimo | | 18 |
 | Laboratório › Tamanho da entrada | Diz se há dados para discutir um valor maior. Não muda os US$ 5 | | 18 |
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
