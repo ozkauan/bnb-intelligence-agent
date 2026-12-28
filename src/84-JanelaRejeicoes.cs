@@ -8,6 +8,10 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
+ public static partial class PublicApi {
+  // The pause of a source after HTTP 429 and the ten minutes after it.
+  internal static bool Pressed(string url,DateTime now){var pause=Limit(url);if(pause==null)return false;lock(pause)return now<(pause.Until==DateTime.MinValue?pause.Until:pause.Until.AddMinutes(10));}
+ }
  // Quality of the refusals. The complete studies have 60 places; a contract left without one is asked only at 5, 15, 30, 60 and 120 minutes,
  // up to 30 addresses in one request every 15 seconds. It has its own list and file: neither the engine nor the laboratory reads them.
  public partial class MainForm {
@@ -56,9 +60,11 @@ namespace BNBIntelligence {
    if(rejections.Count>20000)rejections.RemoveRange(0,2000);
   }
 
+  // The quota is the same one that prices the positions, so this study is the first to stop: after a limit of the source, or while a position is open and the last reading of the monitor failed.
+  internal bool CensusYields(DateTime now){return PublicApi.Pressed("https://api.dexscreener.com/tokens",now)||monitorFailures>0&&books.Values.Any(b=>b.Positions.Count>0);}
   async Task FollowCensus(){
    if(censusBusy||closing||storageFault||census.Count==0)return;censusBusy=true;try{
-    var now=DateTime.UtcNow;var ids=census.Where(a=>Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
+    var now=DateTime.UtcNow;bool yields=CensusYields(now);var ids=census.Where(a=>!yields&&Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
     var asked=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in census.Where(a=>asked.Contains(a.Address)))a.LastAttempt=now;
     var batch=ids.Length==0?new QuoteBatch():await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;AdvanceCensus(batch);
    }catch(Exception e){Log("Acompanhamento leve: "+e.Message);}finally{censusBusy=false;}
