@@ -31,12 +31,14 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | Laboratório › Tamanho da entrada | US$ 5, 10, 15, 25 e 50 | | 16 |
 | Laboratório › Risco | Monte Carlo, limites e atrasos | | 19 |
 | Narrativas › Concorrentes e Disputas | Contratos com o mesmo nome | R1 | 17 |
-| Laboratório › Oportunidades rejeitadas | Qualidade das rejeições | R2 | 18 |
+| Laboratório › Oportunidades rejeitadas | Qualidade das rejeições | R3 | 18 |
+| Laboratório › Evolução | Compara builds, motores, estratégias e coortes, com 20 contratos e 3 dias de cada lado no mínimo | | 18 |
+| Laboratório › Tamanho da entrada | Diz se há dados para discutir um valor maior. Não muda os US$ 5 | | 18 |
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
-As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1 e R2 não se somam. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
+As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
 
 ## Regras de um experimento
 

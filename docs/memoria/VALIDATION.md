@@ -21,7 +21,7 @@ Uma não prova a outra. Nenhuma build concluiu as 72 horas até a data deste doc
 
 ## Continuidade entre versões
 
-**Situação: em desenvolvimento** no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
+**Situação: implementada, aguardando revisão,** no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
 
 O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de validação e período de fato observado. A mudança de número da build, sozinha, deixa de recomeçar a contagem.
 
@@ -33,7 +33,7 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
-### Como o PR 23 decide (regra 1, `dee03e6`)
+### Como o PR 23 decide (regra 1, `cb3d557`)
 
 - **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
 - Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.
