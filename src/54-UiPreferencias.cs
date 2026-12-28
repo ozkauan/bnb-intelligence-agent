@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  }
  public sealed class UiPrefs {
   public int Version=1;
-  public string Density="Normal",Wallet;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true;public int InspectorWidth=372,LogsGb=1; // LogsGb = room for the detailed logs
+  public string Density="Normal",Wallet;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true,ExitStudy;public int InspectorWidth=372,LogsGb=1; // LogsGb = room for the detailed logs
   public List<ColumnPrefs> Columns=DefaultColumns();public double[] ColumnWeights;
   public ColumnPrefs Radar=new ColumnPrefs("Todos","oportunidade");
   public List<string> Metrics=new List<string>(TokenMetrics.Defaults);public List<string> TableColumns=new List<string>(TokenTable.Defaults);
