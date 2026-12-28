@@ -82,7 +82,7 @@ namespace BNBIntelligence {
    var row=b.Values(b.Data.Hours[0],new Trade[0]);Check(row.Length==StabilityLog.Header.Split(',').Length,"colunas do relatorio por hora");
    // The same on the screen, with the program itself giving the state of the services.
    string data=NewFolder();using(var f=Open(data)){f.stability.Data=js.Deserialize<StabilityData>(js.Serialize(a.Data));f.Go("Diagnósticos",4);f.autoScan.Checked=false;f.HealthHeartbeat("teste");f.RenderStability();Check(!f.stability.Complete&&f.stability.Waiting=="scanner desligado"&&f.stabilityNote.Text.Contains("pendente")&&f.stabilityNote.Text.Contains("build A"),"tela separa recorde e validacao: "+f.stabilityNote.Text);
-    f.autoScan.Checked=true;f.exitSwitch.Checked=true;f.services.Collection=f.services.MonitorPass=DateTime.UtcNow;f.droppedSeen=DiagnosticsLog.Dropped;f.HealthHeartbeat("teste");Check(f.stability.Current!=null||f.stability.Waiting=="registros omitidos"&&DiagnosticsLog.Stopped,"servicos funcionando iniciam a validacao: "+f.stability.Waiting);f.closing=true;}Directory.Delete(data,true);
+    f.autoScan.Checked=true;f.exitSwitch.Checked=true;f.services.Collection=f.services.MonitorPass=DateTime.UtcNow;f.droppedSeen=DiagnosticsLog.Dropped;f.HealthHeartbeat("teste");Check(f.stability.Current!=null||f.stability.Waiting=="registros omitidos"&&DiagnosticsLog.Stopped,"servicos funcionando iniciam a validacao: "+f.stability.Waiting);f.closing=true;Check(f.journal.Store.Flush(),"o historico terminou de gravar antes de apagar a pasta");}Directory.Delete(data,true);
   }
 
   static void Origin521(){
