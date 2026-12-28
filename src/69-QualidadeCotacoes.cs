@@ -145,7 +145,7 @@ namespace BNBIntelligence {
   }
   // From time to time another server answers the same question. It is the only way to see a server that is late and does not know it.
   async Task CompareNodes(ChainPool pool,ChainReading one){
-   int other=1+studyPasses/12%2;var two=await StudyRead(pool,other);if(closing||!one.Ok||!two.Ok)return;SourceWatch a=Source(one.Node,EvidenceOrigin.Chain),b=Source(two.Node,EvidenceOrigin.Chain);double? late=a.BehindOf(b);
+   var two=await StudyRead(pool,1);if(closing||!one.Ok||!two.Ok)return;SourceWatch a=Source(one.Node,EvidenceOrigin.Chain),b=Source(two.Node,EvidenceOrigin.Chain);double? late=a.BehindOf(b);
    if(!late.HasValue||Math.Abs(late.Value)<SourceWatch.BehindSeconds)return;var slow=late>0?a:b;slow.Behind++;StudyAlert("No atras de outro",pool.Address,pool.Pair,slow.Name,DateTime.UtcNow,Math.Abs(late.Value),one.Price,two.Price,"comparado com "+(late>0?b:a).Name);
   }
   // The quote that the source gave for a held pool.
