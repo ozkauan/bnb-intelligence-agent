@@ -1,0 +1,23 @@
+# Histórico de builds
+
+Atualizado em 28/12/2026. O número da build diz **quando** algo saiu. O motor (coorte) diz **quais regras** compravam e vendiam. Só amostras do mesmo motor se comparam.
+
+| Build | Publicada | Motor | O que trouxe | Referência |
+|---|---|---|---|---|
+| 526 | **Não publicada**, aguarda autorização | V7.4 | Histórico permanente, dois indicadores de validação, exportações conferidas, comparação entre versões e estudos desligados por padrão | [relatório](../../REVISAO-526.md) |
+| **525** | 27/12/2026 | V7.4 | PnL geral compartilhável, abas de histórico e posições, cartão sobre o vídeo inteiro com áudio | [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
+| 524 | 27/12/2026 | **V7.4** | Integridade das cotações, quarentena de liquidez, narrativas, portfólio, relatórios automáticos, laboratório de estratégias e hora da rede | [PR 15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15), `b8c8de2`, [relatório](../../REVISAO-INTEGRACAO.md) |
+| 522 e 523 | Dentro da 524 | V7.4 | Nunca saíram com número próprio | [522](../../REVISAO-522.md), [523](../../REVISAO-523.md) |
+| 521 | 27/12/2026 | V7.3 | Origem dos dados, funil, custos, diagnóstico e validação de 72 horas | [PR 8](https://github.com/ozkauan/bnb-intelligence-agent/pull/8), `1256e5a`, [relatório](../../REVISAO-521.md) |
+| 520 | 26/12/2026 | V7.3 | Interface nova | [PR 7](https://github.com/ozkauan/bnb-intelligence-agent/pull/7), `20729a8` |
+| 519 | 26/12/2026 | V7.3 | Código dividido em `src/`, mesmo programa da 518 | [PR 5](https://github.com/ozkauan/bnb-intelligence-agent/pull/5), `9345672` |
+| 518 | 26/12/2026 | **V7.3** | Estabilidade e recuperação de falhas. Inclui a 516, do replay | [PR 6](https://github.com/ozkauan/bnb-intelligence-agent/pull/6), `233b9c5`, [relatório](../../REVISAO-518.md) |
+| 515 | 26/12/2026 | **V7.2** | Limite diário, stop sem GoPlus e setup Narrativa | [PR 1](https://github.com/ozkauan/bnb-intelligence-agent/pull/1), `40aa23d`, [relatório](../../REVISAO-515.md) |
+| 501 a 514 | 23 a 26/12/2026 | Até V7.0 | Construção inicial, sem PR | `git log --first-parent main` |
+
+- 516 e 517 não foram publicadas com número próprio.
+- O motor foi lido do código de cada commit. As datas são do commit na `main`, no horário de São Paulo.
+- A 525 não mudou o motor: as alterações ficam em telas, cartão e vídeo.
+- Nenhuma build concluiu as 72 horas de validação. Ver [VALIDATION](VALIDATION.md).
+
+Ao publicar, acrescente uma linha aqui e atualize [PROJECT_STATE](PROJECT_STATE.md).

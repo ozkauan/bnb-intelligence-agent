@@ -2,38 +2,29 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 27/12/2026.
+Atualizado em 28/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
+
+## Numeração
+
+**O número da build só é dado na publicação.** Etapas futuras têm nome, não número. Antes, on-chain, validação quantitativa e validação operacional estavam reservadas como 525, 526 e 527. A 525 saiu com outro conteúdo, o Portfólio, e nenhuma das três foi cancelada. O que já saiu está no [histórico de builds](docs/memoria/BUILDS.md).
 
 ## Etapas
 
-Ordem pedida pelo Kauan em 27/12/2026 para as builds 522 a 524. A partir da 525, a ordem é uma proposta e depende da aprovação dele.
-
-| Build | Etapa | Prioridade | Depende de | Custo | Situação |
+| Ordem | Etapa | Antes chamada de | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
-| 518 | Estabilidade, correções e testes | | | | Publicada: [REVISAO-518.md](REVISAO-518.md) |
-| 519 | Divisão e organização do código | | | | Publicada |
-| 520 | Interface nova | | | | Publicada: [UI-REDESIGN.md](UI-REDESIGN.md) |
-| 521 | Qualidade dos dados, funil, custos, diagnóstico e estabilidade | | | Nenhum | Publicada: [REVISAO-521.md](REVISAO-521.md). Validação de 72h em andamento |
-| 522 | Integridade das cotações, quarentena, carteiras, viabilidade e fichas | Alta | 521 | Nenhum | Em revisão: [REVISAO-522.md](REVISAO-522.md) |
-| 523 | Inteligência social e narrativas, com J7 Tracker | Média | 521 | Nenhum serviço contratado; o preço do feed do J7 não está na documentação | PR 10 em revisão |
-| 524 | Portfólio, compartilhamento de PNL, diagnósticos automáticos e laboratório de estratégias | Média | 522 | Nenhum | PRs 9, 11, 12 e 14 em revisão, juntos no PR 15 |
-| 525 | Inteligência on-chain | Alta | 522 | Grátis, com chave | Não iniciada |
-| 526 | Validação quantitativa | Alta | 522, 524 e dados reais acumulados | Nenhum | Parte adiantada na 516 e no laboratório da 524 |
-| 527 | Validação operacional | Alta | Todas | Nenhum | Registro de 72h pronto na 521 |
-| Depois da 527 | Pontuação integrada | Baixa | 526 | | Não iniciada |
+| 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Aprovada pelo ChatGPT e reunida na candidata 526, sem publicar. Ver [estado atual](docs/memoria/PROJECT_STATE.md#candidata-526) |
+| Próxima | [Prevenção de rug pulls](#prevenção-de-rug-pulls) | | Autorização do Kauan | A definir | **Não iniciada** |
+| 2 | [Inteligência on-chain](#inteligência-on-chain), com bundles e insiders | 525 | Histórico contínuo | Grátis, com chave | Planejada |
+| 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
+| 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
+| 5 | [Smart money](#sem-número-smart-money) | Sem número | On-chain | Pode exigir serviço pago | Planejada |
+| 6 | [Pontuação integrada e interface](#pontuação-integrada-e-interface) | Depois da 527 | Validação quantitativa | | Planejada |
 
-**O que mudou na ordem, e por quê**
+A ordem de 2 a 6 é proposta e depende do Kauan. **Fora da rodada estrutural, por decisão dele:** on-chain completa, smart money, bundles, insiders, otimização automática de estratégias e negociação real. Só a leitura do pool na BNB Chain para conferir cotações continua permitida, em modo experimental.
 
-- **Quarentena e regras de entrada** entraram na 522. Elas e a confirmação de compra mudam quando o agente compra e exigem coorte nova. Fazer as três juntas troca a coorte uma vez só, antes de acumular resultados.
-- **Inteligência on-chain** era a 522 e passou para a **525**. O plano novo não a inclui, mas ela não foi cancelada. Vem depois da 524 porque precisa de cotações confiáveis e das fichas de operação para ser avaliada, e antes da validação quantitativa porque um sinal só pode ser medido a partir do dia em que começa a ser gravado.
-- **Validação quantitativa** passou de 524 para **526**. O laboratório da 524 já compara configurações, mas a conclusão estatística depende de uma amostra real que ainda não existe.
-- **Validação operacional** passou de 525 para **527**. O teste de 72h da 521 continua em paralelo e não espera essa etapa.
+**Por que on-chain vem antes da validação quantitativa:** um sinal só pode ser medido a partir do dia em que começa a ser gravado. Os sinais novos entram **só como registro**, e nenhum vira filtro ou pontuação antes de ser medido.
 
-**Publicação:** as builds 522, 523 e 524 foram juntadas e testadas em uma branch de integração, com o número final 524. A proposta é uma única publicação, depois da revisão do ChatGPT e da autorização do Kauan. A recomendação atual é interromper a 521 antes das 72 horas, sem dar a validação dela como concluída, e fazer as 72 horas completas na 524. Ver `REVISAO-INTEGRACAO.md`.
-
-Atualizar o programa durante o teste de 72h recomeça a contagem. Por isso, nada deve ser publicado antes do fim da validação da 521, prevista para 30/12/2026.
-
-Como a validação estatística vem na 526, os sinais novos entram **só como registro**. Nenhum vira filtro ou pontuação antes de ser medido.
+**Publicação:** nada sai sem autorização explícita do Kauan. Na regra publicada, build nova recomeça as 72 horas. Ver [validação e compatibilidade](docs/memoria/VALIDATION.md).
 
 ## Regras para toda versão
 
@@ -93,7 +84,7 @@ Todos os itens marcados foram testados **só com dados fictícios** e servidor s
 - [x] Viabilidade econômica na tela e no diagnóstico, com critérios em Shadow
 - [x] Ficha de cada operação encerrada, com fatos, hipóteses e dados indisponíveis separados
 - [x] Verificação automática no Windows
-- [ ] PR revisado e mesclado
+- [x] PR revisado e mesclado, dentro da 524
 - [ ] Comportamento conferido com as fontes reais, depois da publicação
 - [ ] Critérios em teste com 30 operações reais em cada grupo, antes de propor qualquer filtro
 
@@ -136,7 +127,7 @@ Concluída quando estes testes passarem:
 
 ## Build 523: narrativas e inteligência social
 
-**Situação:** [PR 10](https://github.com/ozkauan/bnb-intelligence-agent/pull/10) em revisão, com o relatório `REVISAO-523.md` dentro dele. Nenhum serviço contratado, e a documentação do J7 não informa o preço do feed.
+**Situação:** publicada dentro da 524, com o relatório [REVISAO-523.md](REVISAO-523.md). Nenhum serviço contratado, e a documentação do J7 não informa o preço do feed.
 
 - **Feito, em observação:** agrupamento por assunto, cinco estágios (versão S1), sinais de spam, possíveis originais e cópias, registro da hora de recebimento, estudos de preço com controle e conexão com o J7 desligada por padrão.
 - **Pendente:** teste com o J7 real, que depende de uma conta do Kauan; renovação automática do acesso de 12 horas; ajuste dos limites só com dados reais e versão nova. X e Telegram diretos não estão incluídos.
@@ -151,12 +142,12 @@ O planejamento original da etapa continua abaixo como referência.
 - **Engajamento artificial:** contas novas, textos repetidos e crescimento sem autores diferentes. Também é heurística.
 - **Eventos:** relação entre notícias e tokens do mesmo tema, com a hora de cada um.
 
-**Viabilidade:** parcial sem gastar. Tendências do DEX Screener, Four.meme e notícias são gratuitas. No X, a contagem de menções recentes custa US$ 0,005 por consulta e cada post lido custa US$ 0,005. Contar as menções de 50 tokens por dia, quatro vezes cada, dá cerca de US$ 30 por mês; ler os posts custa bem mais. **Ordem sugerida:** começar pelas fontes gratuitas e só propor o X se elas mostrarem sinal na 526.
+**Viabilidade:** parcial sem gastar. Tendências do DEX Screener, Four.meme e notícias são gratuitas. No X, a contagem de menções recentes custa US$ 0,005 por consulta e cada post lido custa US$ 0,005. Contar as menções de 50 tokens por dia, quatro vezes cada, dá cerca de US$ 30 por mês; ler os posts custa bem mais. **Ordem sugerida:** começar pelas fontes gratuitas e só propor o X se elas mostrarem sinal na validação quantitativa.
 
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [x] Cada sinal é gravado com hora e versão, para a build 526 compará-lo com operações sem o sinal (PR 10, só com teste simulado)
+- [x] Cada sinal é gravado com hora e versão, para a validação quantitativa compará-lo com operações sem o sinal (PR 10, só com teste simulado)
 - [x] O agente funciona normalmente sem nenhuma fonte social (PR 10, só com teste simulado)
 
 ## Build 524: portfólio, inteligência analítica e automação
@@ -167,7 +158,15 @@ Depende das correções da 522, porque portfólio, fichas e comparações usam a
 - O envio de dados a serviços externos nasce desligado.
 - Todo resultado compartilhado leva a identificação PAPER MODE.
 
-## Build 525: inteligência on-chain
+## Prevenção de rug pulls
+
+Escolhida pelo Kauan em 28/12/2026 como a próxima rodada, por causa de um caso observado. **Nada foi implementado.** O escopo será definido no início da rodada.
+
+- Começa por entender o caso: o que era visível antes da queda e o que só apareceu depois.
+- Sinal novo entra primeiro só como registro. Virar filtro ou saída muda decisões e exige medição, autorização e coorte nova.
+- Aproveita a quarentena de liquidez, a auditoria de contratos, o estudo das saídas e parte da [inteligência on-chain](#inteligência-on-chain).
+
+## Inteligência on-chain
 
 - **Reservas do pool lidas na blockchain.** A 518 usa essa leitura, em dois nós, para confirmar pool vazio. Falta usá-la quando o par some da API e em pools sem contrato próprio.
 - **Bundles:** compradores nos primeiros blocos, compras no mesmo bloco, mesma origem de recursos, valores repetidos, distribuição e vendas coordenadas, percentual da oferta com grupos possivelmente relacionados.
@@ -188,9 +187,9 @@ Concluída quando:
 - [ ] Sem dado suficiente, mostra "desconhecido" e nunca reduz o risco
 - [ ] Resultado conferido à mão contra um explorador em pelo menos 30 tokens, com acertos e erros documentados
 - [ ] Reinício não repete consultas já feitas, e o limite do RPC não atrasa a gestão de posições
-- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da build 526 e coorte nova
+- [ ] Os indicadores são só registrados no início. Virar filtro exige evidência da validação quantitativa e coorte nova
 
-## Build 526: backtesting, estatística e validação
+## Validação quantitativa
 
 O PR 4 já trouxe para o replay observação, fila, saídas dinâmicas, limites de risco, dia local e último imposto conhecido. Falta:
 
@@ -221,7 +220,7 @@ Concluída quando:
 - [ ] Amostra pequena aparece como "insuficiente", não como resultado
 - [ ] Relatório de validação feito com dados reais e as quatro regras acima
 
-## Build 527: validação operacional
+## Validação operacional
 
 - **Testes longos:** 72h seguidas e depois 7 dias, com o relatório de estabilidade da 521 como prova.
 - **Integridade:** conferência diária das carteiras, configurações e registros.
@@ -240,7 +239,7 @@ Concluída quando:
 
 ## Sem número: smart money
 
-Não está na lista de 522 a 527. Continua planejado, depois da inteligência on-chain, porque usa as mesmas consultas de carteiras.
+Continua planejado, depois da inteligência on-chain, porque usa as mesmas consultas de carteiras.
 
 - **Smart money:** base local de carteiras públicas com lucro realizado em 7, 30 e 90 dias, taxa de acerto, profit factor, retorno mediano, drawdown, número de operações, tempo de permanência, entradas antecipadas, tokens problemáticos e dependência de um único acerto. Corretoras, contratos, roteadores e carteiras com pouco histórico ficam de fora ou separados.
 - **Convergência:** registrar quando várias carteiras consistentes entram no mesmo token.
@@ -248,10 +247,10 @@ Não está na lista de 522 a 527. Continua planejado, depois da inteligência on
 Concluída quando:
 
 - [ ] Custo mensal estimado e aprovado antes de usar qualquer fonte paga
-- [ ] Cada sinal é gravado com hora e versão, para a build 526 compará-lo com operações sem o sinal
+- [ ] Cada sinal é gravado com hora e versão, para a validação quantitativa compará-lo com operações sem o sinal
 - [ ] Carteiras são escolhidas só com dados anteriores à operação avaliada
 
-## Depois da 527: pontuação integrada e interface
+## Pontuação integrada e interface
 
 Pesos iniciais, experimentais:
 
@@ -270,6 +269,34 @@ Concluída quando:
 - [ ] Nenhuma nota alta libera um token com alerta crítico, verificado por teste
 - [ ] A pontuação supera a regra atual nos dados de validação. Caso contrário, fica só informativa
 - [ ] O token do Telegram fica protegido no computador e fora de registros e exportações
+
+## Propostas futuras
+
+Registradas a pedido do Kauan em 27/12/2026. **São propostas: nada foi contratado, conectado ou iniciado.** Cada uma precisa de autorização própria antes de começar.
+
+**Limite para todas:** nenhum modelo de IA altera regras de risco, muda parâmetros ou autoriza operações, nem as simuladas. O motor nunca lê uma resposta de IA. Uma sugestão só vira mudança pelo caminho normal: hipótese, teste, revisão e autorização.
+
+| # | Proposta | O que já existe | O que falta | Custo e dependência |
+|---|---|---|---|---|
+| P1 | Separar narrativa **inferida pelo mercado** de narrativa **confirmada por evidência social** | O setup Narrativa usa só nome, volume e atividade. A 523 observa publicações, sem influenciar o motor | Dois campos com nomes diferentes nas telas, fichas e registros. A confirmada mostra autor, hora e contrato citado. Sem fonte ligada, aparece "sem cobertura" | Grátis para separar. A evidência depende de P8 ou do X |
+| P2 | Inteligência on-chain aprofundada | Holders, transferências recentes, permissões e reserva do pool | Escopo na [inteligência on-chain](#inteligência-on-chain) | Grátis, com chave do MegaNode |
+| P3 | Detecção de bundles | Indício simples de muitos destinatários no mesmo bloco | Compradores dos primeiros blocos e origem dos recursos. Etapa on-chain | Igual a P2 |
+| P4 | Identificação de insiders | Sobreposição entre criador e destinatários | Carteiras ligadas ao criador antes do lançamento. Etapa on-chain | Igual a P2, com mais consultas |
+| P5 | Carteiras relacionadas | Nada | Grupos por origem, transferências e bloco. É heurística, nunca prova. Etapa on-chain | Igual a P2, com mais consultas |
+| P6 | Histórico do desenvolvedor | Endereço do criador, quando a fonte informa | Lançamentos anteriores e o destino de cada um. Etapa on-chain | O plano grátis pode não bastar para criador com muitos tokens |
+| P7 | Rastreamento de smart money | Nada | Escopo em [smart money](#sem-número-smart-money) | Pode exigir serviço pago |
+| P8 | Integração autorizada com o J7 | Conexão pronta e desligada, testada só com servidor simulado | Conta do Kauan sem carteiras cadastradas, primeiro teste real e decisão sobre a renovação automática do acesso de 12 horas | Preço do feed não documentado. Os termos exigem 18 anos |
+| P9 | Auditoria automática opcional por IA | Limpeza do texto, autorização por envio e limite de custo. **Não há código de envio** | Guardar a chave protegida, tela de autorização, envio e revisão de segurança. Desligada por padrão | Pago por uso. Depende de P11 ou de outro provedor |
+| P10 | Mudanças no regime de mercado | Nada | Classificar alta, queda e baixa atividade só com dados já conhecidos no momento, e separar resultados por regime. Primeiro como registro. [Validação quantitativa](#validação-quantitativa) | Grátis. Precisa de semanas de dados |
+| P11 | Integração opcional com a API da OpenAI | Formato do pedido, nunca testado com a API real | O mesmo de P9 | Paga por uso. Em 26/12/2026, os modelos que consultei na [tabela oficial](https://developers.openai.com/api/docs/pricing) iam de US$ 0,10 a US$ 10 por milhão de tokens de entrada e de US$ 0,50 a US$ 50 na saída, conforme o modelo. Conferir antes |
+| P12 | Playwright para validações web autorizadas | Nada | Ferramenta separada, fora do aplicativo, para conferir uma amostra contra páginas públicas. Só em sites que permitam automação, sem contornar bloqueios e sem usar login do Kauan | Código aberto. Não cabe no aplicativo, que é um arquivo só com referências fixas |
+| P13 | Alertas externos opcionais | Nada | Avisos de operação, falha e liquidez, desligados por padrão, com o token protegido e fora dos registros | O Telegram é grátis para bots, com [cerca de 1 mensagem por segundo por conversa](https://core.telegram.org/bots/faq) |
+
+**Ordem sugerida:** P1 e P10, que não custam nada. Depois P2 a P6 na etapa on-chain, começando por holders e criador. P8 quando o Kauan autorizar uma conta. P7, P9, P11, P12 e P13 só depois de existir amostra que justifique.
+
+**Vinda dos estudos:** ligar o estudo ao vivo das saídas ([PR 24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24)), que só mede e vem desligado. Com dados reais, decidir se a venda deve usar a leitura do pool na BNB Chain. Isso mudaria o motor e exigiria versão e autorização próprias. É grátis e usa 12 consultas por minuto por posição em um nó público.
+
+Uma proposta sai desta lista quando ganha número de build, critérios de conclusão e autorização.
 
 ## Fontes de dados e custo
 

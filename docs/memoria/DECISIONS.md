@@ -1,0 +1,47 @@
+# Decisões
+
+Atualizado em 27/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+
+## Do projeto
+
+Tomadas pelo Kauan. Só ele muda.
+
+| # | Decisão | Motivo |
+|---|---|---|
+| K1 | Só paper trading, inclusive em toda etapa planejada | O objetivo é medir vantagem, não operar |
+| K2 | Nada vai para a `main` nem é publicado sem autorização explícita | O merge publica para os usuários |
+| K3 | Cada versão passa por revisão independente antes de publicar | As revisões encontraram defeitos reais que os testes não mostravam |
+| K4 | Uma leitura do RPC **não** desfaz a reprovação da GoPlus pelo criador (27/12/2026) | Na dúvida, o bloqueio fica. Os casos são medidos no Shadow |
+| K5 | Quarentena e regras novas de entrada entram juntas na 522 | Troca a coorte uma vez só |
+| K6 | J7 real e envio externo de dados ficam desligados | Exigem conta, credencial e autorização |
+| K7 | Preferir fontes gratuitas e avisar antes de qualquer custo | |
+| K8 | O laboratório pode sugerir, nunca aplicar | Nenhuma estratégia muda sozinha |
+| K9 | Nenhum modelo de IA altera regras de risco ou autoriza operações (27/12/2026) | Vale também para integrações futuras |
+| K11 | A validação tem dois indicadores separados: 72 h de observação somada por coorte e 72 h de estabilidade seguida (27/12/2026) | Fechar o computador não apaga o que foi observado, e a soma não prova estabilidade |
+| K10 | Gas de US$ 0,005 é só hipótese de sensibilidade | Falta comparar com transações reais equivalentes |
+| K11 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
+
+## Técnicas
+
+| # | Decisão | Motivo | Evidência |
+|---|---|---|---|
+| T1 | WinForms com desenho próprio | O atualizador instalado não aceita WPF nem WebView2 | [UI-REDESIGN](../../UI-REDESIGN.md) |
+| T2 | Código em `src/`, reunido em um arquivo só ao publicar | O atualizador aceita um único arquivo | PR 5, build 519 |
+| T3 | `csc` repetido nos dois workflows | Mexer em `publicar.yml` inicia uma publicação | PR 2 |
+| T4 | A cotação tem intervalo de origem, nunca uma hora inventada | O DEX Screener não informa a hora do preço | [REVISAO-522](../../REVISAO-522.md), seção 1 |
+| T5 | Cotação de ordem incerta espera até outra leitura decidir. Nos registros, metade esperou até 15 s e 95% até 29 s, com máximo de 56 s. Não há teto garantido: o ChatGPT reproduziu 60 s | Um preço antigo já causou uma venda errada. O custo é um stop mais lento | [REVISAO-OPERACOES-521](../../REVISAO-OPERACOES-521.md) |
+| T6 | Perda total só com pool vazio lido em dois nós da BNB Chain | Uma fonte pode repetir dado errado | [REVISAO-518](../../REVISAO-518.md) |
+| T7 | Posição em quarentena vale zero nos limites | Pior caso, sem esconder a pendência | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 3 |
+| T8 | O Shadow nunca alimenta compras nem saídas | Ele mede, e seus preços não seguem a regra do motor | Build 521 |
+| T9 | Laboratório, viabilidade, social e concorrentes só observam | Um sinal só vira regra depois de medido, com coorte nova | [EXPERIMENTS](EXPERIMENTS.md) |
+| T10 | Limites de estudos têm versão (S1, E1, R1) | Mudar um limite sem trocar a versão mistura amostras | Builds 522 e 523 |
+| T11 | Até a 525, a validação de 72 horas pertence a uma única build. O PR 23 troca isso por coorte | Outra versão tem outro comportamento | [REVISAO-521](../../REVISAO-521.md), seção 5 |
+| T12 | Stop usa resultado líquido | Mede o que sobraria de fato. Os custos aproximam o stop | [STRATEGIES](STRATEGIES.md) |
+| T13 | Memória do projeto em Markdown no repositório, com links relativos | Funciona no GitHub, no Obsidian e em qualquer agente, sem dependência | Este conjunto |
+| T14 | `CLAUDE.md` só importa `AGENTS.md` | Uma fonte de regras para todos. [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) lê `AGENTS.md`, e o [Claude Code](https://code.claude.com/docs/en/memory) aceita o import | |
+| T15 | A hora da rede exige dois servidores de acordo. Diferença até 5 s, ou desconhecida, não muda nada | Um servidor sozinho pode ser o errado | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 11 |
+| T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
+
+## Prazos da validação de 72 horas
+
+Interrompem a contagem: scanner sem resposta útil por mais de 300 s, posição sem avaliação válida ou monitor parado por mais de 60 s, programa sem registro por mais de 90 s, ou registro perdido e serviço desligado, na hora. Liquidez suspeita não conta como avaliação. Compra ou venda não é exigida.

@@ -150,12 +150,14 @@ namespace BNBIntelligence {
   }
   static bool HasMark(string f){using(var s=File.OpenRead(f))return s.ReadByte()==0xEF&&s.ReadByte()==0xBB&&s.ReadByte()==0xBF;}
   // The one way out: clean, read everything again, leave out what is still suspicious, and only then write the ZIP.
-  public static IntegrityReport Finish(string stage,string session,string zip){
+  // last = the final words of the package: it already knows what was left out, and what it writes enters the ZIP.
+  public static IntegrityReport Finish(string stage,string session,string zip,Action<IntegrityReport> last=null){
    var c=Run(stage);var check=IntegrityReport.Check(stage,session);foreach(var name in check.Unsafe.ToArray()){var f=Path.Combine(stage,name.Replace('/',Path.DirectorySeparatorChar));if(File.Exists(f))c.Exclude(f,name,"ainda tinha formato de credencial ou de formula depois da limpeza");}
    if(c.Excluded.Count>0)check=IntegrityReport.Check(stage,session);if(check.Unsafe.Count>0)throw new InvalidOperationException("conteudo sensivel na copia");
    foreach(var x in c.Secret)check.History.Add(x.Key+": "+x.Value+(x.Value==1?" valor sensivel removido":" valores sensiveis removidos")+" desta copia");foreach(var x in c.Formula)check.History.Add(x.Key+": "+x.Value+(x.Value==1?" formula neutralizada":" formulas neutralizadas")+" nesta copia");foreach(var x in c.Hashes)check.History.Add(x.Key+": hash refeito para "+x.Value+" configuracoes limpas");
    check.Cleaned=c.Secret.Values.Sum();check.Neutralized=c.Formula.Values.Sum();check.Excluded=c.Excluded;foreach(var x in c.Excluded)check.Problems.Add("Fora do ZIP: "+x);
-   File.WriteAllText(Path.Combine(stage,"integridade.txt"),check.Text(),new UTF8Encoding(true));File.WriteAllText(Path.Combine(stage,"integridade.json"),new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(check),new UTF8Encoding(false));DiagnosticZip.Create(stage,zip);return check;
+   if(last!=null){bool had=File.Exists(Path.Combine(stage,"LEIA-ME.txt"));last(check);if(!had&&File.Exists(Path.Combine(stage,"LEIA-ME.txt")))check.Files++;}
+   File.WriteAllText(Path.Combine(stage,"integridade.txt"),check.Text(),new UTF8Encoding(true));File.WriteAllText(Path.Combine(stage,"integridade.json"),new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Serialize(check),new UTF8Encoding(false));DiagnosticZip.Create(stage,zip);DiagnosticZip.Verify(stage,zip);return check;
   }
  }
 

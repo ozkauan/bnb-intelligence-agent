@@ -1,0 +1,104 @@
+# Arquitetura
+
+Atualizado em 27/12/2026, sobre a build 525 (`0120187`).
+
+## Visão geral
+
+Um único executável WinForms, em C# 5 e .NET Framework 4.5 ou mais novo. O código fica em `src/`, dividido por responsabilidade, e o `juntar.ps1` reúne tudo em um só `Agent.cs` na publicação.
+
+**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. O conjunto da 524 tem cerca de 1,2 MB. Por isso não há NuGet, WPF nem WebView2.
+
+## Ciclos
+
+| Relógio | Intervalo | O que faz |
+|---|---|---|
+| Scanner | 30 s | Busca tokens, audita contratos, avalia e abre observações |
+| Monitor | 5 s | Cotações de posições, filas e observações. Executa saídas e ordens |
+| Acompanhamento | 15 s | Shadow, retornos e fichas. Nunca altera o motor |
+| Social | 15 s | Narrativas e J7, só observação |
+| Saúde | 30 s | Registro de vida, memória e patrimônio |
+
+Scanner, monitor, ordens e saídas passam pela **thread da tela**. As consultas de rede rodam fora dela. Travar a tela atrasa um stop.
+
+## Fluxo de uma operação
+
+`Scan` → `Accept` (confere a cotação) → `Reject` (todas as regras) → observação → `ProcessWatch` → fila → `ProcessPending` → `BuyCore` → `ManageExits` → `SellCore`
+
+As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
+
+## Mapa do código
+
+| Arquivos | Conteúdo |
+|---|---|
+| `01`, `33`, `72` a `76` | Diagnóstico, saúde das fontes, custos, integridade e estabilidade |
+| `02`, `39` | Shadow e estudos |
+| `03`, `04`, `70` | Token, evidências e origem dos dados |
+| `05`, `12`, `28` | **Regras:** perfis, bloqueios de contrato, limites e decisão |
+| `06`, `20`, `79` | Carteiras virtuais, gravação e recuperação |
+| `10`, `30`, `42` | **Cálculos** de compra, venda e saída, e Auto Paper |
+| `09`, `11`, `44` | Replay |
+| `13` a `17`, `36` | Acesso às fontes |
+| `24` | **Monitor** de 5 s, fila e observação |
+| `77`, `78` | **Integridade das cotações** e quarentena de liquidez |
+| `80` a `82` | Viabilidade e fichas |
+| `84` | Hora da rede |
+| `83` | Registro de atrasos da tela |
+| `85` a `89` | Inteligência social e J7 |
+| `90` a `94` | Portfólio, cartão de PNL e vídeo |
+| `95`, `96` | Relatórios automáticos e preparo para análise externa, sem envio |
+| `97`, `98` | Laboratório de estratégias |
+| `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
+
+Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
+
+## Dados no computador
+
+Pasta `%LOCALAPPDATA%\BNBIntelligenceAgentV2`. Uma versão compilada à mão usa a mesma pasta.
+
+- **Carteiras:** um JSON por carteira, com número de revisão, cópia anterior e cópias diárias de 7 dias.
+- **Ajustes do motor:** `desk-7.json`, `profile-limits-v59.json` e `prazos-v60.json`. Preferências da tela ficam separadas, em `interface-v1.json`.
+- **Estudos e replay:** `shadow-v57.json`, `replay-v70.ndjson` e outros.
+- **Registros:** `diagnosticos-v57`, por sessão, com limite de 1 GB.
+
+Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras são opcionais, para que uma versão anterior ainda consiga abri-las.
+
+## Testes
+
+`tests/` só é compilado na verificação e nunca chega ao usuário. `tests/Resistencia.cs` roda o programa real contra um servidor local que imita as fontes.
+
+| Comando | Uso |
+|---|---|
+| `BNB-Intelligence-App.exe --self-test-quiet` | Autoteste, também usado pelo atualizador. Limite de 20 s |
+| `Testes.exe` | Suíte completa |
+| `Testes.exe --so "522,interface"` | Só os grupos com esses prefixos |
+| `Testes.exe --longo` | Versão demorada, com muitos reinícios |
+| `Testes.exe --decisoes saida.txt` | Decisões com entradas fixas, para comparar duas versões |
+| `Testes.exe --capturas pasta` | Imagens das telas com dados fictícios |
+| `Testes.exe --desempenho` | Tempos de tela e de ciclo |
+
+| Arquivo | Cobre |
+|---|---|
+| `Resistencia`, `LivrosAntigos` | Falhas, reinício, gravação e carteiras antigas |
+| `Build521`, `Revisao521`, `Validacao521` | Funil, custos, exportação e regras das 72 horas |
+| `Build522`, `Revisao522`, `Revisao524` | Cotações, confirmação, quarentena e fichas |
+| `Operacoes521` | Operações da 521 como regressão permanente |
+| `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
+| `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
+| `Interface`, `Decisoes` | Telas e comparação de decisões |
+
+**No Linux** dá para compilar com Mono (`mcs -langversion:5`) e rodar com `xvfb-run`. É preciso um stub de `System.Windows.Automation`, que não está no repositório. A prova que vale é a do Windows.
+
+## Armadilhas
+
+- **Hora que vem da rede** (bloco, candle, criação do pool) se compara com `WorldClock`, em `84-RelogioMundial.cs`, nunca com `DateTime.UtcNow` puro. Horas criadas no programa continuam comparadas entre si.
+- **`using` vale para todos.** Ao juntar os arquivos, um `using System.Threading` torna `Timer` ambíguo. Compile o arquivo junto, não só os separados.
+- **`71-Funil.cs` repete a ordem do motor** para explicar bloqueios. Regra nova entra nos dois lugares, e um teste compara.
+- **Três campos sem efeito como filtro:** `agentLiq`, `agentVol` e `autoScore` só entram na chave de configuração. Os filtros reais vêm de `PaperProfile`, em `05-Perfis.cs`.
+- **`--self-test` abre uma janela** e trava um script. Use `--self-test-quiet`.
+- **Relógio do Windows anda de 15 em 15 ms.** Testes precisam de pausa entre cotações.
+- **Registros abertos** exigem `FileShare.ReadWrite` na leitura.
+- **O servidor de teste do Windows recusa** trechos de endereço acima de 260 caracteres.
+- **Grupos de teste dividem um processo**, então estado estático vaza de um para outro.
+- **Um push cancela a verificação em curso** do mesmo PR.
+- **`csc` está nos dois workflows.** Alterar `publicar.yml` na `main` inicia uma publicação.
+- **O teste do PR não bloqueia o merge**, porque a `main` não exige a verificação.
