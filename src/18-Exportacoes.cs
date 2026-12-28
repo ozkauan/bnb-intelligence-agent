@@ -46,13 +46,13 @@ namespace BNBIntelligence {
    if(marks==0)s.Note("Nenhuma mudança de versão, motor ou parâmetros no período."+(last==null?"":" A última foi em "+Clock(last.At)+"."));else if(marks>12)s.Note("Mais "+(marks-12)+" em historico.csv, tipo marcador.");
    var c=Cohorts.FirstOrDefault(x=>x.Id==Now.Cohort);Func<double,string> h=v=>(v/3600).ToString("0.0",CultureInfo.InvariantCulture)+" h";s.Note("Agora: build "+Now.Build+", motor "+Now.Engine+", configuração "+Now.Config+", coorte "+Now.Cohort+".");
    if(c!=null)s.Note("Coorte desde "+Clock(c.FirstAt)+": "+h(c.CalendarSeconds)+" de calendário, "+h(c.UpSeconds)+" com o programa aberto, "+h(c.ValidSeconds)+" de observação válida, "+h(c.NoDataSeconds)+" sem dados. Builds "+string.Join(", ",c.Builds)+", "+c.Sessions+" sessões, "+c.Interruptions+" interrupções e "+c.Resumes+" retomadas.");
-   s.Note(Observation);s.Note("Cobertura dos registros detalhados: "+(Omitted==null?"nenhuma omissão nas horas fechadas do histórico.":"INCOMPLETA. "+Omitted+"."));s.Note(Verdict+" No período: "+stops+" interrupções, "+resumes+" retomadas, "+exports+" exportações e "+audits+" auditorias registradas.");s.Note("Relógio do computador contra os servidores: "+(Behind.HasValue?Math.Abs(Behind.Value).ToString("0",CultureInfo.InvariantCulture)+" s "+(Behind>0?"atrasado":"adiantado"):"sem medida")+".");return s;
+   s.Note(Observation);s.Note("Cobertura dos registros detalhados: "+(Omitted==null?"sem medida, nenhuma hora fechada ainda.":Omitted==""?"nenhuma omissão nas horas medidas.":"INCOMPLETA. "+Omitted+"."));s.Note(Verdict+" No período: "+stops+" interrupções, "+resumes+" retomadas, "+exports+" exportações e "+audits+" auditorias registradas.");s.Note("Relógio do computador contra os servidores: "+(Behind.HasValue?Math.Abs(Behind.Value).ToString("0",CultureInfo.InvariantCulture)+" s "+(Behind>0?"atrasado":"adiantado"):"sem medida")+".");return s;
   }
  }
 
  public partial class MainForm {
   // Everything already done goes into the queue first, so the cut has every trade that the wallets of the same package have.
-  HistoryCut CutHistory(){var c=new HistoryCut();Guard("Histórico permanente",()=>{if(journal==null)return;HistoryTrades();c.Now=journal.Now;c.Cohorts=CohortCopies();c.Verdict=stability.Verdict;c.Behind=WorldClock.Behind();c.Observation=stability.Observation;c.Omitted=journal.OmittedText;c.Cut=journal.Store.Mark();c.Store=journal.Store;});return c;}
+  HistoryCut CutHistory(){var c=new HistoryCut();Guard("Histórico permanente",()=>{if(journal==null)return;HistoryTrades();c.Now=journal.Now;c.Cohorts=CohortCopies();c.Verdict=stability.Verdict;c.Behind=WorldClock.Behind();c.Observation=stability.Observation;c.Omitted=DetailGaps();c.Cut=journal.Store.Mark();c.Store=journal.Store;});return c;}
 
   // ---- Audits. Only the person says that an export was analysed.
   internal bool RegisterAudit(int number,string note){

@@ -74,7 +74,7 @@ namespace BNBIntelligence {
    foreach(var e in open)if(!learned.Contains(e.Id))Watch(all,e);return all.Values.OrderBy(h=>h.Hour).ToArray();
   }}}
   // Lines of the detailed logs that were not written, by closed hour. The coverage of the detail is only complete when this is zero.
-  long omitted;int omittedHours;string omittedLast="";public long Omitted{get{lock(gate)return omitted;}}public string OmittedText{get{lock(gate)return omitted==0?null:omitted+" registros detalhados não gravados, em "+omittedHours+(omittedHours==1?" hora":" horas")+", a última em "+omittedLast.Substring(0,10)+" "+omittedLast.Substring(11,5)+" UTC";}}
+  long omitted;int omittedHours,measured;public int Measured{get{lock(gate)return measured;}}string omittedLast="";public long Omitted{get{lock(gate)return omitted;}}public string OmittedText{get{lock(gate)return omitted==0?null:omitted+" registros detalhados não gravados, em "+omittedHours+(omittedHours==1?" hora":" horas")+", a última em "+omittedLast.Substring(0,10)+" "+omittedLast.Substring(11,5)+" UTC";}}
   public int Operations{get{lock(gate)return operations.Count;}}
   public int OperationsAfter(long seq){lock(gate)return operations.Count(x=>x>seq);}
   public int EventsAfter(long seq){lock(gate)return events.Count(x=>x>seq);}
@@ -90,7 +90,7 @@ namespace BNBIntelligence {
    lock(gate){
     Put(builds,e.Run.Build);Put(engines,e.Run.Engine);Put(cohortNames,e.Run.Cohort);Put(sessions,e.Run.Session);if(e.Type!=History.Hour)events.Add(e.Seq);
     if(mark!=null&&mark.Before!=null&&mark.After!=null)marks.Add(mark);if(e.Type==History.Operation){operations.Add(e.Seq);Put(strategies,e.Text("setup"));Put(wallets,e.Text("carteira"));}
-    if(e.Type==History.Hour&&learned.Add(e.Id)){Watch(hours,e);long gone=(long)(e.Number("registros_omitidos")??0);if(gone>0){omitted+=gone;omittedHours++;if(string.CompareOrdinal(e.At,omittedLast)>0)omittedLast=e.At;}}var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
+    if(e.Type==History.Hour&&learned.Add(e.Id)){Watch(hours,e);if(e.Number("registros_omitidos").HasValue)measured++;long gone=(long)(e.Number("registros_omitidos")??0);if(gone>0){omitted+=gone;omittedHours++;if(string.CompareOrdinal(e.At,omittedLast)>0)omittedLast=e.At;}}var list=e.Type==History.Hour?e["erros"] as System.Collections.IDictionary:null;if(list!=null)foreach(System.Collections.DictionaryEntry x in list){string key=Convert.ToString(x.Key);ErrorKind k;if(!errors.TryGetValue(key,out k))errors[key]=k=new ErrorKind{Name=key,First=e.At};k.Times+=Convert.ToInt32(x.Value);if(string.CompareOrdinal(e.At,k.First)<0)k.First=e.At;if(string.CompareOrdinal(e.At,k.Last)>0)k.Last=e.At;}
    }
   }
   // ---- Making events
