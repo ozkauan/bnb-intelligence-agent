@@ -1,6 +1,6 @@
 # Histórico de defeitos
 
-Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 28/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
@@ -42,7 +42,7 @@ Relatórios: [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), [522](../../REVI
 
 ## Corrigidos na rodada corretiva, não publicados
 
-Apontados pelo ChatGPT em 27/12/2026. Os itens 1 e 7 dependem de código que ainda não foi publicado, então não afetam a 525.
+Apontados pelo ChatGPT nas auditorias de 27 e 28/12/2026. Os itens 1 e 7 dependem de código que ainda não foi publicado, então não afetam a 525.
 
 | Defeito | Causa raiz | Teste |
 |---|---|---|
@@ -52,6 +52,8 @@ Apontados pelo ChatGPT em 27/12/2026. Os itens 1 e 7 dependem de código que ain
 | Estudo das saídas usava o nó principal do agente | Mesma ordem de nós | `saidas: reserva do agente` |
 | Tamanho da entrada avaliado com outra coorte | Escolhia a última com posições encerradas | `evolucao na janela` |
 | Três dias de calendário valiam como três dias observados | Não usava o tempo válido | `evolucao leituras` |
+| Exportação refeita dada como conferida com lacunas diferentes, e LEIA-ME em desacordo com a tela | Comparava só a quantidade, antes da conferência | `526 refazer com identidade` |
+| Rejeições de uma coorte ou estratégia contadas em outra | Atribuição só pelo horário | `evolucao atribuicao` |
 | Hora com duas configurações ia inteira para a última | Um só resumo por hora | `526 horas divididas` |
 
 Relatório: [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
