@@ -32,7 +32,7 @@ Pedida pelo Kauan em 27/12/2026. Autoriza branches, PRs e testes. **Não autoriz
 
 | Frente | Conteúdo | PR | Situação |
 |---|---|---|---|
-| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `e235f87`, aprovada pelo ChatGPT, dentro da candidata 526. Nunca usada em atualização real |
+| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Aprovada pelo ChatGPT em `10c7be2`. A correção `e235f87` ainda não foi revisada. Dentro da candidata 526. Nunca usada em atualização real |
 | B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `9bae264`, aprovada pelo ChatGPT, dentro da candidata 526. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
 | C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `2b79b3d`, sobre o PR 23, aprovada pelo ChatGPT, dentro da candidata 526. As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
 | D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Dentro da candidata 526. Só documentos |
