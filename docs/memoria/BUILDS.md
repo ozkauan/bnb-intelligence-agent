@@ -1,9 +1,10 @@
 # Histórico de builds
 
-Atualizado em 27/12/2026. O número da build diz **quando** algo saiu. O motor (coorte) diz **quais regras** compravam e vendiam. Só amostras do mesmo motor se comparam.
+Atualizado em 28/12/2026. O número da build diz **quando** algo saiu. O motor (coorte) diz **quais regras** compravam e vendiam. Só amostras do mesmo motor se comparam.
 
 | Build | Publicada | Motor | O que trouxe | Referência |
 |---|---|---|---|---|
+| 526 | **Não publicada**, aguarda autorização | V7.4 | Histórico permanente, dois indicadores de validação, exportações conferidas, comparação entre versões e estudos desligados por padrão | [relatório](../../REVISAO-526.md) |
 | **525** | 27/12/2026 | V7.4 | PnL geral compartilhável, abas de histórico e posições, cartão sobre o vídeo inteiro com áudio | [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 | 524 | 27/12/2026 | **V7.4** | Integridade das cotações, quarentena de liquidez, narrativas, portfólio, relatórios automáticos, laboratório de estratégias e hora da rede | [PR 15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15), `b8c8de2`, [relatório](../../REVISAO-INTEGRACAO.md) |
 | 522 e 523 | Dentro da 524 | V7.4 | Nunca saíram com número próprio | [522](../../REVISAO-522.md), [523](../../REVISAO-523.md) |

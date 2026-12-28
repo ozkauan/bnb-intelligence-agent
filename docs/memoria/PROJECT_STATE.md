@@ -20,7 +20,7 @@ Atualizado em 28/12/2026. É o único documento que diz o que vale **agora**. Se
 | Build | Motor | Situação |
 |---|---|---|
 | **525** | V7.4 | **Publicada e instalada.** `main` em `0120187`, [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), [publicação](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52168102212) concluída em 27/12/2026. O Kauan confirmou o uso no mesmo dia |
-| Próxima | Sem número até publicar | Nenhuma publicação autorizada |
+| 526 | V7.4 | **Aguardando autorização.** Não publicada nem instalada. Ver [candidata 526](#candidata-526) |
 
 - A 525 trouxe só Portfólio e cartão de PnL. O motor é o mesmo da 524. A revisão independente dela foi feita pelo Claude, a pedido do Kauan, e não pelo ChatGPT.
 - A validação de 72 horas recomeçou na 525, pela regra publicada. **Não a interrompa.** Nenhuma build a concluiu até agora. Ver [VALIDATION](VALIDATION.md).
@@ -32,16 +32,18 @@ Pedida pelo Kauan em 27/12/2026. Autoriza branches, PRs e testes. **Não autoriz
 
 | Frente | Conteúdo | PR | Situação |
 |---|---|---|---|
-| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `10c7be2`, aguardando a revisão final. Nunca usada em atualização real |
-| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `9bae264`, aguardando a revisão final. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
-| C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `2b79b3d`, sobre o PR 23, aguardando a revisão final. As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
-| D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Implementada, aguardando revisão. Só documentos |
+| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `10c7be2`, aprovada pelo ChatGPT, dentro da candidata 526. Nunca usada em atualização real |
+| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `9bae264`, aprovada pelo ChatGPT, dentro da candidata 526. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
+| C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `2b79b3d`, sobre o PR 23, aprovada pelo ChatGPT, dentro da candidata 526. As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
+| D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Dentro da candidata 526. Só documentos |
 
 As quatro juntas estão no [PR 26](https://github.com/ozkauan/bnb-intelligence-agent/pull/26), só para teste, **não mesclar**. Candidato: `f06ad6b`. As decisões do motor são idênticas às da 525 (84.076 linhas). A suíte completa do Windows passou nesse commit (298.204 verificações). O relatório para a revisão independente é o [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
 
-O ChatGPT revisou a primeira versão em 27/12/2026 e **não aprovou a publicação**. A segunda auditoria, em 28/12/2026, aceitou as correções principais e trouxe dois apontamentos, já corrigidos. Falta a revisão final.
+O ChatGPT fez três auditorias. A terceira, em 28/12/2026, **aprovou tecnicamente** o commit `f06ad6b`. Aprovação técnica não autoriza publicar.
 
-Ao juntar de verdade, a ordem sugerida é 23, 18 e 24, em uma única publicação. O 20 pode entrar a qualquer momento. Rode `Testes.exe --contrato src` no fim e atualize a prova em `src/40-Compatibilidade.cs`.
+## Candidata 526
+
+Reúne os PRs 23, 18, 24 e 20 em uma branch própria, `claude/build-526`, para um único merge. No código, só o número difere de `f06ad6b`. Evidências, publicação sem versão parcial, atualização e volta à 525 estão em [REVISAO-526](../../REVISAO-526.md). **Falta a autorização explícita do Kauan.** Os PRs separados não devem ser mesclados.
 
 ## Outros pull requests abertos
 
@@ -62,7 +64,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Integrar e publicar a rodada estrutural | Kauan | Revisão independente e autorização |
+| Publicar a 526, e quando | Kauan | Autorização explícita |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
 | Usar a leitura da BNB Chain em vendas | Kauan | Ligar o estudo da frente B e juntar dados reais. Seria motor novo |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
@@ -75,7 +77,7 @@ Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/
 | # | Observação | Próximo passo |
 |---|---|---|
 | 1 | No `QuoteLedger`, uma cotação de queda continuou incerta por 60 s. **Os 30 s não são um teto garantido** | **Confirmada** no PR 24, até 300 s em teste. Sem correção no motor. Falta decidir uma versão futura |
-| 2 | Relatórios automáticos posteriores ao instante de referência podem entrar no ZIP da exportação completa | **Corrigida no PR 23**, não publicada. A lista de relatórios é fixada no instante do corte |
+| 2 | Relatórios automáticos posteriores ao instante de referência podem entrar no ZIP da exportação completa | **Corrigida na candidata 526**, não publicada. A lista de relatórios é fixada no instante do corte |
 | 3 | Dados das operações podem continuar expostos no histórico público dos commits, mesmo com os relatórios limpos | Avaliar a exposição e levar as opções ao Kauan. Reescrever o histórico exige autorização |
 
 ## O que ainda não foi provado

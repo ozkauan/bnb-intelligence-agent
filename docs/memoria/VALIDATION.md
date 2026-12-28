@@ -1,13 +1,13 @@
 # Validação e compatibilidade entre versões
 
-Atualizado em 27/12/2026. Diz o que conta como validado e quando uma versão nova exige começar de novo.
+Atualizado em 28/12/2026. Diz o que conta como validado e quando uma versão nova exige começar de novo.
 
 ## Três perguntas diferentes
 
 | Pergunta | Critério | Onde |
 |---|---|---|
 | O programa é estável? | 72 horas **seguidas** com todos os serviços funcionando | Abaixo |
-| As regras foram observadas tempo suficiente? | 72 horas **somadas** na mesma coorte, só com os serviços funcionando (PR 23, não publicado) | Abaixo |
+| As regras foram observadas tempo suficiente? | 72 horas **somadas** na mesma coorte, só com os serviços funcionando (candidata 526, não publicada) | Abaixo |
 | As regras dão resultado? | Amostra grande na mesma coorte, com período separado para validar | [EXPERIMENTS](EXPERIMENTS.md) e [ROADMAP](../../ROADMAP.md#critérios-antes-de-sequer-discutir-dinheiro-real) |
 | O código faz o que diz? | Suíte do Windows e decisões idênticas quando nada deveria mudar | [ARCHITECTURE](ARCHITECTURE.md#testes) |
 
@@ -31,7 +31,7 @@ Aparecem sempre separados. Um nunca completa o outro, e nenhum prova rentabilida
 
 ## Continuidade entre versões
 
-**Situação: implementada, aguardando revisão,** no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
+**Situação: aprovada na revisão, na candidata 526, não publicada.** Feita no [PR 23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23), pedida pelo Kauan em 27/12/2026. Não está publicada, então a regra acima continua valendo.
 
 O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de validação e período de fato observado. A mudança de número da build, sozinha, deixa de recomeçar a contagem.
 
@@ -43,7 +43,7 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
-### Como o PR 23 decide (regra 1, `ea2643d`)
+### Como o PR 23 decide (regra 1, `10c7be2`)
 
 - **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
 - Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.

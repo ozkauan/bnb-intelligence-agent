@@ -2,7 +2,7 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 27/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
+Atualizado em 28/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
 
 ## Numeração
 
@@ -12,7 +12,8 @@ Atualizado em 27/12/2026. Este documento diz o que vem depois. O que está publi
 
 | Ordem | Etapa | Antes chamada de | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
-| 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Em desenvolvimento, pedida pelo Kauan em 27/12/2026. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
+| 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Aprovada pelo ChatGPT e reunida na candidata 526, sem publicar. Ver [estado atual](docs/memoria/PROJECT_STATE.md#candidata-526) |
+| Próxima | [Prevenção de rug pulls](#prevenção-de-rug-pulls) | | Autorização do Kauan | A definir | **Não iniciada** |
 | 2 | [Inteligência on-chain](#inteligência-on-chain), com bundles e insiders | 525 | Histórico contínuo | Grátis, com chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
 | 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
@@ -156,6 +157,14 @@ Depende das correções da 522, porque portfólio, fichas e comparações usam a
 - O laboratório só compara. Ele pode sugerir, mas **nunca altera a estratégia operacional sozinho**.
 - O envio de dados a serviços externos nasce desligado.
 - Todo resultado compartilhado leva a identificação PAPER MODE.
+
+## Prevenção de rug pulls
+
+Escolhida pelo Kauan em 28/12/2026 como a próxima rodada, por causa de um caso observado. **Nada foi implementado.** O escopo será definido no início da rodada.
+
+- Começa por entender o caso: o que era visível antes da queda e o que só apareceu depois.
+- Sinal novo entra primeiro só como registro. Virar filtro ou saída muda decisões e exige medição, autorização e coorte nova.
+- Aproveita a quarentena de liquidez, a auditoria de contratos, o estudo das saídas e parte da [inteligência on-chain](#inteligência-on-chain).
 
 ## Inteligência on-chain
 
