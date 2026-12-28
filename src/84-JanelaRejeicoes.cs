@@ -8,12 +8,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
- public static partial class PublicApi {
-  // The pause of a source after HTTP 429 and the ten minutes after it.
-  internal static bool Pressed(string url,DateTime now){var pause=Limit(url);if(pause==null)return false;lock(pause)return now<(pause.Until==DateTime.MinValue?pause.Until:pause.Until.AddMinutes(10));}
- }
  // Quality of the refusals. The complete studies have 60 places; a contract left without one is asked only at 5, 15, 30, 60 and 120 minutes,
- // up to 30 addresses in one request every 15 seconds. It has its own list and file: neither the engine nor the laboratory reads them.
+ // up to 30 addresses in one request a minute, and only when the person turns it on. It has its own list and file: neither the engine nor the laboratory reads them.
  public partial class MainForm {
   public const int CensusLimit=300;
   readonly List<ShadowStudy> census=new List<ShadowStudy>();List<RejectionRecord> rejections=new List<RejectionRecord>();bool censusFault,censusBusy;DateTime censusSaved,coverageSaved;string censusIssue;
@@ -43,7 +39,7 @@ namespace BNBIntelligence {
   }
   void StartTrace(ShadowStudy a,Token t,string reason,bool light){a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
   void WithoutPlace(string name,Token t,string reason,string experiment){
-   Covers(t,reason).Refused=true;if(censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
+   Covers(t,reason).Refused=true;if(!Prefs.LightFollow||censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
    if(census.Any(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase))||rejections.Any(r=>r.Engine==ObservationResearch.CurrentEngine&&now-r.Started<TimeSpan.FromMinutes(130)&&string.Equals(r.Key,key,StringComparison.OrdinalIgnoreCase)))return;
    if(census.Count>=CensusLimit)return;
    var s=ShadowStudy.Start(name,t,reason,ReplayKey(),(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,now);s.Experiment=experiment;s.RelatedProfiles[name]=reason;if(t.Blocked||t.EffectiveHoney!=0||t.CannotSell!=0)s.Qty=null;StartTrace(s,t,reason,true);census.Add(s);Covers(t,reason).Light=true;
@@ -60,17 +56,26 @@ namespace BNBIntelligence {
    if(rejections.Count>20000)rejections.RemoveRange(0,2000);
   }
 
-  // The quota is the same one that prices the positions, so this study is the first to stop: after a limit of the source, or while a position is open and the last reading of the monitor failed.
-  internal bool CensusYields(DateTime now){return PublicApi.Pressed("https://api.dexscreener.com/tokens",now)||monitorFailures>0&&books.Values.Any(b=>b.Positions.Count>0);}
+  // Off unless the person turns it on. The source is the same one that prices the positions, and only a simulation says that this study does not disturb them.
+  internal SpareQuota spare=new SpareQuota();string censusWait="";readonly QuoteLedger censusLedger=new QuoteLedger{Strict=true};
+  int CriticalContracts(){return books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(queues.Values.Concat(watches.Values).Select(x=>x.Address)).Distinct(StringComparer.OrdinalIgnoreCase).Count();}
+  // Why the study does not ask now. Null = it may.
+  internal string CensusYields(DateTime now){
+   if(!Prefs.LightFollow)return "desligado";if(monitoring)return "o monitor de posições está consultando";if(PublicApi.Pressed(now))return "a fonte limitou o programa há pouco";
+   if(monitorFailures>0&&books.Values.Any(b=>b.Positions.Count>0))return "o monitor de posições falhou na última leitura";return spare.Refusal(now,CriticalContracts());
+  }
+  internal void MeasureSource(DateTime now){long sent,bad;PublicApi.DexUse(out sent,out bad);spare.See(now,sent,bad);}
   async Task FollowCensus(){
-   if(censusBusy||closing||storageFault||census.Count==0)return;censusBusy=true;try{
-    var now=DateTime.UtcNow;bool yields=CensusYields(now);var ids=census.Where(a=>!yields&&Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
+   if(censusBusy||closing||storageFault)return;if(Prefs.LightFollow)MeasureSource(DateTime.UtcNow);if(census.Count==0)return;censusBusy=true;try{
+    var now=DateTime.UtcNow;string wait=CensusYields(now);censusWait=wait??"";var ids=census.Where(a=>wait==null&&Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
     var asked=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in census.Where(a=>asked.Contains(a.Address)))a.LastAttempt=now;
-    var batch=ids.Length==0?new QuoteBatch():await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;AdvanceCensus(batch);
+    var batch=new QuoteBatch();if(ids.Length>0){spare.Take(now);bool limited=false;batch=await Task.Run(()=>PublicApi.FetchSpare(ids,out limited));if(limited){spare.Limited(DateTime.UtcNow);Log("Acompanhamento leve: a fonte limitou a consulta do estudo. Ele parou, e o monitor de posições continua.");}}if(closing)return;AdvanceCensus(batch);
    }catch(Exception e){Log("Acompanhamento leve: "+e.Message);}finally{censusBusy=false;}
   }
+  // Judged against the quotes of the engine, which this never changes, and against the ones this study received. The other studies do not see them.
+  bool CensusMeasures(Token t){DiagnosticsLog.Quote(t,"Shadow / acompanhamento leve");ledger.See(t,false);var engine=t.Photo;censusLedger.See(t);if(engine==Photo.Older||engine==Photo.Unsure)t.Photo=engine;return !QuoteLedger.Refused(t)&&!t.Frozen;}
   void AdvanceCensus(QuoteBatch batch){
-   var usable=batch.Rows.Where(t=>Measurable(t,"Shadow / acompanhamento leve")).ToArray();var refused=new HashSet<string>(batch.Rows.Except(usable).Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);
+   var usable=batch.Rows.Where(CensusMeasures).ToArray();var refused=new HashSet<string>(batch.Rows.Except(usable).Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);
    var exact=ByPool(usable.Where(ObservationResearch.MarketQuote));var empties=EmptyPools(batch,usable);var now=DateTime.UtcNow;bool done=false;
    foreach(var a in census.ToArray()){
     string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t,none;exact.TryGetValue(key,out t);empties.TryGetValue(key,out none);
@@ -106,10 +111,10 @@ namespace BNBIntelligence {
 
   // ---- Screen
   Control BuildRejections(){rejectGrid=G("Qualidade da rejeição","Pools","Parte","Estudo completo","Acompanhamento leve","O que quer dizer").Widths(225,65,55,85,110,445).Right(1,2,3,4);rejectGrid.Fixed=true;rejectNote=L("");rejectNote.MaximumSize=new Size(Theme.S(1300),0);return Stack(Frame(rejectGrid),Strip(rejectNote));}
-  Control BuildFilters(){filterGrid=G("Filtro que rejeitou","Pools","Perdidas","Executáveis","Alta máx. mediana","Tempo até a alta","Estratégia fixa","Sem imposto","Leitura").Widths(230,50,75,80,115,105,100,85,370).Right(1,2,3,4,5,6,7);filterGrid.Empty="Nenhum acompanhamento terminou ainda.";filterNote=L("");filterNote.MaximumSize=new Size(Theme.S(1300),0);return Stack(Frame(filterGrid),Strip(filterNote));}
+  Control BuildFilters(){filterGrid=G("Filtro que rejeitou","Pools","Perdidas","Executáveis","Alta máx. mediana","Tempo até a alta","Estratégia fixa","Sem imposto","Leitura").Widths(230,50,75,80,115,105,100,85,370).Right(1,2,3,4,5,6,7);filterGrid.Empty="Nenhum acompanhamento terminou ainda.";filterNote=L("");filterNote.MaximumSize=new Size(Theme.S(1300),0);return Stack(Frame(filterGrid),Strip(PrefToggle("Acompanhar também os rejeitados sem vaga (experimental, consulta a DEX Screener)",()=>Prefs.LightFollow,on=>{Prefs.LightFollow=on;RenderFilters();})),Strip(filterNote));}
   void RenderFilters(){
    if(filterGrid==null||!Showing("Laboratório")||labPages.Index!=10)return;var s=RejectionNow();filterGrid.Sync(FilterRows(s.Pools));
-   filterNote.Text=s.Pools.Length+" pools rejeitados com duas horas completas nos últimos "+RejectionFile.Keep+" dias. Em azul, filtros de segurança ou de dado que falta. A alta máxima não é lucro que poderia ter sido ganho. A estratégia fixa vende no stop, no alvo confirmado ou depois de duas horas, com os custos, e só existe para os estudos completos com imposto conhecido. Este quadro não muda nenhum filtro.";
+   filterNote.Text=s.Pools.Length+" pools rejeitados com duas horas completas nos últimos "+RejectionFile.Keep+" dias. Em azul, filtros de segurança ou de dado que falta. A alta máxima não é lucro que poderia ter sido ganho. A estratégia fixa vende no stop, no alvo confirmado ou depois de duas horas, com os custos, e só existe para os estudos completos com imposto conhecido. Este quadro não muda nenhum filtro. Acompanhamento sem vaga: "+(!Prefs.LightFollow?"desligado, nenhuma consulta a mais.":censusWait==""?"ligado, no máximo uma consulta por minuto.":"em espera, "+censusWait+".");
   }
   internal static List<GridRow> FilterRows(IEnumerable<RejectionRecord> pools){
    return FilterRow.Of(pools).Select(f=>new GridRow(f.Name,f.Name,f.Pools,f.Settled==0?Fmt.None:f.Lost+" ("+Fmt.Pct(f.LostPct,0)+")",f.Executable,Fmt.Change(f.Peak),f.PeakMin.HasValue?Fmt.Age(f.PeakMin):Fmt.None,f.Result.HasValue?Fmt.Change(f.Result):Fmt.None,Fmt.Change(f.Free.Value),f.Reading).Tint(0,f.Protects?Theme.Cyan:Theme.Text).Tint(2,Theme.Amber).Tint(4,Theme.Text2).Tint(5,Theme.Text2).Tint(6,Sign(f.Result)).Tint(7,Theme.Text2).Tint(8,Theme.Text2)
