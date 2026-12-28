@@ -35,7 +35,7 @@ namespace BNBIntelligence {
   }
   static bool Has(HashSet<string> set,string host){lock(set)return set.Contains("*")||set.Any(x=>host.Contains(x));}
   public int Count(string host){lock(Hits)return Hits.Where(x=>x.Key.Contains(host)).Sum(x=>x.Value);}
-  void Loop(){while(listener.IsListening){HttpListenerContext c;try{c=listener.GetContext();}catch{return;}ThreadPool.QueueUserWorkItem(delegate{try{Answer(c);}catch{}});}}
+  void Loop(){while(listener.IsListening){HttpListenerContext c;try{c=listener.GetContext();}catch{return;}WaitCallback reply=delegate{try{Answer(c);}catch{}};if(SlowPath==null)ThreadPool.QueueUserWorkItem(reply);else{var own=new Thread(()=>reply(null));own.IsBackground=true;own.Start();}}} // a slow answer holds its own thread, not one of the common pool
   void Answer(HttpListenerContext c){
    string path=c.Request.Url.AbsolutePath.TrimStart('/').Replace("/,",","),host=path.Split('/')[0];
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.

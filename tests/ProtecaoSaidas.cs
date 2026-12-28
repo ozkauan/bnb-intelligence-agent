@@ -269,7 +269,7 @@ namespace BNBIntelligence {
    foreach(bool on in new[]{false,true}){
     price=pool.Price=1;PublicApi.ResetGuard();string data=NewFolder();
     using(var f=Open(data)){
-     Check(!f.Prefs.ExitStudy,"o estudo vem desligado");f.Prefs.ExitStudy=on;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
+     Check(!f.Prefs.ExitStudy,"o estudo vem desligado");f.Prefs.ExitStudy=on;var thread=f.Away(()=>System.Threading.Thread.CurrentThread.IsThreadPoolThread);Wait(thread);Check(!thread.Result,"o estudo nao ocupa as threads do monitor");f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
      pass();pass();Check(on?f.GuardReads>=2&&f.guardPools.Values.Single().Gap.HasValue:f.GuardReads==0&&f.guardPools.Count==0,"desligado nao consulta nada, ligado compara o pool");
      price=.5;string before=State(f);pass();Check(State(f)==before,"a cadeia caiu, a fonte ainda nao: o agente espera");Check(f.guardCases.Count==(on?1:0),"o estudo registra a queda confirmada por dois nos");
      pool.Price=.5;pool.Liquidity=50000*Math.Sqrt(.5);pass();Check(f.books[W].Positions.Count==0&&f.LastSale(W).Thesis.Contains("Stop loss"),"o agente vende quando a fonte mostra");pass();
@@ -378,9 +378,11 @@ namespace BNBIntelligence {
   // With every allowed connection busy, the monitor waits in the queue. The program allows eight (PublicApi.Connections); two, the .NET default, show it here.
   static void GuardConnections(FakeNet net){
    net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});PublicApi.ResetLimits();PublicApi.ResetGuard();PublicApi.FetchQuoteBatch(new[]{CA});var point=ServicePointManager.FindServicePoint(PublicApi.Route(new Uri("https://api.dexscreener.com/")));int limit=point.ConnectionLimit;
-   try{point.ConnectionLimit=2;net.SlowPath="/search";net.SlowMs=1500;var slow=Enumerable.Range(0,2).Select(i=>Task.Run(()=>{using(var w=new WebClient())return w.DownloadString(PublicApi.Route(new Uri("https://api.dexscreener.com/latest/dex/search?q="+i)));})).ToArray();System.Threading.Thread.Sleep(300);
-    var clock=System.Diagnostics.Stopwatch.StartNew();var own=Task.Run(()=>PublicApi.GuardExact(CA,PoolA,Dex));Wait(own);double mine=clock.Elapsed.TotalMilliseconds;Check(own.Result!=null&&mine<900,"a leitura prioritaria nao entra na fila: "+mine);
-    var shared=Task.Run(()=>PublicApi.FetchQuoteBatch(new[]{CA}));Wait(shared);double queue=clock.Elapsed.TotalMilliseconds;Wait(Task.WhenAll(slow));Console.WriteLine("  leitura propria "+mine.ToString("0")+" ms, monitor na fila comum "+queue.ToString("0")+" ms");Check(shared.Result.Rows.Count==1&&queue>=900,"hipotese confirmada: com duas conexoes ocupadas o monitor espera: "+queue);
+   // Every request has a thread of its own, here and in the local server. In the common pool, with few threads, the wait could be for a thread and not for a connection.
+   Func<Action,Task> alone=x=>Task.Factory.StartNew(x,System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+   try{point.ConnectionLimit=2;net.SlowPath="/search";net.SlowMs=1500;var slow=Enumerable.Range(0,2).Select(i=>alone(()=>{using(var w=new WebClient())w.DownloadString(PublicApi.Route(new Uri("https://api.dexscreener.com/latest/dex/search?q="+i)));})).ToArray();System.Threading.Thread.Sleep(300);
+    var clock=System.Diagnostics.Stopwatch.StartNew();Token read=null;var own=alone(()=>read=PublicApi.GuardExact(CA,PoolA,Dex));Wait(own);double mine=clock.Elapsed.TotalMilliseconds;Check(read!=null&&mine<900,"a leitura prioritaria nao entra na fila: "+mine);
+    int rows=0;var shared=alone(()=>rows=PublicApi.FetchQuoteBatch(new[]{CA}).Rows.Count);Wait(shared);double queue=clock.Elapsed.TotalMilliseconds;Wait(Task.WhenAll(slow));Console.WriteLine("  leitura propria "+mine.ToString("0")+" ms, monitor na fila comum "+queue.ToString("0")+" ms");Check(rows==1&&queue>=900,"hipotese confirmada: com duas conexoes ocupadas o monitor espera: "+queue);
    }finally{point.ConnectionLimit=limit;net.SlowPath=null;net.Pools.Clear();}
   }
  }
