@@ -53,7 +53,8 @@ namespace BNBIntelligence {
  // The state of the program at a change of build, engine or parameters. Null money = it was not known.
  public sealed class VersionMark {
   public int Schema=History.Schema;public string Id="",At="",Reason="",Impact="",Justification="",Changes="",Origin=History.Live;public RunContext Before=new RunContext(),After=new RunContext();public int LogSchema=ConfigRecord.Schema,Rules;
-  public double? Cash,Equity;public List<HeldPosition> Open=new List<HeldPosition>();public Dictionary<string,string> Parts=new Dictionary<string,string>();public string Parameters="";
+  public double? Cash,Equity;public string EquityAt=""; // EquityAt = when Equity was measured, when it is not the time of the mark
+  public List<HeldPosition> Open=new List<HeldPosition>();public Dictionary<string,string> Parts=new Dictionary<string,string>();public string Parameters="";
   internal DateTime When{get{return History.Time(At);}}
  }
  public sealed class HeldPosition {public string Wallet,Symbol,Address,Pair,PositionId,Opened,Build="";public double Cost;}

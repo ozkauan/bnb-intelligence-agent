@@ -28,6 +28,7 @@ Medido no diagnóstico da 521, com 723 pools: 13 oportunidades perdidas, nenhuma
 
 Laboratório, Evolução. Compara builds, motores, estratégias e coortes, uma carteira por vez.
 
+- **Fonte:** a carteira, que é o livro do dinheiro, junto com o histórico permanente, que diz a build, a configuração e a coorte de cada venda e guarda operações que a carteira já não tem. A mesma operação nunca conta duas vezes. O histórico é lido em segundo plano, só a parte nova; se falhar, a carteira continua sendo a fonte e a tela diz isso.
 - **Unidade:** a posição inteira. Vendas parciais entram uma vez. Uma posição aberta em uma versão e encerrada em outra não conta para o julgamento de nenhuma das duas; o dinheiro de cada venda aparece na versão que vendeu.
 - **Retorno:** soma dos resultados dividida pela soma dos valores investidos. Percentuais nunca são somados.
 - **Separação:** realizado, não realizado e hipotético em linhas diferentes. O Shadow não entra em nenhum PnL.
@@ -46,10 +47,10 @@ Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para
 
 ## 5. Testes
 
-- Suíte completa no Linux: 295.644 verificações, nenhuma falha. A do Windows está na verificação do PR 18.
+- Suíte completa no Linux: 297.156 verificações, já com o histórico permanente do PR 23, nenhuma falha. A do Windows está na verificação do PR 18.
 - Decisões contra a build 525: 12.000 tokens fictícios em 4 carteiras e 1.954 operações, 84.076 linhas idênticas.
 - Sete grupos `evolucao`: posições parciais entre builds, posições abertas na atualização, registros ausentes e repetidos, PnL e patrimônio conferidos com o livro, Shadow separado, leituras e tamanho da entrada.
-- Desempenho no Linux, 12 posições por dia: com 365 dias (13.140 registros), a tela leva 216 ms, a exportação 368 ms e a memória cresce 4,7 MB. O arquivo exportado tem menos de 30 KB.
+- Desempenho no Linux, 12 posições por dia: com 365 dias (13.140 registros), a tela leva 253 ms, a exportação 439 ms e a memória cresce 5,5 MB. O arquivo exportado tem menos de 30 KB.
 - Telas verificadas em 1366×768, 1920×1080 e 2560×1440 com escala de 150%.
 
 ## 6. Limitações

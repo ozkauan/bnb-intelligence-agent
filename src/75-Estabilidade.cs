@@ -77,38 +77,75 @@ namespace BNBIntelligence {
  }
  // A stretch of one build with every expected service working, and only what happened inside it.
  public sealed class ValidationRun {
-  public string Build,Stop;public DateTime Start,End;public StabilityHour Totals=new StabilityHour();
-  internal TimeSpan Length{get{return End.ToUniversalTime()-Start.ToUniversalTime();}}internal bool Complete{get{return Length.TotalHours>=StabilityLog.Target;}}
+  public string Build,Stop,Cohort;public DateTime Start,End;public StabilityHour Totals=new StabilityHour();
+  // Since build 526. Counted = seconds measured by a counter that ignores changes of the clock. Null = a stretch of an earlier build, measured by the clock.
+  // Paused = the time between closing one build and working again in a compatible one. It is inside Start and End and never inside Counted.
+  public double? Counted;public double PausedSeconds;public List<string> Builds;
+  internal TimeSpan Length{get{return Counted.HasValue?TimeSpan.FromSeconds(Counted.Value):End.ToUniversalTime()-Start.ToUniversalTime();}}internal bool Complete{get{return Length.TotalHours>=StabilityLog.Target;}}
  }
- public sealed class ValidationStop {public DateTime When;public string Build,Reason,Detail;public double Hours;internal string Text{get{return Reason+(string.IsNullOrEmpty(Detail)?"":" ("+Detail+")");}}}
+ public sealed class ValidationStop {public DateTime When;public string Build,Reason,Detail,Cohort;public double Hours;internal string Text{get{return Reason+(string.IsNullOrEmpty(Detail)?"":" ("+Detail+")");}}}
  public sealed class StabilityData {public int Schema=2;public DateTime LastBeat,StreakStart,BestStart,BestEnd;public string BestBuild;public ValidationRun Run;public List<ValidationRun> Runs=new List<ValidationRun>();public List<ValidationStop> Stops=new List<ValidationStop>();public List<StabilityHour> Hours=new List<StabilityHour>();
-  public bool Whole(){return Hours!=null&&Runs!=null&&Stops!=null&&Hours.All(h=>h!=null&&h.Whole())&&Runs.All(r=>r!=null&&r.Totals!=null&&r.Totals.Whole())&&(Run==null||Run.Totals!=null&&Run.Totals.Whole());}
+  // Held = a stretch that waits for the services of a compatible build. EarlierSeconds = open time recorded before the cohorts existed.
+  public ValidationRun Held;public List<CohortTime> Cohorts=new List<CohortTime>();public double EarlierSeconds=-1;
+  public bool Whole(){return (Held==null||Held.Totals!=null&&Held.Totals.Whole())&&Cohorts!=null&&Cohorts.All(c=>c!=null&&c.Id!=null&&c.Builds!=null)&&Hours!=null&&Runs!=null&&Stops!=null&&Hours.All(h=>h!=null&&h.Whole())&&Runs.All(r=>r!=null&&r.Totals!=null&&r.Totals.Whole())&&(Run==null||Run.Totals!=null&&Run.Totals.Whole());}
  }
  // Two different answers. Open time: how long the program stayed open, of any build. Validation: 72 hours in a row of THIS build with the services working.
  public sealed class StabilityLog {
   public const int Target=72,Keep=24*14;public static readonly TimeSpan Gap=TimeSpan.FromSeconds(90);
   public StabilityData Data=new StabilityData();readonly Dictionary<string,int[]> last=new Dictionary<string,int[]>();readonly Dictionary<string,long> lastKinds=new Dictionary<string,long>();bool begun;readonly string build;public string Waiting;public ServiceState Services;public Action<ValidationStop> OnStop;public StabilityLog(string number){build=number;}
+  // ---- Cohort. Without one (old files and some tests) a stretch belongs to its build, as before.
+  public static readonly TimeSpan PauseLimit=TimeSpan.FromMinutes(30);public const double ClockJump=30,ClockNote=5;
+  public string Cohort;public Action<ValidationRun,double> OnResume;public Action<double> OnClock;
+  bool Mine(string b,string cohort){return string.IsNullOrEmpty(Cohort)||string.IsNullOrEmpty(cohort)?b==build:cohort==Cohort;}
+  public CohortTime Time{get{return string.IsNullOrEmpty(Cohort)?null:Data.Cohorts.FirstOrDefault(c=>c.Id==Cohort);}}
+  // Called when the program opens and when the parameters change, before the next beat. verdict = null when only the parameters changed.
+  // The stretch of an earlier build waits for the services only when the new build was proven compatible and the earlier one was closed normally.
+  public void Enter(RunContext run,Compatibility.Verdict verdict,bool closedWell,DateTime now){
+   if(Data.EarlierSeconds<0)Data.EarlierSeconds=Data.Hours.Sum(h=>h.UpSeconds);bool changed=Cohort!=null&&Cohort!=run.Cohort;if(changed){Release(now,"parâmetros do agente alterados",null);Stop(now,new Breach("parâmetros do agente alterados"));}
+   var r=Data.Run;if(!begun&&r!=null&&verdict!=null&&verdict.KeepsCohort&&string.IsNullOrEmpty(r.Cohort))r.Cohort=run.Cohort;Cohort=run.Cohort;var c=Time;
+   if(c==null){
+    Data.Cohorts.Add(c=new CohortTime{Id=run.Cohort,Engine=run.Engine,Config=run.Config,FirstAt=History.Text(now),LastAt=History.Text(now),Why=verdict==null?"Os parâmetros do agente mudaram.":verdict.Why});
+    // The stretch in progress began before this record: it is the only earlier time known to belong here.
+    if(!begun&&r!=null&&r.Cohort==run.Cohort){c.FirstAt=History.Text(r.Start);c.UpSeconds=c.ValidSeconds=r.Length.TotalSeconds;Data.EarlierSeconds=Math.Max(0,Data.EarlierSeconds-c.UpSeconds);c.Builds.Add(r.Build);}
+   }
+   if(!c.Builds.Contains(run.Build))c.Builds.Add(run.Build);if(!begun)c.Sessions++;
+   if(!begun&&r!=null&&verdict!=null&&verdict.Change==Change.Compatible&&closedWell&&r.Cohort==Cohort&&!r.Complete){Data.Held=r;Data.Run=null;}
+  }
+  void Release(DateTime now,string why,string detail){var r=Data.Held;if(r==null)return;Data.Held=null;var open=Data.Run;Data.Run=r;Stop(now,new Breach(why,detail));Data.Run=open;}
   public StabilityHour At(DateTime now){
    var key=new DateTime(now.Year,now.Month,now.Day,now.Hour,0,0,DateTimeKind.Utc);var h=Data.Hours.Count==0?null:Data.Hours[Data.Hours.Count-1];if(h==null||h.Hour.ToUniversalTime()!=key)h=Data.Hours.FirstOrDefault(x=>x.Hour.ToUniversalTime()==key);
    if(h==null){h=new StabilityHour{Hour=key};Data.Hours.Add(h);if(Data.Hours.Count>Keep)Data.Hours.RemoveAt(0);}return h;
   }
   // Adds to the hour of the clock and to the validation in progress, so the totals of the validation cover exactly its own time.
-  public void Add(DateTime now,Action<StabilityHour> what){what(At(now));if(begun&&Data.Run!=null&&Data.Run.Build==build)what(Data.Run.Totals);}
+  public void Add(DateTime now,Action<StabilityHour> what){what(At(now));if(begun&&Data.Run!=null&&Mine(Data.Run.Build,Data.Run.Cohort))what(Data.Run.Totals);}
   // Called every 30 seconds. A silence longer than 90 seconds (closed, crashed, computer asleep) ends the stretch.
-  public void Beat(DateTime now,ServiceState services=null){
-   var h=At(now);var before=Data.LastBeat.ToUniversalTime();bool first=Data.LastBeat==DateTime.MinValue;double silence=first?0:(now-before).TotalSeconds;Breach cut=null;if(!h.Builds.Contains(build))h.Builds.Add(build);
+  // elapsed = seconds since the previous beat by a counter that does not follow the clock of Windows. Without it, the clock is all there is.
+  public void Beat(DateTime now,ServiceState services=null,double? elapsed=null){
+   var h=At(now);var before=Data.LastBeat.ToUniversalTime();bool first=Data.LastBeat==DateTime.MinValue;double clock=first?0:(now-before).TotalSeconds,silence=begun&&elapsed.HasValue?elapsed.Value:clock,jump=begun?clock-silence:0;Breach cut=null;var c=Time;if(!h.Builds.Contains(build))h.Builds.Add(build);
    if(!begun){begun=true;cut=new Breach("programa reiniciado");if(!first){h.Restarts++;h.Interruptions++;h.LostSeconds+=Math.Max(0,silence);}Data.StreakStart=now;}
-   else if(silence<0||silence>Gap.TotalSeconds){cut=new Breach(silence<0?"relógio do computador voltou":"programa sem registro por mais de 90 s",Math.Ceiling(Math.Abs(silence)).ToString(CultureInfo.InvariantCulture)+" s");h.Interruptions++;h.LostSeconds+=Math.Max(0,silence);Data.StreakStart=now;}else h.UpSeconds+=silence;
-   Data.LastBeat=now;if(now-Data.StreakStart.ToUniversalTime()>Data.BestEnd.ToUniversalTime()-Data.BestStart.ToUniversalTime()){Data.BestStart=Data.StreakStart;Data.BestEnd=now;Data.BestBuild=build;}
-   if(cut!=null)Stop(now,cut);if(services==null)return;var problem=services.Problem(now);Waiting=problem==null?null:problem.Reason;if(problem!=null){Stop(now,problem);return;}
-   if(Data.Run==null)Data.Run=new ValidationRun{Build=build,Start=now,End=now};else{Data.Run.End=now;h.ValidSeconds+=silence;Data.Run.Totals.ValidSeconds+=silence;Data.Run.Totals.UpSeconds+=silence;}
+   else if(silence<0||silence>Gap.TotalSeconds){cut=new Breach(silence<0?"relógio do computador voltou":"programa sem registro por mais de 90 s",Math.Ceiling(Math.Abs(silence)).ToString(CultureInfo.InvariantCulture)+" s");h.Interruptions++;h.LostSeconds+=Math.Max(0,silence);Data.StreakStart=now;}
+   else{
+    h.UpSeconds+=silence;if(c!=null)c.UpSeconds+=silence;if(Math.Abs(jump)>ClockNote&&OnClock!=null)OnClock(jump);
+    // The ages of the quotes are measured with this clock. After a big change they mean nothing, so the stretch ends, but the program was running.
+    if(Math.Abs(jump)>ClockJump){cut=new Breach("relógio do computador alterado",(jump>0?"adiantou ":"voltou ")+Math.Round(Math.Abs(jump)).ToString(CultureInfo.InvariantCulture)+" s");Data.StreakStart=now;}
+   }
+   Data.LastBeat=now;if(c!=null&&now>History.Time(c.LastAt))c.LastAt=History.Text(now);if(now-Data.StreakStart.ToUniversalTime()>Data.BestEnd.ToUniversalTime()-Data.BestStart.ToUniversalTime()){Data.BestStart=Data.StreakStart;Data.BestEnd=now;Data.BestBuild=build;}
+   if(cut!=null)Stop(now,cut);
+   if(Data.Held!=null){var away=now-Data.Held.End.ToUniversalTime();if(away<TimeSpan.Zero)Release(now,"relógio do computador voltou durante a atualização",null);else if(away>PauseLimit)Release(now,"atualização sem retomada em 30 minutos",Fmt.Span(away));}
+   if(services==null)return;var problem=services.Problem(now);Waiting=problem==null?null:problem.Reason;if(problem!=null){Stop(now,problem);return;}
+   if(Data.Held!=null){
+    var r=Data.Held;Data.Held=null;double away=(now-r.End.ToUniversalTime()).TotalSeconds;if(!r.Counted.HasValue)r.Counted=r.Length.TotalSeconds;if(r.Builds==null)r.Builds=new List<string>{r.Build};if(!r.Builds.Contains(build))r.Builds.Add(build);
+    r.Build=build;r.PausedSeconds+=away;r.End=now;Data.Run=r;if(c!=null)c.Resumes++;if(OnResume!=null)OnResume(r,away);return;
+   }
+   if(Data.Run==null)Data.Run=new ValidationRun{Build=build,Cohort=Cohort,Counted=0,Start=now,End=now};
+   else{var r=Data.Run;if(!r.Counted.HasValue)r.Counted=r.Length.TotalSeconds;r.Counted+=silence;r.End=now;h.ValidSeconds+=silence;r.Totals.ValidSeconds+=silence;r.Totals.UpSeconds+=silence;if(c!=null)c.ValidSeconds+=silence;}
   }
   // Something ended the stretch between two beats: it is written now, because the next beat may find everything working again.
   public void Note(DateTime now,Breach why){if(!begun||why==null)return;Waiting=why.Reason;Stop(now,why);}
   // The best stretch of each build is kept with its totals. The build in use never inherits the stretch of another.
   void Stop(DateTime now,Breach why){
-   var r=Data.Run;if(r==null)return;Data.Run=null;var stop=new ValidationStop{When=now,Build=r.Build,Reason=why.Reason,Detail=why.Detail,Hours=r.Length.TotalHours};r.Stop=stop.Text;r.Totals.Unique=r.Totals.Different;r.Totals.Contracts.Clear();StabilityHour.Count(At(now).Stops,why.Reason);Data.Stops.Add(stop);if(Data.Stops.Count>200)Data.Stops.RemoveAt(0);
-   var best=Data.Runs.FirstOrDefault(x=>x.Build==r.Build);if(best==null||best.Length<r.Length){if(best!=null)Data.Runs.Remove(best);Data.Runs.Add(r);if(Data.Runs.Count>20)Data.Runs.RemoveAt(0);}
+   var r=Data.Run;if(r==null)return;Data.Run=null;if(Time!=null&&r.Cohort==Cohort)Time.Interruptions++;var stop=new ValidationStop{When=now,Build=r.Build,Cohort=r.Cohort,Reason=why.Reason,Detail=why.Detail,Hours=r.Length.TotalHours};r.Stop=stop.Text;r.Totals.Unique=r.Totals.Different;r.Totals.Contracts.Clear();StabilityHour.Count(At(now).Stops,why.Reason);Data.Stops.Add(stop);if(Data.Stops.Count>200)Data.Stops.RemoveAt(0);
+   var best=Data.Runs.FirstOrDefault(x=>x.Build==r.Build&&(x.Cohort??"")==(r.Cohort??""));if(best==null||best.Length<r.Length){if(best!=null)Data.Runs.Remove(best);Data.Runs.Add(r);if(Data.Runs.Count>20)Data.Runs.RemoveAt(0);}
    if(OnStop!=null)OnStop(stop);
   }
   public void Process(DateTime now,double? cpu,long ram,double lag,long dropped){Add(now,h=>{h.Beats++;if(cpu.HasValue){h.CpuSum+=cpu.Value;h.CpuBeats++;h.CpuMax=Math.Max(h.CpuMax,cpu.Value);}h.RamSum+=ram;h.RamMax=Math.Max(h.RamMax,ram);h.LagMax=Math.Max(h.LagMax,lag);h.LogsDropped+=dropped;});}
@@ -129,8 +166,8 @@ namespace BNBIntelligence {
   public TimeSpan Streak{get{return Data.LastBeat==DateTime.MinValue?TimeSpan.Zero:Data.LastBeat.ToUniversalTime()-Data.StreakStart.ToUniversalTime();}}
   public TimeSpan Best{get{return Data.BestEnd.ToUniversalTime()-Data.BestStart.ToUniversalTime();}}
   // The longest validation of the build in use, open or closed.
-  public ValidationRun Official{get{return Data.Runs.Concat(new[]{Data.Run}).Where(r=>r!=null&&r.Build==build).OrderByDescending(r=>r.Length).FirstOrDefault();}}
-  public ValidationRun Current{get{return Data.Run!=null&&Data.Run.Build==build?Data.Run:null;}}
+  public ValidationRun Official{get{return Data.Runs.Concat(new[]{Data.Run}).Where(r=>r!=null&&Mine(r.Build,r.Cohort)).OrderByDescending(r=>r.Length).FirstOrDefault();}}
+  public ValidationRun Current{get{return Data.Run!=null&&Mine(Data.Run.Build,Data.Run.Cohort)?Data.Run:null;}}
   public bool Complete{get{var r=Official;return r!=null&&r.Complete;}}
   // The last 72 hours of the clock that have a record. It is a view of the recent past, not the test.
   public StabilityHour[] Window(){if(Data.Hours.Count==0)return new StabilityHour[0];var from=Data.Hours.Max(h=>h.Hour.ToUniversalTime()).AddHours(-(Target-1));return Data.Hours.Where(h=>h.Hour.ToUniversalTime()>=from).OrderBy(h=>h.Hour).ToArray();}
@@ -148,18 +185,18 @@ namespace BNBIntelligence {
   }
   public string Csv(Trade[] trades){var b=new StringBuilder(Header+"\r\n");foreach(var h in Data.Hours.OrderBy(x=>x.Hour))b.Append(string.Join(",",Values(h,trades).Select(DiagnosticsLog.Cell))).Append("\r\n");return b.ToString();}
   // One line for the best validation of each build and one for the stretch in progress.
-  public static readonly string RunHeader="build,build_atual,situacao,inicio_utc,fim_utc,horas,concluida_72h,ciclos,ciclos_falhos,ciclos_atrasados,contratos_unicos,avaliacoes,auditorias_ok,auditorias_falha,compras,vendas,erros,registros_omitidos,motivo_da_parada";
+  public static readonly string RunHeader="build,build_atual,situacao,inicio_utc,fim_utc,horas,concluida_72h,ciclos,ciclos_falhos,ciclos_atrasados,contratos_unicos,avaliacoes,auditorias_ok,auditorias_falha,compras,vendas,erros,registros_omitidos,motivo_da_parada,coorte,builds_do_trecho,pausa_s";
   public string RunsCsv(Trade[] trades){
-   var b=new StringBuilder(RunHeader+"\r\n");foreach(var r in Data.Runs.Concat(new[]{Data.Run}).Where(r=>r!=null).OrderBy(r=>r.Start)){var h=r.Totals;var t=Between(r.Start.ToUniversalTime(),r.End.ToUniversalTime(),trades);b.Append(string.Join(",",new object[]{r.Build,r.Build==build,r==Data.Run?"em andamento":"encerrada",r.Start,r.End,r.Length.TotalHours,r.Complete,h.Cycles,h.Failed,h.Delayed,h.Different,h.Evaluated,h.Audits,h.AuditFailures,t.Count(x=>x.Side=="Compra virtual"),t.Count(x=>x.Side=="Venda virtual"),h.Errors.Sum(x=>x.Value),h.LogsDropped,r.Stop}.Select(DiagnosticsLog.Cell))).Append("\r\n");}return b.ToString();
+   var b=new StringBuilder(RunHeader+"\r\n");foreach(var r in Data.Runs.Concat(new[]{Data.Held,Data.Run}).Where(r=>r!=null).OrderBy(r=>r.Start)){var h=r.Totals;var t=Between(r.Start.ToUniversalTime(),r.End.ToUniversalTime(),trades);b.Append(string.Join(",",new object[]{r.Build,r.Build==build,r==Data.Run?"em andamento":r==Data.Held?"pausada":"encerrada",r.Start,r.End,r.Length.TotalHours,r.Complete,h.Cycles,h.Failed,h.Delayed,h.Different,h.Evaluated,h.Audits,h.AuditFailures,t.Count(x=>x.Side=="Compra virtual"),t.Count(x=>x.Side=="Venda virtual"),h.Errors.Sum(x=>x.Value),h.LogsDropped,r.Stop,r.Cohort,r.Builds==null?r.Build:string.Join(" ",r.Builds),r.PausedSeconds}.Select(DiagnosticsLog.Cell))).Append("\r\n");}return b.ToString();
   }
   // Every recorded interruption, the same list the screen and the report use.
   public static readonly string StopHeader="quando_utc,build,motivo,detalhe,horas_do_trecho";
   public string StopsCsv(){var b=new StringBuilder(StopHeader+"\r\n");foreach(var x in Data.Stops)b.Append(string.Join(",",new object[]{x.When,x.Build,x.Reason,x.Detail,x.Hours}.Select(DiagnosticsLog.Cell))).Append("\r\n");return b.ToString();}
   static string Stamp(DateTime d){return d.ToUniversalTime().ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture);}
-  static string Period(ValidationRun r){return Fmt.Span(r.Length)+", de "+Stamp(r.Start)+" a "+Stamp(r.End)+" UTC";}
+  static string Period(ValidationRun r){return Fmt.Span(r.Length)+", de "+Stamp(r.Start)+" a "+Stamp(r.End)+" UTC"+(r.PausedSeconds>0?", sem contar "+Fmt.Span(TimeSpan.FromSeconds(r.PausedSeconds))+" de atualização":"")+(r.Builds!=null&&r.Builds.Count>1?", builds "+string.Join(" e ",r.Builds)+" com as mesmas regras":"");}
   public string Verdict{get{
    var r=Official;var now=Current;string head="Validação de 72 horas da build "+build+": ";if(r!=null&&r.Complete)return head+"concluída. "+Period(r)+".";
-   var stop=Data.Stops.LastOrDefault(x=>x.Build==build);return head+"pendente. "+(now!=null?"Trecho atual: "+Fmt.Span(now.Length)+", desde "+Stamp(now.Start)+" UTC.":"Parada agora: "+(Waiting??"aguardando a primeira coleta")+".")+(r!=null&&r!=now?" Maior trecho: "+Fmt.Span(r.Length)+".":"")+(stop!=null?" Interrupções: "+Data.Stops.Count(x=>x.Build==build)+". Última interrupção: "+stop.Text+", em "+Stamp(stop.When)+" UTC.":"");}}
+   var stop=Data.Stops.LastOrDefault(x=>Mine(x.Build,x.Cohort));return head+"pendente. "+(now!=null?"Trecho atual: "+Fmt.Span(now.Length)+", desde "+Stamp(now.Start)+" UTC.":(Data.Held!=null?"Pausada pela atualização, com "+Fmt.Span(Data.Held.Length)+" guardados: ":"Parada agora: ")+(Waiting??"aguardando a primeira coleta")+".")+(r!=null&&r!=now?" Maior trecho: "+Fmt.Span(r.Length)+".":"")+(stop!=null?" Interrupções: "+Data.Stops.Count(x=>Mine(x.Build,x.Cohort))+". Última interrupção: "+stop.Text+", em "+Stamp(stop.When)+" UTC.":"");}}
   public string OpenTime{get{return "Tempo aberto nesta sessão: "+Fmt.Span(Streak)+". Recorde histórico: "+(Best<=TimeSpan.Zero?"nenhum":Fmt.Span(Best)+", build "+(Data.BestBuild??"não registrada")+", de "+Stamp(Data.BestStart)+" a "+Stamp(Data.BestEnd)+" UTC")+". O tempo aberto não valida a build.";}}
   static void Summary(StringBuilder b,StabilityHour t,Trade[] set){
    Action<string,string> line=(k,v)=>b.Append(k.PadRight(34)).Append(v).Append("\r\n");Func<int,string> pass=s=>{var v=Passed(t,s);return v.HasValue?N(v.Value)+"%":"ND";};
@@ -173,18 +210,18 @@ namespace BNBIntelligence {
   public string Report(Trade[] trades){
    var b=new StringBuilder("RELATORIO DE ESTABILIDADE\r\n\r\n1. VALIDACAO OPERACIONAL DA BUILD "+build+"\r\n"+Verdict+"\r\nServicos esperados: "+ServiceState.Expected+". Compras e vendas nao sao exigidas.\r\n"+(WorldClock.Notice()==null?"":WorldClock.Notice()+"\r\n"));var r=Official;
    if(r!=null){b.Append("Totais so do trecho de "+Period(r)+(r==Data.Run?", em andamento":", encerrado por: "+r.Stop)+"\r\n");Summary(b,r.Totals,Between(r.Start.ToUniversalTime(),r.End.ToUniversalTime(),trades));}
-   var stops=Data.Stops.Where(x=>x.Build==build).Reverse().Take(20).ToArray();b.Append("Interrupcoes da validacao\r\n");if(stops.Length==0)b.Append("  nenhuma registrada\r\n");foreach(var x in stops)b.Append("  "+Stamp(x.When)+" UTC, depois de "+N(x.Hours)+" h: "+x.Text+"\r\n");if(Services!=null)b.Append("Situacao no momento do relatorio\r\n  "+Services.Text(DateTime.UtcNow).Replace("\n","\r\n  ")+"\r\n");
-   b.Append("\r\n2. OUTRAS BUILDS\r\n");var others=Data.Runs.Where(x=>x.Build!=build).ToArray();if(others.Length==0)b.Append("Nenhuma validacao registrada.\r\n");foreach(var x in others)b.Append("Build "+x.Build+": "+(x.Complete?"concluida":"nao concluida")+", "+Period(x)+"\r\n");b.Append(OpenTime+"\r\n");
+   var stops=Data.Stops.Where(x=>Mine(x.Build,x.Cohort)).Reverse().Take(20).ToArray();b.Append("Interrupcoes da validacao\r\n");if(stops.Length==0)b.Append("  nenhuma registrada\r\n");foreach(var x in stops)b.Append("  "+Stamp(x.When)+" UTC, depois de "+N(x.Hours)+" h: "+x.Text+"\r\n");if(Services!=null)b.Append("Situacao no momento do relatorio\r\n  "+Services.Text(DateTime.UtcNow).Replace("\n","\r\n  ")+"\r\n");
+   b.Append("\r\n2. OUTRAS BUILDS\r\n");var others=Data.Runs.Where(x=>!Mine(x.Build,x.Cohort)).ToArray();if(others.Length==0)b.Append("Nenhuma validacao registrada.\r\n");foreach(var x in others)b.Append("Build "+x.Build+": "+(x.Complete?"concluida":"nao concluida")+", "+Period(x)+"\r\n");b.Append(OpenTime+"\r\n");
    var w=Window();b.Append("\r\n3. ULTIMAS 72 HORAS DO RELOGIO\r\nVisao geral, de qualquer build. Nao e o periodo da validacao.\r\n");if(w.Length==0)return b.Append("Sem registros.\r\n").ToString();var from=w[0].Hour.ToUniversalTime();var end=Data.LastBeat.ToUniversalTime();var t=StabilityHour.Merge(w);double clock=Math.Max(1,(end-from).TotalSeconds);
    b.Append("Desde "+Stamp(from)+" UTC, "+w.Length+" horas com registro. Tempo ativo: "+N(t.UpSeconds/3600)+" h de "+N(clock/3600)+" h ("+N(Math.Min(100,100*t.UpSeconds/clock))+"%). Quedas do programa: "+t.Interruptions+", sem registro por "+N(t.LostSeconds/60)+" min. Reinicios: "+t.Restarts+"\r\n");Summary(b,t,Between(from,DateTime.MaxValue,trades));return b.ToString();
   }
  }
 
  public partial class MainForm {
-  readonly StabilityLog stability=new StabilityLog(BuildNumber);DateTime stabilitySaved,packed;bool packing;double uiLag;DateTime lastPulse;Grid stabilityGrid;FigureStrip stabilityFigures;Label stabilityNote;
+  readonly StabilityLog stability=new StabilityLog(BuildNumber);DateTime stabilitySaved,packed;System.Diagnostics.Stopwatch beatClock;bool packing;double uiLag;DateTime lastPulse;Grid stabilityGrid;FigureStrip stabilityFigures;Label stabilityNote;
   string StabilityPath(){return Path.Combine(folder,"estabilidade-v1.json");}
   void LoadStability(){
-   stability.Services=services;stability.OnStop=ValidationStopped;
+   stability.Services=services;stability.OnStop=ValidationStopped;stability.OnResume=ValidationResumed;stability.OnClock=ClockChanged;
    try{var saved=Recover(StabilityPath(),"Estabilidade",x=>{var d=js.Deserialize<StabilityData>(x);if(d==null||!d.Whole())throw new Exception("Registro de estabilidade invalido");return d;});if(saved!=null)stability.Data=saved;}catch(Exception e){Log("Registro de estabilidade recomecado: "+e.Message);}
   }
   void SaveStability(){try{Atomic(StabilityPath(),js.Serialize(stability.Data));stabilitySaved=DateTime.UtcNow;}catch(Exception e){Log("Registro de estabilidade: "+e.Message);}}
@@ -194,7 +231,7 @@ namespace BNBIntelligence {
    var now=DateTime.UtcNow;long dropped=DiagnosticsLog.Dropped-droppedSeen;droppedSeen+=dropped;
    string[] failed;lock(Failures){failed=Failures.ToArray();Failures.Clear();}foreach(var x in failed)stability.Error(x);stability.Process(now,cpu,memory,uiLag,dropped);stability.Sources(now,HealthBySource());stability.Quotes(now,ledger.Counts);int saved=configsSaved-configsSeen,refused=configsFailed-configFailuresSeen;stability.Add(now,h=>{h.Configs+=saved;h.ConfigFailures+=refused;});configsSeen=configsSaved;configFailuresSeen=configsFailed;
    // Last: what was counted since the previous beat belongs to the stretch that was open until now, never to one that starts here.
-   ReadServices();services.Records&=dropped==0;stability.Beat(now,services);if(now-stabilitySaved>TimeSpan.FromMinutes(2)||closing)SaveStability();PackLogs(now);
+   ReadServices();services.Records&=dropped==0;stability.Beat(now,services,beatClock==null?(double?)null:beatClock.Elapsed.TotalSeconds);beatClock=System.Diagnostics.Stopwatch.StartNew();if(now-stabilitySaved>TimeSpan.FromMinutes(2)||closing)SaveStability();PackLogs(now);
   }
   void ReadServices(){services.Scanner=autoScan.Checked;services.Exits=exitSwitch.Checked;services.Blocked=storageFault;services.Records=!DiagnosticsLog.Stopped&&DiagnosticsLog.Dropped==droppedSeen;}
   // Between two beats, once a second: a limit that passes, a blocked storage or a lost record ends the stretch at once.
@@ -204,8 +241,11 @@ namespace BNBIntelligence {
   void ServiceSwitched(CheckBox box,string name,string off){
    if(closing)return;ReadServices();if(sessionStarted!=DateTime.MinValue&&deskReady)DiagnosticsLog.Write("validacao",ValidationHeader,box.Checked?"Ligado":"Desligado",name,"",(double?)null);if(!box.Checked)stability.Note(DateTime.UtcNow,new Breach(off,"desligado às "+DateTime.UtcNow.ToString("HH:mm:ss",CultureInfo.InvariantCulture)+" UTC"));
   }
+  // A stretch that waited for a compatible update went on, and a change of the clock of the computer. Both go to the logs and to the permanent history.
+  void ValidationResumed(ValidationRun r,double paused){DiagnosticsLog.Write("validacao",ValidationHeader,"Retomada","atualização compatível",Math.Round(paused)+" s de pausa, fora da conta",r.Length.TotalHours);HistoryValidation("retomada","atualização compatível",Math.Round(paused)+" s de pausa",r.Length.TotalHours);}
+  void ClockChanged(double seconds){string text=(seconds>0?"adiantou ":"voltou ")+Math.Round(Math.Abs(seconds)).ToString(CultureInfo.InvariantCulture)+" s";DiagnosticsLog.Write("validacao",ValidationHeader,"Relógio","mudança no relógio do computador",text,(double?)null);HistoryValidation("relógio","mudança no relógio do computador",text,null);}
   const string ValidationHeader="evento,motivo,detalhe,horas_do_trecho";
-  void ValidationStopped(ValidationStop x){DiagnosticsLog.Write("validacao",ValidationHeader,"Interrupção",x.Reason,x.Detail,x.Hours);SaveStability();}
+  void ValidationStopped(ValidationStop x){DiagnosticsLog.Write("validacao",ValidationHeader,"Interrupção",x.Reason,x.Detail,x.Hours);HistoryValidation("interrupção",x.Reason,x.Detail,x.Hours);SaveStability();}
   // ---- Exit monitor: the program working, the source answering and each position being valued are three different things.
   PositionCheck CheckOf(string wallet,Position p){return new PositionCheck{Wallet=wallet,Symbol=p.Symbol,Address=p.Address,Pair=p.EntryPair,Dex=p.EntryDex};}
   void Assessed(Position p,DateTime seen){var now=DateTime.UtcNow;stability.Note(now,services.Assessed(CheckOf(BookName(),p),seen,now));}
@@ -250,7 +290,7 @@ namespace BNBIntelligence {
   void RenderStability(){
    if(stabilityGrid==null)return;var trades=AllTrades();var w=stability.Window();double up=w.Sum(h=>h.UpSeconds);var run=stability.Current;var best=stability.Official;double left=Math.Max(0,StabilityLog.Target-(run==null?0:run.Length.TotalHours));double? hours=DiagnosticsLog.HoursLeft;
    stabilityFigures.Set(new Figure("Validação da "+BuildNumber,stability.Complete?"Concluída":run!=null?"Em andamento":"Parada",stability.Complete?Theme.Green:run!=null?Theme.Amber:Theme.Red,stability.Complete?"72 h seguidas":run!=null?"faltam "+Math.Ceiling(left)+" h":stability.Waiting??"aguardando coleta","Exige 72 h seguidas desta build. Serviços esperados: "+ServiceState.Expected+". Não exige compra nem venda."),new Figure("Trecho validado",run==null?"0m":Fmt.Span(run.Length),null,best!=null&&best!=run?"maior "+Fmt.Span(best.Length):null),new Figure("Sessão aberta",Fmt.Span(stability.Streak),null,null,"Tempo com o programa aberto, com ou sem os serviços."),new Figure("Recorde aberto",Fmt.Span(stability.Best),null,"build "+(stability.Data.BestBuild??"não registrada"),"Maior tempo com o programa aberto, de qualquer build. Não vale como validação."),new Figure("Tempo ativo",Fmt.Span(TimeSpan.FromSeconds(up)),null,"últimas 72 h"),new Figure("Quedas do programa",w.Sum(h=>h.Interruptions).ToString(),null,w.Sum(h=>h.Restarts)+" reinícios","Vezes em que o programa ficou fechado ou mais de 90 s sem registro. As interrupções da validação estão no texto abaixo."),new Figure("Ciclos",w.Sum(h=>h.Cycles).ToString(),null,w.Sum(h=>h.Delayed)+" atrasados, "+w.Sum(h=>h.Failed)+" falhos"),new Figure("Contratos únicos",w.SelectMany(h=>h.Contracts).Distinct().Count().ToString()),new Figure("Erros",w.Sum(h=>h.Errors.Sum(x=>x.Value)).ToString()),
-    new Figure("Espaço dos registros",DiagnosticsLog.UsedMb.ToString("0",CultureInfo.InvariantCulture)+" MB",hours<24?Theme.Red:hours<96?Theme.Amber:(Color?)null,hours.HasValue?"cheio em "+Fmt.Span(TimeSpan.FromHours(Math.Min(hours.Value,24*999)))+" neste ritmo":"limite de 1024 MB","Projeção sem contar a compactação automática dos arquivos fechados."));
+    new Figure("Espaço dos registros",DiagnosticsLog.UsedMb.ToString("0",CultureInfo.InvariantCulture)+" MB",hours<24?Theme.Red:hours<96?Theme.Amber:(Color?)null,hours.HasValue?"cheio em "+Fmt.Span(TimeSpan.FromHours(Math.Min(hours.Value,24*999)))+" neste ritmo":"limite de "+(DiagnosticsLog.Quota/1048576)+" MB","Projeção sem contar a compactação automática dos arquivos fechados."));
    stabilityGrid.Sync(stability.Data.Hours.OrderByDescending(h=>h.Hour).Take(StabilityLog.Keep).Select(h=>{var v=stability.Values(h,trades);int errors=(int)v[28];double pnl=(double)v[22];return new GridRow(h.Hour.Ticks,h.Hour.ToLocalTime().ToString("dd/MM HH")+"h",Fmt.Pct((double)v[3],0),h.Cycles,h.Delayed,h.Failed,h.Contracts.Count,Fmt.Pct((double?)v[13]),v[16]+" / "+v[34],v[20]+" / "+v[21],(int)v[20]+(int)v[21]==0?"sem operações":Fmt.Signed(pnl),Fmt.Pct((double?)v[23],2),Math.Round(h.RamMax/1048576)+" MB",h.Interruptions,errors,Fmt.Pct(Math.Min(100,h.ValidSeconds/36),0))
     .Key(0,h.Hour.Ticks).Tint(9,(int)v[20]+(int)v[21]==0?Theme.Text3:Sign(pnl)).Tint(3,h.Delayed>0?Theme.Amber:Theme.Text3).Tint(4,h.Failed>0?Theme.Red:Theme.Text3).Tint(12,h.Interruptions>0?Theme.Amber:Theme.Text3).Tint(13,errors>0?Theme.Red:Theme.Text3).Tint(14,h.ValidSeconds>=3500?Theme.Green:h.ValidSeconds>0?Theme.Amber:Theme.Text3).Tip(14,"Parte da hora com todos os serviços esperados."+(h.Stops.Count>0?" Interrupções: "+(string)v[37]:"")).Tip(13,(string)v[29]).Tip(7,"Motivo mais comum de rejeição: "+Names.Human((string)v[17]));}).ToArray());
    stabilityNote.Text=stability.Verdict+"\n"+services.Text(DateTime.UtcNow)+"\n"+stability.OpenTime;

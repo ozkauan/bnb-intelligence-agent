@@ -241,7 +241,10 @@ namespace BNBIntelligence {
    string path=Path.Combine(dir,name),part=path+".tmp";var bytes=new UTF8Encoding(mark).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
    using(var s=new FileStream(part,FileMode.Create,FileAccess.Write,FileShare.None)){s.Write(bytes,0,bytes.Length);s.Flush(true);}File.Move(part,path);return bytes.Length;
   }
-  public static void CopyTo(string dir,string to){if(!Directory.Exists(dir))return;Directory.CreateDirectory(to);foreach(var f in Directory.GetFiles(dir,"diagnostico-??????-*").Where(f=>!f.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase)))File.Copy(f,Path.Combine(to,Path.GetFileName(f)),true);}
+  // The finished reports at this moment. An export takes the list together with its cut: a report made while the package is being written has a later
+  // time than the package and must stay out of it. A finished report never changes, so the copy may come later. One that the limits removed meanwhile is skipped.
+  public static string[] List(string dir){return !Directory.Exists(dir)?new string[0]:Directory.GetFiles(dir,"diagnostico-??????-*").Where(f=>!f.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase)).OrderBy(f=>f,StringComparer.Ordinal).ToArray();}
+  public static void CopyTo(string[] files,string to){if(files.Length==0)return;Directory.CreateDirectory(to);foreach(var f in files)try{File.Copy(f,Path.Combine(to,Path.GetFileName(f)),true);}catch(FileNotFoundException){}}
   // Oldest first, only files with the name of this feature. The last report always stays.
   public static int Trim(string dir,int days,int mb,DateTime now){
    var groups=Directory.GetFiles(dir,"diagnostico-??????-*").GroupBy(f=>Path.GetFileName(f).Substring(0,18)).OrderByDescending(g=>g.Key,StringComparer.Ordinal).ToArray();long sum=0;int removed=0;for(int i=0;i<groups.Length;i++){sum+=groups[i].Sum(f=>new FileInfo(f).Length);if(i==0)continue;DateTime made;string stamp=Path.GetFileName(groups[i].First());bool old=stamp.Length>=34&&DateTime.TryParseExact(stamp.Substring(19,15),"yyyyMMdd-HHmmss",CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out made)&&(now-made).TotalDays>days;if(old||sum>mb*1048576L)foreach(var f in groups[i]){try{File.Delete(f);removed++;}catch(IOException){}}}return removed;

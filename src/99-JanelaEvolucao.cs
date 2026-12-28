@@ -5,12 +5,24 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
  // Evolution between versions and readiness for larger entries. Only reads: wallets, records of positions, refusals and the permanent history.
  public partial class MainForm {
-  internal IHistory EvoSource; // the permanent history; without it, the wallets themselves are read
+  internal IHistory EvoSource; // only the tests set it
+  // The operations of the permanent history, read in the background a piece at a time. Until the first reading ends, the wallets answer alone.
+  readonly Dictionary<string,OperationFact> evoFacts=new Dictionary<string,OperationFact>(StringComparer.Ordinal);readonly System.Runtime.CompilerServices.ConditionalWeakTable<Trade,string> evoIds=new System.Runtime.CompilerServices.ConditionalWeakTable<Trade,string>();long evoSeq;bool evoReading,evoReady;DateTime evoRead;
+  IHistory EvoHistory{get{return EvoSource??(IHistory)journal;}}
+  internal async Task ReadEvolution(){
+   if(evoReading||closing||journal==null||!journal.Store.Loaded)return;long last=journal.Store.LastSeq,after=evoSeq;if(evoReady&&last==after)return;evoReading=true;evoRead=DateTime.UtcNow;
+   try{var store=journal.Store;var list=await Task.Run(()=>store.Read(new HistoryFilter{Types=new[]{History.Operation}},null,after).Select(e=>new{e.Seq,Fact=OperationFact.Of(e)}).ToArray());if(closing)return;foreach(var x in list){LearnEvolution(x.Fact);last=Math.Max(last,x.Seq);}evoSeq=last;evoReady=true;}
+   catch(Exception e){Log("Evolução: o histórico permanente não foi lido ("+e.GetType().Name+"). As carteiras continuam sendo a fonte.");}finally{evoReading=false;}
+   if(!closing){evoStamp=null;RenderEvolution();}
+  }
+  internal void LearnEvolution(OperationFact f){if(f!=null&&!string.IsNullOrEmpty(f.Id))evoFacts[f.Id]=f;}
+  void EvolutionStep(DateTime now){if(now-evoRead>TimeSpan.FromMinutes(5)){var run=ReadEvolution();}}
   ComboBox evoKind;Grid evoGroups,evoRows,sizeChecks,sizeRows;RichTextBox evoText;Label evoNote,sizeNote;string evoPick,evoStamp;bool evoFilling;List<EvoGroup> evoShown=new List<EvoGroup>();
   static readonly EvoKind[] EvoKinds={EvoKind.Build,EvoKind.Engine,EvoKind.Strategy,EvoKind.Cohort};
   readonly Dictionary<string,string> evoConfigs=new Dictionary<string,string>(StringComparer.Ordinal); // identity of the parameters and their text
@@ -27,7 +39,14 @@ namespace BNBIntelligence {
     CostSheet i=t==null?s.EntryCosts:t.EntryCosts,o=t==null?s.ExitCosts:t.ExitCosts;var x=new EvoExtra{BestNet=t!=null?t.BestNet:s.BestNet,SourceGap=t==null?null:t.SourceGapPct};if(i!=null&&o!=null){x.Slip=i.Slip+o.Slip;x.Impact=i.Impact+o.Impact;x.ExitGross=o.Gross;}
     if(s!=null&&!s.Rebuilt){x.EntryLiquidity=s.EntryLiquidity;x.LowLiquidity=s.LowLiquidity;x.ExitLiquidity=s.ExitLiquidity;x.SellTax=s.SellTax;x.BuyTax=s.Facts==null?null:s.Facts.BuyTax;x.Gas=s.Gas;x.Fee=s.Fee;x.SlipPct=s.Slip;}return x;};
    var live=new Dictionary<string,double?>(StringComparer.OrdinalIgnoreCase);foreach(var p in b.Positions)live[wallet+"|"+(p.PositionId??p.Address)]=RiskValue(p);
-   IEnumerable<OperationFact> facts=EvoSource!=null?EvoSource.Read(new HistoryFilter{Types=new[]{History.Operation},Wallet=wallet}).Select(OperationFact.Of):WalletFacts(wallet,b,byId);return Evolution.Items(facts,live,extra);
+   var facts=WalletFacts(wallet,b,byId).ToList();
+   // The wallet is the money. The permanent history says which version made each trade, and brings what the wallet no longer has. The identity of a trade is the same in both.
+   if(evoFacts.Count>0){
+    var mine=new HashSet<string>(StringComparer.Ordinal);var numbers=new HashSet<string>(StringComparer.Ordinal);
+    foreach(var f in facts){mine.Add(f.Id);if(f.PositionId!="")numbers.Add(f.PositionId);OperationFact known;if(evoFacts.TryGetValue(f.Id,out known)){string build=f.Run.Build;f.Run=known.Run.Copy();if(f.Run.Build=="")f.Run.Build=build;}else if(journal!=null&&f.At>=sessionStarted)f.Run=journal.Now;}
+    facts.AddRange(evoFacts.Values.Where(f=>f.Wallet==wallet&&!mine.Contains(f.Id)&&(f.PositionId==""||!numbers.Contains(f.PositionId))));
+   }
+   return Evolution.Items(facts,live,extra);
   }
   // Without the permanent history: the trades of the wallet, with the build that the record of the position or the hour proves. Unknown stays empty.
   IEnumerable<OperationFact> WalletFacts(string wallet,Book b,Dictionary<string,TradeSheet> sheetOf){
@@ -35,12 +54,12 @@ namespace BNBIntelligence {
    foreach(var t in b.History){
     var at=t.Time.ToUniversalTime();string build;hours.TryGetValue(at.Ticks/TimeSpan.TicksPerHour,out build);TradeSheet s=null;if(t.PositionId==null||!sheetOf.TryGetValue(t.PositionId,out s))if(t.OutcomePnl.HasValue)sheetOf.TryGetValue(t.Address+"|"+at.Ticks/TimeSpan.TicksPerSecond,out s);
     if(t.OutcomePnl.HasValue&&s!=null&&!string.IsNullOrEmpty(s.Build))build=s.Build;string config=s!=null&&s.Facts!=null?s.Facts.Config:null;if(config==null&&t.PositionId!=null)open.TryGetValue(t.PositionId,out config);
-    yield return new OperationFact{PositionId=t.PositionId??"",Wallet=wallet,Symbol=t.Symbol,Address=t.Address,Pair=t.Pair,Strategy=t.Strategy,Profile=t.EntryProfile,Origin=History.FromWallet,Run=new RunContext{Build=build??"",Engine=t.Engine??"Legado",Config=EvoConfig(config)},At=at,Buy=t.Side==Ledger.Purchase,Final=t.OutcomePnl.HasValue,Amount=t.Amount,Pnl=t.Pnl,PositionPnl=t.OutcomePnl,Costs=t.Costs==null?(double?)null:t.Costs.Total(),PlannedPrice=t.PlannedPrice,FillPrice=t.FillPrice,DelayMs=t.DelayMs,QuoteAgeMs=t.QuoteAgeMs};
+    yield return new OperationFact{Id=evoIds.GetValue(t,x=>HistoryKeeper.Of(wallet,x,new RunContext()).Id),PositionId=t.PositionId??"",Wallet=wallet,Symbol=t.Symbol,Address=t.Address,Pair=t.Pair,Strategy=t.Strategy,Profile=t.EntryProfile,Origin=History.FromWallet,Run=new RunContext{Build=build??"",Engine=t.Engine??"Legado",Config=EvoConfig(config)},At=at,Buy=t.Side==Ledger.Purchase,Final=t.OutcomePnl.HasValue,Amount=t.Amount,Pnl=t.Pnl,PositionPnl=t.OutcomePnl,Costs=t.Costs==null?(double?)null:t.Costs.Total(),PlannedPrice=t.PlannedPrice,FillPrice=t.FillPrice,DelayMs=t.DelayMs,QuoteAgeMs=t.QuoteAgeMs};
    }
   }
   double? EvoHours(EvoKind kind,string name){
-   if(kind==EvoKind.Build){var a=stability.Data.Hours.Where(h=>h.Builds.Count==1&&h.Builds[0]==name).ToArray();return a.Length==0?(double?)null:a.Sum(h=>h.UpSeconds)/3600;}if(EvoSource==null)return null;
-   var c=EvoSource.Cohorts.Where(x=>kind==EvoKind.Engine?x.Engine==name:x.Id==name).ToArray();return c.Length==0?(double?)null:c.Sum(x=>x.UpSeconds)/3600;
+   if(kind==EvoKind.Build){var a=stability.Data.Hours.Where(h=>h.Builds.Count==1&&h.Builds[0]==name).ToArray();return a.Length==0?(double?)null:a.Sum(h=>h.UpSeconds)/3600;}if(EvoHistory==null)return null;
+   var c=EvoHistory.Cohorts.Where(x=>kind==EvoKind.Engine?x.Engine==name:x.Id==name).ToArray();return c.Length==0?(double?)null:c.Sum(x=>x.UpSeconds)/3600;
   }
   internal List<EvoGroup> EvoGroupsOf(string wallet,EvoKind kind,List<EvoItem> items=null){
    var all=Evolution.Groups(items??EvoItems(wallet),kind,wallet,EvoHours);
@@ -56,7 +75,7 @@ namespace BNBIntelligence {
   }
   List<string> EvoChanges(EvoComparison c){
    if(c.Before==null)return new List<string>();var list=new List<string>();
-   if(EvoSource!=null)foreach(var m in EvoSource.Marks.Where(m=>m.When>c.Before.From&&m.When<=c.Now.To).Skip(0).Reverse().Take(8).Reverse())list.Add(m.When.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+": "+(m.Before.Build!=m.After.Build?"build "+(m.Before.Build==""?"não registrada":m.Before.Build)+" para "+m.After.Build+". ":"")+m.Changes+" "+m.Justification);
+   if(EvoHistory!=null&&evoFacts.Count>0)foreach(var m in EvoHistory.Marks.Where(m=>m.When>c.Before.From&&m.When<=c.Now.To).Reverse().Take(8).Reverse())list.Add(m.When.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+": "+(m.Before.Build!=m.After.Build?"build "+(m.Before.Build==""?"não registrada":m.Before.Build)+" para "+m.After.Build+". ":"")+m.Changes+" "+m.Justification);
    if(list.Count>0)return list;string a=null,b=null;if(c.Before.Closed.Length>0)evoConfigs.TryGetValue(c.Before.Closed.Last().First.Config??"",out a);if(c.Now.Closed.Length>0)evoConfigs.TryGetValue(c.Now.Closed.Last().First.Config??"",out b);return EvolutionReport.Changes(a,b);
   }
   // The newest cohort only: mixing parameters would hide what the size alone does.
@@ -80,12 +99,12 @@ namespace BNBIntelligence {
   internal static List<GridRow> EvoRowsOf(EvoComparison c){return EvolutionReport.Ordered(c).Select(r=>new GridRow(r.Key,r.Name,r.Before,r.Now,r.Difference,Evolution.Label(r.Verdict)).Tint(1,Theme.Text2).Tint(3,Theme.Text2).Tint(4,EvoTint(r.Verdict)).Tip(0,r.Why).Tip(4,r.Why)).ToList();}
   List<EvoItem> evoCache;
   void RenderEvolution(){
-   if(evoGroups==null||!Showing("Laboratório")||labPages.Index!=8)return;string w=BookName();string stamp=w+"|"+evoKind.SelectedIndex+"|"+book.History.Count+"|"+book.Positions.Count+"|"+sheets.Count+"|"+rejections.Count+"|"+DateTime.UtcNow.Ticks/TimeSpan.TicksPerMinute/5;if(stamp==evoStamp)return;evoStamp=stamp;
+   if(evoGroups==null||!Showing("Laboratório")||labPages.Index!=8)return;EvolutionStep(DateTime.UtcNow);string w=BookName();string stamp=w+"|"+evoKind.SelectedIndex+"|"+book.History.Count+"|"+book.Positions.Count+"|"+sheets.Count+"|"+rejections.Count+"|"+DateTime.UtcNow.Ticks/TimeSpan.TicksPerMinute/5;if(stamp==evoStamp)return;evoStamp=stamp;
    evoCache=EvoItems(w);evoShown=EvoGroupsOf(w,EvoKinds[Math.Max(0,evoKind.SelectedIndex)],evoCache);
    evoFilling=true;evoGroups.Sync(Enumerable.Reverse(evoShown).Select(g=>{var c=Evolution.Compare(g,Evolution.Previous(evoShown,g));var pct=c.Rows.FirstOrDefault(r=>r.Key=="retorno");double paid=g.Closed.Sum(i=>i.Bought);double? back=paid>0?(double?)(g.Net/paid*100):null;
     return new GridRow(g.Name,g.Name,g.Closed.Length==0?Fmt.None:g.From.ToLocalTime().ToString("dd/MM HH:mm")+" a "+g.To.ToLocalTime().ToString("dd/MM HH:mm"),g.Closed.Length,g.Contracts,g.Open,g.Crossed,Fmt.Change(back),g.Closed.Length==0?Fmt.None:Fmt.Pct(100.0*g.Closed.Count(i=>i.Net>0)/g.Closed.Length,0),Fmt.Signed(g.Realized),Fmt.Pct(g.Coverage,0),c.Before==null?"nenhuma":c.Before.Name,Evolution.Label(c.Verdict)).Key(1,g.From.Ticks).Tint(1,Theme.Text2).Tint(6,Sign(back)).Tint(8,Sign(g.Realized)).Tint(10,Theme.Text2).Tint(11,EvoTint(c.Verdict)).Tip(6,"Soma dos resultados dividida pela soma dos valores investidos.").Tip(8,"Todas as vendas feitas nesta versão, também as parciais.").Tip(11,c.Why);}).ToArray());
    if(!evoShown.Any(g=>g.Name==evoPick)){var last=evoShown.LastOrDefault(g=>g.Closed.Length>0)??evoShown.LastOrDefault();evoPick=last==null?null:last.Name;}evoGroups.Mark(evoPick);evoFilling=false;ShowEvolution();
-   evoNote.Text="Carteira exibida: "+Names.Label(w)+". Cada versão é comparada com a anterior que tem operações"+(evoShown.Count>0&&evoShown[0].Kind==EvoKind.Strategy?", e cada estratégia com a de maior amostra":"")+". Uma conclusão exige "+Evolution.Enough+" contratos e "+Evolution.MinDays+" dias de cada lado. "+(EvoSource==null?"Fonte: histórico da carteira. Builds antigas podem aparecer como não registradas.":"Fonte: histórico permanente.");
+   evoNote.Text="Carteira exibida: "+Names.Label(w)+". Cada versão é comparada com a anterior que tem operações"+(evoShown.Count>0&&evoShown[0].Kind==EvoKind.Strategy?", e cada estratégia com a de maior amostra":"")+". Uma conclusão exige "+Evolution.Enough+" contratos e "+Evolution.MinDays+" dias de cada lado. "+(evoFacts.Count==0?"Fonte: histórico da carteira. Builds antigas podem aparecer como não registradas.":"Fonte: carteira e histórico permanente.");
   }
   void ShowEvolution(){var g=evoShown.FirstOrDefault(x=>x.Name==evoPick);if(g==null){evoRows.Sync(new GridRow[0]);SetText(evoText,"Sem operações para comparar nesta carteira.");return;}var c=Evolution.Compare(g,Evolution.Previous(evoShown,g));evoRows.Sync(EvoRowsOf(c));SetText(evoText,EvoWords(EvoReport(BookName(),c,evoCache)));}
 
@@ -112,7 +131,7 @@ namespace BNBIntelligence {
   }
   // Called inside the cut of the export, so that it shows the same moment as the other files.
   internal void WriteEvolution(string stage){
-   var text=new StringBuilder("EVOLUÇÃO ENTRE VERSÕES. PAPER MODE: resultados simulados, sem dinheiro real.\r\nBuild "+BuildNumber+", motor "+ObservationResearch.CurrentEngine+". Fonte: "+(EvoSource==null?"histórico das carteiras":"histórico permanente")+".\r\n\r\n");
+   var text=new StringBuilder("EVOLUÇÃO ENTRE VERSÕES. PAPER MODE: resultados simulados, sem dinheiro real.\r\nBuild "+BuildNumber+", motor "+ObservationResearch.CurrentEngine+". Fonte: "+(evoFacts.Count==0?"histórico das carteiras":"carteiras e histórico permanente")+".\r\n\r\n");
    using(var w=new StreamWriter(Path.Combine(stage,"evolucao.csv"),false,new UTF8Encoding(true)))using(var z=new StreamWriter(Path.Combine(stage,"tamanho_entrada.csv"),false,new UTF8Encoding(true))){
     w.WriteLine("carteira,tipo,antes,agora,indicador,valor_antes,valor_agora,diferenca,contratos_antes,contratos_agora,leitura,explicacao");z.WriteLine("carteira,entrada_usd,valor_em_uso,posicoes,custo_mediano_pct,impacto_mediano_pct,maior_impacto_saida_pct,saida_facil_pct,resultado_estimado_pct,cabe_na_exposicao,leitura");
     foreach(var name in EvoWallets()){

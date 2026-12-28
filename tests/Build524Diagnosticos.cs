@@ -60,7 +60,7 @@ namespace BNBIntelligence {
     var old=ReportLine.Sum(new[]{f.auto.Index[0]});old.Engine="V6";Check(ReportMath.Compare(f.auto.Index[1],old,"x").Rows.All(x=>!x[0].Contains("resultado"))&&ReportMath.Compare(f.auto.Index[1],old,"x").Notes.Any(n=>n.Contains("versões diferentes")),"versoes do motor nao se misturam");
     // Complete 72 hours: one report, once.
     var now=t0.AddHours(49);f.stability.Data.Run=new ValidationRun{Build=BuildNumber,Start=now.AddHours(-72.1),End=now};int n0=f.auto.Index.Count;f.AutoStep(now);Wait524(f);Check(f.auto.Index.Count==n0+1&&f.auto.Index.Last().Reason.Contains("72 horas"),"relatorio ao completar 72 horas");Check(File.ReadAllText(Path.Combine(f.AutoFolder(),f.auto.Index.Last().File+".txt")).Contains("RELATORIO DE ESTABILIDADE"),"com o relatorio de estabilidade");f.AutoStep(now.AddMinutes(5));Wait524(f);Check(f.auto.Index.Count==n0+1,"uma vez por validacao");
-    string dir=Path.Combine(f.folder,"copia");ReportFiles.CopyTo(f.AutoFolder(),dir);Check(Directory.GetFiles(dir).Length==f.auto.Index.Count*2&&IntegrityReport.Check(dir,"x").Ok,"relatorios entram na exportacao e passam na conferencia");f.closing=true;
+    string dir=Path.Combine(f.folder,"copia");ReportFiles.CopyTo(ReportFiles.List(f.AutoFolder()),dir);Check(Directory.GetFiles(dir).Length==f.auto.Index.Count*2&&IntegrityReport.Check(dir,"x").Ok,"relatorios entram na exportacao e passam na conferencia");f.closing=true;
    }
    // Two studies of the same token: the common refusal and the disagreement between GoPlus and the chain. Each one stays in its own section.
    using(var f=Open(NewFolder())){

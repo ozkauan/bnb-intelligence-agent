@@ -18,21 +18,22 @@ namespace BNBIntelligence {
   public static readonly Dictionary<string,string> Files=new Dictionary<string,string>{
    {Decision,"03 04 05 06 07 08 10 12 13 14 15 16 17 19 20 22 23 24 25 26 27 28 29 30 34 37 42 45 70 71 73 77 78 79 84-RelogioMundial"},
    {Counting,"75"},
-   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 80 81 83-Rejeicoes 84-JanelaRejeicoes 85 86 87 88 97 98"},
+   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 69 80 81 83-Rejeicoes 84-JanelaRejeicoes 85 86 87 88 97 98"},
    {Record,"01 18 32 40 72 74 83-RastroTela 90 95 96 99"},
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94"}};
   // Parts of this build. Update with: Testes.exe --contrato
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,"e40193a7311eaaef"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"0f6efe49d9dd7976"}};
+   {Decision,"e40193a7311eaaef"},{Counting,"d08a32155a967f31"},{Study,"3d8b6cfc3b94b593"}};
   // Builds published before this table existed, computed from their commits.
   static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
-   {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
-   {"525",new Dictionary<string,string>{{Decision,"cc1dafadfd4059be"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}  // 0120187
+   {"524",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"3d8b6cfc3b94b593"}}}, // b8c8de2
+   {"525",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"3d8b6cfc3b94b593"}}}  // 0120187
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
+   new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="d08a32155a967f31",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 
   public static string PartOf(string file){

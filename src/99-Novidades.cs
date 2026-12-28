@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   public int Part{get{string f=Name.Substring(0,Name.Length-4),k=Session+"/"+Kind;return f.Length==k.Length?1:int.Parse(f.Substring(k.Length+1),CultureInfo.InvariantCulture);}}
   // The file may be compressed between the cut and the reading. The content is the same.
   public Stream Open(){
-   if(File.Exists(Path))try{return new FileStream(Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);}catch(FileNotFoundException){}
+   if(!Path.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)&&File.Exists(Path))try{return new FileStream(Path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);}catch(FileNotFoundException){}
    return new GZipStream(new FileStream(Path.EndsWith(".gz",StringComparison.OrdinalIgnoreCase)?Path:Path+".gz",FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete),CompressionMode.Decompress);
   }
   // Known only when somebody asks: opening hundreds of files would hold the screen.
@@ -60,15 +60,19 @@ namespace BNBIntelligence {
  }
  // The state after an export. The next one continues from here.
  public sealed class DeltaPoint {
-  public int Version=1,Seq;public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<FileMark> Files=new List<FileMark>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
+  public int Version=1,Seq;public long HistorySeq; // last event of the permanent history inside the export. 0 = exports of earlier builds
+  public string Id="",Previous="",Kind="",At="",Session="",Build="";public List<FileMark> Files=new List<FileMark>();public List<PeriodStats> Stats=new List<PeriodStats>();public DeltaMemory Memory=new DeltaMemory();
   public bool Whole(){return Seq>0&&!string.IsNullOrEmpty(Id)&&Files!=null&&Files.All(f=>f!=null&&f.Name!=null&&f.Bytes>=0)&&Stats!=null&&Stats.All(s=>s!=null&&s.Rows!=null&&s.Funnel!=null&&s.Reasons!=null&&s.Coverage!=null&&s.Api!=null)&&Memory!=null&&Memory.Lots!=null&&Memory.Faults!=null&&Memory.Config!=null;}
  }
- public sealed class DeltaState {public int Version=1;public List<DeltaPoint> Points=new List<DeltaPoint>();public const int Keep=10;public bool Whole(){return Points!=null&&Points.All(p=>p!=null&&p.Whole());}}
+  // An audit is a decision of the person: this export was read and analysed. Exporting never makes one. It keeps its own copy of the point, so the point does not get lost with the old exports.
+ public sealed class AuditMark {public string At="",Note="";public DeltaPoint Point;}
+ public sealed class DeltaState {public int Version=1;public List<DeltaPoint> Points=new List<DeltaPoint>();public List<AuditMark> Audits=new List<AuditMark>();public const int Keep=10,KeepAudits=20;public bool Whole(){return Points!=null&&Points.All(p=>p!=null&&p.Whole())&&Audits!=null&&Audits.All(a=>a!=null&&a.Point!=null&&a.Point.Whole());}}
 
  public sealed class DeltaInput {
   public LogFileRef[] Files=new LogFileRef[0];public DeltaPoint Base;public DateTime At;public string Session,Build,Engine,Kind="novidades";public int Seq;
   public string Snapshot; // folder with operacoes.csv and estabilidade_posicoes.csv of the same moment, or null
   public string[] Held; // open positions of the wallets at the cut, "wallet|contract". Null = only the monitoring file of the snapshot is known
+  public long HistorySeq;public Func<ReportSection[]> History; // the part of the summary that comes from the permanent history; runs together with the reading
   public string RawTo; // folder that receives the new lines, or null
  }
  // One line of the manifest: which part of which file is new, and what was proven about it.
@@ -100,7 +104,7 @@ namespace BNBIntelligence {
   // ---- Files
   DeltaResult Read(){
    var files=LogFileRef.Order(input.Files);var old=(input.Base==null?new List<FileMark>():input.Base.Files).ToDictionary(f=>f.Name,StringComparer.Ordinal);
-   var point=result.Point=new DeltaPoint{Seq=input.Seq,Kind=input.Kind,At=Stamp(input.At),Session=input.Session,Build=input.Build,Previous=input.Base==null?"":input.Base.Id,Memory=memory};
+   var point=result.Point=new DeltaPoint{Seq=input.Seq,HistorySeq=input.HistorySeq,Kind=input.Kind,At=Stamp(input.At),Session=input.Session,Build=input.Build,Previous=input.Base==null?"":input.Base.Id,Memory=memory};
    foreach(var f in files){
     f.Measure();FileMark before;old.TryGetValue(f.Name,out before);
     if(before!=null&&before.Length==f.Length){point.Files.Add(before);result.Unchanged.Add(f.Name);continue;}
@@ -302,7 +306,7 @@ namespace BNBIntelligence {
    int edits=configs.Count(c=>c[1]!="configuração inicial");top.Note("Configuração: "+(edits==0?"nenhuma mudança.":Of(edits,"mudança de parâmetro","mudanças de parâmetro")+"."));
    top.Note("Mudanças acima dos limites de triagem: "+(input.Base==null?"sem período anterior para comparar.":changes.Count==0?"nenhuma.":changes.Count+"."));foreach(var c in changes.Take(20))top.Note("- "+c);if(changes.Count>20)top.Note("- mais "+(changes.Count-20)+" estão marcadas com * nas tabelas.");
    top.Note("Integridade: "+(result.Problems.Count+silences.Count==0?"nenhum problema encontrado.":Of(result.Problems.Count,"problema","problemas")+" e "+Of(silences.Count,"lacuna","lacunas")+", descritos no fim."));
-   result.Sections.Add(top);result.Sections.Add(ops);if(positions!=null)result.Sections.Add(positions);result.Sections.Add(open);if(queue!=null)result.Sections.Add(queue);result.Sections.Add(bad);result.Sections.Add(conf);result.Sections.AddRange(details);result.Sections.Add(whole);
+   result.Sections.Add(top);if(input.History!=null)try{result.Sections.AddRange(input.History());p.HistorySeq=input.HistorySeq;}catch(Exception e){result.Sections.Add(new ReportSection("Versão e coorte").Note("Não disponível: o histórico permanente não foi lido ("+e.GetType().Name+")."));}result.Sections.Add(LookSection(changes));result.Sections.Add(ops);if(positions!=null)result.Sections.Add(positions);result.Sections.Add(open);if(queue!=null)result.Sections.Add(queue);result.Sections.Add(bad);result.Sections.Add(conf);result.Sections.AddRange(details);result.Sections.Add(whole);
    var b=new StringBuilder("DIAGNÓSTICO INCREMENTAL Nº "+p.Seq+" ("+p.Kind+")\r\n");
    b.Append("Corte "+p.Id+", anterior "+(p.Previous==""?"nenhum":p.Previous+" (nº "+input.Base.Seq+")")+"\r\nSessão atual "+input.Session+", build "+input.Build+", motor "+input.Engine+". PAPER: resultados simulados.\r\nPeríodo "+Clock(from)+" a "+Clock(p.At)+" UTC. Todos os horários são UTC.\r\n");
    if(work.Count>1||work.Count==1&&work.Keys.First()!=input.Session)b.Append("Sessões com registros novos: "+string.Join(", ",work.Keys.OrderBy(x=>x,StringComparer.Ordinal))+"\r\n");if(input.Base==null)b.Append("Primeiro corte: cobre a sessão atual inteira. As sessões anteriores estão só no diagnóstico completo.\r\n");
@@ -314,6 +318,14 @@ namespace BNBIntelligence {
   // Compact on purpose: no padding, because the reader pays for each character.
   static void Section(StringBuilder b,ReportSection s){b.Append("\r\n## "+s.Title+"\r\n");if(s.Rows.Count>0){b.Append(string.Join(" | ",s.Columns)+"\r\n");foreach(var r in s.Rows)b.Append(string.Join(" | ",r)+"\r\n");}foreach(var n in s.Notes)b.Append(n+"\r\n");}
   static void More<T>(ReportSection s,ICollection<T> all,int shown,string where){if(all.Count>shown)s.Note("Mais "+(all.Count-shown)+" em "+where+".");}
+  // Where to look first. Fixed rules in a fixed order: each line repeats a number of this summary and says where it comes from. It explains nothing by itself.
+  ReportSection LookSection(List<string> changes){
+   var s=new ReportSection("Pontos para investigar","Ponto","O que apareceu","Onde");foreach(var x in result.Problems.Take(8))s.Row("Integridade",Cut(x,140),"manifesto.json");foreach(var x in silences.Take(4))s.Row("Sem observação",x[3]+" s sem batida, "+Clock(x[1])+" a "+Clock(x[2]),Ref(x[4]));
+   if(input.Base!=null)foreach(var f in faults.Values.Where(f=>f.New).OrderByDescending(f=>f.Times).ThenBy(f=>f.Key,StringComparer.Ordinal).Take(8))s.Row("Exceção inédita",f.Kind+": "+Cut(f.Text,90)+", "+f.Times+" vezes",Ref(f.Ref));
+   foreach(var f in closed.Where(f=>f.Lot.Cost>0&&f.Lot.Result/f.Lot.Cost<=-.2).OrderBy(f=>f.Lot.Result).Take(5))s.Row("Perda de 20% ou mais",f.Lot.Symbol+", "+Money(f.Lot.Result)+" em "+Label(f.Wallet)+", saída por "+Cut(f.Reason.Replace("Saida virtual: ",""),50),Ref(f.Ref));
+   foreach(var c in changes.Take(10))s.Row("Mudança de métrica",Cut(c,160),"tabelas marcadas com *");foreach(var c in configs.Where(c=>c[1]!="configuração inicial").Take(5))s.Row("Configuração",c[1]+": "+Cut(c[2],40)+" → "+Cut(c[3],40),Ref(c[4]));
+   if(s.Rows.Count==0)s.Note("Nenhum ponto passou dos limites fixos deste resumo. Isso não prova que não há problema.");return s;
+  }
   ReportSection OpsSection(){
    var s=new ReportSection("Operações novas","UTC","Carteira","Token","Lado","Preço","Parte","Valor","Resultado","Custos","Motivo","Registro");foreach(var f in fills.OrderBy(f=>f.When,StringComparer.Ordinal).Take(60))s.Row(Hour(f.When),Label(f.Wallet),Symbol(f.Ca,f.Lot),f.Buy?"compra":f.Closed?"venda final":"venda parcial",f.Price.HasValue?f.Price.Value.ToString("G6",Inv):"ND",f.Buy?"":Pct(f.Part??1,1),"$"+Num(f.Buy?f.Cost:f.Got),f.Buy?"":Money(f.Pnl),Num(f.Costs),Cut(f.Reason.Replace("Saida virtual: ",""),50),Ref(f.Ref));
    if(fills.Count==0)s.Note("Nenhuma.");More(s,fills,60,"position_events.csv");if(confirmed>0)s.Note("As "+confirmed+" conferem com a carteira (operacoes.csv).");return s;

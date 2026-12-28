@@ -140,6 +140,19 @@ namespace BNBIntelligence {
   // Older .NET 4 targets write "folder\file" inside the ZIP, which other systems read as one odd name. This switch asks for the standard slash.
   static bool slash;static void Standard(){if(slash)return;slash=true;try{var c=typeof(object).Assembly.GetType("System.AppContext");if(c!=null)c.GetMethod("SetSwitch",new[]{typeof(string),typeof(bool)}).Invoke(null,new object[]{"Switch.System.IO.Compression.ZipFile.UseBackslash",false});}catch{}}
   public static void Create(string path,string zip){Standard();ZipType().GetMethod("CreateFromDirectory",new[]{typeof(string),typeof(string)}).Invoke(null,new object[]{path,zip});}
+  // Reads the finished ZIP back and compares every file with its source, byte by byte. Throws when anything is missing, extra or different.
+  public static void Verify(string path,string zip){
+   int n=0;Each(zip,(name,size,open)=>{string f=Path.Combine(path,name.Replace('/',Path.DirectorySeparatorChar));if(!File.Exists(f)||new FileInfo(f).Length!=size)throw new InvalidDataException("ZIP diferente da origem");using(var a=open())using(var b=File.OpenRead(f))if(!Same(a,b))throw new InvalidDataException("ZIP diferente da origem");n++;});
+   if(n!=Directory.GetFiles(path,"*",SearchOption.AllDirectories).Length)throw new InvalidDataException("ZIP incompleto");
+  }
+  static bool Same(Stream a,Stream b){var x=new byte[65536];var y=new byte[65536];while(true){int n=Fill(a,x),m=Fill(b,y);if(n!=m)return false;if(n==0)return true;for(int i=0;i<n;i++)if(x[i]!=y[i])return false;}}
+  static int Fill(Stream s,byte[] b){int n=0;while(n<b.Length){int r=s.Read(b,n,b.Length-n);if(r<=0)break;n+=r;}return n;}
+  // The files inside a ZIP: name with "/", size and content. By reflection for the same reason as above.
+  public static void Each(string zip,Action<string,long,Func<Stream>> use){
+   using(var z=(IDisposable)ZipType().GetMethod("OpenRead",new[]{typeof(string)}).Invoke(null,new object[]{zip}))foreach(var e in (System.Collections.IEnumerable)z.GetType().GetProperty("Entries").GetValue(z,null)){
+    var t=e.GetType();string name=((string)t.GetProperty("FullName").GetValue(e,null)).Replace('\\','/');if(name.EndsWith("/",StringComparison.Ordinal))continue;var entry=e;use(name,(long)t.GetProperty("Length").GetValue(e,null),()=>(Stream)t.GetMethod("Open",Type.EmptyTypes).Invoke(entry,null));
+   }
+  }
   public static void Extract(string zip,string path){ZipType().GetMethod("ExtractToDirectory",new[]{typeof(string),typeof(string)}).Invoke(null,new object[]{zip,path});}
  }
 }

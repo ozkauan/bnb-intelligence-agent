@@ -88,7 +88,7 @@ namespace BNBIntelligence {
    var all=coverage.Values.ToArray();var inside=all.Where(c=>c.Outside==null).ToArray();var full=inside.Where(c=>c.Full).ToArray();var rest=inside.Where(c=>!c.Full).ToArray();Func<string,int> outs=name=>all.Count(c=>c.Outside==name);int out_=all.Length-inside.Length,quote=outs("Sem cotação recente"),band=outs("Acima da faixa de MC ou idade"),low=outs("Oportunidade abaixo de 20");Func<CoverageRow[],Func<CoverageRow,double?>,double?> mid=(rows,get)=>ReportMath.Median(rows.Select(get).Where(v=>v.HasValue).ToArray());
    return new object[]{all.Length,out_,out_-quote-band-low,quote,band,low,inside.Length,full.Length,rest.Count(c=>c.Light),rest.Count(c=>!c.Light),all.Count(c=>c.Refused),shadowStarted,pricedAtStart,pricedLater,UsedPlaces(),shadows.Count(Released),census.Count,CensusLimit,mid(full,c=>c.Score),mid(rest,c=>c.Score),mid(full,c=>c.Liquidity),mid(rest,c=>c.Liquidity),mid(full,c=>c.Age),mid(rest,c=>c.Age)};
   }
-  void CoverageStep(DateTime now){if(coverage.Count==0||now-coverageSaved<TimeSpan.FromMinutes(5))return;coverageSaved=now;DiagnosticsLog.Write("shadow_cobertura",CoverageHeader,CoverageCells());}
+  void CoverageStep(DateTime now){EvolutionStep(now);if(coverage.Count==0||now-coverageSaved<TimeSpan.FromMinutes(5))return;coverageSaved=now;DiagnosticsLog.Write("shadow_cobertura",CoverageHeader,CoverageCells());}
   void WriteRejections(string stage){
    using(var w=new StreamWriter(Path.Combine(stage,"rejeicoes.csv"),false,new UTF8Encoding(true))){w.WriteLine(RejectionRecord.Header);foreach(var r in rejections)w.WriteLine(string.Join(",",r.Cells().Select(DiagnosticsLog.Cell)));}
    var s=RejectionNow();using(var w=new StreamWriter(Path.Combine(stage,"rejeicoes_resumo.csv"),false,new UTF8Encoding(true))){
