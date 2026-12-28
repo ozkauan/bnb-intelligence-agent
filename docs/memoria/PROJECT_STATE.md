@@ -33,7 +33,7 @@ Pedida pelo Kauan em 27/12/2026. Autoriza branches, PRs e testes. **Não autoriz
 | Frente | Conteúdo | PR | Situação |
 |---|---|---|---|
 | A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Em desenvolvimento |
-| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Em desenvolvimento |
+| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Implementada e testada em `443e8d9`, aguardando integração. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
 | C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Em desenvolvimento |
 | D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Implementada, aguardando revisão. Só documentos |
 
@@ -60,17 +60,17 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Integrar e publicar a rodada estrutural | Kauan | Candidatos finais, teste conjunto e revisão |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
-| Usar a leitura da BNB Chain em vendas | Kauan | Dados reais do estudo da frente B. Seria motor novo |
+| Usar a leitura da BNB Chain em vendas | Kauan | Ligar o estudo da frente B e juntar dados reais. Seria motor novo |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
 | Reescrever o histórico público dos commits | Kauan | Avaliação da exposição. Ver observação 3 |
 
 ## Observações da auditoria
 
-Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/12/2026. As três seguem abertas.
+Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/12/2026. A primeira foi confirmada. As outras duas seguem abertas.
 
 | # | Observação | Próximo passo |
 |---|---|---|
-| 1 | No `QuoteLedger`, uma cotação de queda continuou incerta por 60 s. **Os 30 s não são um teto garantido** | Em estudo na frente B, sem alterar as decisões do motor |
+| 1 | No `QuoteLedger`, uma cotação de queda continuou incerta por 60 s. **Os 30 s não são um teto garantido** | **Confirmada** no PR 24, até 300 s em teste. Sem correção no motor. Falta decidir uma versão futura |
 | 2 | Relatórios automáticos posteriores ao instante de referência podem entrar no ZIP da exportação completa | Em verificação na frente A |
 | 3 | Dados das operações podem continuar expostos no histórico público dos commits, mesmo com os relatórios limpos | Avaliar a exposição e levar as opções ao Kauan. Reescrever o histórico exige autorização |
 

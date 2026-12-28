@@ -8,7 +8,7 @@ Atualizado em 27/12/2026. Resume causa e correção. A prova completa está no r
 |---|---|---|
 | Compra e venda com cotação repetida ou antiga | 521 | Corrigido na 524, publicada |
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
-| Cotação de queda pode ficar incerta por 60 s ou mais, sem limite garantido | 524 | Reproduzido pelo ChatGPT no `QuoteLedger`. Investigação prioritária no PR 24, sem mudar o motor |
+| Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`443e8d9`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
 | O ZIP completo talvez inclua relatórios automáticos posteriores ao instante de referência | 524 | Possibilidade apontada pelo ChatGPT, a verificar |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido no PR 18 |
