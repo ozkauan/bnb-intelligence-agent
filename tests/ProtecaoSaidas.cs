@@ -152,7 +152,7 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: divergencia persistente",Persistent},{"saidas: conexoes separadas",()=>GuardConnections(net)},{"saidas: qualidade das cotacoes",QuoteQuality},{"saidas: placar das politicas",()=>Scores(net)},{"saidas: pool confirmado na fabrica",()=>PoolFactory(net)},{"saidas: mesmas decisoes com o estudo",()=>SameDecisions(net)}};}
+  static Dictionary<string,Action> ProtecaoSaidas(FakeNet net){return new Dictionary<string,Action>{{"saidas: quedas simuladas",Falls},{"saidas: simulador igual ao motor",FallsLikeEngine},{"saidas: leitura do pool na BNB Chain",()=>GuardChain(net)},{"saidas: duas evidencias",GuardEvidence},{"saidas: estudo nao muda o agente",()=>GuardStudy(net)},{"saidas: divergencia persistente",Persistent},{"saidas: conexoes separadas",()=>GuardConnections(net)},{"saidas: qualidade das cotacoes",QuoteQuality},{"saidas: placar das politicas",()=>Scores(net)},{"saidas: pool confirmado na fabrica",()=>PoolFactory(net)},{"saidas: reserva do agente",()=>GuardReserve(net)},{"saidas: mesmas decisoes com o estudo",()=>SameDecisions(net)}};}
 
   static void Falls(){
    const int n=40;Func<FallCase,FallPolicy,FallResult[]> run=(c,p)=>FallLab.Many(c,p,1,n);Func<FallResult[],double,double> late=(x,p)=>FallLab.Pc(x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value),p);
@@ -232,13 +232,13 @@ namespace BNBIntelligence {
    net.ResetChain();net.Reserve=1e18;net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";double tokens=1e24,bnb=20e18;bool v3=false;
    net.Extra=(to,data)=>data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):v3?"\"0x\"":Words(tokens,bnb,0):data=="0x3850c7bd"&&v3?Words(Math.Sqrt(bnb/tokens)*Math.Pow(2,96),0,0,0,0,0,1):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(bnb):null;
    PublicApi.ResetLimits();PublicApi.ResetGuard();var pool=PublicApi.GuardPool(CA,PoolA);Check(pool.Issue==null&&pool.First&&pool.Bnb&&!pool.V3,"pool V2 lido: "+pool.Issue);
-   int calls=net.Count("publicnode");var r=PublicApi.GuardRead(pool);Check(r.Ok&&Math.Abs(r.Price.Value/.012-1)<1e-9&&Math.Abs(r.Liquidity.Value/24000-1)<1e-9,"preco e liquidez das reservas, em dolar pelo pool de BNB: "+r.Price+" "+r.Liquidity+" "+r.Issue);Check(net.Count("publicnode")==calls+1,"uma consulta por leitura");
+   int calls=net.Count("nodereal");var r=PublicApi.GuardRead(pool);Check(r.Ok&&Math.Abs(r.Price.Value/.012-1)<1e-9&&Math.Abs(r.Liquidity.Value/24000-1)<1e-9,"preco e liquidez das reservas, em dolar pelo pool de BNB: "+r.Price+" "+r.Liquidity+" "+r.Issue);Check(net.Count("nodereal")==calls+1,"uma consulta por leitura");
    bnb/=2;tokens*=2;r=PublicApi.GuardRead(pool);Check(Math.Abs(r.Price.Value/.003-1)<1e-9&&Math.Abs(r.Liquidity.Value/12000-1)<1e-9,"a queda aparece na leitura seguinte");
    net.ChainLag=200;r=PublicApi.GuardRead(pool);Check(!r.Ok&&!r.Price.HasValue&&r.Issue.Contains("atrasado"),"no parado nao vale: "+r.Issue);net.ChainLag=0;
    bnb=0;r=PublicApi.GuardRead(pool);Check(!r.Ok&&r.Issue!=null,"reserva zerada nao vira preco");bnb=20e18;tokens=1e24;
-   net.Down.Add("publicnode");r=PublicApi.GuardRead(pool);Check(!r.Ok&&r.Issue!=null&&!r.Price.HasValue,"sem resposta nao ha preco");Check(PublicApi.GuardRead(pool,PublicApi.GuardNode(1)).Ok,"o segundo no responde sozinho");net.Down.Clear();
-   net.Limited.Add("publicnode");r=PublicApi.GuardRead(pool);calls=net.Count("publicnode");r=PublicApi.GuardRead(pool);Check(!r.Ok&&net.Count("publicnode")==calls&&r.Issue.Contains("pausa"),"429 pausa o estudo");net.Limited.Clear();
-   Check(PublicApi.PoolReserve(Quote(PoolA,1))!=null&&net.Count("publicnode")>calls,"e nao pausa o agente");PublicApi.ResetGuard();
+   net.Down.Add("nodereal");r=PublicApi.GuardRead(pool);Check(!r.Ok&&r.Issue!=null&&!r.Price.HasValue,"sem resposta nao ha preco");Check(PublicApi.GuardRead(pool,PublicApi.GuardNode(1)).Ok,"o segundo no responde sozinho");net.Down.Clear();
+   PublicApi.ResetGuard();net.Limited.Add("nodereal");r=PublicApi.GuardRead(pool);calls=net.Count("nodereal");r=PublicApi.GuardRead(pool);Check(!r.Ok&&net.Count("nodereal")==calls&&r.Issue.Contains("pausa"),"429 pausa o estudo");net.Limited.Clear();
+   calls=net.Count("publicnode");Check(PublicApi.PoolReserve(Quote(PoolA,1)).Issue==null&&net.Count("publicnode")>calls,"e nao pausa o agente");PublicApi.ResetGuard();
    v3=true;pool=PublicApi.GuardPool(CA,PoolA);r=PublicApi.GuardRead(pool);Check(pool.V3&&r.Ok&&!r.Liquidity.HasValue&&Math.Abs(r.Price.Value/.012-1)<1e-9,"pool V3: preco pela raiz, liquidez nao comparavel: "+r.Price+" "+pool.Issue+r.Issue);v3=false;
    net.Quote=FakeNet.Usdt;pool=PublicApi.GuardPool(CA,PoolA);r=PublicApi.GuardRead(pool);Check(!pool.Bnb&&r.Ok&&Math.Abs(r.Price.Value/2e-5-1)<1e-9,"pool pago em USDT");
    net.Quote="0x"+new string('7',40);Check(PublicApi.GuardPool(CA,PoolA).Issue.Contains("sem referencia"),"pool pago em token desconhecido fica sem leitura");Check(PublicApi.GuardPool(CA,"0x"+new string('b',64)).Issue!=null,"pool sem contrato proprio fica sem leitura");
@@ -340,10 +340,36 @@ namespace BNBIntelligence {
    string scores=read("estudo_politicas");foreach(var x in ExitScore.Policies)Check(scores.Contains("\""+x+"\""),"placar tem "+x);Check(scores.Contains("Saida confirmada")&&scores.Contains("O agente vendeu antes")&&scores.Contains("Estimada"),"resultado de cada politica");
    Check(read("estudo_fontes").Contains(EvidenceOrigin.Chain)&&read("estudo_custo").Contains("\"60\"")&&read("estudo_cotacoes").Contains(PoolA),"qualidade, custo e cotacoes registrados");
    // Its own limit of requests, whatever happens around.
-   PublicApi.ResetGuard();var chain=PublicApi.GuardPool(CA,PoolA);int asked=net.Count("publicnode");ChainReading last=null;for(int i=0;i<PublicApi.GuardPerMinute+5;i++)last=PublicApi.GuardRead(chain);Check(last.Avoided&&!last.Ok&&net.Count("publicnode")-asked<=PublicApi.GuardPerMinute,"limite proprio por minuto");Check(PublicApi.PoolReserve(Quote(PoolA,1))!=null,"o agente continua consultando");
+   PublicApi.ResetGuard();var chain=PublicApi.GuardPool(CA,PoolA);int asked=net.Count("nodereal");ChainReading last=null;for(int i=0;i<PublicApi.GuardPerMinute+5;i++)last=PublicApi.GuardRead(chain);Check(last.Avoided&&!last.Ok&&net.Count("nodereal")-asked<=PublicApi.GuardPerMinute,"limite proprio por minuto");Check(PublicApi.PoolReserve(Quote(PoolA,1))!=null,"o agente continua consultando");
    PublicApi.ResetGuard();DiagnosticsLog.Close();Directory.Delete(data_,true);net.Extra=null;net.ResetChain();net.Pools.Clear();
   }
   static string Address(string hex){return "\"0x"+hex.PadLeft(64,'0')+"\"";}
+
+  // The limit of a server belongs to the address of the computer, so a refusal caused by the study would reach the agent. The study leaves the agent what it needs, and stops first.
+  static void GuardReserve(FakeNet net){
+   string bnbPool="0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae";net.ResetChain();net.Reserve=0;net.Extra=(to,data)=>data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):Words(25000e18,25000e18/600,0):null;
+   var pool=new FakePool{CA=CA,Pair=PoolA,Price=1,Liquidity=50000};net.Pools.Add(pool);PublicApi.ResetLimits();PublicApi.ResetGuard();string data_=NewFolder();var hosts=new[]{"publicnode","bnbchain","nodereal"};
+   Func<string,Func<int>> since=h=>{int n=net.Count(h);return ()=>net.Count(h)-n;};
+   using(var f=Open(data_)){
+    f.Prefs.ExitStudy=true;f.Hold(W);Action study=()=>{f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);};Action monitor=()=>{pool.Buys++;f.Pass();};monitor();
+    // Full work: nothing to DEX Screener, nothing to the first server of the agent, and one request a minute to the second.
+    var asked=hosts.ToDictionary(h=>h,h=>since(h));var dex=since("dexscreener");for(int i=0;i<24;i++)study();
+    Check(dex()==0&&asked["publicnode"]()==0&&asked["bnbchain"]()<=2&&asked["nodereal"]()>=24,"consultas do estudo: "+dex()+" / "+asked["publicnode"]()+" / "+asked["bnbchain"]()+" / "+asked["nodereal"]());
+    // The server refuses the study: it stops with one refused request, on every server, and the agent still proves an empty pool with two servers.
+    foreach(bool inside in new[]{false,true}){
+     PublicApi.ResetLimits();PublicApi.ResetGuard();if(inside){net.RefusalCode=-32005;net.RefusalText="limit exceeded";net.RefuseHost="nodereal";}else net.Limited.Add("nodereal");
+     study();Check(PublicApi.GuardRefused,"recusa reconhecida, dentro da resposta: "+inside);asked=hosts.ToDictionary(h=>h,h=>since(h));for(int i=0;i<5;i++)study();Check(hosts.All(h=>asked[h]()==0),"depois da recusa o estudo se cala em todos os nos");
+     var proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==true&&asked["nodereal"]()==0,"o agente prova o pool vazio com os dois nos dele: "+proof.Issue);
+     dex=since("dexscreener");monitor();Check(dex()>0&&f.trackedQuotes.Count>0&&f.monitorFailures==0,"e o monitor segue igual");net.Limited.Clear();net.ResetChain();net.Reserve=0;net.RefuseHost=null;
+    }
+    // The agent was refused: the spare servers are all for it.
+    PublicApi.ResetLimits();PublicApi.ResetGuard();net.Limited.Add("publicnode");Check(PublicApi.PoolReserve(Quote(PoolA,1)).Empty==true,"o agente passa para os outros dois nos");asked=hosts.ToDictionary(h=>h,h=>since(h));study();Check(hosts.All(h=>asked[h]()==0),"o estudo espera o agente");net.Limited.Clear();
+    // While the agent confirms on chain, the study does not begin.
+    PublicApi.ResetLimits();asked=hosts.ToDictionary(h=>h,h=>since(h));f.confirming=true;study();Check(hosts.All(h=>asked[h]()==0),"a confirmacao do agente vai primeiro");f.confirming=false;study();Check(asked["nodereal"]()>0,"e depois o estudo volta");
+    // A server that only fails is left alone.
+    PublicApi.ResetGuard();net.Down.Add("nodereal");var chain=new ChainPool{Address=CA,Pair=PoolA,Quote=FakeNet.Wbnb,TokenUnit=1e18,QuoteUnit=1e18,Bnb=true};for(int i=0;i<PublicApi.GuardFailures;i++){var r=PublicApi.GuardRead(chain);Check(!r.Avoided&&!r.Ok,"falha comum: "+r.Issue);}var rest=PublicApi.GuardRead(chain);Check(rest.Avoided&&!PublicApi.GuardRefused,"tres falhas seguidas dao um minuto de descanso ao no: "+rest.Issue);net.Down.Clear();
+   }Directory.Delete(data_,true);PublicApi.ResetLimits();PublicApi.ResetGuard();net.Extra=null;net.ResetChain();net.Pools.Clear();
+  }
 
   // The same random market, with crashes, withdrawals and outages, for the window with the study off and on. Every sale must be the same, in the same pass.
   static void SameDecisions(FakeNet net){
@@ -355,7 +381,7 @@ namespace BNBIntelligence {
      using(var f=Open(data)){f.Prefs.ExitStudy=on;f.Hold(W);
       for(int i=0;i<25;i++){
        double x=dice.NextDouble();chain=Math.Max(.05,chain*(x<.06?.6:x<.12?1.5:1+(dice.NextDouble()-.5)*.08));if(dice.NextDouble()<.8){pool.Price=chain;pool.Liquidity=50000*Math.Sqrt(chain)*(x>.97?.1:1);pool.Buys++;}
-       if(dice.NextDouble()<.08)net.Down.Add("api.dexscreener.com");if(dice.NextDouble()<.1)net.Down.Add("publicnode");if(f.books[W].Positions.Count==0&&!net.Down.Contains("api.dexscreener.com"))f.Hold(W);
+       if(dice.NextDouble()<.08)net.Down.Add("api.dexscreener.com");if(dice.NextDouble()<.1)net.Down.Add("nodereal");if(f.books[W].Positions.Count==0&&!net.Down.Contains("api.dexscreener.com"))f.Hold(W);
        f.Pass();if(on){f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);}net.Down.Clear();System.Threading.Thread.Sleep(16);
        text.Append(i).Append(' ').Append(f.books[W].Cash.ToString("R",CultureInfo.InvariantCulture)).Append(' ').Append(f.books[W].Positions.Count).Append(' ').Append(string.Join(";",f.books[W].History.Select(h=>h.Side+h.Amount.ToString("R",CultureInfo.InvariantCulture)+h.Thesis))).Append('\n');}
       if(on){reads+=f.GuardReads;passes+=25;screen+=f.guardClock.Elapsed.TotalMilliseconds;}else sales+=f.books[W].History.Count(h=>h.Side=="Venda virtual");
@@ -384,6 +410,18 @@ namespace BNBIntelligence {
     var clock=System.Diagnostics.Stopwatch.StartNew();Token read=null;var own=alone(()=>read=PublicApi.GuardExact(CA,PoolA,Dex));Wait(own);double mine=clock.Elapsed.TotalMilliseconds;Check(read!=null&&mine<900,"a leitura prioritaria nao entra na fila: "+mine);
     int rows=0;var shared=alone(()=>rows=PublicApi.FetchQuoteBatch(new[]{CA}).Rows.Count);Wait(shared);double queue=clock.Elapsed.TotalMilliseconds;Wait(Task.WhenAll(slow));Console.WriteLine("  leitura propria "+mine.ToString("0")+" ms, monitor na fila comum "+queue.ToString("0")+" ms");Check(rows==1&&queue>=900,"hipotese confirmada: com duas conexoes ocupadas o monitor espera: "+queue);
    }finally{point.ConnectionLimit=limit;net.SlowPath=null;net.Pools.Clear();}
+  }
+ }
+ // Only the laboratory asks for the exact pool in DEX Screener. The program has no request of the study to that source.
+ public static partial class PublicApi {
+  // The exact pool by its own address in DEX Screener. When the answer is a copy without age, the same address is asked once more to know it.
+  public static Token GuardExact(string ca,string pair,string dex){
+   if(!IsAddress(ca)||!IsAddress(pair)||string.IsNullOrEmpty(dex))return null;string url="https://api.dexscreener.com/latest/dex/pairs/bsc/"+pair;Token t=null;
+   for(int i=0;i<2;i++){
+    var rows=Guarded(url,w=>{w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);return A(V(Serializer().DeserializeObject(raw),"pairs")).Select(x=>ParseRow(x,true)).Where(x=>x!=null).ToArray();});
+    var row=rows.FirstOrDefault(x=>string.Equals(ca,x.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(pair,dex,x));if(row!=null)t=row;if(row==null||row.CacheAge.HasValue)break;
+   }
+   return t;
   }
  }
 }

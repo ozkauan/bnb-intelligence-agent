@@ -196,21 +196,39 @@ Nas três últimas, a leitura da cadeia não serve e o resultado volta a ser o d
 **Impacto:** nas quedas simuladas de 50%, a posição perde em média 33 pontos entre o cruzamento e a venda na 524, e 18 com a leitura contínua.
 **Correção:** nenhuma no motor. O mecanismo está pronto e medido, à espera de dados reais e de autorização.
 
-## Custo em consultas
+## Custo em consultas e reserva para o agente
 
-A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em um nó público e gratuito. O estudo acompanha até 3 pools e tem um **limite próprio de 60 consultas por minuto**. O que passa disso é evitado e contado à parte, sem culpar a fonte. Ele tem conexões e pausa próprias: um limite recebido por ele não pausa o agente, e ele não consulta uma fonte que o agente já pausou. O PublicNode não publica um [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit). Os nós da BNB Chain, usados como segunda evidência, aceitam [10 mil consultas em 5 minutos](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/). O uso contínuo precisa ser observado.
+A leitura contínua faz uma consulta por passada e por pool, ou seja, 12 por minuto por posição, em nós públicos e gratuitos. O estudo acompanha até 3 pools, com limite próprio de **60 consultas por minuto**.
+
+O limite de um servidor costuma valer para o computador inteiro. Por isso, uma recusa causada pelo estudo poderia atingir o agente. As regras são:
+
+| Fonte | Quem usa | O que o estudo faz |
+|---|---|---|
+| DEX Screener | Monitor de posições | **Nenhuma consulta.** Não existe código do estudo para essa fonte no programa |
+| PublicNode, 1º nó do agente | Quase toda leitura de cadeia do agente | **Nenhuma consulta.** Esse nó não publica [limite por cliente](https://www.onfinality.io/en/rpc-assistant/publicnode-rate-limit) |
+| Dataseed da BNB Chain, 2º nó do agente | Segunda prova de pool vazio | Só para confirmar uma queda, e uma comparação por minuto |
+| NodeReal, reserva do agente | Só quando outro nó falha | Leitura principal do estudo |
+
+- O [limite publicado](https://docs.bnbchain.org/bnb-smart-chain/developers/json_rpc/json-rpc-endpoint/) dos dois últimos é de 10 mil consultas em 5 minutos. A página não diz como elas são contadas. Se cada chamada dentro de uma consulta contar, o estudo usa no máximo cerca de 12%.
+- **Primeira recusa (HTTP 429 ou erro de limite dentro da resposta): o estudo inteiro para por pelo menos 5 minutos**, em todos os nós.
+- Se o agente for recusado por qualquer nó, o estudo também para e deixa os outros nós para ele.
+- O estudo não começa uma passada enquanto o monitor trabalha ou o agente confirma um pool na cadeia.
+- Três falhas seguidas deixam o nó em descanso por 1 minuto.
+
+**Corrigido na revisão:** antes, o estudo lia primeiro o PublicNode, o mesmo nó principal do agente, e uma recusa parava só aquele nó. O grupo `saidas: reserva do agente` simula a recusa causada pelo estudo: ele para, o monitor segue e o agente ainda prova um pool vazio com dois nós.
 
 No teste com servidor local, o estudo gastou cerca de 0,1 a 0,3 ms da interface por passada do monitor. Na rede real ainda não foi medido. As leituras são feitas uma de cada vez, em thread própria. **O estudo não ocupa nenhuma thread do conjunto que o monitor usa.** Antes desta correção, ocupava no máximo uma, por até 4 s em cada leitura. A memória é limitada: 6 minutos de leituras por pool acompanhado, e tudo sai quando a posição fecha.
 
 ## Testes de regressão
 
-Onze grupos, com 599 verificações, rodam em todo PR:
+Doze grupos, com 617 verificações, rodam em todo PR:
 
 - quedas, falhas, cotação errada, nó errado, nó parado e pool errado no simulador;
 - **12 quedas repetidas na janela real do programa**, com a mesma venda, no mesmo passo, pelo mesmo valor;
 - **mesmas decisões com o estudo ligado e desligado**: 6 mercados sorteados, com quedas, retirada de liquidez e fontes fora do ar, 150 passadas e 62 vendas iguais;
 - leitura de pools V2 e V3, com nó atrasado, sem resposta e em limite, e confirmação pela fábrica;
 - idade real, cópia congelada, retirada de liquidez, nós atrasados, impacto e placar das políticas;
+- **recusa por limite causada pelo próprio estudo**, com o agente e o monitor seguindo;
 - perda de conexão com a cadeia, limite próprio de consultas e conexões separadas;
 - divergência persistente de 60, 120 e 300 s, no `QuoteLedger` e na janela real.
 
@@ -228,6 +246,7 @@ Para repetir as tabelas: `Testes.exe --quedas <pasta> 300`. Com `falhas` no fim,
 - Pools pagos em tokens que não sejam BNB ou dólar ficam sem leitura.
 - Com a venda automática ainda no DEX Screener, a proteção descrita aqui **não está ativa**.
 - A queda "real" do placar é julgada pela própria BNB Chain. Se a cadeia estiver errada nas três leituras, o erro não aparece.
+- As latências medidas ao vivo são do PublicNode. As da NodeReal, que o estudo usa agora, ainda não foram medidas.
 - Se todas as posições fecharem e não houver candidato em observação, o estudo segue por até 30 s para julgar a venda. Fechar o programa nesse intervalo perde o caso.
 - A idade real pode ser menor que a verdadeira, porque o preço pode ter passado duas vezes pelo mesmo valor.
 

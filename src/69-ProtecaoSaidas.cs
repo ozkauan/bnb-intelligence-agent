@@ -86,35 +86,38 @@ namespace BNBIntelligence {
  }
 
  public static partial class PublicApi {
-  // The readings of the study have their own connections and their own pause. They never take the place of the monitor in the queue of a provider, and a
-  // refusal received here does not pause the agent. When the agent is paused by a provider, the study does not call it either.
+  // The study never takes what the agent may need:
+  // - it has no request to DEX Screener, whose limit belongs to the monitor;
+  // - it does not use the first server of BNB Chain of the agent. It reads the one that the agent only asks when another failed, and that publishes its limit;
+  // - it has its own connections and at most 60 requests a minute, of about 4 calls each. The published limit is 10,000 in 5 minutes, so even if every call counts
+  //   it uses 12% of it (docs.bnbchain.org, JSON-RPC endpoint);
+  // - when any server refuses the study, or refuses the agent, all of the study is silent. The refusal may be by address, and then it is the same for the two.
   sealed class GuardClient:TimedClient {protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(uri);r.Timeout=4000;r.ConnectionGroupName="estudo-saidas";var h=r as HttpWebRequest;if(h!=null)h.ReadWriteTimeout=4000;return r;}}
-  static readonly Dictionary<string,LimitPause> guardPauses=new Dictionary<string,LimitPause>();
-  internal static void ResetGuard(){lock(guardPauses)guardPauses.Clear();lock(guardAsked){guardAsked.Clear();guardCalls=0;}}
-  // A limit of its own, below what one public server accepts, whatever the number of positions.
-  public const int GuardPerMinute=60;static readonly Queue<DateTime> guardAsked=new Queue<DateTime>();static int guardCalls;
+  public const int GuardPerMinute=60,GuardRefusedSeconds=300,GuardFailures=3,GuardFailedSeconds=60;
+  static LimitPause guardPause=new LimitPause();static readonly Dictionary<string,LimitPause> guardDown=new Dictionary<string,LimitPause>();static readonly Dictionary<string,int> guardFails=new Dictionary<string,int>();
+  static readonly Queue<DateTime> guardAsked=new Queue<DateTime>();static int guardCalls;
+  internal static void ResetGuard(){guardPause=new LimitPause();lock(guardAsked){guardDown.Clear();guardFails.Clear();guardAsked.Clear();guardCalls=0;}}
   internal static int TakeGuardCalls(){lock(guardAsked){int n=guardCalls;guardCalls=0;return n;}}
   static bool GuardRoom(){lock(guardAsked){var now=DateTime.UtcNow;while(guardAsked.Count>0&&(now-guardAsked.Peek()).TotalSeconds>=60)guardAsked.Dequeue();if(guardAsked.Count>=GuardPerMinute)return false;guardAsked.Enqueue(now);guardCalls++;return true;}}
+  // Three failures in a row leave a server alone for a minute.
+  static void GuardAnswered(string host,bool ok){lock(guardAsked){int n;guardFails.TryGetValue(host,out n);guardFails[host]=n=ok?0:n+1;if(n<GuardFailures)return;guardFails[host]=0;LimitPause x;if(!guardDown.TryGetValue(host,out x))guardDown[host]=x=new LimitPause();x.Hit(DateTime.UtcNow,GuardFailedSeconds);}}
+  static bool GuardUp(string host){LimitPause x;lock(guardAsked)return !guardDown.TryGetValue(host,out x)||x.Ready(DateTime.UtcNow);}
+  internal static bool GuardRefused{get{return !guardPause.Ready(DateTime.UtcNow);}}
   sealed class GuardAvoided:Exception {public GuardAvoided(string why):base(why){}}
   static T Guarded<T>(string url,Func<GuardClient,T> ask){
-   string host=new Uri(url).Host;LimitPause own;lock(guardPauses)if(!guardPauses.TryGetValue(host,out own))guardPauses[host]=own=new LimitPause();
-   if(!own.Ready(DateTime.UtcNow)||!Limit(url).Ready(DateTime.UtcNow))throw new GuardAvoided("em pausa por limite de consultas");if(!GuardRoom())throw new GuardAvoided("limite do proprio estudo");
-   try{using(var w=new GuardClient()){w.Encoding=Encoding.UTF8;var value=ask(w);own.Ok();return value;}}
-   catch(WebException e){var wait=RetryAfter(e);if(wait.HasValue)own.Hit(DateTime.UtcNow,Math.Max(300,wait.Value));throw new Exception(DiagnosticsLog.ErrorCode(e));}
+   string host=new Uri(url).Host;var now=DateTime.UtcNow;if(GuardRefused)throw new GuardAvoided("em pausa: uma fonte recusou o estudo");
+   if(!Limit(url).Ready(now)||Nodes.Any(n=>!Limit(n).Ready(now)))throw new GuardAvoided("em pausa: uma fonte recusou o agente");
+   if(!GuardUp(host))throw new GuardAvoided("fonte com falhas seguidas");if(!GuardRoom())throw new GuardAvoided("limite do proprio estudo");
+   try{using(var w=new GuardClient()){w.Encoding=Encoding.UTF8;var value=ask(w);GuardAnswered(host,true);return value;}}
+   catch(Exception e){GuardAnswered(host,false);var web=e as WebException;if(web==null)throw;var wait=RetryAfter(web);if(wait.HasValue)guardPause.Hit(DateTime.UtcNow,Math.Max(GuardRefusedSeconds,wait.Value));throw new Exception(DiagnosticsLog.ErrorCode(web));}
   }
-  // The exact pool by its own address in DEX Screener. When the answer is a copy without age, the same address is asked once more to know it.
-  public static Token GuardExact(string ca,string pair,string dex){
-   if(!IsAddress(ca)||!IsAddress(pair)||string.IsNullOrEmpty(dex))return null;string url="https://api.dexscreener.com/latest/dex/pairs/bsc/"+pair;Token t=null;
-   for(int i=0;i<2;i++){
-    var rows=Guarded(url,w=>{w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);return A(V(Serializer().DeserializeObject(raw),"pairs")).Select(x=>ParseRow(x,true)).Where(x=>x!=null).ToArray();});
-    var row=rows.FirstOrDefault(x=>string.Equals(ca,x.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(pair,dex,x));if(row!=null)t=row;if(row==null||row.CacheAge.HasValue)break;
-   }
-   return t;
+  // The results in the order of the requests. A server may also refuse inside a delivered answer: JSON-RPC uses -32005 for a limit.
+  static object[] GuardRows(string raw,int count){
+   var x=new object[count];foreach(var row in A(Serializer().DeserializeObject(raw))){var error=V(row,"error");if(error!=null&&(I(error,"code")==-32005||Regex.IsMatch(S(error,"message")??"","rate|limit|too many",RegexOptions.IgnoreCase)))guardPause.Hit(DateTime.UtcNow,GuardRefusedSeconds);var id=I(row,"id");if(id>=1&&id<=count)x[id.Value-1]=V(row,"result");}if(x.All(v=>v==null))throw new Exception("resposta sem resultado");return x;
   }
   static object[] GuardBatch(string node,params ReadRequest[] requests){
    for(int i=0;i<requests.Length;i++)requests[i].id=i+1;
-   return Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";var rows=A(Serializer().DeserializeObject(w.UploadString(node,"POST",Serializer().Serialize(requests))));var x=new object[requests.Length];
-    foreach(var row in rows){var id=I(row,"id");if(id>=1&&id<=x.Length)x[id.Value-1]=V(row,"result");}return x;});
+   return Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";return GuardRows(w.UploadString(node,"POST",Serializer().Serialize(requests)),requests.Length);});
   }
   // One word of an answer with several.
   static double? WordAt(object v,int at){string s=v as string;return s==null||s.Length<66+64*at?null:MultiEvidence.UInt256("0x"+s.Substring(2+64*at,64));}
@@ -125,7 +128,7 @@ namespace BNBIntelligence {
   // The factories publish which contract is the pool of two tokens: docs.pancakeswap.finance, V2 and V3.
   static readonly Dictionary<string,string> Factories=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){{"0xca143ce32fe78f1f7019d7d551a6402fc5350c73",ChainPool.V2},{"0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865",ChainPool.V3Name}};
   static string Arg(string address){return address.Substring(2).ToLowerInvariant().PadLeft(64,'0');}
-  public static ChainPool GuardPool(string ca,string pair,string node=RpcUrl){
+  public static ChainPool GuardPool(string ca,string pair,string node=null){node=node??GuardNode(0);
    var p=new ChainPool{Address=ca,Pair=pair};
    try{
     if(!IsAddress(pair))throw new Exception("pool sem contrato proprio");
@@ -144,14 +147,13 @@ namespace BNBIntelligence {
   }
   // Price and liquidity of the exact pool, in one request. The age compares the block with the clock of the node's own answer, not with the clock of this
   // computer, which may be wrong by minutes.
-  public static ChainReading GuardRead(ChainPool p,string node=RpcUrl){
+  public static ChainReading GuardRead(ChainPool p,string node=null){node=node??GuardNode(0);
    var r=new ChainReading{Node=new Uri(node).Host};var sw=Stopwatch.StartNew();
    try{
     if(p.Issue!=null)throw new Exception(p.Issue);DateTime? server=null;
     var ask=new List<ReadRequest>{Req("eth_getBlockByNumber","latest",false),Call(p.Pair,p.V3?"0x3850c7bd":"0x0902f1ac","latest"),Call(p.Quote,"0x70a08231"+p.Pair.Substring(2).ToLowerInvariant().PadLeft(64,'0'),"latest")};if(p.Bnb)ask.Add(Call(BnbPool,"0x0902f1ac","latest"));
     for(int i=0;i<ask.Count;i++)ask[i].id=i+1;
-    var v=Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";var rows=A(Serializer().DeserializeObject(w.UploadString(node,"POST",Serializer().Serialize(ask))));DateTime d;if(DateTime.TryParse(w.ResponseHeaders["Date"],Inv,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out d))server=d;
-     var x=new object[ask.Count];foreach(var row in rows){var id=I(row,"id");if(id>=1&&id<=x.Length)x[id.Value-1]=V(row,"result");}return x;});
+    var v=Guarded(node,w=>{w.Headers[HttpRequestHeader.ContentType]="application/json";string raw=w.UploadString(node,"POST",Serializer().Serialize(ask));DateTime d;if(DateTime.TryParse(w.ResponseHeaders["Date"],Inv,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal,out d))server=d;return GuardRows(raw,ask.Count);});
     string stamp=S(v[0],"timestamp");r.Block=S(v[0],"number");if(stamp==null||!Regex.IsMatch(stamp,@"^0x[0-9a-fA-F]{1,9}$"))throw new Exception("bloco sem hora");if(!server.HasValue)throw new Exception("resposta sem hora do servidor");
     r.Stamp=Convert.ToInt64(stamp.Substring(2),16);r.Age=Math.Max(0,(server.Value-new DateTime(1970,1,1).AddSeconds(r.Stamp)).TotalSeconds);if(r.Age>GuardRules.ChainAge)throw new Exception("no atrasado "+r.Age.ToString("0",Inv)+" s");
     double usd=1;if(p.Bnb){double? dollars=WordAt(v[3],0),bnb=WordAt(v[3],1);if(!(dollars>0)||!(bnb>0))throw new Exception("preco do BNB ND");usd=dollars.Value/bnb.Value;}
@@ -161,7 +163,8 @@ namespace BNBIntelligence {
     r.Liquidity=p.V3?(double?)null:2*held.Value/p.QuoteUnit*usd;if(p.V3&&!(held>0))r.Liquidity=0;
    }catch(Exception e){r.Avoided=e is GuardAvoided;r.Issue=e.Message;r.Price=r.Liquidity=r.Tokens=r.Paid=r.Root=null;}r.Ms=sw.Elapsed.TotalMilliseconds;return r;
   }
-  internal static string GuardNode(int i){return Nodes[i%Nodes.Length];}
+  // First the spare server of the agent, then its second one, which only confirms a fall and is compared once a minute.
+  internal static string GuardNode(int i){return Nodes[i==0?2:1];}
  }
 
  // The study inside the program, off until Kauan turns it on. After each pass of the monitor it reads the pools of the open positions on BNB Chain and
@@ -203,8 +206,8 @@ namespace BNBIntelligence {
    if(!Prefs.ExitStudy||closing){if(listener!=null)StopHearing();return;}
    if(listener==null){listener=Hear;DiagnosticsLog.QuoteSeen=listener;}
    Token[] rows;lock(inbox){rows=inbox.ToArray();inbox.Clear();}if(rows.Length>0){bool running=guardClock.IsRunning;guardClock.Start();try{HintExits(rows);}finally{if(!running)guardClock.Stop();}}
-   // After each pass of the monitor, or every 6 seconds when it does not finish.
-   if(monitoring||studying||!now&&studiedPass==lastMonitor&&DateTime.UtcNow-studiedAt<TimeSpan.FromSeconds(6))return;studiedPass=lastMonitor;studiedAt=DateTime.UtcNow;exitStudy=StudyExits();
+   // After each pass of the monitor, or every 6 seconds when it does not finish. A confirmation of the agent on chain goes first.
+   if(monitoring||confirming||studying||!now&&studiedPass==lastMonitor&&DateTime.UtcNow-studiedAt<TimeSpan.FromSeconds(6))return;studiedPass=lastMonitor;studiedAt=DateTime.UtcNow;exitStudy=StudyExits();
   }
   async Task StudyExits(){
    if(!Prefs.ExitStudy||studying||closing||storageFault)return;studying=true;guardClock.Start();var pass=Stopwatch.StartNew();

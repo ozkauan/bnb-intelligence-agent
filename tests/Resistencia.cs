@@ -21,7 +21,7 @@ namespace BNBIntelligence {
   public readonly Dictionary<string,int> Hits=new Dictionary<string,int>();
   public int Block=16;public string Logs;public int Refusals,RefusalCode=-32602;public string RefusalText="block range extends beyond current head block"; // Logs = answer of eth_getLogs. Refusals = next requests that the node refuses
   public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
-  public Func<string,string,string> Extra;public string SlowPath;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
+  public Func<string,string,string> Extra;public string SlowPath,RefuseHost;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
@@ -44,7 +44,7 @@ namespace BNBIntelligence {
    string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
-   else body=host.Contains("publicnode")||host.Contains("bnbchain")||host.Contains("nodereal")?Chain(sent,!host.Contains("publicnode")):Body(host,path.Substring(host.Length),c.Request.Url.Query);
+   else body=host.Contains("publicnode")||host.Contains("bnbchain")||host.Contains("nodereal")?RefuseHost!=null&&host.Contains(RefuseHost)?"["+string.Join(",",System.Text.RegularExpressions.Regex.Matches(sent,"\"id\":(\\d+)").Cast<System.Text.RegularExpressions.Match>().Select(m=>"{\"id\":"+m.Groups[1].Value+",\"error\":{\"code\":"+RefusalCode+",\"message\":\""+RefusalText+"\"}}"))+"]":Chain(sent,!host.Contains("publicnode")):Body(host,path.Substring(host.Length),c.Request.Url.Query);
    if(Slow>0&&path.Contains("/token-profiles/"))Thread.Sleep(Slow);
    var b=Encoding.UTF8.GetBytes(body);c.Response.OutputStream.Write(b,0,b.Length);c.Response.Close();
   }
