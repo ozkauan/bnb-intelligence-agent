@@ -64,6 +64,6 @@ Laboratório, Tamanho da entrada. Refaz os custos das posições encerradas para
 ## 7. Risco, validação e reversão
 
 - Risco baixo no motor: só dois arquivos de decisão mudam (19 e 25), apenas para ligar o acompanhamento das rejeições. A equivalência está declarada em `src/40-Compatibilidade.cs`, com a prova acima.
-- As consultas do acompanhamento leve usam o limite gratuito da DEX Screener, uma a cada 15 segundos no máximo.
+- As consultas do acompanhamento leve usam o limite gratuito da DEX Screener, uma a cada 15 segundos no máximo. É a mesma cota que dá preço às posições. Por isso ele é o primeiro a parar: não consulta durante o limite da fonte (HTTP 429), nos dez minutos seguintes, nem enquanto houver posição aberta e a última leitura do monitor tiver falhado. Resta um caso: se a própria consulta dele for a que atinge o limite, a pausa vale para todos. A comparação de decisões usa entradas fixas e não mede esse efeito de rede.
 - Registros antigos continuam legíveis. Campos novos ficam vazios neles. Estudos R2 não se somam aos R3.
 - Para reverter, basta voltar ao programa anterior: os arquivos novos (`shadow-censo.json`, `rejeicoes.ndjson`) são ignorados por ele e as carteiras não mudam de formato.

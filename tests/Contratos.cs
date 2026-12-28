@@ -16,6 +16,10 @@ namespace BNBIntelligence {
   static void ContractParts(){
    if(!Directory.Exists("src"))throw new Exception("FALHOU: rode na raiz do repositorio, sem src");var now=PartsOf("src");
    foreach(var p in now)Check(Compatibility.Current[p.Key]==p.Value,"a parte \""+p.Key+"\" mudou para "+p.Value+". Atualize Current em src/40-Compatibilidade.cs. Se a mudanca nao altera o resultado, acrescente uma linha em Proofs com a prova");
+   // What was published does not change. A new hash goes only in Current and Proofs.
+   var b524=Compatibility.Known("524");var b525=Compatibility.Known("525");Check(b524[Compatibility.Decision]=="0e3f0802ac22810f"&&b525[Compatibility.Decision]=="cc1dafadfd4059be"&&new[]{b524,b525}.All(b=>b[Compatibility.Counting]=="b8e38dd6bcd3e7d0"&&b[Compatibility.Study]=="eb5deab5f3e41f35"),"os codigos publicados da 524 e da 525 sao historicos");
+   Func<string,RunContext> of=b=>new RunContext{Build=b,Engine="V",Config="c"};var from525=Compatibility.Judge(of("525"),b525,of("nova"),Compatibility.Current);Check(from525.KeepsCohort&&from525.KeepsTime&&from525.Why.Contains("equivalência provada")&&Compatibility.Judge(of("525"),b525,of("nova"),Compatibility.Current,new Compatibility.Proof[0]).Change==Change.NewCohort,"da 525 para ca, so a prova mantem a coorte");
+   Check(Compatibility.Judge(of("524"),b524,of("nova"),Compatibility.Current).Change==Change.NewCohort,"da 524 para ca, nova coorte");
    foreach(var p in Compatibility.Proofs)Check(p.Evidence.Length>30&&p.From!=p.To,"prova descrita");
    var one=new Dictionary<string,string>{{"a.cs","x\r\nBuildNumber=\"525\";\r\n"}};var two=new Dictionary<string,string>{{"a.cs","\uFEFFx\nBuildNumber=\"600\";"}};var three=new Dictionary<string,string>{{"a.cs","x\nBuildNumber=\"600\"; "}};var four=new Dictionary<string,string>{{"a.cs","y\nBuildNumber=\"600\";"}};
    Check(Compatibility.HashOf(one)==Compatibility.HashOf(two)&&Compatibility.HashOf(one)==Compatibility.HashOf(three)&&Compatibility.HashOf(one)!=Compatibility.HashOf(four),"numero da build e fim de linha nao contam, codigo conta");
