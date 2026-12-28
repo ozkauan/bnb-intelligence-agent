@@ -14,6 +14,7 @@ Atualizado em 27/12/2026. O que fazer quando algo dá errado, sem perder o hist�
 | Falta de espaço | Libere espaço. Os registros voltam, e o trecho perdido aparece como omitido e interrompe a validação |
 | Hora do Windows errada | Feche o programa, sincronize a hora e abra de novo. A partir da 524, o programa corrige as comparações com a rede e avisa |
 | Voltar de motor (V7.4 para V7.3) | As carteiras abrem, testado com dados fictícios. As operações seguintes são de outra coorte |
+| Voltar de uma build com o histórico permanente (PR 23) | A build anterior ignora a pasta `historico/`, e nada nela é apagado. A continuidade da validação ao voltar não foi testada |
 
 `F12` para tudo no aplicativo.
 

@@ -33,7 +33,7 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
-### Como o PR 23 decide (regra 1, `00d8482`)
+### Como o PR 23 decide (regra 1, `dee03e6`)
 
 - **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
 - Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.
@@ -45,6 +45,14 @@ O nome da versão e a descrição do commit não provam equivalência.
 | Só a contagem da validação | Mesma coorte, e o tempo válido recomeça |
 | Só estudos ou telas | Mesma coorte, e a contagem continua. Estudos mudados não se comparam com os anteriores |
 | Falta registro da versão anterior | Coorte nova |
+
+**O tempo na atualização:** a contagem continua sendo de 72 horas seguidas.
+
+- Atualização compatível, com o programa fechado normalmente e reaberto em até 30 minutos: a contagem pausa e continua. O tempo fechado não conta.
+- Acima de 30 minutos, depois de uma queda ou sem prova de compatibilidade: o trecho termina.
+- Salto do relógio do Windows acima de 30 s: o trecho termina. O tempo observado vem de um contador que o relógio não altera.
+
+Na primeira atualização a partir da 525, a versão anterior é lida dos registros dela. Isso foi testado com dados fictícios, não na máquina do Kauan.
 
 **Ao juntar branches,** os hashes mudam. Rode `Testes.exe --contrato`, grave os valores do código juntado e refaça as provas, porque cada uma vale só para dois hashes exatos. Todo arquivo novo em `src/` precisa de uma parte.
 
