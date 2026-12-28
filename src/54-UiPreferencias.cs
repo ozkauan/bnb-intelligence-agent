@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  }
  public sealed class UiPrefs {
   public int Version=1;
-  public string Density="Normal",Wallet;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true;public int InspectorWidth=372;
+  public string Density="Normal",Wallet;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true;public int InspectorWidth=372,LogsGb=1; // LogsGb = room for the detailed logs
   public List<ColumnPrefs> Columns=DefaultColumns();public double[] ColumnWeights;
   public ColumnPrefs Radar=new ColumnPrefs("Todos","oportunidade");
   public List<string> Metrics=new List<string>(TokenMetrics.Defaults);public List<string> TableColumns=new List<string>(TokenTable.Defaults);
@@ -21,7 +21,7 @@ namespace BNBIntelligence {
   public static List<ColumnPrefs> DefaultColumns(){return new List<ColumnPrefs>{new ColumnPrefs(TokenViews.New,"recente"),new ColumnPrefs(TokenViews.Watching,"estado"),new ColumnPrefs(TokenViews.Migrated,"volume")};}
   // Repairs values from another version or edited by hand; unknown ones go back to the default.
   public UiPrefs Clean(){
-   if(Density!="Compacto"&&Density!="Expandido")Density="Normal";InspectorWidth=Math.Max(320,Math.Min(560,InspectorWidth));
+   if(Density!="Compacto"&&Density!="Expandido")Density="Normal";LogsGb=Math.Max(1,Math.Min(20,LogsGb));InspectorWidth=Math.Max(320,Math.Min(560,InspectorWidth));
    if(Columns==null||Columns.Count!=3||Columns.Any(c=>c==null||!TokenViews.All.Contains(c.View)))Columns=DefaultColumns();if(Columns.All(c=>c.Hidden))Columns[0].Hidden=false;
    if(Radar==null||!TokenViews.All.Contains(Radar.View))Radar=new ColumnPrefs("Todos","oportunidade");
    foreach(var c in Columns.Concat(new[]{Radar})){if(!TokenOrder.Known(c.Sort))c.Sort="oportunidade";c.Filter=(c.Filter??new VisualFilter()).Clean();c.Preset=c.Preset??"";}
