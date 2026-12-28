@@ -356,11 +356,11 @@ namespace BNBIntelligence {
     var asked=hosts.ToDictionary(h=>h,h=>since(h));var dex=since("dexscreener");for(int i=0;i<24;i++)study();
     Check(dex()==0&&asked["publicnode"]()==0&&asked["bnbchain"]()<=2&&asked["nodereal"]()>=24,"consultas do estudo: "+dex()+" / "+asked["publicnode"]()+" / "+asked["bnbchain"]()+" / "+asked["nodereal"]());
     // The server refuses the study: it stops with one refused request, on every server, and the agent still proves an empty pool with two servers.
-    foreach(bool inside in new[]{false,true}){
+    string refusal=net.RefusalText;foreach(bool inside in new[]{false,true}){
      PublicApi.ResetLimits();PublicApi.ResetGuard();if(inside){net.RefusalCode=-32005;net.RefusalText="limit exceeded";net.RefuseHost="nodereal";}else net.Limited.Add("nodereal");
      study();Check(PublicApi.GuardRefused,"recusa reconhecida, dentro da resposta: "+inside);asked=hosts.ToDictionary(h=>h,h=>since(h));for(int i=0;i<5;i++)study();Check(hosts.All(h=>asked[h]()==0),"depois da recusa o estudo se cala em todos os nos");
      var proof=PublicApi.PoolReserve(Quote(PoolA,1));Check(proof.Empty==true&&asked["nodereal"]()==0,"o agente prova o pool vazio com os dois nos dele: "+proof.Issue);
-     dex=since("dexscreener");monitor();Check(dex()>0&&f.trackedQuotes.Count>0&&f.monitorFailures==0,"e o monitor segue igual");net.Limited.Clear();net.ResetChain();net.Reserve=0;net.RefuseHost=null;
+     dex=since("dexscreener");monitor();Check(dex()>0&&f.trackedQuotes.Count>0&&f.monitorFailures==0,"e o monitor segue igual");net.Limited.Clear();net.ResetChain();net.Reserve=0;net.RefuseHost=null;net.RefusalText=refusal;
     }
     // The agent was refused: the spare servers are all for it.
     PublicApi.ResetLimits();PublicApi.ResetGuard();net.Limited.Add("publicnode");Check(PublicApi.PoolReserve(Quote(PoolA,1)).Empty==true,"o agente passa para os outros dois nos");asked=hosts.ToDictionary(h=>h,h=>since(h));study();Check(hosts.All(h=>asked[h]()==0),"o estudo espera o agente");net.Limited.Clear();
