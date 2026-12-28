@@ -54,6 +54,7 @@ Apontados pelo ChatGPT nas auditorias de 27 e 28/12/2026. Os itens 1 e 7 depende
 | Três dias de calendário valiam como três dias observados | Não usava o tempo válido | `evolucao leituras` |
 | Exportação refeita dada como conferida com lacunas diferentes, e LEIA-ME em desacordo com a tela | Comparava só a quantidade, antes da conferência | `526 refazer com identidade` |
 | Rejeições de uma coorte ou estratégia contadas em outra | Atribuição só pelo horário | `evolucao atribuicao` |
+| Coorte nova quando o arquivo de controle se perde na versão em uso | A tabela de versões não conhecia a própria build. Escondido pelo número 525 | `526 controle perdido` |
 | Hora com duas configurações ia inteira para a última | Um só resumo por hora | `526 horas divididas` |
 
 Relatório: [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).

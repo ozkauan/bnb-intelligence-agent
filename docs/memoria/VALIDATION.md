@@ -43,7 +43,7 @@ O pedido separa seis coisas: histórico total, sessão, build, motor, coorte de 
 
 O nome da versão e a descrição do commit não provam equivalência.
 
-### Como o PR 23 decide (regra 1, `10c7be2`)
+### Como o PR 23 decide (regra 1, `e235f87`)
 
 - **Coorte** é o conjunto de decisões tomadas com o mesmo motor, o mesmo código de decisão e os mesmos parâmetros, em qualquer número de builds.
 - Cada parte do código (decisão, contagem da validação e estudos) tem um hash calculado dos arquivos de `src/`. Um teste falha se um arquivo mudar e a tabela não.

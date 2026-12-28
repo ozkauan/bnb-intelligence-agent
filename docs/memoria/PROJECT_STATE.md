@@ -32,7 +32,7 @@ Pedida pelo Kauan em 27/12/2026. Autoriza branches, PRs e testes. **Não autoriz
 
 | Frente | Conteúdo | PR | Situação |
 |---|---|---|---|
-| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `10c7be2`, aprovada pelo ChatGPT, dentro da candidata 526. Nunca usada em atualização real |
+| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Testada em `e235f87`, aprovada pelo ChatGPT, dentro da candidata 526. Nunca usada em atualização real |
 | B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Testada em `9bae264`, aprovada pelo ChatGPT, dentro da candidata 526. Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
 | C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Testada em `2b79b3d`, sobre o PR 23, aprovada pelo ChatGPT, dentro da candidata 526. As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
 | D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Dentro da candidata 526. Só documentos |
@@ -43,7 +43,7 @@ O ChatGPT fez três auditorias. A terceira, em 28/12/2026, **aprovou tecnicament
 
 ## Candidata 526
 
-Reúne os PRs 23, 18, 24 e 20 em uma branch própria, `claude/build-526`, para um único merge. No código, só o número difere de `f06ad6b`. Evidências, publicação sem versão parcial, atualização e volta à 525 estão em [REVISAO-526](../../REVISAO-526.md). **Falta a autorização explícita do Kauan.** Os PRs separados não devem ser mesclados.
+Reúne os PRs 23, 18, 24 e 20 em uma branch própria, `claude/build-526`, para um único merge. No programa, difere de `f06ad6b` no número e na correção `e235f87`, que o ChatGPT ainda não revisou. Evidências, publicação sem versão parcial, atualização e volta à 525 estão em [REVISAO-526](../../REVISAO-526.md). **Faltam essa conferência e a autorização explícita do Kauan.** Os PRs separados não devem ser mesclados.
 
 ## Outros pull requests abertos
 
