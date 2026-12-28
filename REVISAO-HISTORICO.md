@@ -62,11 +62,29 @@ Regras da validação, para auditoria:
 
 O tempo válido do trecho em andamento da 525 inicia a soma da coorte só quando os registros dela provam os mesmos parâmetros desde o início do trecho.
 
+## 2c. Segunda auditoria: identidade da reconstrução
+
+**Confirmado.** Ao refazer uma exportação, só a quantidade de intervalos ausentes do histórico era comparada. Duas lacunas de mesmo tamanho em eventos diferentes passavam como iguais, e um conteúdo alterado também. Um segundo defeito apareceu na revisão: o LEIA-ME era escrito antes da limpeza e da conferência do histórico, então podia dizer "Conferida" enquanto a tela dizia o contrário.
+
+**Correção**
+- Cada exportação registra uma identidade SHA-256 do histórico entregue. Ela cobre o início e o limite da sequência, os eventos pedidos, os ausentes e todas as células de cada linha.
+- A identidade é calculada na tabela já limpa, a mesma que é comparada byte a byte com o ZIP. Sem ela, o histórico não conta como entregue.
+- Uma reconstrução só é "Conferida" com a identidade dos registros **e** a do histórico. Caso contrário aparece "Equivalência com a exportação original NÃO comprovada", com os números dos eventos diferentes.
+- Um evento recuperado depois também é uma diferença, e é dito.
+- A conclusão é escrita depois da limpeza e antes de fechar o ZIP. LEIA-ME e tela usam o mesmo texto.
+- `Identity` continua só com os registros, para que cortes antigos ainda possam ser comparados. O histórico tem a identidade própria, e as duas são exigidas.
+
+**Exportações antigas**, sem essa identidade: os registros são comparados, mas a equivalência aparece como não comprovada.
+
+**Fora da conferência:** `operacoes.csv` é refeito a partir das carteiras atuais, e o LEIA-ME diz isso. Uma versão futura que mude o formato da tabela ou a limpeza dará "não comprovada" para exportações anteriores a ela, nunca uma confirmação falsa.
+
+**Teste:** `526 refazer com identidade` (71 verificações): lacunas diferentes com a mesma quantidade, histórico indisponível, conteúdo alterado com o mesmo tamanho, recuperação total e parcial, reconstrução legítima de novidades e completa, original sem histórico e exportação antiga. Cada caso confere a tela, o LEIA-ME e a tabela dentro do ZIP.
+
 ## 3. Testes realmente executados
 
 O resultado da rodada final no Windows está na descrição da PR. Uma rodada anterior teve 296.322 verificações e uma falha, no teste de tamanhos de tela: o monitor pequeno da máquina do GitHub limitava a janela. O teste passou a redimensionar de verdade e a conferir o tamanho.
 
-- Linux, todos os grupos: 98 grupos, 295.156 verificações, 0 falhas.
+- Linux, todos os grupos: 99 grupos, 295.227 verificações, 0 falhas.
 - Dois testes antigos mudaram de expectativa: a hora com troca de parâmetros agora tem uma linha por configuração, com a soma conferida, e a identificação do código foi atualizada com a prova.
 - Decisões do motor comparadas com a build 525: 84.076 linhas idênticas.
 - Validação com o relógio certo: 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas e trechos da 525. O caso artificial "sem leitura dos serviços", que o programa nunca produz, ficou fora dessa comparação.
