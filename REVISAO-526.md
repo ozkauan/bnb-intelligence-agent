@@ -42,7 +42,7 @@ git diff f06ad6b -- src tests juntar.ps1 .github release-version.txt
 | Contrato de compatibilidade | Decisão `e40193a7311eaaef`, contagem `18823eeb06489e39`, estudo `012cf2bfe8837a00`. Iguais aos de `f06ad6b`: o número da build não entra no hash |
 | Decisões contra a 525 | 84.076 linhas idênticas |
 | Suíte completa no Windows e no Linux | O resultado do commit final fica na descrição do PR |
-| Tamanho do pacote | 1.601.771 bytes. O limite do atualizador é 2.097.152 |
+| Tamanho do pacote | 1.604.286 bytes, conferido no canal `updates`. O limite do atualizador é 2.097.152 |
 
 **Migração.** O código publicado da 525 gravou pastas fictícias, e a 526 abriu cópias delas:
 
