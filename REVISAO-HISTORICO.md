@@ -33,7 +33,7 @@ Regras da validação, para auditoria:
 
 ## 3. Testes realmente executados
 
-Ver o resultado da rodada no Windows na descrição da PR.
+O resultado da rodada final no Windows está na descrição da PR. Uma rodada anterior teve 296.322 verificações e uma falha, no teste de tamanhos de tela: o monitor pequeno da máquina do GitHub limitava a janela. O teste passou a redimensionar de verdade e a conferir o tamanho.
 
 - Linux, todos os grupos: 93 grupos, 294.986 verificações, 0 falhas. Depois dela só o teste do Shadow foi acrescentado, e o grupo dele passou.
 - Decisões do motor comparadas com a build 525: 84.076 linhas idênticas.
@@ -46,16 +46,16 @@ Não testado: uso real contínuo, atualização na máquina do Kauan, queda real
 
 ## 4. Desempenho
 
-Medido no Linux, com 40 operações por dia fictícias. O tempo no Windows pode ser outro.
+Medido com 40 operações por dia fictícias, na máquina Windows do GitHub e no Linux. O computador do Kauan pode dar outros tempos.
 
-| Período | Tamanho | Abrir e conferir, em segundo plano |
-| --- | --- | --- |
-| 7 dias | 0,8 MB | 0,16 s |
-| 30 dias | 2,3 MB | 0,5 s |
-| 90 dias | 6,4 MB | 1,7 s |
-| 365 dias | 25,2 MB | 6,6 s |
+| Período | Tamanho | Abrir e conferir, Windows | Linux |
+| --- | --- | --- | --- |
+| 7 dias | 0,8 MB | 0,03 s | 0,16 s |
+| 30 dias | 2,3 MB | 0,09 s | 0,5 s |
+| 90 dias | 6,4 MB | 0,3 s | 1,7 s |
+| 365 dias | 25,2 MB | 1,2 s | 6,6 s |
 
-Com 365 dias: 23.386 eventos, 2,3 MB de memória, 3 s para ler todas as operações, 5 ms na tela para entregar 1.000 eventos.
+Com 365 dias no Windows: 23.386 eventos, 2,4 MB de memória, 0,6 s para ler todas as operações, 1,5 ms na tela para entregar 1.000 eventos.
 Abrir, gravar, ler e exportar acontecem fora da tela. O motor não conhece o histórico.
 
 ## 5. Limitações
@@ -74,7 +74,7 @@ Abrir, gravar, ler e exportar acontecem fora da tela. O motor não conhece o his
 
 ## 7. Pendências
 
-- Medir no uso real o crescimento dos registros e a abertura no Windows.
+- Medir no uso real o crescimento dos registros.
 - Decisão de política, só do Kauan: manter 72 h seguidas ou aceitar 72 h acumuladas na mesma coorte. Aqui ficou como estava.
 
 ## 8. Arquivos
