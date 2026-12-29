@@ -85,7 +85,7 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 | Verificação | Resultado |
 |---|---|
 | Suíte completa no Windows, neste PR | @WIN@ |
-| Suíte no Linux, em 12 partes | 223 grupos, sem defeito do programa. Duas partes pararam por serem rodadas fora da raiz do repositório e passaram ao repetir |
+| Suíte no Linux, em 12 partes, antes dos últimos ajustes de tela | 223 grupos, sem defeito do programa. Duas partes pararam por serem rodadas fora da raiz do repositório e passaram ao repetir |
 | Windows em cada PR | 29: 298.556 verificações. 30: 298.705. 31: 299.653. 32: @W32@. 33: @W33@. Nenhuma falha |
 | Testes existentes | Nenhum enfraquecido, pulado ou apagado |
 
@@ -131,7 +131,7 @@ Medidas de cada frente:
 | Memória | Cerca de 2 MB com 360 amostras, mais até 20 MB de qualidade e rejeitados no limite | Até cerca de 24 MB do acesso, 14 MB de dossiês e 4 MB do vigia, nos limites |
 | Disco em `estudos-cadeia` | Estimativa de 1,3 MB por dia. Limites de 480 MB em dados e 48 MB em acesso | Mais 80 MB de dossiês, 11 MB de endereços e 20 MB de risco, no máximo |
 
-**Pacote:** 1.976.781 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 120 KB, menos do que cada frente grande desta rodada usou.** A próxima rodada de código precisa resolver isso antes.
+**Pacote:** 1.976.781 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 120 KB, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
 
 ## 9. Riscos e limitações
 
