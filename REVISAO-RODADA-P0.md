@@ -32,15 +32,15 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 
 | Hipótese | Resultado |
 |---|---|
-| O colapso é retirada de LP, e não venda grande | **Confirmada** nas cotações gravadas: 90% de 2.012 casos. Não lido na cadeia |
-| O preço pode ficar parado enquanto a liquidez some | **Confirmada**: 7,5% dos colapsos |
+| O colapso é retirada de LP, e não venda grande | **Inconclusiva**. Em 1.819 de 2.012 quedas gravadas (90%), a conta sobre preço e liquidez informados pela fonte é compatível com retirada. É inferência: nenhum caso foi conferido em evento on-chain |
+| O preço pode ficar parado enquanto a liquidez some | **Confirmada** no que a fonte informa: 151 de 2.012 quedas (7,5%). Pode ser só atraso da fonte |
 | Uma cotação recusada pelo motor pode trazer o primeiro sinal | **Confirmada em só 8 casos** |
 | `pool_reserve.csv` sai três horas adiantado | **Confirmada** e corrigida. Só o registro errava |
 | O agente repetia consultas que voltariam recusadas | **Confirmada** e corrigida |
 | Rejeitados sem acompanhamento sumiam das contas | **Confirmada** e corrigida. O tamanho do efeito é inconclusivo |
 | Dá para coletar dados de aprendizado sem consulta nova | **Confirmada** |
 | Os estudos ligados não mudam decisões | **Confirmada** nos testes, com cadeia simulada |
-| Uma retirada parcial avisa antes do colapso | **Refutada** nas cotações: 6 de 2.012 |
+| Uma retirada parcial avisa antes do colapso | **Refutada** nas cotações, com leituras a cada 31 s na mediana: 6 de 2.012. Eventos on-chain não foram lidos |
 | Dado ausente da GoPlus é sinal de segurança | **Refutada** |
 | O deslocamento de três horas afetava o motor | **Refutada** |
 | −32602 é sempre temporário | **Refutada** |

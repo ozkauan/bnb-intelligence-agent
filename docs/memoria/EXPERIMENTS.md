@@ -27,7 +27,7 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 
 | # | Hipótese | Situação | Evidência ou o que falta |
 |---|---|---|---|
-| H15 | O colapso de liquidez é retirada de LP, e não venda grande | Confirmada pelas cotações, em 90% de 2.012 casos | Estimado pela fonte. Falta conferir na cadeia |
+| H15 | O colapso de liquidez é retirada de LP, e não venda grande | Inconclusiva. Em 1.819 de 2.012 quedas (90%), preço e liquidez da fonte são compatíveis com retirada | Inferência. Nenhum caso conferido em evento on-chain |
 | H16 | Uma retirada parcial avisa antes do colapso | **Refutada** nas cotações: 6 de 2.012 | Leituras a cada 31 s, na mediana |
 | H17 | Zero vendas indica rug pull | Inconclusiva. Não vira bloqueio | Vendas lidas na cadeia, com casos legítimos |
 | H18 | LP bloqueada ou queimada reduz o colapso | Inconclusiva | Só 6 casos com 99% ou mais. Exige a auditoria da LP ligada |
