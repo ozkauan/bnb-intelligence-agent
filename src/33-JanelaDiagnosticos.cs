@@ -82,7 +82,7 @@ namespace BNBIntelligence {
    var set=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in shadows.Where(a=>set.Contains(a.Address)))a.LastAttempt=now;return ids;
   }
   void AdvanceShadows(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused=null,Dictionary<string,Token> empties=null){
-   if(shadowFault)return;bool changed=false;
+   DataFollowed(exact,requested,now,refused,empties);if(shadowFault)return;bool changed=false;
    foreach(var a in shadows.ToArray()){
     string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t;exact.TryGetValue(key,out t);
     Token none=null;if(empties!=null)empties.TryGetValue(key,out none);Trace(a,t,none,requested.Contains(a.Address)&&(refused==null||!refused.Contains(key)),now);

@@ -35,7 +35,7 @@ namespace BNBIntelligence {
   readonly ToolTip tips=new ToolTip();
 
   // ---- Laboratory: the texts of the studies
-  Control BuildChainStudies(){chainStudyText=R();chainStudyPick=Choice();chainStudyPick.SelectedIndexChanged+=delegate{ShowChainStudy();};return Stack(Frame(chainStudyText,8),Strip(new Picker(chainStudyPick,330,"Relatório"),L("Estudos em observação. Nada aqui compra, vende ou muda uma regra.")));}
+  Control BuildChainStudies(){chainStudyText=R();chainStudyPick=Choice();chainStudyPick.SelectedIndexChanged+=delegate{ShowChainStudy();};return Stack(Frame(chainStudyText,8),Strip(new Picker(chainStudyPick,330,"Relatório"),LearnButton(),L("Estudos em observação. Nada aqui compra, vende ou muda uma regra.")));}
   List<StudyReport> chainTexts=new List<StudyReport>();
   void RenderChainStudies(){if(chainStudyPick==null)return;chainTexts=ChainReports();var names=chainTexts.Select(r=>r.Title).ToArray();if(!names.SequenceEqual(chainStudyPick.Items.Cast<object>().Select(Convert.ToString))){object was=chainStudyPick.SelectedItem;chainStudyPick.Items.Clear();chainStudyPick.Items.AddRange(names);if(names.Length>0)chainStudyPick.SelectedItem=was!=null&&names.Contains(Convert.ToString(was))?was:names[0];}ShowChainStudy();}
   void ShowChainStudy(){var r=chainTexts.FirstOrDefault(x=>x.Title==Convert.ToString(chainStudyPick.SelectedItem));SetText(chainStudyText,r==null?"Nenhum estudo tem relatório ainda. As opções ficam em Configurações.":r.Text);}
