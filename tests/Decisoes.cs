@@ -26,19 +26,21 @@ namespace BNBIntelligence {
    if(odd(.75)){double p=t.Price??1;t.ConfirmedPrice=new PriceProof{Address=t.Address,Pair=t.Pair,Dex=t.Dex,Seen=now,PrimarySeen=now,Primary=p,Secondary=odd(.1)?p*1.5:p*1.01,PrimaryLiq=t.Liquidity,SecondaryLiq=t.Liquidity,State=odd(.1)?"Divergencia entre fontes":"Preco corroborado (bruto)"};}
    return t;
   }
+  // What runs beside the engine while the decisions are taken. Null in the comparison of two versions.
+  internal static Action<MainForm,Token> Beside;
   internal static int Decisions(string file){
    var inv=CultureInfo.InvariantCulture;Func<double?,string> d=v=>v.HasValue?v.Value.ToString("R",inv):"nulo";string data=NewFolder();
    using(var w=new StreamWriter(file))using(var f=Open(data)){
     var r=new Random(521);string[] wallets=ProfileNames.Concat(new[]{PortfolioRules.Shared}).ToArray();var tally=new Dictionary<string,int>();
     // 1. The answer of every rule for 12000 tokens in four wallets.
-    for(int i=0;i<12000;i++){var t=Random521(r,i);w.WriteLine("T"+i+"|"+d(t.EffectiveTop)+"|"+d(t.EffectiveBuyTax)+"|"+d(t.EffectiveSellTax)+"|"+t.EffectiveHoney+"|"+t.Opportunity.ToString("R",inv)+"|"+d(t.Risk)+"|"+t.DataCoverage+"|"+t.Blocked);
+    for(int i=0;i<12000;i++){var t=Random521(r,i);if(Beside!=null)Beside(f,t);w.WriteLine("T"+i+"|"+d(t.EffectiveTop)+"|"+d(t.EffectiveBuyTax)+"|"+d(t.EffectiveSellTax)+"|"+t.EffectiveHoney+"|"+t.Opportunity.ToString("R",inv)+"|"+d(t.Risk)+"|"+t.DataCoverage+"|"+t.Blocked);
      foreach(var name in wallets)f.ViewBook(name,()=>{string all=f.Reject(t);int n;tally.TryGetValue(all??"aprovado",out n);tally[all??"aprovado"]=n+1;w.WriteLine(" "+name+"|"+(all??"-")+"|"+(f.MarketPrefilter(t)??"-")+"|"+(f.SecurityGate(t)??"-")+"|"+(PaperProfile.RpcWait(t)??"-")+"|"+(f.ChartGate(t)??"-")+"|"+(f.BscGate(t)??"-")+"|"+(f.SetupGate(t)??"-")+"|"+(MultiEvidence.QuoteGate(t)??"-")+"|"+f.Strategy(t)+"|"+f.HolderCandidateReady(t));});}
     // 2. The money formulas.
     for(int i=0;i<20000;i++){double a=r.NextDouble()*200,gas=r.NextDouble()*.5,fee=r.NextDouble()*2,slip=r.NextDouble()*5;double? tax=r.Next(20)==0?(double?)null:r.NextDouble()*30,liq=r.Next(20)==0?(double?)null:Math.Pow(10,2+r.NextDouble()*4);w.WriteLine("M"+i+"|"+PaperMath.Buy(a,gas,fee,slip,tax,liq).ToString("R",inv)+"|"+PaperMath.Sell(a,gas,fee,slip,tax,liq,r.Next(30)==0).ToString("R",inv));}
     // 3. Purchases, sales, partial exits and stops in every wallet, with the same prices.
     var pools=Enumerable.Range(0,6).Select(i=>{var t=Safe(Quote("0x"+new string((char)('a'+i),40),1+i));t.Address=t.Permission.Address="0x"+new string((char)('4'+i),40);t.Symbol="P"+i;return t;}).ToArray();f.exitSwitch.Checked=true;
     for(int step=0;step<400;step++){
-     for(int k=0;k<pools.Length;k++){var t=pools[k]=pools[k].Copy();t.Price=Math.Max(.05,t.Price.Value*Math.Exp((r.NextDouble()-.5)*.35));t.Liquidity=r.Next(25)==0?6000:40000;t.Seen=t.SecuritySeen=DateTime.UtcNow;t.Permission.Seen=DateTime.UtcNow;f.tokens[t.Address]=t;}f.TrackQuotes(pools,"teste");
+     for(int k=0;k<pools.Length;k++){var t=pools[k]=pools[k].Copy();t.Price=Math.Max(.05,t.Price.Value*Math.Exp((r.NextDouble()-.5)*.35));t.Liquidity=r.Next(25)==0?6000:40000;t.Seen=t.SecuritySeen=DateTime.UtcNow;t.Permission.Seen=DateTime.UtcNow;f.tokens[t.Address]=t;}f.TrackQuotes(pools,"teste");if(Beside!=null)foreach(var t in pools)Beside(f,t);
      foreach(var name in wallets.Concat(new[]{Manual_})){int pick=r.Next(pools.Length),size=1+r.Next(4);bool sell=r.Next(9)==0;f.InBook(name,()=>{var t=pools[pick];string setup=name==Manual_?null:"Momentum";bool bought=f.book.Positions.Count<3&&f.BuyCore(t,size,"comparacao",null,setup);if(sell&&f.book.Positions.Count>0){var p=f.book.Positions[0];Token now;if(f.tokens.TryGetValue(p.Address,out now))f.SellCore(p,now,r.Next(2)==0?.5:1,"venda",true);}
       w.WriteLine("S"+step+"|"+name+"|"+bought+"|"+(f.RiskStop()??"-"));f.ManageExits();
       w.WriteLine("  "+f.book.Cash.ToString("R",inv)+"|"+string.Join(";",f.book.Positions.Select(p=>p.Symbol+" "+p.Qty.ToString("R",inv)+" "+p.Cost.ToString("R",inv)+" "+p.Proceeds.ToString("R",inv)+" "+p.PeakPnl.ToString("R",inv)+" "+p.Partial))+"|"+f.book.History.Count+"|"+(f.book.History.Count==0?"":d(f.book.History.Last().Pnl)+" "+f.book.History.Last().Thesis));});}

@@ -28,7 +28,7 @@ namespace BNBIntelligence {
   static partial void RiskTests(Dictionary<string,Action> to,FakeNet net);static partial void WalletTests(Dictionary<string,Action> to,FakeNet net);static partial void AccessTests(Dictionary<string,Action> to,FakeNet net);static partial void DataTests(Dictionary<string,Action> to,FakeNet net);
   static Dictionary<string,Action> TestsP0(FakeNet net){
    var all=new Dictionary<string,Action>{{"p0 contrato leituras",P0Readings},{"p0 contrato momentos",()=>P0Moments(net)},{"p0 contrato acesso",P0Access},{"p0 contrato opcoes e telas",P0Switches}};
-   RiskTests(all,net);WalletTests(all,net);AccessTests(all,net);DataTests(all,net);return all;
+   RiskTests(all,net);WalletTests(all,net);AccessTests(all,net);DataTests(all,net);foreach(var x in JointP0(net))all[x.Key]=x.Value;return all;
   }
   static string P0Folder(){return NewFolder();}
   static bool Throws(Action a){try{a();return false;}catch(ArgumentException){return true;}}
