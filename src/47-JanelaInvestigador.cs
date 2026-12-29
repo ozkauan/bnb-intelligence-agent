@@ -20,7 +20,7 @@ namespace BNBIntelligence {
    signalReport=R();var manual=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,Padding=Theme.Pad(12,12,12,8),BackColor=Theme.Panel,AutoScroll=true};Theme.DarkScroll(manual);
    var bf=new TextField(90);bundle=bf.Box;var inf=new TextField(90);insider=inf.Box;var nf=new TextField(200);manualNarrative=nf.Box;var note=L("Anotações suas, marcadas como não verificadas. Percentuais manuais aparecem só na interface. Uma narrativa manual tira o token do setup Narrativa.");note.MaximumSize=new Size(Theme.S(640),0);
    manual.Controls.AddRange(new Control[]{L("Bundle %"),bf,L("Insider %"),inf,L("Narrativa"),nf,B("Salvar",Manual,Tone.Primary,"save")});manual.SetFlowBreak(manual.Controls[6],true);manual.Controls.Add(note);
-   evidencePages=new Sections(new[]{"Evidências técnicas","Sinais e cenários","Holders e transferências","Dados manuais","Origem e conferência"},Frame(evidence),Frame(signalReport,8),Frame(holderGrid),Frame(manual),BuildTrace());evidencePages.Changed=i=>ShowDetail();
+   evidencePages=new Sections(new[]{"Evidências técnicas","Sinais e cenários","Holders e transferências","Dados manuais","Origem e conferência","Risco e cadeia"},Frame(evidence),Frame(signalReport,8),Frame(holderGrid),Frame(manual),BuildTrace(),BuildIndicators());evidencePages.Changed=i=>ShowDetail();
    research=new Deck(true,8);research.Add(Frame(canvas),1.25,180).Add(evidencePages,1,140);MapMode(false);return Stack(research,bar);
   }
   void MapMode(bool on){showMap=on;map.Visible=on;chart.Visible=!on;candlesButton.On=!on;mapButton.On=on;candlesButton.Invalidate();mapButton.Invalidate();ShowChart();}
@@ -50,7 +50,7 @@ namespace BNBIntelligence {
   void ShowDetail(){
    ShowQuote();if(evidence==null||!Showing("Investigador"))return;ShowChart();var t=selected;
    if(t!=null&&!bundle.Focused&&!insider.Focused&&!manualNarrative.Focused){bundle.Text=t.Bundle.HasValue?t.Bundle.Value.ToString(CultureInfo.InvariantCulture):"";insider.Text=t.Insider.HasValue?t.Insider.Value.ToString(CultureInfo.InvariantCulture):"";manualNarrative.Text=t.ManualSource==null?"":t.Narrative;}
-   if(evidencePages.Index==0)evidence.Sync(Evidence(t));else if(evidencePages.Index==1)SetText(signalReport,SignalText(t));else if(evidencePages.Index==2)holderGrid.Sync(HolderEvidence(t));else if(evidencePages.Index==4)RenderTrace(t);
+   if(evidencePages.Index==0)evidence.Sync(Evidence(t));else if(evidencePages.Index==1)SetText(signalReport,SignalText(t));else if(evidencePages.Index==2)holderGrid.Sync(HolderEvidence(t));else if(evidencePages.Index==4)RenderTrace(t);else if(evidencePages.Index==5)RenderIndicators(t);
   }
   static string At(DateTime seen){return seen==DateTime.MinValue?"não consultado":seen.ToLocalTime().ToString("dd/MM HH:mm:ss");}
   // Every technical field of the token with its source and time.
