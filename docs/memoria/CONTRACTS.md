@@ -1,6 +1,6 @@
 # Contratos da segurança on-chain e dos dados de aprendizado
 
-Atualizado em 29/12/2026. Situação: **implementado em branch, não publicado**. Diz como as quatro frentes da rodada P0 trocam dados sem depender uma da outra. O código está em `src/100-Contratos.cs` e `src/100-JanelaEstudosCadeia.cs`, e a cadeia falsa dos testes em `tests/ContratosP0.cs`.
+Atualizado em 29/12/2026. Situação: **publicado na 527**, com as consultas desligadas. Diz como as quatro frentes da rodada P0 trocam dados sem depender uma da outra. O código está em `src/100-Contratos.cs` e `src/100-JanelaEstudosCadeia.cs`, e a cadeia falsa dos testes em `tests/ContratosP0.cs`.
 
 ## Regras de todos
 

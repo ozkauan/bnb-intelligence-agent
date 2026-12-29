@@ -1,6 +1,6 @@
 # RPC, horários, cotações e cobertura do Shadow
 
-Frente C da rodada P0, 28/12/2026. PR independente sobre os contratos do PR 29. Nada foi publicado, instalado ou integrado à `main`, e nenhuma estratégia, stop, alvo, limite, perfil ou bloqueio mudou.
+Frente C da rodada P0, 28/12/2026. Publicada na 527, desligada por padrão. Nenhuma estratégia, stop, alvo, limite, perfil ou bloqueio mudou.
 
 O repositório é público. Os exemplos abaixo são fictícios, e dos diagnósticos reais só aparecem conclusões.
 

@@ -1,6 +1,6 @@
 # Rodada P0: segurança on-chain, prevenção de rug pulls e base para aprendizado
 
-28/12/2026, sobre a build 526, com a [rodada corretiva](#13-rodada-corretiva-de-29122026) e a [segunda revisão](#14-segunda-revisão-independente-de-29122026) de 29/12/2026 já aplicadas. Relatório para a revisão independente. **Nada foi mesclado, publicado ou instalado, e não há número de build.** Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
+28/12/2026, sobre a build 526, com a [rodada corretiva](#13-rodada-corretiva-de-29122026) e a [segunda revisão](#14-segunda-revisão-independente-de-29122026) de 29/12/2026 já aplicadas. Relatório para a revisão independente, aprovado em 29/12/2026 e **publicado na [build 527](REVISAO-527.md)**. As seções abaixo descrevem a situação na data de cada uma. Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
 
 **Em uma frase:** o programa ganhou os instrumentos para medir rug pulls, carteiras ligadas e resultados futuros, tudo sem influenciar compras ou vendas. Nenhum deles rodou ainda com a rede real, então nada está provado sobre evitar perdas.
 

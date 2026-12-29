@@ -1,6 +1,6 @@
 # Prevenção de rug pulls: liquidez, vendas reais e alerta de colapso
 
-Rodada P0, Frente A. Atualizado em 29/12/2026, com as correções da revisão independente. Situação: **em revisão, não publicado**. Tudo é estudo: nada aqui compra, vende, bloqueia ou muda um preço, e tudo que consulta a rede vem **desligado**.
+Rodada P0, Frente A. Atualizado em 29/12/2026, com as correções da revisão independente. Situação: **publicado na 527, desligado**. Tudo é estudo: nada aqui compra, vende, bloqueia ou muda um preço, e tudo que consulta a rede vem **desligado**.
 
 Base: contratos compartilhados da rodada (PR 29), sobre a build 526. O código de decisão não mudou (hash `e40193a7311eaaef`), então a coorte e as 72 horas continuam.
 

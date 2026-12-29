@@ -1,6 +1,6 @@
 # Base de dados para aprendizado (Frente D da rodada P0)
 
-Atualizado em 29/12/2026, com a [rodada corretiva](#rodada-corretiva-de-29122026). Situação: **implementado em branch, não publicado**. Base: contratos compartilhados da rodada (`docs/memoria/CONTRACTS.md`), sobre a 526.
+Atualizado em 29/12/2026, com a [rodada corretiva](#rodada-corretiva-de-29122026). Situação: **publicado na 527**. Base: contratos compartilhados da rodada (`docs/memoria/CONTRACTS.md`), sobre a 526.
 
 O programa passa a guardar o que sabia no momento de cada oportunidade, rejeição, aprovação e entrada, e, em outro registro, o que aconteceu depois. **Nenhum modelo é treinado nem usado, e nada disto participa de compra ou venda.** A coleta vem ligada porque não faz nenhuma consulta: ela só escuta o que o programa já recebe. Pode ser desligada em Configurações.
 

@@ -17,7 +17,7 @@ Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no r
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
-## Corrigidos na rodada P0, ainda não publicados
+## Corrigidos na rodada P0, publicados na 527
 
 | Defeito | Causa raiz | Teste |
 |---|---|---|

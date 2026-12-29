@@ -1,6 +1,6 @@
 # Carteiras: bundles, insiders, snipers e criadores (rodada P0, frente B)
 
-Data: 28/12/2026, com a rodada corretiva de 29/12/2026. Base: PR 29 (contratos da rodada P0), sobre a build 526. Sem número de build.
+Data: 28/12/2026, com a rodada corretiva de 29/12/2026. Base: PR 29 (contratos da rodada P0), sobre a build 526. Publicada na 527, desligada por padrão.
 
 **Resultado:** a infraestrutura está pronta, em observação e desligada por padrão. Nenhum número daqui compra, vende ou bloqueia. **Ela nunca consultou a rede real:** o ambiente de desenvolvimento não alcança os nós da BNB Chain. Tudo abaixo foi medido com dados sintéticos.
 

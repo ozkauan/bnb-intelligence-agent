@@ -1,12 +1,12 @@
 # Arquitetura
 
-Atualizado em 28/12/2026, sobre a build 526 (`c0e001a`) e a rodada P0.
+Atualizado em 29/12/2026, sobre a build 527.
 
 ## Visão geral
 
 Um único executável WinForms, em C# 5 e .NET Framework 4.5 ou mais novo. O código fica em `src/`, dividido por responsabilidade, e o `juntar.ps1` reúne tudo em um só `Agent.cs` na publicação.
 
-**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. A 526 tem 1,6 MB, e o limite exato é 2.097.152 bytes. Por isso não há NuGet, WPF nem WebView2.
+**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. A 527 tem cerca de 2,02 MB, e o limite exato é 2.097.152 bytes: restam cerca de 74 mil. Por isso não há NuGet, WPF nem WebView2.
 
 ## Ciclos
 

@@ -19,7 +19,8 @@ Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
-| **526** | V7.4 | **Publicada** em 28/12/2026. `main` em `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), [publicação](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52232026241). **Instalada**, confirmado pelo Kauan em 28/12/2026 |
+| **527** | V7.4 | **Publicada** em 29/12/2026 pelo [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34). Ainda não instalada: o Kauan precisa confirmar |
+| **526** | V7.4 | Substituída pela 527 no canal. **É a instalada**, confirmado pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
 | 525 | V7.4 | Substituída pela 526. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 
 - A 525 trouxe só Portfólio e cartão de PnL. O motor é o mesmo da 524. A revisão independente dela foi feita pelo Claude, a pedido do Kauan, e não pelo ChatGPT.
@@ -41,20 +42,20 @@ O ChatGPT fez quatro auditorias. A última aprovou o PR 27, com a correção `e2
 
 ## Rodada P0
 
-Iniciada pelo Kauan em 28/12/2026, sobre a 526: segurança on-chain, prevenção de rug pulls e base de dados para aprendizado. **Tudo só mede.** Consultas novas vêm desligadas, nada influencia compras ou vendas, e não há número de build. Estão autorizados código, testes e integração em branches. **Não** estão autorizados merge, publicação nem instalação.
+Iniciada pelo Kauan em 28/12/2026 e **encerrada com a publicação da 527**: segurança on-chain, prevenção de rug pulls e base de dados para aprendizado. **Tudo só mede.** Motor, parâmetros, coorte e a entrada de US$ 5 não mudaram.
 
-| Frente | Conteúdo | Situação |
+| Frente | Conteúdo | PR |
 |---|---|---|
-| Integração final | Junta tudo, com testes conjuntos. Relatório em [REVISAO-RODADA-P0](../../REVISAO-RODADA-P0.md) | [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), aguardando revisão |
-| Contratos e plano | Formatos comuns ([CONTRACTS](CONTRACTS.md)), [plano da nuvem](CLOUD.md) e memória | [PR 29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29), aguardando revisão |
-| A | Prevenção de rug pulls | [PR 31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31), aguardando revisão |
-| B | Inteligência on-chain | [PR 33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33), aguardando revisão |
-| C | RPC, horários, cotações e cobertura do Shadow | [PR 32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32), aguardando revisão |
-| D | Base de dados para aprendizado, sem treino | [PR 30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30), aguardando revisão |
+| Integração final | Tudo junto, com testes conjuntos. [Relatório](../../REVISAO-RODADA-P0.md) | [34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), o único mesclado |
+| Contratos e plano | [CONTRACTS](CONTRACTS.md), [plano da nuvem](CLOUD.md) e memória | [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) |
+| A | Prevenção de rug pulls | [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) |
+| B | Inteligência on-chain | [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) |
+| C | RPC, horários, cotações e cobertura do Shadow | [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) |
+| D | Base de dados para aprendizado, sem treino | [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) |
 
-A primeira revisão independente, sobre `0fcc758`, não autorizou a publicação. As correções de 29/12/2026 estão nos mesmos PRs, com o resultado de cada apontamento na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026). A segunda revisão, sobre `0f8dce9`, aceitou essas correções e deixou cinco pontos, corrigidos no PR 34 e respondidos na [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026). Falta a nova revisão.
+O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicação em 29/12/2026. Depois do commit aprovado, só mudaram o número da build e documentos. Os PRs 29 a 33 são encerrados sem merge, porque o conteúdo sai pelo 34.
 
-Se for aprovada, entra por **um** merge do PR 34, e os outros são encerrados sem merge. Falta dar o número da build.
+**Ligada por padrão:** só a coleta passiva para aprendizado, sem consulta à rede. **Desligadas:** todas as consultas novas e `StrictBlocks`. A ativação gradual está em [REVISAO-527](../../REVISAO-527.md#7-como-ligar-os-estudos-aos-poucos). **Nenhuma consulta nova rodou ainda com a rede real.**
 
 ## Outros pull requests abertos
 
@@ -75,8 +76,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Publicar a rodada P0 | Kauan | Nova revisão independente do PR 34, depois das correções |
-| Ligar os estudos de cadeia na rede real | Kauan | Publicação e acompanhamento das primeiras horas |
+| Próxima rodada | Kauan | Escolher entre os itens de [depois da 527](../../ROADMAP.md#depois-da-527). O limite do atualizador vem antes de código grande |
+| Ligar os estudos de cadeia na rede real | Kauan | Instalar a 527 e acompanhar as primeiras horas |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
 | Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
@@ -97,6 +98,6 @@ Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/
 ## O que ainda não foi provado
 
 - 72 horas seguidas de uso real em qualquer build.
-- Comportamento da 524, da 525 e da 526 com as fontes reais por tempo longo. Os testes usam servidor simulado.
+- Comportamento das builds 524 a 527 com as fontes reais por tempo longo. Os testes usam servidor simulado.
 - A sincronização automática do relógio do Windows. Na publicação da 524 a hora foi acertada, e a sincronização automática ficou pendente.
 - Rentabilidade. A amostra é pequena demais para qualquer conclusão.

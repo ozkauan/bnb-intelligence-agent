@@ -2,18 +2,18 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 28/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
+Atualizado em 29/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
 
 ## Numeração
 
-**O número da build só é dado na publicação.** Etapas futuras têm nome, não número. Antes, on-chain, validação quantitativa e validação operacional estavam reservadas como 525, 526 e 527. A 525 saiu com outro conteúdo, o Portfólio, e nenhuma das três foi cancelada. O que já saiu está no [histórico de builds](docs/memoria/BUILDS.md).
+**O número da build só é dado na publicação.** Etapas futuras têm nome, não número. Antes, on-chain, validação quantitativa e validação operacional estavam reservadas como 525, 526 e 527. A 525 saiu com o Portfólio, a 526 com a rodada estrutural e a 527 com a rodada P0. Nenhuma das três etapas foi cancelada. O que já saiu está no [histórico de builds](docs/memoria/BUILDS.md).
 
 ## Etapas
 
 | Ordem | Etapa | Antes chamada de | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
 | 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Publicada na 526. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
-| Agora | **Rodada P0:** [prevenção de rug pulls](#prevenção-de-rug-pulls), [inteligência on-chain](#inteligência-on-chain), RPC e dados para aprendizado | | 526 | Nenhum | Em andamento, só medição. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0) |
+| 1b | **Rodada P0:** [prevenção de rug pulls](#prevenção-de-rug-pulls), [inteligência on-chain](#inteligência-on-chain), RPC e dados para aprendizado | | 526 | Nenhum | Publicada na 527, só medição e com as consultas desligadas. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0) |
 | 2 | Medir os sinais da P0 com dados reais e decidir quais merecem virar regra | 525 | P0 revisada e semanas de coleta | Grátis. Parte pode exigir chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
 | 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
@@ -286,6 +286,19 @@ Pedido pelo Kauan em 28/12/2026, **só como plano**. Nada foi implementado nem c
 | Base, Ethereum e Solana | Uma rede por vez, com custos, estratégias e calibração próprios | Resposta sobre vantagem na BNB Chain |
 
 **Recomendação:** começar por N1 e N2. Custam zero, servem mesmo sem servidor e são o que mais reduz o risco das seguintes.
+
+## Depois da 527
+
+Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. **Nada abaixo foi iniciado.** Cada item precisa de autorização própria.
+
+| # | Item | O que se sabe | Cuidado |
+|---|---|---|---|
+| D1 | Correção dos cortes temporais coincidentes na primeira exportação congelada | A leitura dos cortes congelados confere a ordem, e o congelamento inicial não faz a mesma conferência. Com cortes iguais, a pasta pode nascer com uma divisão que a exportação seguinte recusa | Só afeta a exportação para aprendizado. Até lá, não congele com poucas amostras |
+| D2 | Verificação estruturada do manifesto quando `cortes.json` estiver ausente | Hoje procura um trecho exato do texto do manifesto. O mesmo conteúdo com outros espaços não seria reconhecido | Deve ler o campo e recusar em caso de dúvida |
+| D3 | Ampliação segura da capacidade do atualizador | O limite é de 2.097.152 bytes, e restam cerca de 74 mil. **Vem antes de qualquer frente grande de código** | Quem já instalou tem o limite antigo. A passagem precisa funcionar nele, com assinatura e volta à versão anterior |
+| D4 | Separação do motor da interface, para execução futura em servidor 24 horas | Desenho em [nuvem](#nuvem-motor-separado-e-outras-redes), etapas N1 a N7 | Mesmas decisões antes e depois. Servidor e custo têm autorização à parte |
+| D5 | Diagnósticos automáticos e notificações móveis | Os relatórios automáticos locais existem desde a 524. Avisos fora do computador são a P13 | Nada sai do computador sem opção ligada pelo Kauan. Credencial protegida e fora dos registros |
+| D6 | Dimensionamento inteligente, entradas progressivas, Multi-Wallet e análise da capacidade de saída | O tamanho da entrada foi estudado nos PRs 16 e 19, experimentais. A P0 já estima a saída para a posição | Muda decisões. Exige medição, autorização e coorte nova. A entrada segue em US$ 5 |
 
 ## Propostas futuras
 
