@@ -59,7 +59,7 @@ O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicaç
 
 ## Rodada de infraestrutura
 
-Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada, aguardando revisão independente.** Não autoriza merge, publicação nem instalação. Motor, coorte, parâmetros e decisões não mudaram.
+Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada no Windows (commit `3d33e9b`), aguardando revisão independente.** Não autoriza merge, publicação nem instalação. Motor, coorte, parâmetros e decisões não mudaram.
 
 | Frente | Conteúdo | PR |
 |---|---|---|

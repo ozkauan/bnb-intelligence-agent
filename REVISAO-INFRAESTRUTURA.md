@@ -10,9 +10,9 @@
 | Quem tem o atualizador antigo | Testado com o arquivo distribuído, byte a byte | Recebe uma versão de transição e troca o atualizador com um clique. Quem pular versões chega ao mesmo caminho |
 | D1, cortes coincidentes | Reproduzido na 527 e corrigido | Toda divisão congelada pelo programa volta a abrir |
 | D2, manifesto da exportação | Reproduzido na 527 e corrigido | Na dúvida, recusa antes de alterar qualquer arquivo |
-| Decisões do motor | Comparadas com a 527 | em verificação no Windows |
+| Decisões do motor | Comparadas com a 527 | Idênticas: 84.076 linhas, com e sem os estudos |
 
-**O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.056.416 bytes, e sobram 40.736. Só depois dela o código pode crescer.
+**O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.056.554 bytes, e sobram 40.598. Só depois dela o código pode crescer.
 
 **Limite principal:** o atualizador antigo não sabe trocar a si mesmo. A troca é feita pelo programa, com confirmação. Ver a [seção 6](#6-transição-e-recuperação).
 
@@ -28,11 +28,11 @@
 | `Atualizador.ps1` instalado | Resposta de 4.194.304 bytes | Em Base64, caberiam cerca de 3 MB de código |
 | `publicar.yml` e `verificar.yml` | 2.097.152 bytes | Repetem o limite do cliente |
 | Leitura de JSON no PowerShell 5.1 | Sem barreira até 2,8 milhões de caracteres | Testado com o pacote máximo |
-| Autoteste | 20 s | 2,1 s nesta medição. Um computador muito lento poderia recusar uma versão boa |
+| Autoteste | 20 s | 2,4 s nesta medição. Um computador muito lento poderia recusar uma versão boa |
 | Rede | 9 s por leitura, sem prazo total | Um servidor lento prenderia a abertura |
 | A cada abertura | Baixa o pacote inteiro (2,7 MB) e compila tudo de novo | Cresceria junto com o código |
 | Troca dos arquivos | Sem registro | Uma queda no meio faz a versão anterior guardada ser perdida. **Confirmado** em teste |
-| `csc.exe` | Nenhum até 16 MiB | 385 MB de memória e 21 s com 16 MiB |
+| `csc.exe` | Nenhum até 16 MiB | 388 MB de memória e 21 s com 16 MiB |
 
 **Como fica**
 
@@ -77,9 +77,9 @@ A mesma chave assina os dois. Enquanto o código couber em 2 MiB, os dois format
 |---|---|---|
 | Código | 2.097.152 | **16.777.216** |
 | Pacote baixado | 4.194.304 | 6.291.456, compactado |
-| Tamanho deste código | 2.022.905 na 527 | 2.056.416 |
-| Livre na versão de transição | 74.247 | **40.736** |
-| Livre depois da transição | | 14.720.800 |
+| Tamanho deste código | 2.022.905 na 527 | 2.056.554 |
+| Livre na versão de transição | 74.247 | **40.598** |
+| Livre depois da transição | | 14.720.662 |
 
 ## 6. Transição e recuperação
 
@@ -115,6 +115,7 @@ Feitas no [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36), s�
 
 - **D1, confirmado.** Os cortes eram as horas das amostras em 60% e 80%, sem conferir se eram diferentes. Agora um corte é sempre a hora de uma amostra real, com mais de 125 minutos entre as partes. Se 60% e 80% já serviam, nada muda. Se nenhum par serve, não há divisão, e o relatório diz que faltam horários diferentes.
 - **D2, confirmado.** O manifesto era procurado por um trecho exato de texto. Agora é lido campo a campo, e campo ausente, repetido, de outro tipo ou contraditório invalida o arquivo.
+- **Achado no Windows, na primeira integração.** Um manifesto cortado no meio de uma hora parava a exportação com um erro técnico, sem a explicação certa e sem mudar arquivos. O leitor de JSON do .NET falha onde o do Linux aceita. Corrigido, e o teste agora corta `manifesto.json` e `cortes.json` em todas as posições.
 - **Achado na revisão, confirmado.** Uma tabela aberta em outro programa parava a exportação depois de outra já ter mudado. Agora todas são abertas antes.
 
 ## 8. Testes que reproduziam cada problema
@@ -155,13 +156,22 @@ O teste de escrita que falha também achou um defeito no atualizador novo, já c
 
 Em todos os pontos de queda, a pasta voltou a abrir sem internet, com código e programa da mesma versão, e chegou à versão nova depois.
 
-**Suíte completa do Windows e do conjunto:** em verificação no Windows
+**Suíte completa no Windows, no commit `3d33e9b`:** 338.511 verificações, **nenhum grupo com falha**. A 527 tinha 337.291. Nenhum teste foi removido, pulado ou enfraquecido.
+
+A primeira integração (`0dc1dcd`) teve um grupo com falha, `aprendizado manifesto`: era o defeito do manifesto cortado, descrito na seção 7. A correção veio do PR 36, e a suíte inteira rodou de novo.
 
 ## 10. Decisões contra a 527
 
-em verificação no Windows
+O teste `--decisoes` passa 12.000 tokens fictícios por quatro carteiras, com 339 aprovações e 1.954 operações, e grava cada resposta. No Windows, na mesma execução da suíte:
 
-O hash do código de decisão continua `10463bed6ef8e08c`, e o da contagem, `18823eeb06489e39`. Só o dos estudos mudou, para `d165f10f2588c63e`, por causa de `src/134`. A coorte é a mesma. Motor V7.4, entrada de US$ 5, stops, alvos, estratégias, `StrictBlocks` e consultas experimentais não foram tocados.
+| Comparação | Resultado |
+|---|---|
+| Integração com os estudos desligados e ligados | 84.076 linhas idênticas |
+| Integração e `main` (527), compiladas na mesma máquina | **Decisões idênticas** |
+
+O mesmo resultado saiu no Linux, com o mesmo SHA-256 nos três arquivos, antes da última correção de D2. Ela só muda a leitura da pasta exportada, e o Windows repetiu a comparação depois dela.
+
+O hash do código de decisão continua `10463bed6ef8e08c`, e o da contagem, `18823eeb06489e39`. Só o dos estudos mudou, para `11764465471a0ab0`, por causa de `src/134`. A coorte é a mesma. Motor V7.4, entrada de US$ 5, stops, alvos, estratégias, `StrictBlocks` e consultas experimentais não foram tocados.
 
 ## 11. Migração e preservação dos dados
 
@@ -184,13 +194,15 @@ Máquina do GitHub. O código maior é o atual repetido, e compila de verdade.
 
 | Atualizador | Código | Baixado | Instalar | Compilar | Autoteste | Memória do atualizador | Memória do compilador | Abrir sem novidade |
 |---|---|---|---|---|---|---|---|---|
-| Antigo | 2,05 MB | 2,73 MB | 5,9 s | 2,9 s | 2,1 s | 129 MB | 88 MB | 2,5 s |
-| Novo | 2,05 MB | 0,65 MB | 4,0 s | 1,9 s | 1,3 s | 132 MB | 88 MB | 0,6 s |
-| Novo | 4,10 MB | 1,30 MB | 6,0 s | 3,8 s | 1,3 s | 128 MB | 131 MB | 0,7 s |
-| Novo | 8,19 MB | 2,60 MB | 10,7 s | 8,3 s | 1,3 s | 137 MB | 214 MB | 0,7 s |
-| Novo | 16,38 MB | 5,20 MB | 24,1 s | 21,3 s | 1,3 s | 145 MB | 385 MB | 0,7 s |
+| Antigo | 2,06 MB | 2,74 MB | 6,3 s | 3,0 s | 2,4 s | 131 MB | 85 MB | 2,3 s |
+| Novo | 2,06 MB | 0,65 MB | 3,7 s | 1,6 s | 1,3 s | 131 MB | 84 MB | 0,6 s |
+| Novo | 4,11 MB | 1,31 MB | 5,7 s | 3,4 s | 1,4 s | 137 MB | 132 MB | 0,7 s |
+| Novo | 8,22 MB | 2,61 MB | 10,0 s | 7,6 s | 1,3 s | 140 MB | 214 MB | 0,7 s |
+| Novo | 16,45 MB | 5,23 MB | 23,6 s | 20,9 s | 1,3 s | 142 MB | 388 MB | 0,7 s |
 
-Com a rede limitada a 5 Mbit/s, a instalação completa leva 8,5 s no antigo e 5,1 s no novo. O autoteste não cresce nesta medição, porque o código repetido não traz testes novos. Consumo do programa: em verificação no Windows
+Com a rede limitada a 5 Mbit/s, a instalação completa leva 8,1 s no antigo e 5,2 s no novo. O autoteste não cresce nesta medição, porque o código repetido não traz testes novos.
+
+**Consumo do programa,** em 1.440 ciclos simulados: a tela leva 1,17 ms em média com os estudos desligados, 1,13 ms como entregue e 1,30 ms com tudo ligado. A CPU fica entre 1,9 e 2,1 s, e a memória cresce até 1 MB. Consultas à rede: 0, 0 e 28.
 
 ## 13. Limites e riscos
 
@@ -226,7 +238,15 @@ Mesclar sem mudar o número não publica: o workflow roda e recusa.
 
 ## 16. Verificações
 
-em verificação no Windows
+| O que | Resultado |
+|---|---|
+| [Suíte completa e decisões, integração](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52580958203/job/162697435991) | Passou em `3d33e9b` |
+| [Atualizador, nove grupos, integração](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52580958055) | Passou em `3d33e9b` |
+| [Suíte completa do PR 35](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52572869625/job/162669271498) | Passou em `1f78dd1`, com 337.337 verificações |
+| [Atualizador do PR 35](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52572869747) | Passou em `1f78dd1` |
+| [Suíte completa do PR 36](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52580666490/job/162696481288) | Passou em `54188fd`, com 338.461 verificações |
+
+**Commit final do código: [`3d33e9b`](https://github.com/ozkauan/bnb-intelligence-agent/commit/3d33e9b81b27512e676b3751accaeb7cc5d448d0).** O commit seguinte no PR 37 só completa este relatório e a memória. As verificações dele aparecem em [checks](https://github.com/ozkauan/bnb-intelligence-agent/pull/37/checks).
 
 ## 17. O que depende do Kauan
 
