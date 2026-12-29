@@ -22,7 +22,7 @@ namespace BNBIntelligence {
    string tx="0x"+(++next).ToString("x").PadLeft(64,'e');if(signer!=null)Txs[tx]=new Dictionary<string,object>{{"from",signer},{"nonce",Hex(nonce)},{"value",Hex(Math.Round(bnb*1e9)*1e9)}};
    for(int i=0;i<moves.Length;i+=3){string from=(string)moves[i],to=(string)moves[i+1];if(from==Pair||to==Pair)Trades.Add(tx);Chain.Events.Add(new ChainLog{Address=Token,Block=block,Index=next*10+i,Tx=tx,Topics=new[]{ChainCollector.Transfer,ChainPlaces.Topic(from),ChainPlaces.Topic(to)},Data=Word(Convert.ToDouble(moves[i+2]))});}return tx;
   }
-  void Swap(string tx,long block){if(!Chain.Events.Any(e=>e.Address==Pair&&e.Tx==tx))Chain.Events.Add(new ChainLog{Address=Pair,Block=block,Index=next*10+9,Tx=tx,Topics=new[]{ChainCollector.Trades[0]},Data="0x"});}
+  void Swap(ChainLog of){Chain.Events.Add(new ChainLog{Address=Pair,Block=of.Block,Index=of.Index+9,Tx=of.Tx,Topics=new[]{ChainCollector.Trades[0]},Data="0x"});}
   public string Buy(long block,string who,long amount,double bnb=.1,long nonce=50){return Tx(block,who,bnb,nonce,Pair,who,amount);}
   public string Sell(long block,string who,long amount){return Tx(block,who,0,60,who,Pair,amount);}
   public void Deposit(long block,string who,long amount){Trades.Remove(Tx(block,who,1,60,who,Pair,amount));}
@@ -39,12 +39,12 @@ namespace BNBIntelligence {
     case "nr_getAssetTransfers":string to=(string)((Dictionary<string,object>)q.Args[0])["toAddress"];return new Dictionary<string,object>{{"transfers",Paid.Where(p=>p[1]==to).Select((p,i)=>(object)new Dictionary<string,object>{{"from",p[0]},{"to",p[1]},{"value",Hex(double.Parse(p[2],CultureInfo.InvariantCulture)*1e18)},{"blockNum",Hex(Birth-100-i)},{"hash","0xf"+i}}).ToArray()}};
    }return null;
   }
-  // The room of the access of front C for a background study: 25 questions at most, 15 come back each minute, and 60% stays for who is more urgent.
-  public double Rate,Clock,Room=25,Filled;public int Spent,StopAfter=int.MaxValue;
-  bool Broken(ChainResult r,int cost){int at=Calls++;if(Rate>0){Room=Math.Min(25,Room+(Clock-Filled)*Rate/60);Filled=Clock;if(Room<Math.Min(cost,10)+15){r.Issue=AskIssue.Busy;r.Why="sem cota agora";return true;}Room-=cost;Spent+=cost;}if(SleepMs>0)Thread.Sleep(SleepMs);if(Calls>StopAfter){r.Issue=AskIssue.Busy;r.Why="sem cota agora";return true;}if(at!=FailAt)return false;r.Issue=FailWith;r.Why="falha simulada";return true;}
+  // The room of the access of front C for a background study: 25 questions at most, 15 come back each minute, and 60% stays for who is more urgent. The newest block costs one question and is good for three seconds.
+  public double Rate,Clock,Room=25,Filled,HeadAt=-9;public int Spent,StopAfter=int.MaxValue;
+  bool Broken(ChainResult r,int cost,bool head){int at=Calls++;if(Rate>0){Room=Math.Min(25,Room+(Clock-Filled)*Rate/60);Filled=Clock;bool full=true;if(head&&Clock-HeadAt>3){full=Room>=16;if(full){Room--;Spent++;HeadAt=Clock;}}if(!full||Room<Math.Min(cost,10)+15){r.Issue=AskIssue.Busy;r.Why="sem cota agora";return true;}Room-=cost;Spent+=cost;}if(SleepMs>0)Thread.Sleep(SleepMs);if(Calls>StopAfter){r.Issue=AskIssue.Busy;r.Why="sem cota agora";return true;}if(at!=FailAt)return false;r.Issue=FailWith;r.Why="falha simulada";return true;}
   public string Refusal(string study){return Chain.Refusal(study);}
-  public ChainAnswer Read(ChainRequest q){var r=new ChainAnswer();if(q.Asks.Length>20){r.Issue=AskIssue.BadRequest;r.Why="perguntas demais";return r;}if(Broken(r,q.Asks.Length+2))return r;if(!Key&&q.Asks.Any(a=>a.Method.StartsWith("nr_",StringComparison.Ordinal))){r.Issue=AskIssue.Unsupported;r.Why="sem chave";return r;}Chain.Answer=Answer;return Chain.Read(q);}
-  public ChainLogs Logs(LogRequest q){var r=new ChainLogs();if(Broken(r,3))return r;if(Deaf&&q.Address==Pair){r.Issue=AskIssue.BadRequest;r.Why="sem as trocas";return r;}if(q.Address==Pair)foreach(var e in Chain.Events.Where(e=>e.Address==Token&&Trades.Contains(e.Tx)).GroupBy(e=>e.Tx).Select(g=>g.First()).ToArray())if(traded.Add(e.Tx))Swap(e.Tx,e.Block);if(q.From<Chain.Head-Keep){r.Issue=AskIssue.BadRequest;r.Why="intervalo antigo recusado";return r;}return Chain.Logs(q);}
+  public ChainAnswer Read(ChainRequest q){var r=new ChainAnswer();if(q.Asks.Length>20){r.Issue=AskIssue.BadRequest;r.Why="perguntas demais";return r;}bool nr=q.Asks[0].Method.StartsWith("nr_",StringComparison.Ordinal),state=q.Asks[0].Method!="eth_getTransactionByHash";if(!(nr&&Rate>0)&&Broken(r,q.Asks.Length+(state?1:0),state))return r;if(!Key&&nr){r.Issue=AskIssue.Unsupported;r.Why="sem chave";return r;}Chain.Answer=Answer;return Chain.Read(q);}
+  public ChainLogs Logs(LogRequest q){var r=new ChainLogs();if(Broken(r,2,true))return r;if(Deaf&&q.Address==Pair){r.Issue=AskIssue.BadRequest;r.Why="sem as trocas";return r;}if(q.Address==Pair)foreach(var e in Chain.Events.Where(e=>e.Address==Token&&Trades.Contains(e.Tx)).GroupBy(e=>e.Tx).Select(g=>g.First()).ToArray())if(traded.Add(e.Tx))Swap(e);if(q.From<Chain.Head-Keep){r.Issue=AskIssue.BadRequest;r.Why="intervalo antigo recusado";return r;}return Chain.Logs(q);}
  }
 
  public partial class MainForm {
@@ -73,7 +73,7 @@ namespace BNBIntelligence {
    // The wallet that receives the tax of each purchase is not a second buyer.
    w=new WalletWorld().Launch();w.Tx(b,Wa(1),1,40,w.Pair,Wa(9),500000,w.Pair,Wa(1),20000000);w.Tx(b+1,Wa(2),1,40,w.Pair,Wa(9),500000,w.Pair,Wa(2),20000000);t=Told(Read(w));Is(t,"bundle_grupos_n",0,"carteira da taxa");Is(t,"compradores_iniciais_n",2,"carteira da taxa");
    // The signer was not read: nothing is concluded, and the coverage says so.
-   w=new WalletWorld().Launch();w.Tx(b,null,1,0,w.Pair,Wa(1),20000000,w.Pair,Wa(2),20000000);t=Told(Read(w));Is(t,"bundle_grupos_n",0,"assinante desconhecido");Check(t["bundle_grupos_n"].Coverage==0&&t["bundle_grupos_n"].Trust==Trust.Low,"sem assinante, cobertura zero");Is(t,"compradores_novos_n",null,"assinante desconhecido");
+   w=new WalletWorld().Launch();w.Tx(b,null,1,0,w.Pair,Wa(1),20000000,w.Pair,Wa(2),20000000);t=Told(Read(w));Is(t,"bundle_grupos_n",null,"assinante desconhecido");Is(t,"vendas_coordenadas_n",null,"assinante desconhecido");Is(t,"bundle_mesma_tx_n",1,"a transacao continua provada");Is(t,"compradores_novos_n",null,"assinante desconhecido");
    // Repeated values that are not round are noted, and still join nobody.
    w=new WalletWorld().Launch();for(int i=1;i<=3;i++)w.Buy(b+i,Wa(i),10000000,.137421);t=Told(Read(w));Is(t,"bundle_valores_repetidos_n",3,"valor repetido");Is(t,"bundle_grupos_n",0,"valor repetido");Check(ChainAnalysis.Round(.25)&&ChainAnalysis.Round(1)&&!ChainAnalysis.Round(.137421)&&!ChainAnalysis.Round(.251),"valor redondo");
    // Tokens sent directly from one buyer to another join them. A speck sent by a stranger does not.
@@ -149,7 +149,7 @@ namespace BNBIntelligence {
    // A contract whose balances change without a transfer: the rebuilt ledger is refused.
    w=new WalletWorld().Launch();for(int i=1;i<=12;i++){w.Buy(b+i,Wa(i),10000000);w.Forced[Wa(i)]=17000000;}t=Told(Read(w));Is(t,"concentracao_real_pct",null,"saldo que nao segue as transferencias");
    // An old token: only the holders of the source, with the balance read on the chain, and what is not in the list is told.
-   w=new WalletWorld();w.Forced[w.Pair]=400000000;var rows=new List<string>{w.Pair+" 40.00%",dead+" 5.00%"};for(int i=1;i<=10;i++){w.Forced[Wa(i)]=10000000;rows.Add(Wa(i)+" 3.00%");}d=Read(w,c=>c.Holders=rows.ToArray());t=Told(d);Check(d.State==DossierState.OutOfReach,"antigo");Is(t,"concentracao_real_pct",10,"saldo da cadeia, nao o da fonte");Is(t,"sniper_n",null,"antigo");Is(t,"concentracao_grupos_pct",null,"antigo");Check(t["concentracao_real_pct"].Limits.Contains("fora da lista")&&t["concentracao_real_pct"].Trust==Trust.Low&&Math.Abs(t["concentracao_real_pct"].Coverage.Value-.55)<1e-6,"cobertura da lista");
+   w=new WalletWorld();w.Forced[w.Pair]=400000000;var rows=new List<string>{w.Pair+" 40.00%",dead+" 5.00%"};for(int i=1;i<=10;i++){w.Forced[Wa(i)]=10000000;rows.Add(Wa(i)+" 3.00%");}d=Read(w,c=>c.Holders=rows.ToArray());t=Told(d);Check(d.State==DossierState.OutOfReach,"antigo");Is(t,"concentracao_real_pct",8,"saldo da cadeia, nao o da fonte, das oito maiores");Is(t,"sniper_n",null,"antigo");Is(t,"concentracao_grupos_pct",null,"antigo");Check(t["concentracao_real_pct"].Limits.Contains("fora da lista")&&t["concentracao_real_pct"].Trust==Trust.Low&&t["concentracao_real_pct"].Limits.Contains("Valor mínimo, com 8")&&Math.Abs(t["concentracao_real_pct"].Coverage.Value-.53)<1e-6,"cobertura da lista");
    t=Told(Read(w,c=>c.Holders=rows.Take(6).ToArray()));Is(t,"concentracao_real_pct",null,"lista curta parece menos concentrada");t=Told(Read(w,c=>c.Holders=rows.Take(8).ToArray()));Is(t,"concentracao_real_pct",6,"lista com seis carteiras");Check(t["concentracao_real_pct"].Limits.Contains("Valor mínimo")&&t["concentracao_real_pct"].Limits.Contains("10"),"o maximo possivel e dito: "+t["concentracao_real_pct"].Limits);t=Told(Read(new WalletWorld()));Is(t,"concentracao_real_pct",null,"sem lista");Check(ChainCollector.Holders(new[]{"x 1%","0x1 2%",Wa(1)+" 200%",Wa(1)+" abc",null,Wa(2)+" 1.5%"}).Single().Pct==1.5,"lista malformada");
   }
 
@@ -197,7 +197,7 @@ namespace BNBIntelligence {
    var free=Told(Read(one()));foreach(double rate in new[]{35.0,15.0}){var w=one();w.Rate=rate;var r=run(w,3600);var t=Told(r.Key);Check(r.Key.State==DossierState.Done&&free.All(g=>t[g.Key].Value==g.Value.Value&&t[g.Key].Text==g.Value.Text&&t[g.Key].Coverage==g.Value.Coverage),"mesmo resultado com "+rate+" por minuto: "+r.Key.State+" "+r.Key.Why);Check(r.Key.Requests-r.Key.Questions<0&&w.Spent<=110,"sem perguntar de novo: "+w.Spent);Console.WriteLine("  token com 13 compras: "+w.Spent+" perguntas, "+r.Value+" s com "+rate+" por minuto");}
    // The access never has room again: after 15 minutes the study concludes with what it has, and says what is missing.
    foreach(int after in new[]{0,1,4,7}){var w=one();w.Rate=1e-9;w.Room=1e9;int calls=0;var c=new ChainCandidate{Asset=new AssetKey(w.Token,w.Pair,Dex),At=w.Chain.At(w.Chain.Head)};w.FailWith=AskIssue.Busy;ChainDossier d=null;for(int m=0;m<=15;m++){w.Room=1e9;w.StopAfter=after;d=ChainCollector.Collect(w,c,c.At.AddMinutes(m));calls=w.Calls;}
-    var t=Told(d);Check(c.Progress==null&&(d.State==DossierState.Failed||d.State==DossierState.Partial)&&calls<=after+15,"concluiu sem cota depois de "+after+": "+d.State+" "+d.Why);Check(after<7?!t["sniper_n"].Has&&t["sniper_n"].Why.Contains("tempo esgotado"):t["sniper_n"].Value==free["sniper_n"].Value&&t["bundle_grupos_n"].Coverage==0,"o que falta aparece: "+after);}
+    var t=Told(d);Check(c.Progress==null&&(d.State==DossierState.Failed||d.State==DossierState.Partial)&&calls<=after+15,"concluiu sem cota depois de "+after+": "+d.State+" "+d.Why);Check(after<7?!t["sniper_n"].Has&&t["sniper_n"].Why.Contains("tempo esgotado"):t["sniper_n"].Value==free["sniper_n"].Value&&!t["bundle_grupos_n"].Has,"o que falta aparece: "+after);}
    // The clock goes back an hour in the middle: it goes on.
    {var w=one();w.StopAfter=2;var c=new ChainCandidate{Asset=new AssetKey(w.Token,w.Pair,Dex),At=w.Chain.At(w.Chain.Head)};Check(ChainCollector.Collect(w,c,c.At).State==DossierState.Retry,"parou");w.StopAfter=int.MaxValue;Check(ChainCollector.Collect(w,c,c.At.AddHours(-1)).State==DossierState.Done,"relogio para tras");}
   }
@@ -254,14 +254,16 @@ namespace BNBIntelligence {
    // One dossier that began ends before another begins. A position still goes ahead. Waiting for room is short; a fault waits more each time.
    var c=make(1,"rejeitado",5);q=new WalletQueue();q.Offer(c,now);q.Offer(make(2,"aprovado",5),now);q.Next(now);var x0=q.Next(now.AddSeconds(46));Check(x0==c,"um por vez");c.Progress=new ChainDossier();q.Offer(make(3,"aprovado",5),now);q.Again(c,true,now);Check(q.Next(now.AddSeconds(5))==null&&q.Next(now.AddSeconds(11))==c,"continua o que comecou");q.Again(c,false,now);q.Offer(make(4,"entrada",5),now);Check(q.Next(now.AddSeconds(11)).Why=="entrada"&&q.Next(now.AddSeconds(14))==null&&q.Next(now.AddSeconds(16))==c,"posicao passa na frente");
    q.Offer(make(1,"entrada",5),now);Check(c.Priority==StudyPriority.Position&&!q.Knows(Wa(99)),"comprado durante a leitura: a mesma leitura, com prioridade");
-   q.Learned(c.Asset.ToString(),now);Check(!q.Offer(make(1,"rejeitado",5),now.AddHours(1))&&q.Offer(make(1,"entrada",5),now.AddHours(1)),"ja lido nao volta, a nao ser por uma posicao");
+   // The share of an hour ended: only a position is read, and the next hour goes on.
+   q=new WalletQueue();q.Spend(WalletQueue.HourQuestions,now);q.Offer(make(1,"aprovado",5),now);q.Offer(make(2,"entrada",5),now);Check(q.Next(now).Why=="entrada"&&q.Next(now)==null&&q.LastHour(now.AddMinutes(61))==0,"cota da hora");var late=make(3,"aprovado",5);late.At=now.AddMinutes(61);q.Offer(late,late.At);Check(q.Next(now.AddMinutes(61))!=null,"hora seguinte");
+   q=new WalletQueue();q.Learned(c.Asset.ToString(),now);Check(!q.Offer(make(1,"rejeitado",5),now.AddHours(1))&&q.Offer(make(1,"entrada",5),now.AddHours(1)),"ja lido nao volta, a nao ser por uma posicao");
   }
 
   static void Steps(MainForm f,DateTime at,int n,int every=46){for(int i=0;i<n;i++){f.WalletTick(at.AddSeconds(i*every));if(f.walletTask!=null)Wait(f.walletTask);Check(!f.walletBusy,"passo terminou");}}
-  static void WalletSetup(WalletWorld w){SpareChain.Now=w;Studies.Use(null);ReadingBoard.Reset();Moments.Reset();}
+  static WalletWorld walletWorld;static void WalletSetup(WalletWorld w){walletWorld=w;Studies.Use(null);ReadingBoard.Reset();Moments.Reset();}
   static void WalletReset(){SpareChain.Now=SpareChain.None;Studies.Use(null);ReadingBoard.Reset();Moments.Reset();}
   // The window reads the switches when it opens, and its own timer would add steps to the ones of the test.
-  static MainForm OpenWallets(string dir,bool on=true){var f=Open(dir);f.chainTimer.Stop();Studies.Use(on?new Dictionary<string,bool>{{Studies.Access,true},{Studies.Buyers,true},{Studies.Creators,true}}:null);return f;}
+  static MainForm OpenWallets(string dir,bool on=true){var f=Open(dir);f.chainTimer.Stop();SpareChain.Now=walletWorld;Studies.Use(on?new Dictionary<string,bool>{{Studies.Access,true},{Studies.Buyers,true},{Studies.Creators,true}}:null);return f;}
   static WalletWorld Scene(){long b=WalletWorld.Birth+20;var w=new WalletWorld().Launch();w.Tx(b,Wa(1),1,3,w.Pair,Wa(1),20000000,w.Pair,Wa(2),20000000);w.Buy(b+4,Wa(3),10000000);return w;}
 
   static void WalletWindow(FakeNet net){

@@ -11,9 +11,12 @@ using System.Web.Script.Serialization;
 namespace BNBIntelligence {
  // Which markets are read, and in what order. It only keeps lists: no network, no disk, no window. Every candidate that is not read leaves a count and a reason.
  public sealed class WalletQueue {
-  public const int Limit=200,NewEverySeconds=45,WaitMinutes=10,Active=8,PositionSeconds=120,KeepHours=24;public static readonly int[] FollowMinutes={15,60};
+  public const int Limit=200,NewEverySeconds=45,WaitMinutes=10,Active=8,PositionSeconds=120,HourQuestions=400,KeepHours=24;public static readonly int[] FollowMinutes={15,60};
   readonly object gate=new object();readonly List<ChainCandidate> waiting=new List<ChainCandidate>();readonly Dictionary<string,DateTime> known=new Dictionary<string,DateTime>(StringComparer.Ordinal);readonly HashSet<string> skipped=new HashSet<string>(StringComparer.Ordinal);DateTime lastNew;ChainCandidate reading;
-  public int Seen,NoRoom,Expired;
+  readonly Queue<KeyValuePair<DateTime,int>> spent=new Queue<KeyValuePair<DateTime,int>>();public int Seen,NoRoom,Expired;
+  // The access has 20,000 questions a day for every study. This one begins nothing new after 400 in an hour, except for an open position.
+  public void Spend(int n,DateTime now){if(n>0)lock(gate)spent.Enqueue(new KeyValuePair<DateTime,int>(now,n));}
+  public int LastHour(DateTime now){lock(gate){while(spent.Count>0&&(now-spent.Peek().Key>TimeSpan.FromHours(1)||spent.Peek().Key>now))spent.Dequeue();return spent.Sum(x=>x.Value);}}
   public int Waiting{get{lock(gate)return waiting.Count;}}
   static int Rank(ChainCandidate c){return c.Priority==StudyPriority.Position?3:c.Why=="aprovado"?2:Near(c)?1:0;}
   // A pool older than what the free nodes keep can only have its concentration read.
@@ -35,7 +38,7 @@ namespace BNBIntelligence {
    lock(gate){
     foreach(var x in waiting.Where(x=>x.Priority!=StudyPriority.Position&&x.Progress==null&&now-x.At>TimeSpan.FromMinutes(WaitMinutes)).ToArray()){waiting.Remove(x);Skip(x);Expired++;}
     // One dossier that began ends before another begins, unless a position needs one.
-    bool begun=waiting.Any(x=>x.Progress!=null&&x.Priority!=StudyPriority.Position);var c=waiting.Where(x=>x.NotBefore<=now&&(x.Priority==StudyPriority.Position||x.Progress!=null||!begun&&now-lastNew>=TimeSpan.FromSeconds(NewEverySeconds))).OrderByDescending(x=>x.Priority==StudyPriority.Position).ThenByDescending(x=>x.Progress!=null).ThenByDescending(Rank).ThenByDescending(x=>x.At).FirstOrDefault();
+    bool begun=waiting.Any(x=>x.Progress!=null&&x.Priority!=StudyPriority.Position);var c=waiting.Where(x=>x.NotBefore<=now&&(x.Priority==StudyPriority.Position||x.Progress!=null||!begun&&now-lastNew>=TimeSpan.FromSeconds(NewEverySeconds)&&LastHour(now)<HourQuestions)).OrderByDescending(x=>x.Priority==StudyPriority.Position).ThenByDescending(x=>x.Progress!=null).ThenByDescending(Rank).ThenByDescending(x=>x.At).FirstOrDefault();
     if(c==null)return null;waiting.Remove(c);reading=c;if(c.Priority!=StudyPriority.Position&&c.Progress==null)lastNew=now;return c;
    }
   }
@@ -89,15 +92,16 @@ namespace BNBIntelligence {
   // A position that was already open when the study began, or when the program was opened again.
   void HeldWallets(DateTime now){foreach(var p in books.Values.SelectMany(b=>b.Positions).Where(p=>PublicApi.IsAddress(p.Address)&&PublicApi.IsAddress(p.EntryPair)).ToArray()){Token t;tokens.TryGetValue(p.Address,out t);bool same=t!=null&&string.Equals(t.Pair,p.EntryPair,StringComparison.OrdinalIgnoreCase);var asset=new AssetKey(p.Address,p.EntryPair,p.EntryDex);walletQueue.Offer(new ChainCandidate{Asset=asset,Symbol=p.Symbol??"",Creator=same&&t.RecentSecurity?t.Creator??"":"",Why="posição já aberta",At=now,PoolMinutes=same&&t.Age.HasValue?t.Age+Math.Max(0,(now-t.Seen).TotalMinutes):null,Priority=StudyPriority.Position,EntryAt=WalletPositions()[asset.ToString()]},now);}}
 
+  void Spent(int n,DateTime now){walletRequests+=n;walletQueue.Spend(n,now);}
   async Task NextWallet(ISpareChain chain,DateTime now){
    var held=WalletPositions();foreach(var k in walletActive.Keys.Where(k=>!held.ContainsKey(k)&&walletActive[k].Follows>=WalletQueue.FollowMinutes.Length).ToArray())walletActive.Remove(k);
    var due=walletActive.Where(x=>x.Value.NextFollow<=now).OrderByDescending(x=>held.ContainsKey(x.Key)).ThenBy(x=>x.Value.NextFollow).Select(x=>x.Value).FirstOrDefault();
    if(due!=null){
-    string key=due.Of.Asset.ToString();DateTime entry;bool position=held.TryGetValue(key,out entry);int before=due.Questions;bool ok=await Task.Run(()=>ChainCollector.Follow(chain,due,position?StudyPriority.Position:StudyPriority.Background,now));walletRequests+=due.Questions-before;if(closing)return;
+    string key=due.Of.Asset.ToString();DateTime entry;bool position=held.TryGetValue(key,out entry);int before=due.Questions;bool ok=await Task.Run(()=>ChainCollector.Follow(chain,due,position?StudyPriority.Position:StudyPriority.Background,now));Spent(due.Questions-before,now);if(closing)return;
     due.NextFollow=!ok?now.AddSeconds(due.Quiet?15:120):position?now.AddSeconds(WalletQueue.PositionSeconds):due.Follows<WalletQueue.FollowMinutes.Length?due.Of.At.AddMinutes(WalletQueue.FollowMinutes[due.Follows]):DateTime.MaxValue;
     if(ok)await Task.Run(()=>Publish(due,position?(DateTime?)entry:null,now,due.Follows%10==1));return;
    }
-   var c=walletQueue.Next(now);if(c==null)return;int asked=c.Progress==null?0:c.Progress.Questions;var d=await Task.Run(()=>ChainCollector.Collect(chain,c,now));walletRequests+=d.Questions-asked;if(closing)return;
+   var c=walletQueue.Next(now);if(c==null)return;int asked=c.Progress==null?0:c.Progress.Questions;var d=await Task.Run(()=>ChainCollector.Collect(chain,c,now));Spent(d.Questions-asked,now);if(closing)return;
    if(d.State==DossierState.Retry){if(!d.Quiet)DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,"espera"));walletQueue.Again(c,d.Quiet,now);return;}
    string asset=c.Asset.ToString();walletQueue.Learned(asset,now);int n;walletStates.TryGetValue(d.State.ToString(),out n);walletStates[d.State.ToString()]=n+1;DateTime opened;bool open=held.TryGetValue(asset,out opened);
    if(d.State==DossierState.Done||d.State==DossierState.Partial){
@@ -140,7 +144,7 @@ namespace BNBIntelligence {
   async Task ReadLaunches(ISpareChain chain,DateTime now){
    var next=new Dictionary<string,long>(walletNext,StringComparer.OrdinalIgnoreCase);string gap=null;int asked=0;string to=walletFolder;var memory=walletMemory;
    var made=await Task.Run(()=>{var rows=ChainCollector.Launches(chain,next,out gap,out asked);foreach(var x in rows)memory.Add(x.Creator,AddressRole.Creator,x.Token,x.Block,x.Place,now);try{File.WriteAllLines(Path.Combine(to,"criacoes.txt"),next.Select(x=>x.Key+" "+x.Value.ToString(CultureInfo.InvariantCulture)).ToArray());}catch(IOException){}return rows.Count;});
-   foreach(var x in next)walletNext[x.Key]=x.Value;walletRequests+=asked;walletLaunches+=made;if(gap!=null)walletGap=gap;DiagnosticsLog.Write("estudo_criacoes","criacoes,consultas,lacuna",made,asked,gap);
+   foreach(var x in next)walletNext[x.Key]=x.Value;Spent(2*asked,now);walletLaunches+=made;if(gap!=null)walletGap=gap;DiagnosticsLog.Write("estudo_criacoes","criacoes,consultas,lacuna",made,asked,gap);
   }
   static Dictionary<string,long> ReadNext(string at){var d=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);string path=Path.Combine(at,"criacoes.txt");try{if(File.Exists(path))foreach(var l in File.ReadAllLines(path)){var x=l.Split(' ');long v;if(x.Length==2&&PublicApi.IsAddress(x[0])&&long.TryParse(x[1],NumberStyles.None,CultureInfo.InvariantCulture,out v))d[x[0]]=v;}}catch(IOException){}return d;}
 
@@ -166,7 +170,7 @@ namespace BNBIntelligence {
    if(!WalletOn){b.AppendLine("Desligado. Ligue em Configurações: \"Bundles, insiders e snipers\" e \"Criadores e financiadores\".\nA leitura da cadeia também precisa de \"Acesso experimental à BNB Chain\".");return b.ToString();}
    string wait=SpareChain.Now.Refusal(ChainCollector.Study);b.AppendLine("Acesso à cadeia: "+(wait??"disponível"));Func<DossierState,int> n=s=>{int v;walletStates.TryGetValue(s.ToString(),out v);return v;};int read=walletStates.Values.Sum();
    b.AppendLine("Mercados vistos nesta sessão: "+walletQueue.Seen+"   lidos "+read+"   na fila "+walletQueue.Waiting);b.AppendLine("  completos "+n(DossierState.Done)+"   parciais "+n(DossierState.Partial)+"   fora do alcance do nó "+n(DossierState.OutOfReach)+"   falharam "+(n(DossierState.Failed)+n(DossierState.Retry)));
-   b.AppendLine("  sem leitura por falta de vaga "+walletQueue.NoRoom+"   por espera acima de "+WalletQueue.WaitMinutes+" min "+walletQueue.Expired);b.AppendLine("Perguntas feitas ao acesso: "+walletRequests+"   carteiras em acompanhamento: "+walletActive.Values.Sum(d=>d.Watch.Count)+" de "+walletActive.Count+" tokens");
+   b.AppendLine("  sem leitura por falta de vaga "+walletQueue.NoRoom+"   por espera acima de "+WalletQueue.WaitMinutes+" min "+walletQueue.Expired);b.AppendLine("Perguntas feitas ao acesso: "+walletRequests+", na última hora "+walletQueue.LastHour(DateTime.UtcNow)+" de "+WalletQueue.HourQuestions+"   carteiras em acompanhamento: "+walletActive.Values.Sum(d=>d.Watch.Count)+" de "+walletActive.Count+" tokens");
    if(walletGap!=null)b.AppendLine("Última lacuna: "+walletGap);if(walletLost+walletFaults>0)b.AppendLine("Cotações não anotadas: "+walletLost+"   falhas do estudo: "+walletFaults);
    var m=walletMemory;if(m!=null){b.AppendLine("\nMEMÓRIA DE ENDEREÇOS   desde "+m.Since.ToLocalTime().ToString("dd/MM/yyyy")+(m.Fault!=null?"   gravação com falha: "+m.Fault:""));b.AppendLine("Criadores "+m.Count(AddressRole.Creator)+"   financiadores "+m.Count(AddressRole.Funder)+"   compradores dos primeiros segundos "+m.Count(AddressRole.Sniper)+"   criações vistas nas plataformas nesta sessão "+walletLaunches);
     var again=m.Repeated(AddressRole.Creator,2,15);b.AppendLine("\nCriadores com mais de um token"+(again.Length==0?": nenhum ainda.":""));foreach(var x in again){var fates=x.Value.Select(c=>m.FateOf(c,DateTime.UtcNow)).ToArray();b.AppendLine("  "+x.Key+"   "+x.Value.Length+" tokens   perderam a liquidez "+fates.Count(f=>f>=TokenFate.Drained)+"   abandonados "+fates.Count(f=>f==TokenFate.Abandoned)+"   desfecho desconhecido "+fates.Count(f=>f==TokenFate.Unknown));}}

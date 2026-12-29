@@ -31,10 +31,12 @@ namespace BNBIntelligence {
    put("bundle_mesma_tx_n",r.MultiBuyerTx,ReadingState.Proven,Trust.High,seen,"Transações que entregaram o token a duas ou mais carteiras. Um serviço que junta ordens de estranhos também faz isso.",null);
    put("bundle_valores_repetidos_n",signed>0?(double?)r.RepeatedValues:null,ReadingState.Estimated,Trust.Low,signed,Heuristic+"Compras de três ou mais carteiras com o mesmo valor não redondo. Não junta carteiras. "+signer,"assinantes não lidos");
    var bundles=r.Groups.Where(g=>g.EarlyBuyers>1).ToArray();var groupTrust=signed<.5?Trust.Low:bundles.Any(g=>g.Confidence=="alta")||bundles.Length==0&&signed>=.95&&f.FundingRead?Trust.Medium:Trust.Low;string bundle=Heuristic+opening+signer+funding;
-   put("bundle_grupos_n",bundles.Length,ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Zero significa que nenhuma ligação foi encontrada, não que não exista.",null);
-   put("bundle_pct",r.BundlePct,ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Parte da oferta comprada pelos grupos.",noSupply);
-   put("bundle_restante_pct",r.BundleHeldPct,ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Saldo dos grupos no bloco lido.",noSupply??"saldo de alguma carteira do grupo não foi lido");
-   put("vendas_coordenadas_n",r.JointSales,ReadingState.Estimated,Trust.Low,Math.Min(seen,signed),Heuristic+"Vezes em que duas ou mais carteiras de um grupo venderam em até "+ChainAnalysis.JointBlocks+" blocos. Venda feita por contrato intermediário pode não aparecer. "+sales,null);
+   // Without one signer read, "no group" would only mean that nobody looked.
+   string blind=signed==0&&bundles.Length==0?"assinantes não lidos":null;Func<double?,double?> look=v=>blind==null?v:null;
+   put("bundle_grupos_n",look(bundles.Length),ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Zero significa que nenhuma ligação foi encontrada, não que não exista.",blind);
+   put("bundle_pct",look(r.BundlePct),ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Parte da oferta comprada pelos grupos no primeiro minuto.",blind??noSupply);
+   put("bundle_restante_pct",look(r.BundleHeldPct),ReadingState.Estimated,groupTrust,Math.Min(seen,signed),bundle+"Saldo dos grupos no bloco lido.",blind??noSupply??"saldo de alguma carteira do grupo não foi lido");
+   put("vendas_coordenadas_n",look(r.JointSales),ReadingState.Estimated,Trust.Low,Math.Min(seen,signed),Heuristic+"Vezes em que duas ou mais carteiras de um grupo venderam em até "+ChainAnalysis.JointBlocks+" blocos. Venda feita por contrato intermediário pode não aparecer. "+sales,blind);
    bool creator=f.Creator!="";double linked=f.Start==ChainStart.Launch?1:.5;string insider=Heuristic+opening+funding+"Só conta ligação demonstrada com o criador ou recebimento antes da primeira compra. Comprar cedo ou usar a mesma corretora não conta. "+(r.Airdrop?"O criador distribuiu o token a "+r.CreatorRecipients+" carteiras, que não foram contadas. ":"");
    var linkTrust=r.Insiders.Any(x=>x.Confidence=="alta")?Trust.Medium:Trust.Low;
    put("insider_carteiras_n",creator?(double?)r.Insiders.Count:null,ReadingState.Estimated,linkTrust,seen*linked,insider,"criador não identificado");

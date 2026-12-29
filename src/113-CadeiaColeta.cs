@@ -27,7 +27,7 @@ namespace BNBIntelligence {
   // Swap events of the pools V2, V3 and PancakeSwap V3. Only the transaction matters here: front A reads what each one says.
   public static readonly string[] Trades={"0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822","0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67","0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"};
   // Reach: free nodes without a key keep about 9,500 blocks of events, 70 minutes. EarlyBlocks: 60 s.
-  public const long Reach=9000,EarlyBlocks=134;public const int MaxPages=12,MaxRows=12000,MaxTx=20,MaxHeldTx=60,MaxWatch=60,MaxFunded=12,Batch=20,Minutes=15;
+  public const long Reach=9000,EarlyBlocks=134;public const int MaxPages=12,MaxRows=12000,MaxTx=20,MaxHeldTx=60,MaxWatch=60,MaxFunded=12,Batch=8,Minutes=15; // Batch: a background request of ten questions or more never finds room in the access, because the newest block takes one
   public const double MinFunding=.001; // BNB. Less than this is the dust that anyone sends to anyone
 
   sealed class Stop:Exception {public readonly DossierState State;public readonly bool Quiet;public Stop(DossierState s,string why,bool quiet=false):base(why){State=s;Quiet=quiet;}}
@@ -46,7 +46,7 @@ namespace BNBIntelligence {
     while(!x.Done&&!x.Refused&&x.Pages<MaxPages&&x.Rows.Count<MaxRows){D.Requests++;D.Questions+=2;var p=Chain.Logs(new LogRequest{Study=Study,Priority=Priority,Address=address,From=x.Next,To=x.To,Topics=topics})??new ChainLogs{Issue=AskIssue.Transient,Why="sem resposta"};Wait(p,name);if(!p.Ok){x.Refused=true;x.Why=name+": "+p.Why;break;}if(p.To<x.Next)throw new Stop(DossierState.Retry,name+": leitura sem avanço");x.Pages++;x.Rows.AddRange(p.Rows);x.Next=p.To+1;}
     return x;
    }
-   // Questions about transactions, which do not depend on a block. An unanswered one is null.
+   // Questions that do not need to be about the same block, in small parts. An unanswered one is null.
    public Scan Many(string name,Func<ChainAsk[]> asks){
     Scan x;if(!D.Scans.TryGetValue(name,out x))D.Scans[name]=x=new Scan{Asks=asks()};while(x.Got.Count<x.Asks.Length){var part=x.Asks.Skip(x.Got.Count).Take(Batch).ToArray();var a=Read(part);Wait(a,name);x.Got.AddRange(a.Ok?a.Values:new object[part.Length]);}return x;
    }
@@ -113,8 +113,8 @@ namespace BNBIntelligence {
   static void Holding(Session s,ChainCandidate c){
    var d=s.D;var f=d.Facts;var listed=Holders(c.Holders);var draft=ChainAnalysis.Build(f);var ledger=draft.Ledger;Func<string,bool> person=a=>PublicApi.IsAddress(a)&&ChainPlaces.People(ChainPlaces.Of(a,f));
    if(!d.Scans.ContainsKey("saldos")){
-    var top=(ledger!=null?ledger.OrderByDescending(x=>x.Value).Select(x=>x.Key):listed.Select(h=>h.Address).Concat(draft.Wallets.Where(w=>w.EarlyBought>0).OrderByDescending(w=>w.EarlyBought).Select(w=>w.Address))).Where(person).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();var who=top.Take(ledger!=null?7:10).ToArray();var kind=top.Take(ledger!=null?12:10).ToArray();if(kind.Length==0)return;
-    var r=s.Read(who.Select(a=>Balance(f.Token,a)).Concat(kind.Select(ChainAsk.Code)).ToArray());Wait(r,"saldos");if(r.Ok&&r.Block.HasValue){f.BalancesAt=r.Block.Value;for(int i=0;i<who.Length;i++){var v=MultiEvidence.UInt256(r.Values[i]);if(v.HasValue)f.Balances[who[i]]=v.Value;}for(int i=0;i<kind.Length;i++){var code=ChainPlaces.IsContract(r.Values[who.Length+i]);if(code.HasValue)f.Code[kind[i]]=code.Value;}}d.Scans["saldos"]=new Scan{Got={r.Stamp==null?null:r.Stamp.BlockAt}};
+    var top=(ledger!=null?ledger.OrderByDescending(x=>x.Value).Select(x=>x.Key):listed.Select(h=>h.Address).Concat(draft.Wallets.Where(w=>w.EarlyBought>0).OrderByDescending(w=>w.EarlyBought).Select(w=>w.Address))).Where(person).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();var who=top.Take(Batch).ToArray();if(who.Length==0)return;
+    Kinds(s,"natureza dos maiores",top.Take(ledger!=null?12:Batch),false);var r=s.Read(who.Select(a=>Balance(f.Token,a)).ToArray());Wait(r,"saldos");if(r.Ok&&r.Block.HasValue){f.BalancesAt=r.Block.Value;for(int i=0;i<who.Length;i++){var v=MultiEvidence.UInt256(r.Values[i]);if(v.HasValue)f.Balances[who[i]]=v.Value;}}d.Scans["saldos"]=new Scan{Got={r.Stamp==null?null:r.Stamp.BlockAt}};
    }
    if(f.BalancesAt<f.Head)return;var when=(DateTime?)d.Scans["saldos"].Got[0];
    if(ledger==null){f.Head=f.BalancesAt;d.HeadAt=when;if(f.Supply>0)d.Listed=ChainAnalysis.Shares(f,listed.Where(h=>!person(h.Address)||f.Balances.ContainsKey(h.Address)).Select(h=>new HolderShare{Address=h.Address,Pct=MultiEvidence.AddressEquals(h.Address,f.Pair)&&f.InPool.HasValue?100*f.InPool.Value/f.Supply.Value:f.Balances.ContainsKey(h.Address)?100*f.Balances[h.Address]/f.Supply.Value:h.Pct}).ToArray(),new ChainGroup[0],false);return;}
@@ -123,11 +123,12 @@ namespace BNBIntelligence {
   }
   // Only the addresses that a link depends on: a service in the middle would make a group of strangers.
   static void Nature(Session s,ChainCandidate c){
-   var f=s.D.Facts;var r=ChainAnalysis.Build(f);var who=new[]{f.Creator}.Concat(r.Groups.SelectMany(g=>g.Links).GroupBy(l=>l.A,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Count()).Select(g=>g.Key)).Concat(r.Insiders.Select(x=>x.Address)).Concat(r.Groups.SelectMany(g=>g.Members));Ask(s,"natureza das carteiras",who);
+   var f=s.D.Facts;var r=ChainAnalysis.Build(f);var who=new[]{f.Creator}.Concat(r.Groups.SelectMany(g=>g.Links).GroupBy(l=>l.A,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Count()).Select(g=>g.Key)).Concat(r.Insiders.Select(x=>x.Address)).Concat(r.Groups.SelectMany(g=>g.Members));Kinds(s,"natureza das carteiras",who.Where(a=>!f.Nonces.ContainsKey(a)&&PublicApi.IsAddress(a)&&ChainPlaces.People(ChainPlaces.Of(a,f))).Take(Batch),true);
   }
-  static void Ask(Session s,string name,IEnumerable<string> from){
-   var f=s.D.Facts;var who=from.Where(a=>PublicApi.IsAddress(a)&&ChainPlaces.People(ChainPlaces.Of(a,f))&&!f.Nonces.ContainsKey(a)).Distinct(StringComparer.OrdinalIgnoreCase).Take(9).ToArray();if(who.Length==0)return;var r=s.Read(who.SelectMany(a=>new[]{ChainAsk.Code(a),Count(a)}).ToArray());Wait(r,name);if(!r.Ok)return;
-   for(int i=0;i<who.Length;i++){var code=ChainPlaces.IsContract(r.Values[2*i]);if(code.HasValue)f.Code[who[i]]=code.Value;var n=ChainPlaces.Whole(r.Values[2*i+1]);if(n.HasValue)f.Nonces[who[i]]=n.Value;}
+  // Is it a contract? With sent, also how many transactions it already sent.
+  static void Kinds(Session s,string name,IEnumerable<string> from,bool sent){
+   var f=s.D.Facts;var got=s.Many(name,()=>from.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(a=>sent?new[]{ChainAsk.Code(a),Count(a)}:new[]{ChainAsk.Code(a)}).ToArray());
+   for(int i=0;i<got.Asks.Length;i++){var a=(string)got.Asks[i].Args[0];if(got.Asks[i].Method=="eth_getCode"){var code=ChainPlaces.IsContract(got.Got[i]);if(code.HasValue)f.Code[a]=code.Value;}else{var n=ChainPlaces.Whole(got.Got[i]);if(n.HasValue)f.Nonces[a]=n.Value;}}
   }
   // Without a key the access answers Unsupported and asks nothing. The rest is ready for the day in which there is one.
   static void Funding(Session s,ChainCandidate c){
@@ -142,7 +143,7 @@ namespace BNBIntelligence {
     }
     f.FundingRead=answered==who.Length&&answered>0;if(f.FundingRead)d.FundingWhy=null;else if(answered>0)d.FundingWhy="origem lida em "+answered+" de "+who.Length+" carteiras. "+d.FundingWhy;d.Scans["origem lida"]=new Scan();
    }
-   if(f.Funding.Count>0)Ask(s,"natureza dos financiadores",f.Funding.GroupBy(x=>x.Funder,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Count()).Select(g=>g.Key));
+   if(f.Funding.Count>0)Kinds(s,"natureza dos financiadores",f.Funding.GroupBy(x=>x.Funder,StringComparer.OrdinalIgnoreCase).OrderByDescending(g=>g.Count()).Select(g=>g.Key).Where(a=>ChainPlaces.People(ChainPlaces.Of(a,f))).Take(Batch),true);
   }
 
   // The same wallets, some minutes later: only what entered and left them, about eight questions.
