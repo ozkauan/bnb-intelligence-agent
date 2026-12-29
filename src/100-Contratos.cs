@@ -65,9 +65,12 @@ namespace BNBIntelligence {
    if(changed)DiagnosticsLog.Write("indicadores","rede,ca,par,dex,indicador,estado,valor,texto,fonte,bloco,bloco_utc,conhecido_utc,cobertura,confianca,limitacao,motivo_ausencia,regras",asset.Chain,asset.Address,asset.Pair,asset.Dex,x.Key,x.StateName,x.Value,x.Text,x.Source,x.Block,x.BlockAt,x.KnownAt,x.Coverage,x.TrustName,x.Limits,x.Why,x.Rules);
   }
   // What was already known at that moment, one reading for each indicator. A reading known later is never returned, not even as unknown.
-  public static List<StudyReading> At(AssetKey asset,DateTime moment){
+  public static List<StudyReading> At(AssetKey asset,DateTime moment){return Known(asset,moment,moment);}
+  // The same, for a record of a decision. The clock of Windows walks in steps of up to 16 ms: with equal times nobody can say which came first, and the doubt is left out.
+  public static List<StudyReading> Before(AssetKey asset,DateTime moment){return Known(asset,moment,moment.AddTicks(-1));}
+  static List<StudyReading> Known(AssetKey asset,DateTime moment,DateTime last){
    if(moment.Kind!=DateTimeKind.Utc)throw new ArgumentException("momento sem fuso UTC");
-   lock(gate){Shelf s;if(!shelves.TryGetValue(asset.ToString(),out s))return new List<StudyReading>();return s.Rows.OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Value.LastOrDefault(i=>i.KnownAt<=moment)).Where(i=>i!=null).Select(i=>i.Copy()).ToList();}
+   lock(gate){Shelf s;if(!shelves.TryGetValue(asset.ToString(),out s))return new List<StudyReading>();return s.Rows.OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Value.LastOrDefault(i=>i.KnownAt<=last)).Where(i=>i!=null).Select(i=>i.Copy()).ToList();}
   }
   public static StudyReading Get(AssetKey asset,string key){lock(gate){Shelf s;List<StudyReading> rows;return shelves.TryGetValue(asset.ToString(),out s)&&s.Rows.TryGetValue(key,out rows)?rows[rows.Count-1].Copy():null;}}
  }

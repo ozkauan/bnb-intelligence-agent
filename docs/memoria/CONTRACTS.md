@@ -50,7 +50,7 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 | `Unknown`, `Failed`, `NotAsked` | Sem valor. Exigem o motivo |
 
 - `ReadingBoard.Put(ativo, leitura)` valida, copia e registra em `indicadores.csv` quando muda.
-- `ReadingBoard.At(ativo, momento)` devolve só o que já era conhecido naquele momento, sem consulta. É a leitura que D usa.
+- `ReadingBoard.At(ativo, momento)` devolve só o que já era conhecido naquele momento, sem consulta. `Before` é a leitura que D usa: com a mesma hora do relógio, que no Windows anda em passos de até 16 ms, a leitura fica de fora, porque não dá para provar que veio antes.
 - A tela **Investigador › Risco e cadeia** mostra todas as leituras do token. Nenhuma frente precisa de tela própria para isso.
 
 **Momentos (`Moments`).** `Moments.Listen("nome", m => …)` ouve cotações, avaliações, rejeições, ordens, entradas e saídas, depois de acontecerem. O ouvinte roda dentro do fluxo do programa: só anote e saia, em menos de 1 ms. Três falhas e ele para de ouvir, sem afetar a compra ou a venda. Avaliações chegam no ritmo do `decisions.csv`: quando algo muda, ou a cada cinco minutos.
