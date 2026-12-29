@@ -46,7 +46,7 @@ namespace BNBIntelligence {
  // The indicators known now, by market. Everything is in memory and has a limit. Reading never asks anything and never waits for a request.
  public static class ReadingBoard {
   public const int Assets=3000,Versions=8;
-  sealed class Shelf {public DateTime Touched;public long Order;public readonly Dictionary<string,List<StudyReading>> Rows=new Dictionary<string,List<StudyReading>>(StringComparer.Ordinal);}
+  sealed class Shelf {public AssetKey Asset;public DateTime Touched;public long Order;public readonly Dictionary<string,List<StudyReading>> Rows=new Dictionary<string,List<StudyReading>>(StringComparer.Ordinal);}
   static readonly object gate=new object();static readonly Dictionary<string,Shelf> shelves=new Dictionary<string,Shelf>(StringComparer.Ordinal);static long order;
   internal static Func<DateTime> Now=()=>DateTime.UtcNow; // tests only
   internal static void Reset(){lock(gate){shelves.Clear();order=0;}}
@@ -57,7 +57,7 @@ namespace BNBIntelligence {
    // Nobody may say that it knew something later than now, and what arrives late is known now, not when it happened.
    if(x.KnownAt==DateTime.MinValue||x.KnownAt>now)x.KnownAt=now;bool changed;
    lock(gate){
-    Shelf s;string key=asset.ToString();if(!shelves.TryGetValue(key,out s)){if(shelves.Count>=Assets){string old=shelves.OrderBy(v=>v.Value.Order).First().Key;shelves.Remove(old);}shelves[key]=s=new Shelf();}
+    Shelf s;string key=asset.ToString();if(!shelves.TryGetValue(key,out s)){if(shelves.Count>=Assets){string old=shelves.OrderBy(v=>v.Value.Order).First().Key;shelves.Remove(old);}shelves[key]=s=new Shelf{Asset=asset};}
     s.Touched=now;s.Order=++order;List<StudyReading> rows;if(!s.Rows.TryGetValue(x.Key,out rows))s.Rows[x.Key]=rows=new List<StudyReading>();var last=rows.LastOrDefault();
     changed=last==null||last.State!=x.State||last.Value!=x.Value||last.Text!=x.Text||last.Why!=x.Why||last.Rules!=x.Rules||x.KnownAt-last.KnownAt>TimeSpan.FromMinutes(10);
     rows.Add(x);while(rows.Count>Versions)rows.RemoveAt(0);
@@ -73,6 +73,8 @@ namespace BNBIntelligence {
    lock(gate){Shelf s;if(!shelves.TryGetValue(asset.ToString(),out s))return new List<StudyReading>();return s.Rows.OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Value.LastOrDefault(i=>i.KnownAt<=last)).Where(i=>i!=null).Select(i=>i.Copy()).ToList();}
   }
   public static StudyReading Get(AssetKey asset,string key){lock(gate){Shelf s;List<StudyReading> rows;return shelves.TryGetValue(asset.ToString(),out s)&&s.Rows.TryGetValue(key,out rows)?rows[rows.Count-1].Copy():null;}}
+  // One indicator in every market that has it. It serves who must learn a fact even when no other quote arrives.
+  public static List<KeyValuePair<AssetKey,StudyReading>> Everywhere(string key){lock(gate)return shelves.Values.Where(s=>s.Rows.ContainsKey(key)).Select(s=>new KeyValuePair<AssetKey,StudyReading>(s.Asset,s.Rows[key].Last().Copy())).ToList();}
  }
 
  // ---- What the engine just did, told to the studies after it happened. The engine does not wait for an answer and does not know who listens.
