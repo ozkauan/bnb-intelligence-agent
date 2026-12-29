@@ -284,7 +284,7 @@ O caso guarda operador, bloco e hora da conta escolhida, inclusive no arquivo e 
 | `--decisoes` contra a 526, de fábrica e com todos os estudos ligados | 84.076 linhas idênticas nos dois casos |
 | Migração da 526, com dados fictícios | Caixa, posição, coorte e trecho contínuo de 10 horas preservados. O histórico anterior continua byte a byte no começo do novo. Parâmetro trocado abre outra coorte. A volta à 526 recomeça só o trecho contínuo |
 | Exportação incremental | Acrescenta só o novo e mantém a divisão, com e sem o manifesto |
-| Consumo no Linux, por segundo de tela | 1,85 ms em média com tudo desligado, 1,95 ms como entregue e 2,20 ms com tudo ligado. Consultas: 0, 0 e 28 em 24 minutos simulados |
+| Consumo no Linux, por ciclo da tela | 1,85 ms em média com tudo desligado, 1,95 ms como entregue e 2,20 ms com tudo ligado. Consultas: 0, 0 e 28 em 120 minutos simulados |
 | Windows, pacote final e consumo no Windows | No [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), para o commit final |
 
 **Teste que mudou de expectativa:** em `p0 rug vendas cobertura`, 20 blocos de atraso contavam como leitura completa. Era a tolerância apontada no ponto 3, e agora o teste exige o contrário. Nenhum teste foi apagado ou pulado.
