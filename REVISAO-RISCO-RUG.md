@@ -103,7 +103,7 @@ Uma confirmação em V2 custa 1 ou 2 perguntas por operador, porque o que nunca 
 | Hash de `decisao` e de `validacao` | Iguais aos da 526 |
 | `Agent.cs` com os contratos e esta frente | 1.714.439 bytes, de 2.097.152 aceitos |
 | Ensaio com o acesso real da Frente C e nós simulados | V2 e V3 completos em 21 s; colapso confirmado por dois operadores. Achou e corrigiu um defeito: pedido só de recibos vem sem bloco |
-| Windows, commit `ee09524` | 299.653 verificações, 0 grupos com falha. Depois dele, só este documento mudou |
+| Windows, commit `ee09524` | 299.653 verificações, 0 grupos com falha. O código desta frente não mudou depois; o commit final é verificado no PR |
 
 ## Para voltar atrás
 
