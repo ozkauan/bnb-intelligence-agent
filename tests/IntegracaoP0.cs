@@ -53,7 +53,7 @@ namespace BNBIntelligence {
     StudyReading.Missing("financiador","Exige um índice com chave, que não foi configurado."),new StudyReading{Key="bundle_pct",State=ReadingState.Estimated,Value=18.4,Source="BNB Chain",Block=1,Coverage=.6,Trust=Trust.Low,Limits="Estimativa por ligação demonstrada entre carteiras."}})ReadingBoard.Put(a,i);
    f.RenderIndicators(t);
   }
-  static Dictionary<string,Action> JointP0(FakeNet net){return new Dictionary<string,Action>{{"p0 conjunto motor igual",()=>P0SameEngine(net)},{"p0 conjunto sem futuro",()=>P0NoFuture(net)},{"p0 conjunto acesso proprio",()=>P0OwnAccess(net)},{"p0 conjunto rug pelo acesso",()=>P0RugThroughAccess(net)},{"p0 conjunto reinicio",()=>P0Restart(net)}};}
+  static Dictionary<string,Action> JointP0(FakeNet net){return new Dictionary<string,Action>{{"p0 conjunto motor igual",()=>P0SameEngine(net)},{"p0 conjunto sem futuro",()=>P0NoFuture(net)},{"p0 conjunto acesso proprio",()=>P0OwnAccess(net)},{"p0 conjunto rug pelo acesso",()=>P0RugThroughAccess(net)},{"p0 conjunto reinicio",()=>P0Restart(net)},{"p0 conjunto confirmacao",()=>P0TwoOperators(net)}};}
 
   static void P0SameEngine(FakeNet net){
    string off=null;
@@ -136,6 +136,47 @@ namespace BNBIntelligence {
     }
     Check(rows>0,"houve coleta");
    }finally{P0Clean();}
+  }
+
+  // Two operators that may see different chains. "sumiu" = the pool is empty, "inteiro" = nothing happened, "fora" = it does not answer.
+  sealed class TwoOperators:ISpareChain {
+   public readonly RugPool Whole=new RugPool(),Gone=new RugPool();public string First="inteiro",Second="inteiro";
+   public TwoOperators(){Whole.Launch(500,RugPool.Who(1),1000);Gone.Launch(500,RugPool.Who(1),1000);Gone.Remove(990,RugPool.Who(1),1000);}
+   public string Refusal(string s){return null;}
+   public ChainAnswer Read(ChainRequest q){string sees=q.Other?Second:First;if(sees=="fora")return new ChainAnswer{Node=q.Other?"no-b":"no-a",Issue=AskIssue.Transient,Why="nó sem resposta"};return (sees=="sumiu"?Gone:Whole).Chain.Read(q);}
+   public ChainLogs Logs(LogRequest q){return (First=="sumiu"?Gone:Whole).Chain.Logs(q);}
+  }
+  // One suspicion crosses the four fronts: front A asks two operators, front B keeps the end of the token, and front D writes what was known. Nothing that only one
+  // operator said, or that the two said differently, may be kept as a fact by any of them.
+  static void P0TwoOperators(FakeNet net){
+   foreach(var c in new[]{
+    new{Name="um operador errado, o outro discorda",First="sumiu",Second="inteiro",Restart=false,Later=(string)null,Fact=false},new{Name="o segundo operador vê o colapso que o primeiro não viu",First="inteiro",Second="sumiu",Restart=false,Later=(string)null,Fact=false},
+    new{Name="o segundo operador não responde",First="sumiu",Second="fora",Restart=false,Later=(string)null,Fact=false},new{Name="ninguém responde",First="fora",Second="fora",Restart=false,Later=(string)null,Fact=false},
+    new{Name="os dois concordam",First="sumiu",Second="sumiu",Restart=false,Later=(string)null,Fact=true},new{Name="reinício entre as respostas, e o segundo concorda",First="sumiu",Second="fora",Restart=true,Later="sumiu",Fact=true},
+    new{Name="reinício entre as respostas, e o segundo discorda",First="sumiu",Second="fora",Restart=true,Later="inteiro",Fact=false}})try{
+     string dir=NewFolder();var chain=new TwoOperators();double t=1000;var f=OpenStudies(dir,true,chain);var asset=chain.Whole.Key;string note=c.Name+": ";
+     Action step=()=>{t+=1;f.ChainStudiesTick(DateTime.UtcNow);foreach(var w in new[]{f.risk.Alarm,f.risk.Audit,f.walletTask})if(w!=null)Wait(w);};
+     Action<double,Photo> quote=(liquidity,photo)=>Moments.Quote(new Token{Address=asset.Address,Pair=asset.Pair,Dex=asset.Dex,Symbol="TST",Source="DEX Screener (publico)",Price=.05,Liquidity=liquidity,Volume=1000,Buys=5,Sells=5,Photo=photo,Seen=DateTime.UtcNow},"Monitor");
+     // What each front would tell anybody at this moment.
+     Action<bool,string> look=(fact,when)=>{
+      var now=DateTime.UtcNow.AddMilliseconds(40);var fall=ReadingBoard.Get(asset,"liquidez_colapso");var risk=ReadingBoard.Get(asset,"risco_rug");var fate=f.walletMemory.FateOf(asset.Address,now);string seen=note+when+" | "+(fall==null?"sem leitura":fall.StateName+" "+fall.TrustName+" "+(fall.Text??fall.Why))+" | "+(risk==null?"sem classe":risk.Text??risk.Why)+" | "+fate;
+      Check((fall!=null&&fall.State==ReadingState.Proven&&fall.Text==CollapseCase.Confirmed)==fact,"quadro: "+seen);Check((risk!=null&&risk.Text==RugRisk.Collapsed)==fact,"classe de risco: "+seen);Check((fate==TokenFate.Collapsed)==fact,"memória de criadores: "+seen);
+      if(!fact)Check(fall==null||fall.Trust!=Trust.High,"confiança alta sem dois operadores: "+seen);var way=ReadingBoard.Get(asset,"saida_possivel");Check(fact||way==null||!way.Has||way.Trust==Trust.Low,"saída possível sem prova: "+seen);
+     };
+     try{
+      f.risk.Clock=()=>t;var token=Safe(Quote(asset.Pair,1));token.Address=token.Permission.Address=asset.Address;token.Creator=RugPool.Who(1);f.tokens[asset.Address]=token;f.book=f.books[W];step();f.CaptureDecision(token,W,"antes");step();step();Check(f.walletMemory!=null&&f.walletMemory.Follows(asset.Address),note+"a memória acompanha o token");
+      for(int i=0;i<5;i++){quote(100000,Photo.New);t+=9;step();}look(false,"em paz");
+      chain.First=c.First;chain.Second="fora";Thread.Sleep(20);quote(15,Photo.Unsure);step();Thread.Sleep(20);quote(15,Photo.Unsure);step();look(false,"só o primeiro operador respondeu");
+      if(c.Restart){Check(f.risk.Cases.Single().Confirmations<2,note+"o segundo ainda não respondeu");f.closing=true;f.CloseChainStudies();f.Dispose();P0Clean();f=OpenStudies(dir,true,chain);f.risk.Clock=()=>t;chain.Second=c.Later;step();}else chain.Second=c.Second;
+      for(int i=0;i<120&&!f.risk.Cases.Last().Announced;i++)step();step();Check(f.risk.Cases.Last().Announced,note+"o caso terminou");
+      // Another quote, because the memory of front B reads the board when a quote arrives.
+      Thread.Sleep(20);quote(90000,Photo.New);step();step();look(c.Fact,"no fim");
+      Thread.Sleep(40);token=token.Copy();token.Seen=token.SecuritySeen=DateTime.UtcNow;f.tokens[asset.Address]=token;f.TrackQuotes(new[]{token},"Monitor");f.book=f.books[W];Check(f.BuyCore(token,5,"teste",null,"Momentum"),note+"nenhum estudo impede o motor");
+      var sample=P0Samples(f).Last(e=>e.Text("momento")==LearnSample.Bought);var kept=((System.Collections.IEnumerable)sample["estudos"]).Cast<Dictionary<string,object>>().ToDictionary(x=>(string)x["nome"]);Dictionary<string,object> row;object text=null;bool told=kept.TryGetValue("liquidez_colapso",out row)&&row.TryGetValue("texto",out text)&&(string)text==CollapseCase.Confirmed;Check(told==c.Fact,note+"amostra de aprendizado: "+text);
+      // And the memory says the same after it is read again from the disk.
+      f.closing=true;f.CloseChainStudies();var again=new AddressMemory(Path.Combine(dir,"estudos-cadeia","carteiras"),DateTime.UtcNow.AddSeconds(1));Check((again.FateOf(asset.Address,DateTime.UtcNow.AddSeconds(1))==TokenFate.Collapsed)==c.Fact,note+"memória lida do disco");
+     }finally{f.closing=true;f.Dispose();}
+    }finally{P0Clean();}
   }
 
   // Testes.exe --decisoes-estudos saida.txt: the comparison with the previous build, with every study on and a chain that fails.
