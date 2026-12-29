@@ -34,6 +34,7 @@ namespace BNBIntelligence {
    if(live==null)return quote==null?null:quote.Copy();var t=live.Copy();if(quote==null){if(t.Price!=m.Price){learning.Miss("entrada sem a cotação que a formou");return null;}return t;}
    t.Price=quote.Price;t.MC=quote.MC;t.Liquidity=quote.Liquidity;t.Volume=quote.Volume;t.Buys=quote.Buys;t.Sells=quote.Sells;t.Change=quote.Change;t.Age=quote.Age;t.Seen=quote.Seen;t.FirstSeen=quote.FirstSeen;t.Source=quote.Source;t.Origin=quote.Origin;t.CacheAge=quote.CacheAge;t.Photo=quote.Photo;return t;
   }
+  const string ProvenCollapse="colapso_confirmado_utc"; // written by the study of the collapse only when two different operators agree
   LearnCosts LearnCostsNow(){return new LearnCosts{Amount=(double)amount.Value,Gas=(double)gas.Value,Fee=(double)fee.Value,Slip=(double)slip.Value,TakeProfit=(double)autoTP.Value,Stop=(double)autoSL.Value};}
   // What the periodic reading of the followed pools found, already judged: the quotes themselves were heard before.
   void DataFollowed(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused,Dictionary<string,Token> empties){
@@ -51,7 +52,7 @@ namespace BNBIntelligence {
     string key=ObservationResearch.Key(q);bool empty=q.Liquidity==0&&!(q.Photo==Photo.Older);if(!empty&&!QuoteLedger.Refused(q)&&!q.Frozen&&q.Photo!=Photo.Unjudged&&ObservationResearch.MarketQuote(q)){learnPrices[key]=q;learning.See(q,false,now);}
     else if(empty)learning.See(q,true,now);else if(q.Photo!=Photo.Unjudged)learning.Refused(key);
    }learnQuotes.Clear();if(learnPrices.Count>500)foreach(var old in learnPrices.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())learnPrices.Remove(old);
-   if(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now);}
+   if(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now,a=>PublicApi.IsAddress(a.CA)?ReadingBoard.Get(new AssetKey(a.CA,a.Pair,a.Dex),ProvenCollapse):null);}
    learning.Tick(now,run);if(learnTicks>600&&!learnReading&&!learnExporting&&LearnOld(TimeSpan.FromHours(6)))LearnRead();double ms=w.Elapsed.TotalMilliseconds;learnMs+=ms;learnTicks++;learnWorst=Math.Max(learnWorst,ms);
   }
   void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.Before(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}
@@ -77,9 +78,11 @@ namespace BNBIntelligence {
    File.WriteAllText(Path.Combine(stage,"dados-prontidao.txt"),LearnState()+"\r\n\r\n"+(learnText??"O relatório ainda estava sendo preparado."),new UTF8Encoding(true));
   }
   Control LearnButton(){return B("Exportar base",async delegate{
-   if(learning==null||learnExporting)return;string to;using(var d=new FolderBrowserDialog{Description="Pasta da base de dados. Escolha sempre a mesma: só o que é novo será acrescentado."}){if(d.ShowDialog()!=DialogResult.OK)return;to=Path.Combine(d.SelectedPath,"bnb-base-aprendizado");}await LearnExport(to);},Tone.Quiet,"download");}
-  internal async Task LearnExport(string to){
-   learnExporting=true;var store=learning.Store;try{LearnSet set=null;string said=await Task.Run(()=>LearnSet.Export(store,to,out set));learnText=LearnReport.Text(set);learnTextAt=DateTime.UtcNow;Log("Base de dados exportada: "+said);if(!closing)Notify("Base exportada. "+said,"download",Theme.Cyan);}
+   if(learning==null||learnExporting)return;string to;using(var d=new FolderBrowserDialog{Description="Pasta da base de dados. Escolha sempre a mesma: só o que é novo será acrescentado."}){if(d.ShowDialog()!=DialogResult.OK)return;to=Path.Combine(d.SelectedPath,"bnb-base-aprendizado");}
+   bool freeze=!File.Exists(Path.Combine(to,LearnSet.FrozenFile))&&MessageBox.Show(this,"Congelar agora os cortes de treino, validação e teste nesta pasta?\n\nEscolha Sim só ao começar um estudo. As próximas exportações para ela manterão os mesmos cortes.","Exportar base",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+   if(learning!=null)await LearnExport(to,freeze);},Tone.Quiet,"download");}
+  internal async Task LearnExport(string to,bool freeze=false){
+   learnExporting=true;var store=learning.Store;try{LearnSet set=null;string said=await Task.Run(()=>LearnSet.Export(store,to,out set,freeze));learnText=LearnReport.Text(set);learnTextAt=DateTime.UtcNow;Log("Base de dados exportada: "+said);if(!closing)Notify("Base exportada. "+said,"download",Theme.Cyan);}
    catch(Exception e){Log("Exportação da base: "+e.Message);if(!closing)Notify("A base não foi exportada: "+e.Message,"triangle-alert",Theme.Amber);}finally{learnExporting=false;}
   }
  }

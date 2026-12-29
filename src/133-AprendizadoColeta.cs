@@ -13,14 +13,16 @@ namespace BNBIntelligence {
  public sealed class LearnKeeper {
   public const string Rule="A1";public const int EpisodeMinutes=LearnTrack.EndMinutes,BetweenSeconds=300,PerEpisode=6,ActiveLimit=2000,ClockJump=30,DaysRead=2;public const long Quota=503316480L; // 480 MB, inside the 500 MB of the contract
   public sealed class Episode {public string Id;public DateTime Start,Last;public int Count;public bool Approved;public HashSet<string> Filters=new HashSet<string>(StringComparer.Ordinal);}
-  public sealed class Follow {public LearnTrack Track;public RunContext Run;}
-  sealed class Saved {public string At;public List<Follow> List;}
+  public sealed class Follow {public LearnTrack Track;public RunContext Run;public bool Late;}
+  sealed class Saved {public string At,Period,Hour;public RunContext Run;public Dictionary<string,int> Counts;public string[] Pools;public List<Follow> List;}
   public readonly HistoryStore Store;readonly string folder;readonly object gate=new object();static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue};}
   readonly Dictionary<string,Episode> episodes=new Dictionary<string,Episode>(StringComparer.OrdinalIgnoreCase);readonly List<Follow> active=new List<Follow>();readonly Dictionary<string,List<LearnTrack>> byPool=new Dictionary<string,List<LearnTrack>>(StringComparer.OrdinalIgnoreCase);
   readonly Dictionary<string,HistoryEvent> open=new Dictionary<string,HistoryEvent>(StringComparer.Ordinal);bool ready;DateTime saved,spaceAt,lastTick;TimeSpan lastCounter;long used;readonly Stopwatch counter=Stopwatch.StartNew();
   internal Func<TimeSpan> Elapsed; // only the tests change it: a counter that does not follow the clock of the computer
   // What was not kept, and why. It is written once an hour, because a dataset that hides its holes teaches the wrong thing.
   public readonly Dictionary<string,int> Counts=new Dictionary<string,int>(StringComparer.Ordinal);readonly HashSet<string> pools=new HashSet<string>(StringComparer.OrdinalIgnoreCase);DateTime hour;
+  // The counting of one hour has a name, so a fall of the program neither loses it nor writes it twice.
+  string period=Guid.NewGuid().ToString("N");RunContext periodRun;readonly HashSet<string> covered=new HashSet<string>(StringComparer.Ordinal);volatile bool saving;
   public LearnKeeper(string path){folder=path;Elapsed=()=>counter.Elapsed;Store=new HistoryStore(path,DaysRead){Seen=Learn};Store.Open();}
   public string Folder{get{return folder;}}
   public int Active{get{return active.Count;}}
@@ -33,7 +35,7 @@ namespace BNBIntelligence {
 
   // Background task of the store: the records of the last days, and then each new one.
   void Learn(HistoryEvent e){lock(gate){
-   if(ready)return;   if(e.Type==LearnSchema.Outcome){open.Remove(e.Text("amostra"));return;}if(e.Type!=LearnSchema.Sample)return;open[e.Id]=e;
+   if(ready)return;if(e.Type==LearnSchema.Coverage){covered.Add(e.Id);return;}if(e.Type==LearnSchema.Outcome){open.Remove(e.Text("amostra"));return;}if(e.Type!=LearnSchema.Sample)return;open[e.Id]=e;
    string pool=ObservationResearch.Key(e.Text("ca"),e.Text("par"),e.Text("dex"));Episode x;if(!episodes.TryGetValue(pool,out x)||x.Id!=e.Text("oportunidade"))episodes[pool]=x=new Episode{Id=e.Text("oportunidade"),Start=e.When};
    Remember(x,e.When,e.Text("momento"),Filters(e));
   }}
@@ -48,10 +50,13 @@ namespace BNBIntelligence {
     var kept=(state==null||state.List==null?new List<Follow>():state.List).Where(f=>f!=null&&f.Track!=null&&f.Track.Id!=null&&f.Track.Horizons!=null&&f.Track.Price>0).GroupBy(f=>f.Track.Id).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.Ordinal);
     foreach(var e in open.Values.OrderBy(e=>e.At,StringComparer.Ordinal).ToArray()){Follow f;if(kept.TryGetValue(e.Id,out f)){Utc(f.Track);Enter(f.Track,f.Run??e.Run);}else{var t=Again(e);if(t!=null)Enter(t,e.Run);}}foreach(var a in active)a.Track.Resume(now);
     foreach(var old in episodes.Where(x=>now-x.Value.Start>TimeSpan.FromMinutes(EpisodeMinutes)).Select(x=>x.Key).ToArray())episodes.Remove(old);open.Clear();ready=true;
-   }used=Store.Disk();spaceAt=now;lastTick=now;lastCounter=Elapsed();hour=Hour(now);return true;
+   }used=Store.Disk();spaceAt=now;lastTick=now;lastCounter=Elapsed();hour=Hour(now);
+   // The counting that the program had when it fell. It is written now, with its own hour and version.
+   if(state!=null&&state.Period!=null&&state.Counts!=null&&state.Run!=null&&!covered.Contains(CoverageId(state.Period))&&(state.Counts.Count>0||state.Pools!=null&&state.Pools.Length>0)&&!Store.Add(Covered(state.Period,History.Time(state.Hour),state.Run,state.Counts,(state.Pools??new string[0]).Length,state.List==null?0:state.List.Count,now))){foreach(var c in state.Counts)Count(c.Key,c.Value);pools.UnionWith(state.Pools??new string[0]);hour=History.Time(state.Hour);}
+   covered.Clear();return true;
   }
   // The JSON of .NET gives back UTC times without changing the instant, but only when the kind is right.
-  static void Utc(LearnTrack t){t.Started=t.Started.ToUniversalTime();t.Last=t.Last.ToUniversalTime();Func<DateTime?,DateTime?> u=d=>d.HasValue?(DateTime?)d.Value.ToUniversalTime():null;t.MaxAt=u(t.MaxAt);t.MinAt=u(t.MinAt);t.LowFirst=u(t.LowFirst);t.LowLast=u(t.LowLast);t.CollapsedAt=u(t.CollapsedAt);t.AlertAt=u(t.AlertAt);t.WildFirst=u(t.WildFirst);}
+  static void Utc(LearnTrack t){t.Started=t.Started.ToUniversalTime();t.Last=t.Last.ToUniversalTime();Func<DateTime?,DateTime?> u=d=>d.HasValue?(DateTime?)d.Value.ToUniversalTime():null;t.MaxAt=u(t.MaxAt);t.MinAt=u(t.MinAt);t.LowFirst=u(t.LowFirst);t.LowLast=u(t.LowLast);t.CollapsedAt=u(t.CollapsedAt);t.AlertAt=u(t.AlertAt);t.WildFirst=u(t.WildFirst);t.CollapseKnown=u(t.CollapseKnown);t.ChainAt=u(t.ChainAt);t.Waiting=t.Waiting??new Dictionary<string,LearnHorizon>();}
   static LearnTrack Again(HistoryEvent e){
    var v=e["valores"] as Dictionary<string,object>;var c=e["custos"] as Dictionary<string,object>;Func<Dictionary<string,object>,string,double?> n=(d,k)=>{object o;return d!=null&&d.TryGetValue(k,out o)&&o!=null&&!(o is string)?(double?)Convert.ToDouble(o,CultureInfo.InvariantCulture):null;};
    double? price=n(v,"preco");if(!(price>0))return null;var t=new Token{Address=e.Text("ca"),Pair=e.Text("par"),Dex=e.Text("dex"),Price=price,Liquidity=n(v,"liquidez")};
@@ -73,30 +78,42 @@ namespace BNBIntelligence {
    IEnumerable<StudyReading> more=null;if(others!=null)try{more=others();}catch(Exception){Count("leitura dos outros estudos falhou");}
    var e=new HistoryEvent{Type=LearnSchema.Sample,At=History.Text(now),Run=run.Copy(),Id=LearnSample.Id(kind,pool+"|"+string.Join(",",choices.Select(c=>c.Wallet+c.Position)),now),Data=LearnSample.Of(t,now,kind,x.Id,first,choices,costs,more)};
    if(!Store.Add(e)){Count("não gravada: fila cheia");return null;}episodes[pool]=x;Remember(x,now,kind,filters);Count("amostras: "+kind);if(first)Count("oportunidades");
-   var track=LearnTrack.Start(e.Id,t,now,costs);if(active.Count>=ActiveLimit){track.Tick(now,"sem vaga no acompanhamento");Count("sem vaga");Finish(new Follow{Track=track,Run=run});}else Enter(track,run.Copy());return e.Id;
+   var track=LearnTrack.Start(e.Id,t,now,costs);if(active.Count>=ActiveLimit){track.Tick(now,"sem vaga no acompanhamento");Count("sem vaga");if(!Finish(new Follow{Track=track,Run=run}))Enter(track,run.Copy());}else Enter(track,run.Copy());return e.Id;
   }
 
   // ---- What came later. Only quotes that some other part of the program asked for.
   List<LearnTrack> Of(string pool){List<LearnTrack> l;return byPool.TryGetValue(pool,out l)?l:null;}
   public void See(Token t,bool empty,DateTime now){var l=Of(ObservationResearch.Key(t));if(l!=null)foreach(var a in l)a.See(t,empty,now);}
-  public void Refused(string pool){var l=Of(pool);if(l!=null)foreach(var a in l)a.Refused++;}
+  public void Refused(string pool){var l=Of(pool);if(l!=null)foreach(var a in l)if(!a.Complete)a.Refused++;}
   // The source was asked about these contracts. heard = the pool was in the answer, good or bad.
-  public void Answered(ICollection<string> asked,Func<string,bool> heard){foreach(var a in active)if(asked.Contains(a.Track.CA)&&!heard(a.Track.Key))a.Track.Absent++;}
+  public void Answered(ICollection<string> asked,Func<string,bool> heard){foreach(var a in active)if(!a.Track.Complete&&asked.Contains(a.Track.CA)&&!heard(a.Track.Key))a.Track.Absent++;}
   // The contract got a critical alert after the sample. It is a fact of the future: it stays with the result.
-  public void Alerts(Func<string,Token> live,DateTime now){foreach(var a in active)if(!a.Track.AlertAt.HasValue&&!a.Track.Blocked){var t=live(a.Track.CA);if(t!=null&&Rejections.Alerted(t))a.Track.AlertAt=now;}}
+  // proven = when two operators of the chain agreed that the liquidity is gone. A suspicion, or one operator alone, never comes here: it is not a result.
+  public void Alerts(Func<string,Token> live,DateTime now,Func<LearnTrack,StudyReading> proven=null){
+   if(proven!=null)foreach(var a in active)if(!a.Track.ChainAt.HasValue&&!a.Track.Complete){var r=proven(a.Track);if(r!=null&&r.State==ReadingState.Proven&&r.KnownAt>a.Track.Started&&r.KnownAt<=now)a.Track.ChainAt=r.KnownAt;}
+   foreach(var a in active)if(!a.Track.Complete&&!a.Track.AlertAt.HasValue&&!a.Track.Blocked){var t=live(a.Track.CA);if(t!=null&&Rejections.Alerted(t))a.Track.AlertAt=now;}
+  }
   static DateTime Hour(DateTime t){return new DateTime(t.Year,t.Month,t.Day,t.Hour,0,0,DateTimeKind.Utc);}
   public void Tick(DateTime now,RunContext run){
    if(!Ready(now))return;var at=Elapsed();double jump=(now-lastTick).TotalSeconds-(at-lastCounter).TotalSeconds;lastTick=now;lastCounter=at;string why=null;
    // Times taken before and after a change of the clock cannot be compared. The ones in progress end here and say why.
    if(Math.Abs(jump)>ClockJump){why="o relógio do computador mudou "+Math.Round(jump).ToString("+0;-0",CultureInfo.InvariantCulture)+" s, ou o computador foi suspenso";Count("mudança do relógio");episodes.Clear();}
-   foreach(var a in active.ToArray()){a.Track.Tick(now,why);if(!a.Track.Complete)continue;active.Remove(a);var l=Of(a.Track.Key);if(l!=null){l.Remove(a.Track);if(l.Count==0)byPool.Remove(a.Track.Key);}Finish(a);}
+   foreach(var a in active.ToArray()){a.Track.Tick(now,why);if(!a.Track.Complete||!Finish(a))continue;active.Remove(a);var l=Of(a.Track.Key);if(l!=null){l.Remove(a.Track);if(l.Count==0)byPool.Remove(a.Track.Key);}}
    if(episodes.Count>5000)foreach(var old in episodes.Where(x=>now-x.Value.Start>TimeSpan.FromMinutes(EpisodeMinutes)).Select(x=>x.Key).ToArray())episodes.Remove(old);
-   if(Hour(now)!=hour){Coverage(run);hour=Hour(now);}if(now-spaceAt>TimeSpan.FromMinutes(5)||now<spaceAt){spaceAt=now;used=Store.Disk();}if(now-saved>TimeSpan.FromMinutes(3)||now<saved)Save(now);
+   if(Hour(now)!=hour&&Coverage(run,now)){hour=Hour(now);Save(now);}periodRun=run;if(now-spaceAt>TimeSpan.FromMinutes(5)||now<spaceAt){spaceAt=now;used=Store.Disk();}if(now-saved>TimeSpan.FromMinutes(3)||now<saved)Save(now);
   }
-  void Finish(Follow a){Store.Add(new HistoryEvent{Type=LearnSchema.Outcome,At=History.Text(DateTime.UtcNow),Run=a.Run.Copy(),Id=History.Hash("resultado|"+a.Track.Id),Data=a.Track.Data()});}
-  void Coverage(RunContext run){if(Counts.Count==0&&pools.Count==0)return;var d=new Dictionary<string,object>{{"esquema",LearnSchema.Version},{"regra",Rule},{"pools_avaliados",pools.Count},{"em_acompanhamento",active.Count},{"contagem",Counts.ToDictionary(x=>x.Key,x=>(object)x.Value)}};Store.Add(new HistoryEvent{Type=LearnSchema.Coverage,At=History.Text(hour),Run=run.Copy(),Id=History.Hash("cobertura|"+run.Session+"|"+History.Text(hour)+"|"+History.Text(DateTime.UtcNow)),Data=d});Counts.Clear();pools.Clear();}
+  // False when the record was not accepted. The result then stays with the ones in progress, also in the file of the state, and is written later.
+  bool Finish(Follow a){bool ok=Store.Add(new HistoryEvent{Type=LearnSchema.Outcome,At=History.Text(DateTime.UtcNow),Run=a.Run.Copy(),Id=History.Hash("resultado|"+a.Track.Id),Data=a.Track.Data()});if(!ok&&!a.Late){a.Late=true;Count("resultado adiado: fila cheia");}return ok;}
+  static string CoverageId(string period){return History.Hash("cobertura|"+period);}
+  static HistoryEvent Covered(string period,DateTime from,RunContext run,Dictionary<string,int> counts,int seen,int following,DateTime now){return new HistoryEvent{Type=LearnSchema.Coverage,At=History.Text(from),Run=run.Copy(),Id=CoverageId(period),Data=new Dictionary<string,object>{{"esquema",LearnSchema.Version},{"regra",Rule},{"ate_utc",History.Text(now)},{"pools_avaliados",seen},{"em_acompanhamento",following},{"contagem",counts.ToDictionary(x=>x.Key,x=>(object)x.Value)}}};}
+  // The numbers are cleared only after the record was accepted. Until then the same hour goes on.
+  bool Coverage(RunContext run,DateTime now){if(Counts.Count==0&&pools.Count==0)return true;if(!Store.Add(Covered(period,hour,run,Counts,pools.Count,active.Count,now)))return false;Counts.Clear();pools.Clear();period=Guid.NewGuid().ToString("N");return true;}
   // The state goes to the disk in the background, after the records that it speaks about.
-  void Save(DateTime now){saved=now;var copy=new Saved{At=History.Text(now),List=active.Select(a=>new Follow{Track=a.Track.Copy(),Run=a.Run}).ToList()};Store.After(s=>{Directory.CreateDirectory(folder);string tmp=StatePath+".tmp";File.WriteAllText(tmp,Json().Serialize(copy));if(File.Exists(StatePath))File.Replace(tmp,StatePath,null);else File.Move(tmp,StatePath);});}
-  public void Close(DateTime now,RunContext run,int ms=10000){if(!ready)return;Coverage(run);Save(now);Store.Flush(ms);}
+  // While the disk refuses, one waiting copy is enough: the next one will be newer.
+  void Save(DateTime now,bool last=false){
+   if(saving&&!last)return;saving=true;saved=now;var copy=new Saved{At=History.Text(now),Period=period,Hour=History.Text(hour),Run=periodRun,Counts=new Dictionary<string,int>(Counts),Pools=pools.ToArray(),List=active.Select(a=>new Follow{Track=a.Track.Copy(),Run=a.Run,Late=a.Late}).ToList()};
+   Store.After(s=>{try{Directory.CreateDirectory(folder);string tmp=StatePath+".tmp";File.WriteAllText(tmp,Json().Serialize(copy));if(File.Exists(StatePath))File.Replace(tmp,StatePath,null);else File.Move(tmp,StatePath);}finally{saving=false;}});
+  }
+  public void Close(DateTime now,RunContext run,int ms=10000){if(!ready)return;Coverage(run,now);Save(now,true);Store.Flush(ms);}
  }
 }

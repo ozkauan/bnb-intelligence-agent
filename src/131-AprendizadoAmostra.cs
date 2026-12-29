@@ -20,7 +20,7 @@ namespace BNBIntelligence {
 
  public static class LearnSchema {
   // S1. A field that is added, removed or that changes its meaning needs a new version. Records keep the version in which they were written.
-  public const string Version="S1",Chain="bsc";
+  public const string Version="S2",Chain="bsc";
   public const string Sample="amostra",Outcome="resultado",Coverage="cobertura"; // types of event in the journal of the learning data
   // Why a value is not there. An absent value is never written as zero.
   public const string NotAsked="não consultado",NotSent="a fonte não enviou",Failed="a consulta falhou",Late="chegou depois do momento",Invalid="valor inválido";

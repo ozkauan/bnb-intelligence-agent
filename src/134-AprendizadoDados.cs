@@ -12,13 +12,13 @@ namespace BNBIntelligence {
   public string Id,Kind,Opportunity,CA,Pool,Creator,Funder,Dex,Cohort,Build,Reason,Flaw,Part,PartWhy;public long Seq;public DateTime At;public bool First;public double? Liquidity;public int Group;public double Weight;
   public LearnOutcome[] Outcomes; // null = there is no result yet
  }
- public struct LearnOutcome {public char State;public bool Collapse,Doubt;public float? Gross,Net,Max,Min;}
+ public struct LearnOutcome {public char State;public bool Collapse,Doubt,Suspect;public float? Gross,Net,Max,Min;}
 
  // The stored records as a dataset: checks, chronological division and files for a program outside. It reads the disk and changes nothing in it.
  public sealed class LearnSet {
-  public const string Division="D1",ExportVersion="E1",Train="treino",Validation="validacao",Test="teste",Out="fora";public const int CommonTokens=20;public const double CommonShare=.05;
+  public const string Division="D2",ExportVersion="E2",Train="treino",Validation="validacao",Test="teste",Out="fora";public const int CommonTokens=20;public const double CommonShare=.05;
   public readonly List<LearnRow> Rows=new List<LearnRow>();public readonly Dictionary<string,int> Flaws=new Dictionary<string,int>(StringComparer.Ordinal);public readonly Dictionary<string,Dictionary<string,int>> Absent=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal),Studies=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal);
-  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public string NoDivision;public long Seq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
+  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public bool CutsFrozen;public string NoDivision;public long Seq;long frozenSeq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
   internal static readonly string[] Horizons=ShadowStudy.Horizons.Select(h=>h.ToString(CultureInfo.InvariantCulture)).ToArray();
   internal static void Add(Dictionary<string,int> d,string k,int n=1){int v;d.TryGetValue(k,out v);d[k]=v+n;}
   static IEnumerable<Dictionary<string,object>> List(object o){var a=o as System.Collections.IEnumerable;return a==null||o is string?new Dictionary<string,object>[0]:a.OfType<Dictionary<string,object>>();}
@@ -40,16 +40,16 @@ namespace BNBIntelligence {
   }
   static LearnOutcome[] Outcomes(HistoryEvent e){
    var all=e["horizontes"] as Dictionary<string,object>;Func<Dictionary<string,object>,string,float?> f=(d,k)=>{var v=N(d,k);return v.HasValue?(float?)v.Value:null;};
-   return Horizons.Select(h=>{var d=Of(all,h) as Dictionary<string,object>;var s=T(d,"estado");return new LearnOutcome{State=s==LearnHorizon.Observed?'o':s==LearnHorizon.Partial?'p':'d',Collapse=T(d,"colapso")=="sim",Doubt=T(d,"colapso")=="desconhecido"||T(d,"colapso")=="suspeita",Gross=f(d,"bruto"),Net=f(d,"liquido"),Max=f(d,"max"),Min=f(d,"min")};}).ToArray();
+   return Horizons.Select(h=>{var d=Of(all,h) as Dictionary<string,object>;var s=T(d,"estado");return new LearnOutcome{State=s==LearnHorizon.Observed?'o':s==LearnHorizon.Partial?'p':'d',Collapse=T(d,"colapso")==LearnTrack.Inferred,Suspect=N(d,"suspeita_bruto").HasValue&&!N(d,"confirmado_min").HasValue,Doubt=T(d,"colapso")=="desconhecido"||T(d,"colapso")=="suspeita",Gross=f(d,"bruto"),Net=f(d,"liquido"),Max=f(d,"max"),Min=f(d,"min")};}).ToArray();
   }
   static string Same(string s){return string.IsNullOrEmpty(s)?null:string.Intern(s);}
-  public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null){
-   var d=new LearnSet();var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);cut=cut??store.Mark();
+  public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0){
+   var d=new LearnSet{frozenSeq=upTo};var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);cut=cut??store.Mark();
    foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Seq=e.Seq;}
    d.Finish(store.LastSeq>=0?store.Problems:null,c1,c2);return d;
   }
   // Records already in memory, for the tests.
-  internal static LearnSet Of(IEnumerable<HistoryEvent> all,DateTime? c1=null,DateTime? c2=null){var d=new LearnSet();var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);foreach(var e in all)d.Take(e,byId);d.Finish(null,c1,c2);return d;}
+  internal static LearnSet Of(IEnumerable<HistoryEvent> all,DateTime? c1=null,DateTime? c2=null,long upTo=0){var d=new LearnSet{frozenSeq=upTo};var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);foreach(var e in all)d.Take(e,byId);d.Finish(null,c1,c2);return d;}
   void Take(HistoryEvent e,Dictionary<string,LearnRow> byId){
    if(e.Type==LearnSchema.Coverage){foreach(var x in e["contagem"] as Dictionary<string,object>??new Dictionary<string,object>())Add(Coverage,x.Key,Convert.ToInt32(x.Value,CultureInfo.InvariantCulture));Add(Coverage,"horas registradas");return;}
    if(e.Type==LearnSchema.Outcome){LearnRow owner;if(!byId.TryGetValue(e.Text("amostra"),out owner)){Orphans++;return;}string bad=FlawOf(e,owner.At);if(bad!=null){owner.Flaw=owner.Flaw??bad;return;}if(owner.Outcomes==null)owner.Outcomes=Outcomes(e);return;}
@@ -60,42 +60,72 @@ namespace BNBIntelligence {
    foreach(var s in List(e["estudos"])){Dictionary<string,int> w;string name=T(s,"nome");if(!Studies.TryGetValue(name,out w))Studies[name]=w=new Dictionary<string,int>();Add(w,T(s,"estado"));if(name=="financiador"&&PublicApi.IsAddress(T(s,"texto")))r.Funder=Same(T(s,"texto").ToLowerInvariant());}
   }
   void Finish(string[] problems,DateTime? c1,DateTime? c2){
+   // After the cuts were frozen, a clock that went back cannot put a new sample among the old ones.
+   if(frozenSeq>0&&c2.HasValue)foreach(var r in Rows)if(r.Flaw==null&&r.Seq>frozenSeq&&r.At<c2)r.Flaw="registrada depois do congelamento, com hora anterior ao corte";
    Problems=problems??Problems;Rows.Sort((a,b)=>a.At!=b.At?a.At.CompareTo(b.At):a.Seq.CompareTo(b.Seq));
    // Two opportunities of a pool that share time share the result. It can only happen after a change of the clock.
    var last=new Dictionary<string,LearnRow>(StringComparer.Ordinal);foreach(var r in Rows.Where(r=>r.Flaw==null)){LearnRow p;if(r.First){if(last.TryGetValue(r.Pool,out p)&&p.Opportunity!=r.Opportunity&&r.At-p.At<TimeSpan.FromMinutes(LearnKeeper.EpisodeMinutes)){r.Flaw="sobreposta a outra oportunidade do mesmo pool";continue;}last[r.Pool]=r;}else if(!last.TryGetValue(r.Pool,out p)||p.Opportunity!=r.Opportunity)r.Flaw="sem o começo da oportunidade";}
    foreach(var r in Rows.Where(r=>r.Flaw!=null))Add(Flaws,r.Flaw);Split(c1,c2);
   }
 
-  // ---- Division D1: by time, never by draw. 60% of the samples for training, 20% for validation and the last 20% for the test, by the time of the sample.
+  // ---- Division D2: by time, never by draw. 60% of the samples for training, 20% for validation and the last 20% for the test, by the time of the sample.
   // Contracts with the same creator or the same funder form one group, and a group lives in one part only: the one where it began. What it did after the end of the part is left out.
   // A sample whose result ends after the end of its part is left out too, because its answer belongs to the time of the next one.
-  // An address behind many contracts is a platform and not a person: it joins nobody, or the whole market would be one group.
+  // The three periods are read in order, and each one only knows itself and what came before. A link found later never joins, moves or weighs again a sample of an earlier
+  // period: it only leaves the later sample out. So, with the same cuts, new data change nothing in the training and nothing in the validation.
+  // An address behind many contracts is a platform and not a person: it joins nobody, or the whole market would be one group. That is decided once, in the first period where the
+  // address appears, with the data of that period and of the earlier ones, and it holds for the later ones.
+  // Weight = 1 / samples of the group that are in the same part. What is left out weighs zero.
   public void Split(DateTime? c1=null,DateTime? c2=null){
-   var good=Rows.Where(r=>r.Flaw==null).ToArray();foreach(var r in Rows){r.Part=Out;r.PartWhy=r.Flaw;r.Group=0;r.Weight=0;}
-   var parent=new Dictionary<string,string>(StringComparer.Ordinal);Func<string,string> root=null;root=k=>{string p;if(!parent.TryGetValue(k,out p)){parent[k]=k;return k;}while(p!=k){string up=parent[p];parent[k]=up;k=p;p=parent[k];}return k;};
-   int tokens=good.Select(r=>r.CA).Distinct().Count();CommonCreators=0;
-   foreach(var link in new Func<LearnRow,string>[]{r=>r.Creator,r=>r.Funder})foreach(var g in good.Where(r=>link(r)!=null).GroupBy(link)){var mine=g.Select(r=>r.CA).Distinct().ToArray();if(mine.Length>CommonTokens||tokens>=100&&mine.Length>tokens*CommonShare){CommonCreators++;continue;}foreach(var ca in mine)parent[root(ca)]=root(mine[0]);}
-   var groups=good.GroupBy(r=>root(r.CA)).ToArray();Groups=groups.Length;int number=0;foreach(var g in groups.OrderBy(g=>g.First().At)){number++;foreach(var r in g){r.Group=number;r.Weight=1.0/g.Count();}}
-   Cut1=c1;Cut2=c2;NoDivision=null;if(!c1.HasValue||!c2.HasValue){if(Groups<3||good.Length<5){NoDivision="menos de três grupos independentes";foreach(var r in good)r.PartWhy="sem divisão: "+NoDivision;return;}Cut1=good[good.Length*6/10].At;Cut2=good[good.Length*8/10].At;}
-   var reach=TimeSpan.FromMinutes(LearnTrack.EndMinutes);
-   foreach(var g in groups){var start=g.Min(r=>r.At);string part=start<Cut1?Train:start<Cut2?Validation:Test;var end=part==Train?Cut1.Value:part==Validation?Cut2.Value:DateTime.MaxValue;
-    foreach(var r in g)if(r.At>=end)r.PartWhy="o grupo já pertence a uma parte anterior";else if(part!=Test&&r.At+reach>=end)r.PartWhy="o resultado atravessa o corte";else{r.Part=part;r.PartWhy=null;}}
+   var good=Rows.Where(r=>r.Flaw==null).ToArray();foreach(var r in Rows){r.Part=Out;r.PartWhy=r.Flaw;r.Group=0;r.Weight=0;}Cut1=c1;Cut2=c2;NoDivision=null;
+   if(!c1.HasValue||!c2.HasValue){
+    Join(good,new DateTime[0]);if(Groups<3||good.Length<5){Cut1=Cut2=null;NoDivision="menos de três grupos independentes";foreach(var r in good)r.PartWhy="sem divisão: "+NoDivision;return;}
+    Cut1=good[good.Length*6/10].At;Cut2=good[good.Length*8/10].At;
+   }
+   Join(good,new[]{Cut1.Value,Cut2.Value});var reach=TimeSpan.FromMinutes(LearnTrack.EndMinutes);
+   foreach(var r in good.Where(r=>r.PartWhy==null)){string part=r.At<Cut1?Train:r.At<Cut2?Validation:Test;var end=part==Train?Cut1.Value:Cut2.Value;if(part!=Test&&r.At+reach>=end)r.PartWhy="o resultado atravessa o corte";else r.Part=part;}
+   foreach(var g in good.Where(r=>r.Part!=Out).GroupBy(r=>r.Group))foreach(var r in g)r.Weight=1.0/g.Count();
+  }
+  void Join(LearnRow[] good,DateTime[] cuts){
+   var parent=new Dictionary<string,string>(StringComparer.Ordinal);Func<string,string> root=k=>{string p;if(!parent.TryGetValue(k,out p)){parent[k]=k;return k;}while(p!=k){string up=parent[p];parent[k]=up;k=p;p=parent[k];}return k;};
+   var common=new Dictionary<string,bool>(StringComparer.Ordinal);var owner=new Dictionary<string,int>(StringComparer.Ordinal);var began=new List<int>();var known=new HashSet<string>(StringComparer.Ordinal);var links=new Dictionary<string,HashSet<string>>(StringComparer.Ordinal);int from=0;
+   foreach(var r in good){r.PartWhy=null;r.Group=0;}
+   for(int period=0;period<=cuts.Length;period++){
+    int to=from;while(to<good.Length&&(period==cuts.Length||good[to].At<cuts[period]))to++;var mine=good.Skip(from).Take(to-from).ToArray();from=to;var touched=new HashSet<string>(StringComparer.Ordinal);
+    foreach(var r in mine){known.Add(r.CA);foreach(var link in new[]{r.Creator==null?null:"c:"+r.Creator,r.Funder==null?null:"f:"+r.Funder}){if(link==null)continue;HashSet<string> all;if(!links.TryGetValue(link,out all))links[link]=all=new HashSet<string>(StringComparer.Ordinal);all.Add(r.CA);touched.Add(link);}}
+    foreach(var link in touched){bool many;int n=links[link].Count;if(!common.TryGetValue(link,out many))common[link]=many=n>CommonTokens||known.Count>=100&&n>known.Count*CommonShare;if(many)continue;
+     string first=links[link].First();foreach(var ca in links[link]){string a=root(ca),b=root(first);if(a==b)continue;int x,y;bool hasA=owner.TryGetValue(a,out x),hasB=owner.TryGetValue(b,out y);parent[a]=b;if(hasA&&(!hasB||x<y))owner[b]=x;}}
+    foreach(var r in mine){string k=root(r.CA);int g;if(!owner.TryGetValue(k,out g)){began.Add(period);owner[k]=g=began.Count;}r.Group=g;if(began[g-1]<period)r.PartWhy="o grupo já pertence a uma parte anterior";}
+   }
+   Groups=began.Count;CommonCreators=common.Values.Count(x=>x);
   }
 
   // ---- Files for a program outside. Samples and results stay in different files, joined only by the id, so nobody takes a result for a feature by accident.
-  sealed class Manifest {public string Exportacao,Esquema,Primeiro,Ultimo,RegraAmostra,RegraDivisao,Corte1,Corte2,GeradoUtc,Aviso;public long Seq;public Dictionary<string,long> Arquivos=new Dictionary<string,long>();public string[] Problemas;public Dictionary<string,int> Defeitos;}
+  sealed class Manifest {public string Exportacao,Esquema,Primeiro,Ultimo,RegraAmostra,RegraDivisao,Corte1,Corte2,GeradoUtc,Aviso;public bool CortesCongelados;public long Seq;public Dictionary<string,long> Arquivos=new Dictionary<string,long>();public string[] Problemas;public Dictionary<string,int> Defeitos;}
   static readonly string[] Common={"seq","amostra","momento_utc","momento","oportunidade","primeira","rede","ca","par","dex","token","criador","cotacao_utc","relogio_atraso_s","build","motor","sessao","configuracao","coorte","esquema"};
-  static readonly string[] Way={"estado","motivo","bruto","liquido","liquido_teto","max","max_min","min","min_min","liquidez","liquidez_pct","liquidez_min_pct","saida","colapso","colapso_min","lido_min","leituras","maior_intervalo_s","extremo","sem_negocios"},Reading={"nome","estado","valor","texto","fonte","conhecido","bloco","bloco_utc","cobertura","confianca","limite","motivo","regras"};
-  static readonly Dictionary<string,string> Heads=new Dictionary<string,string>{{"amostras.csv",string.Join(",",Common.Concat(LearnSchema.Fields.Select(f=>f.Name)).Concat(new[]{"faltam_json","grupos_json","carteiras_json","custos_json"}))},{"resultados.csv","amostra,horizonte_min,alerta_min,cotacoes_recusadas,respostas_sem_o_par,"+string.Join(",",Way)},{"indicadores.csv","amostra,"+string.Join(",",Reading)},{"cobertura.csv","hora_utc,build,coorte,pools_avaliados,em_acompanhamento,contagem_json"}};
+  static readonly string[] Way={"estado","motivo","bruto","liquido","liquido_teto","max","max_min","min","min_min","liquidez","liquidez_pct","liquidez_min_pct","saida","colapso","colapso_min","colapso_confirmado_min","suspeita_bruto","suspeita_min","confirmado_min","lido_min","leituras","maior_intervalo_s","extremo","sem_negocios"},Reading={"nome","estado","valor","texto","fonte","conhecido","bloco","bloco_utc","cobertura","confianca","limite","motivo","regras"};
+  static readonly Dictionary<string,string> Heads=new Dictionary<string,string>{{"amostras.csv",string.Join(",",Common.Concat(LearnSchema.Fields.Select(f=>f.Name)).Concat(new[]{"faltam_json","grupos_json","carteiras_json","custos_json"}))},{"resultados.csv","amostra,horizonte_min,alerta_min,colapso_cadeia,colapso_cadeia_min,cotacoes_recusadas,respostas_sem_o_par,"+string.Join(",",Way)},{"indicadores.csv","amostra,"+string.Join(",",Reading)},{"cobertura.csv","hora_utc,ate_utc,build,coorte,pools_avaliados,em_acompanhamento,contagem_json"}};
+  // The answers whose names say less than they should.
+  static readonly string[] About={"bruto|resultado|medido|%|Variação do preço. Vazio quando o preço extremo não foi confirmado","liquido|resultado|calculado|%|Com os custos configurados. É estimado, não é prova de venda","colapso|resultado|inferido|texto|Queda da liquidez informada pela fonte de cotações, em duas leituras. Não prova quem retirou","colapso_confirmado_min|resultado|medido|min|Minuto da segunda leitura",
+   "colapso_cadeia|resultado|comprovado|texto|Só existe quando dois operadores da rede concordam. Vazio não quer dizer que não houve","colapso_cadeia_min|resultado|comprovado|min|Minuto em que os dois concordaram","suspeita_bruto|resultado|medido|%|Preço extremo visto na hora do horizonte. Sozinho não é resultado","suspeita_min|resultado|medido|min|Minuto da primeira leitura extrema","confirmado_min|resultado|medido|min|Minuto da leitura que confirmou o preço extremo. Vazio: não confirmado"};
   static string Line(IEnumerable<object> cells){return string.Join(",",cells.Select(c=>c is bool?((bool)c?"1":"0"):DiagnosticsLog.Cell(c)));}
+  // The cuts of a study. The file is written once and never again: with it, every later export to the folder divides at the same two moments.
+  public sealed class Frozen {public string Primeiro,Ultimo,RegraDivisao,Corte1,Corte2,CongeladoUtc;public long Seq;}
+  public const string FrozenFile="cortes.json";
+  static Frozen Cuts(string to,string start,Func<long,HistoryEvent> at,bool expected,JavaScriptSerializer js){
+   string file=Path.Combine(to,FrozenFile);if(!File.Exists(file)){if(expected)throw new IOException("O arquivo "+FrozenFile+" dos cortes congelados sumiu desta pasta. Nada foi escrito. Recoloque o arquivo ou escolha outra pasta.");return null;}Frozen f=null;try{f=js.Deserialize<Frozen>(File.ReadAllText(file));}catch(Exception){}
+   if(f==null||string.IsNullOrEmpty(f.Corte1)||string.IsNullOrEmpty(f.Corte2)||string.CompareOrdinal(f.Corte1,f.Corte2)>=0)throw new IOException("Os cortes congelados desta pasta não podem ser lidos. Nada foi escrito, para não mudar a divisão do estudo.");
+   var end=at(f.Seq);bool other=f.Primeiro!=start||end==null||end.Id!=f.Ultimo;if(other||f.RegraDivisao!=Division)throw new IOException("Esta pasta tem cortes congelados de "+(other?"outros registros":"outra regra de divisão")+". Nada foi escrito. Escolha outra pasta.");return f;
+  }
   // Writes what is new since the last export to the same folder. A file that was cut, or that belongs to other records, makes it write everything again, and it says so.
-  public static string Export(HistoryStore store,string to,out LearnSet set){
+  // freeze = keep from now on the cuts that this export finds.
+  public static string Export(HistoryStore store,string to,out LearnSet set,bool freeze=false){
    Directory.CreateDirectory(to);var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};string path=Path.Combine(to,"manifesto.json"),why=null;var cut=store.Mark();if(!cut.Ready())throw new IOException("Os registros não responderam.");
    Manifest old=null;try{if(File.Exists(path))old=js.Deserialize<Manifest>(File.ReadAllText(path));}catch(Exception){why="o manifesto não pôde ser lido";}
-   var head=store.Read(null,cut).FirstOrDefault();string start=head==null?"":head.Id;
+   var head=store.Read(null,cut).FirstOrDefault();string start=head==null?"":head.Id;Func<long,HistoryEvent> at=n=>{var e=n>0?store.Read(null,cut,n-1).FirstOrDefault():null;return e!=null&&e.Seq==n?e:null;};var frozen=Cuts(to,start,at,old!=null&&old.CortesCongelados,js);
    if(old!=null){
-    var end=old.Seq>0?store.Read(null,cut,old.Seq-1).FirstOrDefault():null;
-    if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Seq!=old.Seq||end.Id!=old.Ultimo))why="a pasta é de outros registros";
+    var end=at(old.Seq);
+    if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Id!=old.Ultimo))why="a pasta é de outros registros";
     else if(Heads.Keys.Any(f=>{long n;var file=new FileInfo(Path.Combine(to,f));return !old.Arquivos.TryGetValue(f,out n)||!file.Exists||file.Length<n;}))why="um arquivo anterior foi cortado ou apagado";if(why!=null)old=null;
    }
    var m=new Manifest{Exportacao=ExportVersion,Esquema=LearnSchema.Version,Primeiro=start,Ultimo=old==null?"":old.Ultimo,Seq=old==null?0:old.Seq,RegraAmostra=LearnKeeper.Rule,RegraDivisao=Division};int rows=0;var open=new Dictionary<string,StreamWriter>();
@@ -104,13 +134,16 @@ namespace BNBIntelligence {
     foreach(var e in store.Read(null,cut,m.Seq)){Write(e,open,js);m.Seq=e.Seq;m.Ultimo=e.Id;rows++;}
     foreach(var w in open){w.Value.Flush();((FileStream)w.Value.BaseStream).Flush(true);m.Arquivos[w.Key]=w.Value.BaseStream.Length;}
    }finally{foreach(var w in open.Values)w.Dispose();}
-   set=Read(store,cut);var all=set;Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Delete(file);File.Move(tmp,file);};
-   // The division depends on all the samples, so it is written again each time. The cuts are in the manifest: a study must keep the ones it began with.
+   set=frozen==null?Read(store,cut):Read(store,cut,History.Time(frozen.Corte1),History.Time(frozen.Corte2),frozen.Seq);var all=set;string kept="";Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Delete(file);File.Move(tmp,file);};
+   if(frozen!=null)kept=" Cortes congelados mantidos.";else if(freeze&&all.NoDivision!=null)kept=" Os cortes não foram congelados: "+all.NoDivision+".";
+   else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=m.Ultimo,Seq=m.Seq,RegraDivisao=Division,Corte1=History.Text(all.Cut1.Value),Corte2=History.Text(all.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};put(FrozenFile,w=>w.Write(js.Serialize(frozen)));kept=" Cortes congelados nesta exportação.";}
+   all.CutsFrozen=frozen!=null;m.CortesCongelados=frozen!=null;
+   // The division is written again each time. Without frozen cuts they walk with the data, and a study must not mix two of them.
    put("divisao.csv",w=>{w.WriteLine("amostra,momento_utc,parte,motivo,grupo,peso,primeira,coorte,tem_resultado");foreach(var r in all.Rows)w.WriteLine(Line(new object[]{r.Id,r.At,r.Part,r.PartWhy,r.Group,Math.Round(r.Weight,6),r.First,r.Cohort,r.Outcomes!=null}));});
-   put("dicionario.csv",w=>{w.WriteLine("campo,grupo,natureza,unidade,descricao");foreach(var f in LearnSchema.Fields)w.WriteLine(Line(new object[]{f.Name,f.Group,LearnField.Label(f.Kind),f.Unit,f.About}));});
+   put("dicionario.csv",w=>{w.WriteLine("campo,grupo,natureza,unidade,descricao");foreach(var f in LearnSchema.Fields)w.WriteLine(Line(new object[]{f.Name,f.Group,LearnField.Label(f.Kind),f.Unit,f.About}));foreach(var a in About)w.WriteLine(Line(a.Split('|')));});
    put("prontidao.txt",w=>w.Write(LearnReport.Text(all)));m.Corte1=all.Cut1.HasValue?History.Text(all.Cut1.Value):null;m.Corte2=all.Cut2.HasValue?History.Text(all.Cut2.Value):null;m.GeradoUtc=History.Text(DateTime.UtcNow);m.Problemas=all.Problems;m.Defeitos=all.Flaws;
    m.Aviso="Dados de simulação, sem ordem real. Resultado não é característica: use resultados.csv só como resposta. A parte de teste não deve ser olhada antes da avaliação final.";
-   put("manifesto.json",w=>w.Write(js.Serialize(m)));return Fmt.Count(rows)+(rows==1?" registro novo":" registros novos")+(why==null?old==null?". Primeira exportação.":". O que já estava na pasta continua valendo.":". Tudo foi escrito de novo: "+why+".");
+   put("manifesto.json",w=>w.Write(js.Serialize(m)));return Fmt.Count(rows)+(rows==1?" registro novo":" registros novos")+(why==null?old==null?". Primeira exportação.":". O que já estava na pasta continua valendo.":". Tudo foi escrito de novo: "+why+".")+kept;
   }
   static void Write(HistoryEvent e,Dictionary<string,StreamWriter> to,JavaScriptSerializer js){
    Func<object,object> json=o=>o==null?null:new FullText(js.Serialize(o));
@@ -118,8 +151,8 @@ namespace BNBIntelligence {
     var v=e["valores"] as Dictionary<string,object>;var cells=new List<object>{e.Seq,e.Id,e.At,e["momento"],e["oportunidade"],e["primeira"],e["rede"],e["ca"],e["par"],e["dex"],e["token"],e["criador"],e["cotacao_utc"],e["relogio_atraso_s"],e.Run.Build,e.Run.Engine,e.Run.Session,e.Run.Config,e.Run.Cohort,e["esquema"]};
     cells.AddRange(LearnSchema.Fields.Select(f=>Of(v,f.Name)));cells.AddRange(new[]{json(e["faltam"]),json(e["grupos"]),json(e["carteiras"]),json(e["custos"])});to["amostras.csv"].WriteLine(Line(cells));
     foreach(var r in List(e["estudos"]))to["indicadores.csv"].WriteLine(Line(new object[]{e.Id}.Concat(Reading.Select(k=>Of(r,k)))));
-   }else if(e.Type==LearnSchema.Outcome){var all=e["horizontes"] as Dictionary<string,object>;foreach(var h in Horizons){var d=Of(all,h) as Dictionary<string,object>;if(d!=null)to["resultados.csv"].WriteLine(Line(new object[]{e["amostra"],h,e["alerta_min"],e["cotacoes_recusadas"],e["respostas_sem_o_par"]}.Concat(Way.Select(k=>Of(d,k)))));}}
-   else if(e.Type==LearnSchema.Coverage)to["cobertura.csv"].WriteLine(Line(new object[]{e.At,e.Run.Build,e.Run.Cohort,e["pools_avaliados"],e["em_acompanhamento"],json(e["contagem"])}));
+   }else if(e.Type==LearnSchema.Outcome){var all=e["horizontes"] as Dictionary<string,object>;foreach(var h in Horizons){var d=Of(all,h) as Dictionary<string,object>;if(d!=null)to["resultados.csv"].WriteLine(Line(new object[]{e["amostra"],h,e["alerta_min"],e["colapso_cadeia"],e["colapso_cadeia_min"],e["cotacoes_recusadas"],e["respostas_sem_o_par"]}.Concat(Way.Select(k=>Of(d,k)))));}}
+   else if(e.Type==LearnSchema.Coverage)to["cobertura.csv"].WriteLine(Line(new object[]{e.At,e["ate_utc"],e.Run.Build,e.Run.Cohort,e["pools_avaliados"],e["em_acompanhamento"],json(e["contagem"])}));
   }
  }
 
@@ -129,6 +162,7 @@ namespace BNBIntelligence {
   static double? At(double[] sorted,double q){return sorted.Length==0?(double?)null:sorted[(int)Math.Min(sorted.Length-1,Math.Floor(q*sorted.Length))];}
   static string P(double? v){return v.HasValue?v.Value.ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("pt-BR"))+"%":"ND";}
   static string Spread(IEnumerable<float?> values){var a=values.Where(v=>v.HasValue).Select(v=>(double)v.Value).OrderBy(v=>v).ToArray();return a.Length==0?"nenhum valor":a.Length+" valores, 5% piores "+P(At(a,.05))+", mediana "+P(At(a,.5))+", 5% melhores "+P(At(a,.95))+", positivos "+Pc(a.Count(x=>x>0),a.Length);}
+  static string States(LearnOutcome[] done,int all){return "observado "+Pc(done.Count(o=>o.State=='o'),all)+", parcial "+Pc(done.Count(o=>o.State=='p'),all)+", desconhecido "+Pc(done.Count(o=>o.State=='d'),all)+", ainda sem resultado "+Pc(all-done.Length,all);}
   static string Top(IEnumerable<string> all,int n){var a=all.ToArray();return a.Length==0?"nenhum":string.Join("; ",a.GroupBy(x=>x??"sem informação").OrderByDescending(g=>g.Count()).ThenBy(g=>g.Key,StringComparer.Ordinal).Take(n).Select(g=>Names.Human(g.Key)+" "+Pc(g.Count(),a.Length)));}
   public static string Text(LearnSet d){
    var b=new StringBuilder();var good=d.Rows.Where(r=>r.Flaw==null).ToArray();var first=good.Where(r=>r.First).ToArray();var refused=good.Where(r=>r.Kind==LearnSample.Refused).ToArray();Action<string> title=s=>b.AppendLine().AppendLine(s),line=s=>b.AppendLine("  "+s);
@@ -137,28 +171,33 @@ namespace BNBIntelligence {
    var days=good.Select(r=>r.At.Date).Distinct().Count();int hours=good.Select(r=>r.At.Hour).Distinct().Count();
    title("QUANTIDADE");line("Oportunidades únicas (um pool por 125 minutos): "+first.Length);line("Contratos: "+good.Select(r=>r.CA).Distinct().Count()+", grupos independentes: "+d.Groups);line("Entradas simuladas: "+good.Count(r=>r.Kind==LearnSample.Bought)+", aprovações: "+good.Count(r=>r.Kind==LearnSample.Approved)+". O resultado realizado de cada entrada está no histórico permanente, pela mesma posição");
    line("Rejeições registradas: "+refused.Length+", com resultado: "+refused.Count(r=>r.Outcomes!=null)+", com preço em 60 min: "+refused.Count(r=>r.Outcomes!=null&&r.Outcomes[3].State!='d'));line("Período: "+good[0].At.ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture)+" a "+good[good.Length-1].At.ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture)+" UTC, "+days+(days==1?" dia":" dias")+" com amostras e "+hours+" das 24 horas do dia");
-   // The part of the test is not described, or the eyes of whoever builds the model would already have seen the answer.
-   var seen=first.Where(r=>r.Part!=LearnSet.Test).ToArray();title("RESULTADOS (primeira amostra de cada oportunidade, sem a parte de teste: "+seen.Length+")");
-   for(int i=0;i<LearnSet.Horizons.Length;i++){int k=i;var done=seen.Where(r=>r.Outcomes!=null).Select(r=>r.Outcomes[k]).ToArray();line(LearnSet.Horizons[i]+" min: observado "+Pc(done.Count(o=>o.State=='o'),seen.Length)+", parcial "+Pc(done.Count(o=>o.State=='p'),seen.Length)+", desconhecido "+Pc(done.Count(o=>o.State=='d'),seen.Length)+", ainda sem resultado "+Pc(seen.Length-done.Length,seen.Length)+", colapso de liquidez visto em duas leituras "+done.Count(o=>o.Collapse)+", sem como saber "+done.Count(o=>!o.Collapse&&o.Doubt));
-    line("   Bruto: "+Spread(done.Select(o=>o.Gross)));line("   Líquido estimado: "+Spread(done.Select(o=>o.Net)));int lost=done.Count(o=>o.Collapse&&!o.Net.HasValue);if(lost>0)line("   Líquido estimado, com o colapso contado como perda total: "+Spread(done.Select(o=>o.Collapse&&!o.Net.HasValue?(float?)-100:o.Net)));}
+   // Each part apart. What was left out shows only the reason, and the test shows only its size, or the eyes of whoever builds the model would already have seen the answer.
+   var seen=first.Where(r=>r.Part==LearnSet.Train||r.Part==LearnSet.Validation).ToArray();
+   foreach(var p in new[]{LearnSet.Train,LearnSet.Validation}){
+    var part=seen.Where(r=>r.Part==p).ToArray();title("RESULTADOS "+(p==LearnSet.Train?"DO TREINO":"DA VALIDAÇÃO")+" (primeira amostra de cada oportunidade: "+part.Length+")");if(d.NoDivision!=null){line("Nenhum retorno é mostrado enquanto não há divisão: "+d.NoDivision+".");continue;}
+    for(int i=0;i<LearnSet.Horizons.Length;i++){int k=i;var done=part.Where(r=>r.Outcomes!=null).Select(r=>r.Outcomes[k]).ToArray();line(LearnSet.Horizons[i]+" min: "+States(done,part.Length)+". Colapso inferido por duas cotações, sem prova da cadeia: "+done.Count(o=>o.Collapse)+", sem como saber: "+done.Count(o=>!o.Collapse&&o.Doubt)+", preço extremo sem confirmação: "+done.Count(o=>o.Suspect));
+     line("   Bruto: "+Spread(done.Select(o=>o.Gross)));line("   Líquido estimado: "+Spread(done.Select(o=>o.Net)));int lost=done.Count(o=>o.Collapse&&!o.Net.HasValue);if(lost>0&&done.Any(o=>o.Net.HasValue))line("   Líquido estimado, com o colapso contado como perda total: "+Spread(done.Select(o=>o.Collapse&&!o.Net.HasValue?(float?)-100:o.Net)));}
+   }
+   title("FORA DAS ESTATÍSTICAS DE RESULTADO");var o2=good.Where(r=>r.Part==LearnSet.Out).GroupBy(r=>r.PartWhy).Select(g=>g.Key+" "+g.Count()).ToArray();line("Excluídas, com peso zero: "+(o2.Length==0?"nenhuma":string.Join(", ",o2)));line("Reservadas para o teste: "+good.Count(r=>r.Part==LearnSet.Test)+". O resultado delas não é mostrado");
+   title("MEDIÇÃO (descrição geral das "+first.Length+" oportunidades válidas, de todas as partes, sem retornos)");for(int i=0;i<LearnSet.Horizons.Length;i++){int k=i;line(LearnSet.Horizons[i]+" min: "+States(first.Where(r=>r.Outcomes!=null).Select(r=>r.Outcomes[k]).ToArray(),first.Length));}
    title("COBERTURA DOS INDICADORES ("+good.Length+" amostras)");foreach(var g in LearnSchema.Fields.GroupBy(f=>f.Group)){line(g.Key.Replace('_',' ')+": "+string.Join(", ",g.Select(f=>{Dictionary<string,int> w;return f.Name.Replace('_',' ')+" "+Pc(good.Length-(d.Absent.TryGetValue(f.Name,out w)?w.Values.Sum():0),good.Length);})));}
    var causes=d.Absent.Values.SelectMany(w=>w).GroupBy(w=>w.Key).Select(g=>new{g.Key,N=g.Sum(x=>x.Value)}).OrderByDescending(x=>x.N).ToArray();line("Por que faltam: "+(causes.Length==0?"nada falta":string.Join(", ",causes.Select(x=>x.Key+" "+Pc(x.N,causes.Sum(c=>c.N))))));
    line("Indicadores da cadeia (estudos em observação): "+(d.Studies.Count==0?"nenhum. As consultas desses estudos vêm desligadas":string.Join(", ",d.Studies.OrderBy(s=>s.Key,StringComparer.Ordinal).Select(s=>s.Key.Replace('_',' ')+" "+Pc(s.Value.Where(x=>x.Key!="desconhecido"&&x.Key!="falha na consulta"&&x.Key!="não consultado").Sum(x=>x.Value),good.Length)))));
    title("QUALIDADE");line("Descartadas pela conferência: "+d.Flaws.Values.Sum()+(d.Flaws.Count==0?"":" ("+string.Join(", ",d.Flaws.Select(x=>x.Key+" "+x.Value))+")"));line("Resultados sem a amostra: "+d.Orphans+". Problemas nos arquivos: "+(d.Problems.Length==0?"nenhum":string.Join("; ",d.Problems)));
    if(d.Coverage.Count>0)line("O que não virou amostra ou foi contado: "+string.Join(", ",d.Coverage.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+" "+x.Value)));
-   title("DIVISÃO POR TEMPO");if(d.NoDivision!=null)line("Ainda não é possível: "+d.NoDivision+".");else{foreach(var p in new[]{LearnSet.Train,LearnSet.Validation,LearnSet.Test}){var x=good.Where(r=>r.Part==p).ToArray();line(p.Replace("validacao","validação")+": "+x.Length+" amostras, "+x.Select(r=>r.Group).Distinct().Count()+" grupos, "+x.Select(r=>r.Cohort).Distinct().Count()+" coortes, colapso em 60 min: "+(p==LearnSet.Test?"não mostrado":x.Count(r=>r.Outcomes!=null&&r.Outcomes[3].Collapse).ToString()));}var o=good.Where(r=>r.Part==LearnSet.Out).GroupBy(r=>r.PartWhy).Select(g=>g.Key+" "+g.Count()).ToArray();line("Fora: "+(o.Length==0?"nenhuma":string.Join(", ",o)));if(new[]{LearnSet.Train,LearnSet.Validation,LearnSet.Test}.Any(p=>!good.Any(r=>r.Part==p)))line("Uma parte ficou vazia: o período é curto demais para separar os resultados de duas horas.");line("Provisória: os cortes andam com os dados. Um estudo deve guardar os cortes com que começou.");}
+   title("DIVISÃO POR TEMPO");if(d.NoDivision!=null)line("Ainda não é possível: "+d.NoDivision+".");else{foreach(var p in new[]{LearnSet.Train,LearnSet.Validation,LearnSet.Test}){var x=good.Where(r=>r.Part==p).ToArray();line(p.Replace("validacao","validação")+": "+x.Length+" amostras, "+x.Select(r=>r.Group).Distinct().Count()+" grupos, "+x.Select(r=>r.Cohort).Distinct().Count()+" coortes");}if(new[]{LearnSet.Train,LearnSet.Validation,LearnSet.Test}.Any(p=>!good.Any(r=>r.Part==p)))line("Uma parte ficou vazia: o período é curto demais para separar os resultados de duas horas.");line(d.CutsFrozen?"Cortes congelados: dados novos não mudam as partes, os grupos nem os pesos anteriores.":"Provisória: os cortes andam com os dados. Um estudo deve congelar os cortes ao começar.");}
    title("DIVERSIDADE E POSSÍVEIS VIESES");line("DEX: "+Top(first.Select(r=>r.Dex),4));line("Primeiro filtro que recusou: "+Top(refused.Select(r=>r.Reason),6));
    var big=good.GroupBy(r=>r.Group).OrderByDescending(g=>g.Count()).First().Count();line("Maior grupo: "+Pc(big,good.Length)+" das amostras. Sem criador conhecido: "+Pc(first.Count(r=>r.Creator==null),first.Length)+", e esses podem estar ligados sem que se saiba. Endereços comuns a muitos contratos, que não ligam ninguém: "+d.CommonCreators);
-   var known=seen.Where(r=>r.Outcomes!=null&&r.Outcomes[3].State!='d').ToArray();var gone=seen.Where(r=>r.Outcomes!=null&&r.Outcomes[3].State=='d').ToArray();line("Sobrevivência, em 60 min: liquidez inicial mediana de "+Fmt.Usd(ReportMath.Median(known.Select(r=>r.Liquidity)))+" quando há preço e de "+Fmt.Usd(ReportMath.Median(gone.Select(r=>r.Liquidity)))+" quando não há. Se forem diferentes, ignorar os desconhecidos distorce o resultado.");
+   var known=first.Where(r=>r.Outcomes!=null&&r.Outcomes[3].State!='d').ToArray();var gone=first.Where(r=>r.Outcomes!=null&&r.Outcomes[3].State=='d').ToArray();line("Sobrevivência, em 60 min: liquidez inicial mediana de "+Fmt.Usd(ReportMath.Median(known.Select(r=>r.Liquidity)))+" quando há preço e de "+Fmt.Usd(ReportMath.Median(gone.Select(r=>r.Liquidity)))+" quando não há. Se forem diferentes, ignorar os desconhecidos distorce o resultado.");
    line("Seleção: só há tokens que o programa encontrou e que tinham preço, liquidez e pool negociável. Curvas e pools sem liquidez ficam contados, sem amostra.");line("Coortes: "+good.Select(r=>r.Cohort).Distinct().Count()+", versões: "+string.Join(", ",good.Select(r=>r.Build).Distinct().OrderBy(x=>x,StringComparer.Ordinal))+". Amostras de coortes diferentes não se misturam sem que isso seja estudado.");
    title("LIMITES PARA UM TREINO FUTURO");foreach(var s in Limits(d,good,seen))line("• "+s);return b.ToString();
   }
   // Facts, with the number beside. Which value is enough is a decision for the study, not for this list.
   static IEnumerable<string> Limits(LearnSet d,LearnRow[] good,LearnRow[] seen){
    if(d.NoDivision!=null)yield return "Não há como separar treino, validação e teste.";else foreach(var p in new[]{LearnSet.Train,LearnSet.Validation,LearnSet.Test}){int n=good.Where(r=>r.Part==p&&r.Outcomes!=null&&r.Outcomes[3].Net.HasValue).Select(r=>r.Group).Distinct().Count();yield return "Grupos independentes com líquido conhecido em 60 min na parte de "+p.Replace("validacao","validação")+": "+n+", para "+LearnSchema.Fields.Length+" campos.";}
-   int net=seen.Count(r=>r.Outcomes!=null&&r.Outcomes[3].Net.HasValue);yield return "Líquido conhecido em 60 min: "+Pc(net,seen.Length)+" das oportunidades. O resto não pode ser tratado como zero.";
+   int net=seen.Count(r=>r.Outcomes!=null&&r.Outcomes[3].Net.HasValue);yield return "Líquido conhecido em 60 min: "+Pc(net,seen.Length)+" das oportunidades de treino e validação. O resto não pode ser tratado como zero.";
    int days=good.Select(r=>r.At.Date).Distinct().Count();yield return "Dias diferentes: "+days+". Amostras do mesmo dia repetem o mesmo mercado, então valem menos do que parecem.";
-   yield return "O resultado é estimado com os custos configurados. Ninguém enviou ordem, e a execução possível não é prova de venda.";yield return "Entre duas leituras o preço não foi visto. Máxima e mínima são as observadas.";yield return "Só entrada de valor pequeno. O efeito de uma ordem maior no preço não foi medido.";
+   yield return "O resultado é estimado com os custos configurados. Ninguém enviou ordem, e a execução possível não é prova de venda.";yield return "Colapso inferido vem das cotações. A retirada só é comprovada quando dois operadores da rede concordam, no campo colapso_cadeia, e quase sempre falta.";yield return "Entre duas leituras o preço não foi visto. Máxima e mínima são as observadas.";yield return "Só entrada de valor pequeno. O efeito de uma ordem maior no preço não foi medido.";
   }
  }
 }
