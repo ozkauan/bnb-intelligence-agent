@@ -104,12 +104,12 @@ namespace BNBIntelligence {
    first.Residual=answers.Any(p=>p.Residual);return first;
   }
   static PoolProof NodeReserve(Token t,string node){
-   var p=new PoolProof{Seen=DateTime.UtcNow};
+   var p=new PoolProof{Seen=DateTime.UtcNow};DateTime? original=null,received=null;double? late=null,took=null,old=null;
    try{
     if(!IsAddress(t.Pair))throw new Exception("pool sem contrato proprio");
-    p.Block=BscBlock(node);var v=ReadBatch(new List<ReadRequest>{Req("eth_getCode",t.Pair,p.Block),Call(t.Pair,"0x0dfe1681",p.Block),Call(t.Pair,"0xd21220a7",p.Block),Req("eth_getBlockByNumber",p.Block,false)},node);
-    var stamp=S(v[3],"timestamp");if(stamp==null||!Regex.IsMatch(stamp,@"^0x[0-9a-fA-F]{1,9}$"))throw new Exception("bloco sem hora");
-    var mined=new DateTime(1970,1,1).AddSeconds(Convert.ToInt64(stamp.Substring(2),16));var shift=WorldClock.Shift;double age=(DateTime.UtcNow+shift-mined).TotalSeconds;
+    p.Block=BscBlock(node);var wait=Stopwatch.StartNew();var v=ReadBatch(new List<ReadRequest>{Req("eth_getCode",t.Pair,p.Block),Call(t.Pair,"0x0dfe1681",p.Block),Call(t.Pair,"0xd21220a7",p.Block),Req("eth_getBlockByNumber",p.Block,false)},node);
+    received=DateTime.UtcNow;took=wait.Elapsed.TotalMilliseconds;late=WorldClock.Shift.TotalSeconds;var stamp=S(v[3],"timestamp");if(stamp==null||!Regex.IsMatch(stamp,@"^0x[0-9a-fA-F]{1,9}$"))throw new Exception("bloco sem hora");
+    var mined=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(Convert.ToInt64(stamp.Substring(2),16));var shift=WorldClock.Shift;double age=(DateTime.UtcNow+shift-mined).TotalSeconds;original=mined;old=age;
     if(Math.Abs(age)>60)throw new Exception(age>0?"bloco com mais de 60s":"hora do bloco a frente do relogio do computador");if(age>0)p.Seen=mined-shift; // like every other time of the program, in the clock of the computer
     if(!MultiEvidence.CodeResult(v[0])||((string)v[0]).Length<=2)throw new Exception("contrato do pool ausente");
     string a=MultiEvidence.WordAddress(v[1]),b=MultiEvidence.WordAddress(v[2]);bool first=string.Equals(a,t.Address,StringComparison.OrdinalIgnoreCase),second=string.Equals(b,t.Address,StringComparison.OrdinalIgnoreCase);
@@ -120,7 +120,7 @@ namespace BNBIntelligence {
     else{var units=ResidualUnits(p.Quote);if(!units.HasValue){p.Funded=true;throw new Exception("pool ainda tem saldo em token sem referencia de valor");}
      if(!(p.Decimals<=36))throw new Exception("casas decimais ND");p.Empty=p.Residual=p.Reserve<=units.Value*Math.Pow(10,p.Decimals.Value);}
    }catch(Exception e){p.Issue=e.Message;}
-   DiagnosticsLog.Write("pool_reserve","no,ca,par,bloco,bloco_utc,token_pago,casas,saldo_bruto,vazio,residual,motivo",new Uri(node).Host,t.Address,t.Pair,p.Block,p.Seen,p.Quote,p.Decimals,p.Reserve,p.Empty,p.Residual,p.Issue);return p;
+   DiagnosticsLog.Write("pool_reserve","no,ca,par,bloco,bloco_utc,token_pago,casas,saldo_bruto,vazio,residual,motivo,bloco_original_utc,recebido_utc,recebido_ajustado_utc,ajuste_relogio_s,latencia_ms,idade_efetiva_s",new Uri(node).Host,t.Address,t.Pair,p.Block,p.Seen,p.Quote,p.Decimals,p.Reserve,p.Empty,p.Residual,p.Issue,original,received,received.HasValue?(DateTime?)received.Value.AddSeconds(late.Value):null,late,took,old);return p;
   }
  }
 }

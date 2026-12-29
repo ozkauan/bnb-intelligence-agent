@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 28/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -19,11 +19,12 @@ Atualizado em 28/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
-| **526** | V7.4 | **Publicada** em 28/12/2026. `main` em `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), [publicação](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52232026241). Instalação ainda não confirmada pelo Kauan |
-| 525 | V7.4 | **Instalada**, com a validação de 72 horas em andamento. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
+| **527** | V7.4 | **Publicada** em 29/12/2026 pelo [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34). Ainda não instalada: o Kauan precisa confirmar |
+| **526** | V7.4 | Substituída pela 527 no canal. **É a instalada**, confirmado pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
+| 525 | V7.4 | Substituída pela 526. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 
 - A 525 trouxe só Portfólio e cartão de PnL. O motor é o mesmo da 524. A revisão independente dela foi feita pelo Claude, a pedido do Kauan, e não pelo ChatGPT.
-- A validação de 72 horas roda na 525. **Não a interrompa.** A 526 entra na próxima abertura do programa, e os passos para preservar a contagem estão em [REVISAO-526](../../REVISAO-526.md#5-como-atualizar-a-525). Nenhuma build a concluiu até agora. Ver [VALIDATION](VALIDATION.md).
+- Ainda **não confirmado** pelo Kauan: se saldo, posições e horas de validação foram preservados na passagem da 525 para a 526. Nenhuma build concluiu as 72 horas seguidas até agora. **Não interrompa a contagem em andamento.** Ver [VALIDATION](VALIDATION.md).
 - O que cada versão trouxe está em [BUILDS](BUILDS.md).
 
 ## Rodada estrutural
@@ -39,7 +40,22 @@ Pedida pelo Kauan em 27/12/2026 e **encerrada com a publicação da 526**. Motor
 
 O ChatGPT fez quatro auditorias. A última aprovou o PR 27, com a correção `e235f87`. O Kauan autorizou a publicação em 28/12/2026. As evidências estão em [REVISAO-526](../../REVISAO-526.md) e [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md). Os PRs 23, 18, 24, 20 e 26 foram encerrados sem merge, porque o conteúdo saiu pelo 27.
 
-A próxima rodada é a [prevenção de rug pulls](../../ROADMAP.md#prevenção-de-rug-pulls), **ainda não iniciada**.
+## Rodada P0
+
+Iniciada pelo Kauan em 28/12/2026 e **encerrada com a publicação da 527**: segurança on-chain, prevenção de rug pulls e base de dados para aprendizado. **Tudo só mede.** Motor, parâmetros, coorte e a entrada de US$ 5 não mudaram.
+
+| Frente | Conteúdo | PR |
+|---|---|---|
+| Integração final | Tudo junto, com testes conjuntos. [Relatório](../../REVISAO-RODADA-P0.md) | [34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), o único mesclado |
+| Contratos e plano | [CONTRACTS](CONTRACTS.md), [plano da nuvem](CLOUD.md) e memória | [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) |
+| A | Prevenção de rug pulls | [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) |
+| B | Inteligência on-chain | [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) |
+| C | RPC, horários, cotações e cobertura do Shadow | [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) |
+| D | Base de dados para aprendizado, sem treino | [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) |
+
+O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicação em 29/12/2026. Depois do commit aprovado, só mudaram o número da build e documentos. Os PRs 29 a 33 são encerrados sem merge, porque o conteúdo sai pelo 34.
+
+**Ligada por padrão:** só a coleta passiva para aprendizado, sem consulta à rede. **Desligadas:** todas as consultas novas e `StrictBlocks`. A ativação gradual está em [REVISAO-527](../../REVISAO-527.md#7-como-ligar-os-estudos-aos-poucos). **Nenhuma consulta nova rodou ainda com a rede real.**
 
 ## Outros pull requests abertos
 
@@ -60,6 +76,10 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
+| Próxima rodada | Kauan | Escolher entre os itens de [depois da 527](../../ROADMAP.md#depois-da-527). O limite do atualizador vem antes de código grande |
+| Ligar os estudos de cadeia na rede real | Kauan | Instalar a 527 e acompanhar as primeiras horas |
+| Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
+| Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
 | Usar a leitura da BNB Chain em vendas | Kauan | Ligar o estudo da frente B e juntar dados reais. Seria motor novo |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |
@@ -78,6 +98,6 @@ Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/
 ## O que ainda não foi provado
 
 - 72 horas seguidas de uso real em qualquer build.
-- Comportamento da 524, da 525 e da 526 com as fontes reais por tempo longo. Os testes usam servidor simulado.
+- Comportamento das builds 524 a 527 com as fontes reais por tempo longo. Os testes usam servidor simulado.
 - A sincronização automática do relógio do Windows. Na publicação da 524 a hora foi acertada, e a sincronização automática ficou pendente.
 - Rentabilidade. A amostra é pequena demais para qualquer conclusão.

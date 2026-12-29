@@ -77,6 +77,10 @@ Na primeira atualização a partir da 525, a versão anterior é lida dos regist
 
 **Limite:** `--decisoes` usa entradas fixas. Ele não prova que a cotação chega no mesmo instante, então mudanças em rede, relógio ou agendamento precisam de teste próprio.
 
+5. Para estudos, rode também `Testes.exe --decisoes-estudos`. Ele repete a comparação com todos os estudos ligados e uma cadeia simulada que mente e cai. A verificação do pull request falha se houver diferença.
+
+**Rodada P0:** `13`, `14` e `15` mudaram, então o hash de decisão passou de `e40193a7311eaaef` para `10463bed6ef8e08c`. Há prova registrada a partir da 525 e da 526, e a coorte e as 72 horas continuam. A única diferença é que uma recusa definitiva de RPC chega cerca de 1,4 s antes.
+
 ## Amostras
 
 - Resultados de motores diferentes não se somam. As coortes conhecidas estão em [BUILDS](BUILDS.md).

@@ -29,6 +29,9 @@ jobs:
             .\juntar.ps1 -Saida $fonte
             if(!(Test-Path $fonte)){throw 'juntar.ps1 nao gerou Agent.cs'}
           }
+          # Os atualizadores instalados recusam um arquivo maior. publicar.yml confere de novo.
+          $bytes=(Get-Item $fonte).Length; Write-Host "Agent.cs: $bytes de 2097152 bytes"
+          if($bytes -gt 2097152){throw 'Agent.cs passou do limite do atualizador'}
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
           & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte
           if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
@@ -64,6 +67,30 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Capturas falharam'}
           & "$env:RUNNER_TEMP\Testes.exe" --desempenho | Tee-Object "$env:RUNNER_TEMP\interface\desempenho.txt"
           if($LASTEXITCODE -ne 0){throw 'Medicao falhou'}
+      - name: Decisoes e consumo com os estudos ligados
+        if: always()
+        shell: powershell
+        timeout-minutes: 12
+        run: |
+          $t=$env:RUNNER_TEMP
+          if(!(Test-Path "$t\Testes.exe")){exit 0}
+          New-Item -ItemType Directory -Force "$t\interface" | Out-Null
+          # Os estudos nunca podem mudar uma decisao: diferenca aqui e falha.
+          & "$t\Testes.exe" --decisoes "$t\d-sem.txt"; if($LASTEXITCODE -ne 0){throw 'Decisoes falharam'}
+          & "$t\Testes.exe" --decisoes-estudos "$t\d-com.txt"; if($LASTEXITCODE -ne 0){throw 'Decisoes com estudos falharam'}
+          if((Get-FileHash "$t\d-sem.txt").Hash -ne (Get-FileHash "$t\d-com.txt").Hash){throw 'Os estudos mudaram uma decisao'}
+          Write-Host "Decisoes iguais com e sem os estudos: $((Get-Content "$t\d-sem.txt").Count) linhas"
+          & "$t\Testes.exe" --consumo 120 | Tee-Object "$t\interface\consumo.txt"; if($LASTEXITCODE -ne 0){throw 'Medicao de consumo falhou'}
+          # A versao publicada, compilada aqui, com as mesmas entradas. So informa: uma versao com regras novas pode ser diferente de proposito.
+          git fetch --quiet --depth=1 origin main; git worktree add --quiet "$t\main" FETCH_HEAD
+          if($LASTEXITCODE -ne 0){Write-Host 'Comparacao com a main: nao foi possivel baixar'; exit 0}
+          Push-Location "$t\main"; .\juntar.ps1 -Saida "$t\Main.cs"
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:exe /platform:x64 /optimize+ /main:BNBIntelligence.Resistencia "/out:$t\Main.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" "$t\Main.cs" tests\*.cs | Out-Null
+          & "$t\Main.exe" --decisoes "$t\d-main.txt"; Pop-Location
+          $igual=(Test-Path "$t\d-main.txt") -and ((Get-FileHash "$t\d-main.txt").Hash -eq (Get-FileHash "$t\d-sem.txt").Hash)
+          Write-Host "Comparacao com a main (build $(Get-Content "$t\main\release-version.txt")): $(if($igual){'DECISOES IDENTICAS'}else{'DECISOES DIFERENTES'})"
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,6 +1,6 @@
 # Decisões
 
-Atualizado em 28/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+Atualizado em 29/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
 
 ## Do projeto
 
@@ -19,7 +19,7 @@ Tomadas pelo Kauan. Só ele muda.
 | K9 | Nenhum modelo de IA altera regras de risco ou autoriza operações (27/12/2026) | Vale também para integrações futuras |
 | K11 | A validação tem dois indicadores separados: 72 h de observação somada por coorte e 72 h de estabilidade seguida (27/12/2026) | Fechar o computador não apaga o que foi observado, e a soma não prova estabilidade |
 | K10 | Gas de US$ 0,005 é só hipótese de sensibilidade | Falta comparar com transações reais equivalentes |
-| K11 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
+| K12 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
 
 ## Técnicas
 
@@ -40,6 +40,11 @@ Tomadas pelo Kauan. Só ele muda.
 | T13 | Memória do projeto em Markdown no repositório, com links relativos | Funciona no GitHub, no Obsidian e em qualquer agente, sem dependência | Este conjunto |
 | T14 | `CLAUDE.md` só importa `AGENTS.md` | Uma fonte de regras para todos. [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) lê `AGENTS.md`, e o [Claude Code](https://code.claude.com/docs/en/memory) aceita o import | |
 | T15 | A hora da rede exige dois servidores de acordo. Diferença até 5 s, ou desconhecida, não muda nada | Um servidor sozinho pode ser o errado | [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 11 |
+| T17 | Os estudos leem a cadeia por nós, cota e conexões próprios, e só escutam o motor (28/12/2026) | Um estudo que pede demais só pode parar os estudos | [CONTRACTS](CONTRACTS.md) |
+| T18 | Agrupar carteiras exige ligação demonstrada: mesma transação, transferência ou financiador comum | Mesmo bloco, valor ou corretora geram falso positivo | [REVISAO-CARTEIRAS](../../REVISAO-CARTEIRAS.md) |
+| T19 | Nenhuma classe de risco diz que um token é seguro | Falta de sinal não é prova | [REVISAO-RISCO-RUG](../../REVISAO-RISCO-RUG.md) |
+| T20 | A resposta de um operador da cadeia é evidência. Só dois diferentes, de acordo, provam um colapso, e só a prova entra em memória, classe ou rótulo (29/12/2026) | Um nó errado marcaria um criador para sempre | [CONTRACTS](CONTRACTS.md) |
+| T21 | Um fato leva a hora em que ficou conhecido, e não a da ocorrência nem a da pergunta (29/12/2026) | Senão o aprendizado usaria o futuro | [CONTRACTS](CONTRACTS.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas

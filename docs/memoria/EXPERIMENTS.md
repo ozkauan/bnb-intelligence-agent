@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -21,6 +21,24 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | H11 | As rejeições do agente descartam oportunidades boas | Inconclusiva | Repetir em sessão nova. As regras foram escritas depois de ver os dados |
 | H12 | O gas configurado é alto demais | Inconclusiva | Comparar com transações reais equivalentes |
 
+### Rodada P0
+
+Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintéticos. **Nenhum estudo novo rodou ainda com a rede real.**
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| H15 | O colapso de liquidez é retirada de LP, e não venda grande | Inconclusiva. Em 1.819 de 2.012 quedas (90%), preço e liquidez da fonte são compatíveis com retirada | Inferência. Nenhum caso conferido em evento on-chain |
+| H16 | Uma retirada parcial avisa antes do colapso | **Refutada** nas cotações: 6 de 2.012 | Leituras a cada 31 s, na mediana |
+| H17 | Zero vendas indica rug pull | Inconclusiva. Não vira bloqueio | Vendas lidas na cadeia, com casos legítimos |
+| H18 | LP bloqueada ou queimada reduz o colapso | Inconclusiva | Só 6 casos com 99% ou mais. Exige a auditoria da LP ligada |
+| H19 | Um aviso mais rápido permitiria vender | Inconclusiva | No caso de referência já não havia liquidez no primeiro aviso. O vigia passa a medir |
+| H20 | Mesmo bloco ou mesma corretora bastam para ligar carteiras | **Refutada como regra** | Falsos positivos em teste |
+| H21 | Bundles, insiders ou snipers preveem prejuízo | Inconclusiva | Não há dado real |
+| H22 | Só escutar o que o programa recebe basta para todos os horizontes de aprendizado | **Refutada**: há preço em 27% dos casos aos 15 min e 26% aos 60 | Uma sessão. Melhorar exige consultas |
+| H23 | Já há dados para treinar um modelo | Inconclusiva | A base começa vazia. Ver o relatório de prontidão |
+
+Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -36,6 +54,7 @@ Atualizado em 27/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | Laboratório › Tamanho da entrada | Diz se há dados para discutir um valor maior. Não muda os US$ 5 | | 18 |
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
+| Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.

@@ -15,7 +15,7 @@ using System.Windows.Automation;
 
 namespace BNBIntelligence {
  public partial class MainForm:Form {
-  public const string BuildNumber="526",BuildLabel=ObservationResearch.CurrentEngine+"  |  BUILD "+BuildNumber;
+  public const string BuildNumber="527",BuildLabel=ObservationResearch.CurrentEngine+"  |  BUILD "+BuildNumber;
   readonly Timer pulseTimer=new Timer();bool scanRunning=false,scanFailed=false;string scanPhase="Aguardando primeira consulta",scanIssue="";DateTime cycleStarted,lastSuccessfulCycle;int completedCycles;
   // Grids of the reports. The rest of the interface is in the Ui files and in the pages (46 to 49, 66 and 67).
   Grid positions,history,funnelGrid,funnelBlocks,apiGrid,diagReasons,shadowGrid,strategyStats,observationsGrid,replayGrid;ActionButton exportDiagnosticButton;
