@@ -57,6 +57,18 @@ O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicaç
 
 **Ligada por padrão:** só a coleta passiva para aprendizado, sem consulta à rede. **Desligadas:** todas as consultas novas e `StrictBlocks`. A ativação gradual está em [REVISAO-527](../../REVISAO-527.md#7-como-ligar-os-estudos-aos-poucos). **Nenhuma consulta nova rodou ainda com a rede real.**
 
+## Rodada de infraestrutura
+
+Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada, aguardando revisão independente.** Não autoriza merge, publicação nem instalação. Motor, coorte, parâmetros e decisões não mudaram.
+
+| Frente | Conteúdo | PR |
+|---|---|---|
+| Integração | Tudo junto, com os testes finais. [Relatório](../../REVISAO-INFRAESTRUTURA.md) | [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37), o único a mesclar |
+| A (D3) | Atualizador 2, com código de até 16 MiB, e o canal em dois formatos | [35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35) |
+| B e C (D1 e D2) | Cortes temporais e integridade da pasta exportada | [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) |
+
+**A próxima versão publicada precisa ser esta, com até 2.097.152 bytes.** Ela leva o atualizador novo a quem tem o antigo. Enquanto isso não acontecer, o limite de 2 MiB continua valendo.
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
@@ -68,7 +80,6 @@ Todos experimentais e fora da rodada. Partem da branch antiga de integração e 
 | [17](https://github.com/ozkauan/bnb-intelligence-agent/pull/17) | Tokens concorrentes e imitadores | Testado, aguardando revisão |
 | [22](https://github.com/ozkauan/bnb-intelligence-agent/pull/22) | Laboratório de posições vencedoras, sobre o 16 | Testado, aguardando revisão. Resultado inconclusivo |
 | [21](https://github.com/ozkauan/bnb-intelligence-agent/pull/21) | Teste conjunto dos PRs 16 a 19 | Só teste, **não mesclar** |
-| [9](https://github.com/ozkauan/bnb-intelligence-agent/pull/9), [10](https://github.com/ozkauan/bnb-intelligence-agent/pull/10), [11](https://github.com/ozkauan/bnb-intelligence-agent/pull/11), [12](https://github.com/ozkauan/bnb-intelligence-agent/pull/12), [13](https://github.com/ozkauan/bnb-intelligence-agent/pull/13), [14](https://github.com/ozkauan/bnb-intelligence-agent/pull/14) | Partes da 524 | Já publicadas dentro dela. Podem ser fechados |
 
 No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais simples de junção é 16, 19, 17 e 18.
 
@@ -76,7 +87,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Próxima rodada | Kauan | Escolher entre os itens de [depois da 527](../../ROADMAP.md#depois-da-527). O limite do atualizador vem antes de código grande |
+| Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
+| Próxima rodada | Kauan | Escolher entre D4, D5 e D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
 | Ligar os estudos de cadeia na rede real | Kauan | Instalar a 527 e acompanhar as primeiras horas |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
 | Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |

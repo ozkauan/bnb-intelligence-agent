@@ -1,0 +1,236 @@
+# Rodada de infraestrutura: atualizador e base de aprendizado
+
+29/12/2026. Itens D1, D2 e D3 do [roadmap](ROADMAP.md#depois-da-527), sobre a `main` da build 527 (`09ec19d`). Paper Mode. **Nada foi mesclado, publicado ou instalado, e nenhum número de build foi dado.** Aguarda a revisão independente e a autorização do Kauan.
+
+## 1. Resumo
+
+| Item | Situação | Resultado |
+|---|---|---|
+| D3, capacidade do atualizador | Implementado e testado no Windows | De 2.097.152 para **16.777.216 bytes** de código |
+| Quem tem o atualizador antigo | Testado com o arquivo distribuído, byte a byte | Recebe uma versão de transição e troca o atualizador com um clique. Quem pular versões chega ao mesmo caminho |
+| D1, cortes coincidentes | Reproduzido na 527 e corrigido | Toda divisão congelada pelo programa volta a abrir |
+| D2, manifesto da exportação | Reproduzido na 527 e corrigido | Na dúvida, recusa antes de alterar qualquer arquivo |
+| Decisões do motor | Comparadas com a 527 | em verificação no Windows |
+
+**O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.056.416 bytes, e sobram 40.736. Só depois dela o código pode crescer.
+
+**Limite principal:** o atualizador antigo não sabe trocar a si mesmo. A troca é feita pelo programa, com confirmação. Ver a [seção 6](#6-transição-e-recuperação).
+
+## 2. Arquitetura anterior e nova
+
+**Caminho auditado.** `BNB-Intelligence.exe` chama `iniciar.cmd`, que chama `Atualizador.ps1`. Ele lê `update.json` na branch `updates`, confere a assinatura e o hash, compila `Agent.cs` com o `csc.exe` do Windows, roda o autoteste, troca os arquivos e abre `BNB-Intelligence-App.exe`. O código do `BNB-Intelligence.exe` não está no repositório, então ele não foi auditado nem alterado.
+
+**Limites encontrados no caminho antigo**
+
+| Onde | Limite | Efeito |
+|---|---|---|
+| `Atualizador.ps1` instalado | Código de 2.097.152 bytes | É o gargalo. Não muda sem trocar o arquivo |
+| `Atualizador.ps1` instalado | Resposta de 4.194.304 bytes | Em Base64, caberiam cerca de 3 MB de código |
+| `publicar.yml` e `verificar.yml` | 2.097.152 bytes | Repetem o limite do cliente |
+| Leitura de JSON no PowerShell 5.1 | Sem barreira até 2,8 milhões de caracteres | Testado com o pacote máximo |
+| Autoteste | 20 s | 2,1 s nesta medição. Um computador muito lento poderia recusar uma versão boa |
+| Rede | 9 s por leitura, sem prazo total | Um servidor lento prenderia a abertura |
+| A cada abertura | Baixa o pacote inteiro (2,7 MB) e compila tudo de novo | Cresceria junto com o código |
+| Troca dos arquivos | Sem registro | Uma queda no meio faz a versão anterior guardada ser perdida. **Confirmado** em teste |
+| `csc.exe` | Nenhum até 16 MiB | 385 MB de memória e 21 s com 16 MiB |
+
+**Como fica**
+
+| | Formato 1 | Formato 2 |
+|---|---|---|
+| Quem lê | Atualizador antigo | Atualizador 2 |
+| Arquivos no canal | `update.json` | `v2/manifesto.json` e `v2/codigo-N.gz` |
+| Código | Base64 dentro do JSON | Compactado, em arquivo próprio |
+| Sem versão nova | Baixa tudo | Baixa cerca de 1 KB |
+
+A mesma chave assina os dois. Enquanto o código couber em 2 MiB, os dois formatos levam a mesma versão.
+
+## 3. Por que esta solução
+
+| Alternativa | Conclusão |
+|---|---|
+| Só aumentar o número | **Não funciona.** Quem já instalou continua com o limite antigo, e o JSON com Base64 bate nos 4 MiB logo depois |
+| Reduzir o texto do código | Sem comentários de linha inteira e sem recuo, o código da 527 cai de 2,02 para 1,81 MB. Dá cerca de uma rodada, e piora a leitura do que foi assinado |
+| Pacote antigo com o código compactado dentro, que se expande no computador | Funcionaria sem trocar o atualizador. Recusada: um programa que descompacta e compila outro se parece com malware para antivírus, e tudo teria de caber nos 20 s do autoteste |
+| Enviar o programa já compilado | Recusada. O computador deixaria de compilar o código que foi publicado e revisado |
+| Vários arquivos de código | Possível no futuro, no formato 2. Hoje só acrescentaria casos de falha |
+| **Atualizador novo, com o canal antigo preservado** | **Escolhida.** Tem limite maior de verdade, não quebra ninguém e não muda como o código chega: assinado, aberto e compilado no computador |
+
+**Por que 16 MiB.** O código cresceu cerca de 0,4 MB por rodada grande: 1,21 MB na 524, 1,60 na 526 e 2,02 na 527. Nesse ritmo, 16 MiB dão mais de 30 rodadas. O tamanho máximo compila em 21 s na máquina de teste, com folga para os 180 s do prazo. O pacote compactado tem teto próprio de 6.291.456 bytes. O código atual comprime 3,1 vezes, e 16 MiB nessa razão ocupam 5,2 MB.
+
+## 4. Compatibilidade com instalações antigas
+
+| Situação | O que acontece | Testado |
+|---|---|---|
+| Atualizador antigo, versão de até 2 MiB | Atualiza como sempre | Sim, com 2.097.152 bytes exatos |
+| Atualizador antigo, código acima de 2 MiB no canal | Recebe a versão de transição, que fica parada em `update.json` | Sim |
+| Ficou meses sem abrir e pulou versões | O mesmo caminho: transição, troca do atualizador, versão atual | Sim, da 521 fictícia, com três publicações no meio |
+| Não quer trocar o atualizador | Continua na versão de transição, com um aviso a cada abertura. Nada para de funcionar | Sim |
+| Atualizador 2, canal ainda só no formato 1 | Lê o formato antigo | Sim |
+| `Atualizador.ps1` modificado por alguém | O programa não mexe nele e indica o ZIP | Sim |
+
+**Trava na publicação.** `empacotar.ps1` recusa código acima de 2 MiB se a versão em `update.json` não trouxer o atualizador novo. O pull request faz a mesma conferência. Assim, não é possível deixar o canal antigo parado em uma versão sem saída.
+
+## 5. Capacidade, em bytes
+
+| | Antes | Depois |
+|---|---|---|
+| Código | 2.097.152 | **16.777.216** |
+| Pacote baixado | 4.194.304 | 6.291.456, compactado |
+| Tamanho deste código | 2.022.905 na 527 | 2.056.416 |
+| Livre na versão de transição | 74.247 | **40.736** |
+| Livre depois da transição | | 14.720.800 |
+
+## 6. Transição e recuperação
+
+**A troca automática não é segura sem o usuário.** O atualizador antigo só instala o programa. O programa poderia trocar o arquivo sozinho, mas isso mudaria, sem aviso, o que abre o aplicativo. Por isso a troca pede confirmação:
+
+1. A versão de transição chega pelo atualizador antigo, que confere a mesma assinatura. O atualizador novo vem dentro dela.
+2. O programa avisa uma vez por abertura. Não abre janela nem interrompe o monitor.
+3. Em **Configurações › Interface › Atualizador**, o usuário confirma.
+4. O programa só continua se o arquivo atual for exatamente um dos distribuídos, pelo SHA-256.
+5. O arquivo novo roda antes no próprio computador, em modo de conferência, sem alterar nada.
+6. O antigo é guardado, a troca é um passo único do sistema de arquivos, e o resultado é conferido.
+7. `Restaurar-atualizador.cmd` desfaz.
+
+Quem preferir pode extrair o [ZIP](downloads/BNB-AutoUpdater-Windows.zip) por cima e executar `Instalar.cmd`.
+
+**Na atualização do programa,** o atualizador 2 prepara e confere tudo em `.atualizador\troca` antes de tocar na versão em uso. Com o registro gravado, uma queda é concluída ou desfeita na próxima abertura, sem internet.
+
+**Segurança**
+
+| Verificação | Situação |
+|---|---|
+| Assinatura RSA, SHA-256, produto, Paper Mode e formato | Mantidos. O pacote compactado ganhou hash próprio |
+| Versão antiga não autorizada | Mantido. Sem `maior-versao.txt`, vale o número do código local, e antes valia 500. Registro ilegível bloqueia a atualização |
+| Tamanho | Exato e assinado, antes e depois de descompactar. A escrita para no byte assinado |
+| Download | Arquivo temporário, prazo total de 180 s, sem redirecionamento |
+| Compilação e autoteste antes da troca | Mantidos. A compilação ganhou prazo de 180 s, e o autoteste passou de 20 para 60 s no computador. Nos workflows continua em 20 s |
+| Espaço em disco | Novo: conferido antes de baixar |
+| Chave de publicação | Nunca usada em teste. Fica só no passo de assinatura e sai do ambiente antes do envio pelo git |
+
+## 7. Correções D1 e D2
+
+Feitas no [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36), só em `src/134-AprendizadoDados.cs`. Detalhes e tabela de situações em [REVISAO-APRENDIZADO](REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527).
+
+- **D1, confirmado.** Os cortes eram as horas das amostras em 60% e 80%, sem conferir se eram diferentes. Agora um corte é sempre a hora de uma amostra real, com mais de 125 minutos entre as partes. Se 60% e 80% já serviam, nada muda. Se nenhum par serve, não há divisão, e o relatório diz que faltam horários diferentes.
+- **D2, confirmado.** O manifesto era procurado por um trecho exato de texto. Agora é lido campo a campo, e campo ausente, repetido, de outro tipo ou contraditório invalida o arquivo.
+- **Achado na revisão, confirmado.** Uma tabela aberta em outro programa parava a exportação depois de outra já ter mudado. Agora todas são abertas antes.
+
+## 8. Testes que reproduziam cada problema
+
+Repeti os testes de D1 e D2 sobre o código da 527, nesta integração:
+
+| Teste | Na 527 |
+|---|---|
+| `aprendizado cortes coincidentes` | Falha: os dois cortes às 22:00 |
+| `aprendizado cortes reabertos` | Falha: a pasta congelada nasce com cortes iguais |
+| `aprendizado manifesto` | Falha: sem `cortes.json` e com espaços no manifesto, a exportação seguiu |
+| `aprendizado manifesto ausente` | Falha: a pasta de um estudo foi tratada como nova |
+| `aprendizado exportacao interrompida` | Falha: tabela em uso com outra já alterada |
+| `aprendizado cortes validos` | Passa, como esperado: os cortes que já serviam não mudaram |
+
+No atualizador, com o arquivo distribuído:
+
+| Teste | No antigo |
+|---|---|
+| `antigo recusa 2.097.153 bytes` | Recusa. É o limite do D3 |
+| `defeito conhecido do antigo` | Depois de uma queda no meio da troca, a versão anterior guardada é perdida |
+
+O teste de escrita que falha também achou um defeito no atualizador novo, já corrigido: se a falha viesse depois de gravar o número da versão, a versão antiga voltava e a nova nunca mais era oferecida.
+
+## 9. Resultado depois das correções
+
+**Atualizador, no Windows, com PowerShell 5.1 e `csc.exe` de verdade.** Pacotes fictícios, chave criada na hora e um servidor HTTPS local no lugar do GitHub. O atualizador antigo é o arquivo distribuído, sem alteração.
+
+| Grupo | Cobre | Verificações |
+|---|---|---|
+| Antigo | Pacote compatível, limite exato, um byte acima, canal parado, ZIP por cima | 53 |
+| Novo | Acima de 2 MiB, 16 MiB exatos e um byte acima, assinatura, hash, manifesto inconsistente, download interrompido ou incompleto, servidor parado, compilação e autoteste que falham, versão antiga, restauração | 344 |
+| Queda | Processo derrubado em cada uma das 16 escritas da troca, no meio de 10 delas, e na restauração. Depois, escrita que falha em cada ponto | 1.089 |
+| Disco | Volume real de 300 MB, com espaço faltando antes e no meio | 49 |
+| Canal | Empacotar e publicar em um repositório git local | 36 |
+| Código real | 526 e 527 publicadas até uma versão de 4 MB, com a janela aberta | 97 |
+| Medidas | Tempo e memória, seção 12 | 8 |
+
+Em todos os pontos de queda, a pasta voltou a abrir sem internet, com código e programa da mesma versão, e chegou à versão nova depois.
+
+**Suíte completa do Windows e do conjunto:** em verificação no Windows
+
+## 10. Decisões contra a 527
+
+em verificação no Windows
+
+O hash do código de decisão continua `10463bed6ef8e08c`, e o da contagem, `18823eeb06489e39`. Só o dos estudos mudou, para `d165f10f2588c63e`, por causa de `src/134`. A coorte é a mesma. Motor V7.4, entrada de US$ 5, stops, alvos, estratégias, `StrictBlocks` e consultas experimentais não foram tocados.
+
+## 11. Migração e preservação dos dados
+
+Dados fictícios gravados pelo código publicado da 526 e da 527: uma posição aberta, uma venda parcial, limite de armazenamento de 5 GB e 40 horas de trecho seguido. No Windows, cada pasta passou por: atualizador antigo, versão de transição, troca do atualizador com o programa aberto, versão de 4 MB, `Restaurar-versao.cmd` e volta do atualizador antigo.
+
+| Dado | Resultado |
+|---|---|
+| Saldo, posição e operações | Iguais em todos os passos |
+| Coorte e motor | Iguais |
+| Observação acumulada | Continua, com as 40 horas |
+| Estabilidade seguida | Continua com 40 horas na passagem para a versão nova. Reabrir a **mesma** build ainda recomeça o trecho, como já era |
+| Histórico permanente | O que existia continua no começo dos arquivos, byte a byte |
+| Limite de 5 GB | Mantido |
+
+Trocar o atualizador não fecha o programa, então não interrompe a contagem.
+
+## 12. Memória e desempenho
+
+Máquina do GitHub. O código maior é o atual repetido, e compila de verdade.
+
+| Atualizador | Código | Baixado | Instalar | Compilar | Autoteste | Memória do atualizador | Memória do compilador | Abrir sem novidade |
+|---|---|---|---|---|---|---|---|---|
+| Antigo | 2,05 MB | 2,73 MB | 5,9 s | 2,9 s | 2,1 s | 129 MB | 88 MB | 2,5 s |
+| Novo | 2,05 MB | 0,65 MB | 4,0 s | 1,9 s | 1,3 s | 132 MB | 88 MB | 0,6 s |
+| Novo | 4,10 MB | 1,30 MB | 6,0 s | 3,8 s | 1,3 s | 128 MB | 131 MB | 0,7 s |
+| Novo | 8,19 MB | 2,60 MB | 10,7 s | 8,3 s | 1,3 s | 137 MB | 214 MB | 0,7 s |
+| Novo | 16,38 MB | 5,20 MB | 24,1 s | 21,3 s | 1,3 s | 145 MB | 385 MB | 0,7 s |
+
+Com a rede limitada a 5 Mbit/s, a instalação completa leva 8,5 s no antigo e 5,1 s no novo. O autoteste não cresce nesta medição, porque o código repetido não traz testes novos. Consumo do programa: em verificação no Windows
+
+## 13. Limites e riscos
+
+1. **Nada rodou no computador do Kauan.** O Windows testado é o Server 2025 do GitHub.
+2. O `BNB-Intelligence.exe` não foi testado. Os testes começam no `iniciar.cmd`, que ele chama.
+3. Um antivírus pode estranhar o programa gravar um arquivo `.ps1` e chamar o PowerShell. Se bloquear, o atualizador antigo continua valendo, e o ZIP resolve.
+4. A trava da transição procura uma marca no código. Ela prova que o atualizador novo está lá, e não que cada pessoa trocou.
+5. Quem nunca trocar deixa de receber versões quando o código passar de 2 MiB. Uma correção urgente para essas pessoas teria de caber em 2 MiB.
+6. A assinatura prova a origem. Quem controla a conta do GitHub e o secret continua podendo publicar.
+7. Um disco com defeito, que grave errado e leia certo, não é coberto.
+8. Limites de D1 e D2 em [REVISAO-APRENDIZADO](REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527). Uma pasta que a 527 já congelou com cortes iguais continua recusada.
+
+## 14. Arquivos e pull requests
+
+| PR | Conteúdo | Arquivos principais |
+|---|---|---|
+| [35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35) | D3 | `atualizador/`, `src/140` a `142`, `src/40`, `src/67`, os três workflows, o ZIP, `tests/Atualizador.cs` e `tests/atualizador/` |
+| [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) | D1 e D2 | `src/134`, `src/40`, `tests/IntegridadeExportacao.cs` |
+| [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37) | Integração, este relatório e a memória | Os dois acima e `docs/memoria/` |
+
+## 15. Como publicar, quando houver autorização
+
+1. Revisão independente do PR 37.
+2. Dar o próximo número em `src/19-JanelaEstado.cs` e `release-version.txt`, e repetir a suíte. **Sem código novo além disso**, para manter a folga.
+3. Um único merge do PR 37. Encerrar o 35 e o 36 sem merge.
+4. Conferir no canal: `update.json` e `v2/manifesto.json` com o mesmo número, assinaturas válidas e o código igual à `main`.
+5. Atualizar o computador do Kauan, conferir saldo e horas, e só então trocar o atualizador.
+6. Deixar código acima de 2 MiB para a publicação **seguinte**.
+
+**Se der errado:** `Restaurar-versao.cmd` volta o programa, e `Restaurar-atualizador.cmd` volta o atualizador. No canal, uma correção sai com número maior. Nunca apague `update.json`.
+
+Mesclar sem mudar o número não publica: o workflow roda e recusa.
+
+## 16. Verificações
+
+em verificação no Windows
+
+## 17. O que depende do Kauan
+
+| Ponto | Recomendação |
+|---|---|
+| Revisão independente e publicação | Publicar esta rodada antes de qualquer frente grande de código |
+| Troca do atualizador com um clique ou automática | **Um clique**, como está. Automática seria possível com as mesmas conferências, mas mudaria sem aviso o arquivo que abre o programa. Só com autorização expressa |
