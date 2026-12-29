@@ -25,12 +25,15 @@ namespace BNBIntelligence {
   public bool Paused(double now){return now<Until;}
   public double Room(double now){Refill(now);return room;}
   // rest = what the same reading will still ask. Without the room for all of it, the newest block is not asked either: it would be spent for nothing.
+  // The 2 are the newest block and the network, which may have been asked a moment before.
   public string Refusal(double now,int cost,StudyPriority p,int rest=0){
-   if(Paused(now))return Why;Refill(now);double keep=Keep(p);return room>=(rest>0?Math.Min(cost+rest,Burst-keep):Math.Min(cost,Burst-keep-1))+keep?null:"sem cota agora";
+   if(Paused(now))return Why;Refill(now);double keep=Keep(p);return room>=(rest>0?Math.Min(cost+rest,Burst-keep):Math.Min(cost,Burst-keep-2))+keep?null:"sem cota agora";
   }
   public void Take(double now,int cost){Refill(now);room-=cost;}
   public void Good(double now){fails=0;if(now-trouble<60||now-raised<60)return;raised=now;Rate=Math.Min(Max,Rate+Step);rest=FailRest;}
   public void Limited(double now,double retry){Refill(now);Limits++;trouble=raised=now;Rate=Floor;room=Math.Min(room,0);fails=0;Until=now+Math.Min(MaxRest,Math.Max(LimitRest,retry));Why="a fonte limitou as consultas";}
+  // Another blockchain is not a trouble that passes in a minute.
+  public void Wrong(double now,string why){Refill(now);trouble=raised=now;Rate=Floor;fails=0;Until=now+MaxRest;Why=why;}
   public void Failed(double now){Refill(now);trouble=raised=now;Rate=Math.Max(Floor,Rate/2);if(++fails<Failures)return;fails=0;Until=now+rest;rest=Math.Min(MaxFailRest,rest*2);Why="a fonte falhou "+Failures+" vezes seguidas";}
  }
 
@@ -39,6 +42,8 @@ namespace BNBIntelligence {
  public sealed class SpareNode {
   public readonly string Url,Host;public readonly bool State,Logs,Second;public readonly int Span,Depth;public readonly SpareBudget Budget;
   public SpareHead Head;public double HeadAt=double.NegativeInfinity;public long Top;public double? HeadAge;
+  // When this node last proved that it is BNB Chain, and the other network that it said instead. Before the proof nothing that it answers is used.
+  public double ChainAt=double.NegativeInfinity;public string Wrong;
   public SpareNode(string url,bool state,bool logs,bool second,int span,int depth,int perMinute){Url=url;Host=new Uri(url).Host;State=state;Logs=logs;Second=second;Span=span;Depth=depth;Budget=new SpareBudget(perMinute);}
  }
  public sealed class SpareHead {public long Number;public string Hash,Parent;public DateTime At;public ChainStamp Stamp;}
@@ -89,7 +94,8 @@ namespace BNBIntelligence {
  }
 
  public sealed class SpareAccess:ISpareChain {
-  public const int MaxAsks=20,MaxTopics=100,HeadSeconds=3,StaleSeconds=30,Safe=5,OldBlocks=9000,KeepSeconds=600,MaxItems=4000,MaxChars=12000000,Tries=3,LogSteps=8,PerDay=20000,Parallel=2;
+  public const int MaxAsks=20,MaxTopics=100,HeadSeconds=3,StaleSeconds=30,FutureSeconds=15,ChainSeconds=600,Safe=5,OldBlocks=9000,KeepSeconds=600,MaxItems=4000,MaxChars=12000000,Tries=3,LogSteps=8,PerDay=20000,Parallel=2;
+  public const string ChainId="0x38"; // 56
   internal static int Wait=700; // tests make it short
   // The limits that these addresses publish, seen in 12/2026: 60 questions a minute and the last 10,000 blocks in the second one, 500 blocks in each question in the
   // third. The first one publishes none for a minute. None of them is a node of the agent.
@@ -139,25 +145,44 @@ namespace BNBIntelligence {
   }
   sealed class Sent {public PublicApi.SpareReply Reply;public AskIssue Issue;public string Why;public RpcCause? Cause;}
   static AskIssue IssueOf(RpcCause c){return c==RpcCause.Behind?AskIssue.NotYet:c==RpcCause.Archive?AskIssue.Unsupported:c==RpcCause.Limit?AskIssue.Limited:c==RpcCause.Unclear||c==RpcCause.Other?AskIssue.Transient:AskIssue.BadRequest;}
+  // The question about the network goes inside the same request, at the first one, each ten minutes and after any failure, and is taken out of the answer here.
   Sent Send(SpareNode n,string study,StudyPriority p,ChainAsk[] asks,int rest=0){
-   var x=new Sent();x.Why=Enter(n,study,p,asks.Length,rest,out x.Issue);if(x.Why!=null){Count(n,study,m=>m.Refused++);return x;}x.Issue=AskIssue.None;var sw=Stopwatch.StartNew();
-   try{x.Reply=PublicApi.SpareBatch(n.Url,asks);var bad=x.Reply.Errors.FirstOrDefault(e=>e!=null&&e.Cause!=RpcCause.Reverted);if(bad!=null)Tell(n,study,asks,bad.Code,bad.Cause,bad.Text);lock(gate)n.Budget.Good(clock());}
-   catch(PublicApi.SpareLimited e){x.Issue=AskIssue.Limited;x.Cause=RpcCause.Limit;x.Why=RpcCauses.Name(RpcCause.Limit);lock(gate)n.Budget.Limited(clock(),e.Wait);Tell(n,study,asks,null,RpcCause.Limit,e.Message);}
-   catch(RpcException e){x.Cause=e.Cause;x.Issue=IssueOf(e.Cause);x.Why=RpcCauses.Name(e.Cause);if(x.Issue==AskIssue.Transient)lock(gate)n.Budget.Failed(clock());Tell(n,study,asks,e.Code,e.Cause,e.Text);}
-   catch(Exception e){x.Issue=AskIssue.Transient;x.Why="falha da fonte: "+DiagnosticsLog.ErrorCode(e);lock(gate)n.Budget.Failed(clock());Tell(n,study,asks,null,null,DiagnosticsLog.ErrorCode(e));}
+   bool prove;lock(gate)prove=!(clock()-n.ChainAt<=ChainSeconds);if(prove)asks=asks.Concat(new[]{new ChainAsk{Method="eth_chainId"}}).ToArray();var x=new Sent();x.Why=Enter(n,study,p,asks.Length,rest,out x.Issue);if(x.Why!=null){Count(n,study,m=>m.Refused++);return x;}x.Issue=AskIssue.None;var sw=Stopwatch.StartNew();
+   try{x.Reply=PublicApi.SpareBatch(n.Url,asks);var bad=x.Reply.Errors.FirstOrDefault(e=>e!=null&&e.Cause!=RpcCause.Reverted);if(bad!=null)Tell(n,study,asks,bad.Code,bad.Cause,bad.Text);if(Proved(n,study,prove,x))lock(gate)n.Budget.Good(clock());}
+   catch(PublicApi.SpareLimited e){x.Issue=AskIssue.Limited;x.Cause=RpcCause.Limit;x.Why=RpcCauses.Name(RpcCause.Limit);lock(gate){n.ChainAt=double.NegativeInfinity;n.Budget.Limited(clock(),e.Wait);}Tell(n,study,asks,null,RpcCause.Limit,e.Message);}
+   catch(RpcException e){x.Cause=e.Cause;x.Issue=IssueOf(e.Cause);x.Why=RpcCauses.Name(e.Cause);if(x.Issue==AskIssue.Transient)Failed(n);Tell(n,study,asks,e.Code,e.Cause,e.Text);}
+   catch(Exception e){x.Issue=AskIssue.Transient;x.Why="falha da fonte: "+DiagnosticsLog.ErrorCode(e);Failed(n);Tell(n,study,asks,null,null,DiagnosticsLog.ErrorCode(e));}
    finally{lock(gate)running--;}
    double ms=sw.Elapsed.TotalMilliseconds;Count(n,study,m=>{m.Requests++;m.Calls+=asks.Length;m.Ms+=ms;m.Longest=Math.Max(m.Longest,ms);if(x.Reply!=null){m.Bytes+=x.Reply.Bytes;m.Good++;}else Fault(m,x.Issue);});return x;
+  }
+  void Failed(SpareNode n){lock(gate){n.ChainAt=double.NegativeInfinity;n.Budget.Failed(clock());}}
+  // True = the answer is from BNB Chain. Another network: the node rests for an hour and what was kept from it is thrown away. No answer is not an approval either.
+  bool Proved(SpareNode n,string study,bool asked,Sent x){
+   string say=null;if(asked){
+    int last=x.Reply.Values.Length-1;say=x.Reply.Values[last] as string;var no=x.Reply.Errors.Take(last).FirstOrDefault(e=>e!=null&&e.Cause!=RpcCause.Reverted);x.Reply.Values=x.Reply.Values.Take(last).ToArray();var why=x.Reply.Errors[last];x.Reply.Errors=x.Reply.Errors.Take(last).ToArray();
+    if(string.Equals(say,ChainId,StringComparison.OrdinalIgnoreCase)){lock(gate){n.ChainAt=clock();n.Wrong=null;}return true;}
+    x.Reply=null;x.Issue=AskIssue.Transient;if(say==null||!Regex.IsMatch(say,"^0x[0-9a-fA-F]{1,16}$")){
+     // When everything was refused, the reason of the reading is the one that matters: a late block is asked again, and a long period is divided.
+     if(no!=null&&why!=null){x.Cause=no.Cause;x.Issue=IssueOf(no.Cause);x.Why=RpcCauses.Name(no.Cause);if(x.Issue==AskIssue.Transient)Failed(n);return false;}
+     x.Why="a fonte não confirmou a rede";Failed(n);Tell(n,study,new[]{new ChainAsk{Method="eth_chainId"}},why==null?null:why.Code,why==null?(RpcCause?)null:why.Cause,x.Why);return false;}
+   }else{lock(gate)say=n.Wrong;if(say==null)return true;x.Reply=null;x.Issue=AskIssue.Transient;} // another request found the wrong network while this one was on its way
+   x.Why="a fonte responde por outra rede ("+say+")";if(!asked)return false;
+   lock(gate){n.Wrong=say;n.ChainAt=double.NegativeInfinity;n.Head=null;n.HeadAge=null;n.Top=0;n.Budget.Wrong(clock(),x.Why);foreach(var k in kept.Where(k=>k.Key.StartsWith(n.Host+"|",StringComparison.Ordinal)||k.Value.Value is ChainResult&&((ChainResult)k.Value.Value).Node==n.Host).Select(k=>k.Key).ToArray()){size-=kept[k].Size;kept.Remove(k);}}
+   Tell(n,study,new[]{new ChainAsk{Method="eth_chainId"}},null,null,x.Why);return false;
   }
   static void Fault(Meter m,AskIssue i){if(i==AskIssue.Limited)m.Limited++;else if(i==AskIssue.NotYet)m.NotYet++;else if(i==AskIssue.BadRequest)m.Bad++;else if(i==AskIssue.Unsupported)m.Unsupported++;else m.Transient++;}
   // The same refusal is written once a minute. The totals of the use count all of them.
   void Tell(SpareNode n,string study,ChainAsk[] asks,int? code,RpcCause? cause,string text){string key=n.Host+"|"+study+"|"+code+"|"+cause;lock(gate){double last,now=clock();if(told.TryGetValue(key,out last)&&now-last<60)return;if(told.Count>300)told.Clear();told[key]=now;}DiagnosticsLog.Write("cadeia_falhas","fonte,estudo,metodos,codigo,causa,mensagem",n.Host,study,string.Join(" ",asks.Select(a=>a.Method).Distinct()),code,cause.HasValue?RpcCauses.Name(cause.Value):"falha de rede ou de formato",text);}
 
   // ---- Times: the one of the block, the one of the arrival, the arrival by the clock of the network, the latency, and the age of the block when it arrived.
-  static ChainStamp StampOf(PublicApi.SpareReply r,DateTime? block){
-   var s=new ChainStamp{BlockAt=block,AskedAt=r.Asked,ReceivedAt=r.Received,LatencyMs=Math.Round(r.Ms,1)};bool known=WorldClock.Behind().HasValue;
-   // This access does not teach the clock of the agent. While that clock is not known, the time written by the node itself is used, and only here.
-   s.AdjustedAt=known?r.Received+WorldClock.Shift:r.Server??r.Received;if(block.HasValue&&(known||r.Server.HasValue))s.Age=Math.Round((s.AdjustedAt-block.Value).TotalSeconds,1);return s;
+  // The clock of the computer alone is never the reference, because it may be wrong. The references, in this order: the clock of the network that the agent already
+  // knows, the time that the node wrote in this answer (this access does not teach the clock of the agent), and the one of the newest block, read seconds before.
+  static ChainStamp StampOf(PublicApi.SpareReply r,DateTime? block,SpareHead head=null){
+   var s=new ChainStamp{BlockAt=block,AskedAt=r.Asked,ReceivedAt=r.Received,LatencyMs=Math.Round(r.Ms,1)};bool net=WorldClock.Behind().HasValue,near=head!=null&&head.Stamp!=null&&head.Stamp.Age.HasValue;
+   s.AdjustedAt=net?r.Received+WorldClock.Shift:r.Server??(near?r.Received+(head.Stamp.AdjustedAt-head.Stamp.ReceivedAt):r.Received);if(block.HasValue&&(net||r.Server.HasValue||near))s.Age=Math.Round((s.AdjustedAt-block.Value).TotalSeconds,1);return s;
   }
+  static bool Future(ChainStamp s){return s.Age<-FutureSeconds;}
+  static string FutureWhy(ChainStamp s){return "bloco com hora "+(-s.Age.Value).ToString("0",CultureInfo.InvariantCulture)+" s no futuro";}
 
   // ---- Blocks
   static string Hex(long n){return "0x"+n.ToString("x",CultureInfo.InvariantCulture);}
@@ -167,8 +192,10 @@ namespace BNBIntelligence {
    lock(gate)if(n.Head!=null&&clock()-n.HeadAt<=HeadSeconds)return n.Head;
    var x=Send(n,study,p,new[]{BlockAsk("latest")},rest);if(x.Reply==null){to.Issue=x.Issue;to.Why=x.Why;return null;}
    var h=PublicApi.SpareBlock(x.Reply.Values[0]);if(h==null){to.Issue=AskIssue.Transient;to.Why="bloco mais novo sem conteúdo";return null;}h.Stamp=StampOf(x.Reply,h.At);
-   lock(gate){n.HeadAge=h.Stamp.Age;n.Top=Math.Max(n.Top,h.Number);n.Head=h;n.HeadAt=clock();if(h.Stamp.Age>StaleSeconds){n.Head=null;n.Budget.Failed(clock());}}
-   if(h.Stamp.Age>StaleSeconds){to.Issue=AskIssue.Transient;to.Why="nó atrasado "+h.Stamp.Age.Value.ToString("0",CultureInfo.InvariantCulture)+" s";Tell(n,study,new[]{BlockAsk("latest")},null,null,to.Why);return null;}
+   // Late, in the future or without a time to compare with: this node cannot say what is happening now. In the last case it is not the fault of the node.
+   var age=h.Stamp.Age;string no=!age.HasValue?"sem referência de hora para saber se o bloco é atual":Future(h.Stamp)?FutureWhy(h.Stamp):age>StaleSeconds?"nó atrasado "+age.Value.ToString("0",CultureInfo.InvariantCulture)+" s":null;
+   lock(gate){n.HeadAge=age;n.Head=no==null?h:null;n.HeadAt=clock();if(no==null||age>0)n.Top=Math.Max(n.Top,h.Number);if(no!=null&&age.HasValue)n.Budget.Failed(clock());}
+   if(no!=null){to.Issue=AskIssue.Transient;to.Why=no;Tell(n,study,new[]{BlockAsk("latest")},null,null,no);return null;}
    Keep(n.Host+"|bloco|"+h.Number,h,h.Hash,h.Stamp,200);return h;
   }
   // How many blocks this node is behind the newest one that any of them showed. Null = it did not answer yet.
@@ -196,22 +223,23 @@ namespace BNBIntelligence {
    var r=new ChainAnswer();bool pinned=q.Asks.Any(a=>OfBlock.Contains(a.Method));SpareHead head=null;string prefix=n.Host+"|";
    if(pinned){if(!q.Block.HasValue){head=HeadOf(n,q.Study,q.Priority,r,q.Asks.Length+1);if(head==null)return r;}else{var k=Known(prefix+"bloco|"+q.Block.Value);if(k!=null)head=(SpareHead)k.Value;}r.Block=head!=null?head.Number:q.Block;}
    for(int i=1;;i++){
-    long at=r.Block??0;var keys=q.Asks.Select(a=>prefix+(OfBlock.Contains(a.Method)?Hex(at):"-")+"|"+a.Method+"|"+PublicApi.SpareJson(a.Args)).ToArray();var values=new object[keys.Length];var missing=new List<int>();ChainStamp oldest=null;
-    for(int j=0;j<keys.Length;j++){bool of=OfBlock.Contains(q.Asks[j].Method);var k=of&&head==null?null:Known(keys[j],of?head.Hash:null);if(k==null)missing.Add(j);else{values[j]=k.Value;if(oldest==null||k.Stamp.ReceivedAt<oldest.ReceivedAt)oldest=k.Stamp;}}
-    if(missing.Count==0){r.Values=values;r.Cached=true;r.Stamp=oldest;Count(n,q.Study,m=>m.Cached++);return r;}
+    long at=r.Block??0;var keys=q.Asks.Select(a=>prefix+(OfBlock.Contains(a.Method)?Hex(at):"-")+"|"+a.Method+"|"+PublicApi.SpareJson(a.Args)).ToArray();var values=new object[keys.Length];var missing=new List<int>();ChainStamp newest=null;
+    for(int j=0;j<keys.Length;j++){bool of=OfBlock.Contains(q.Asks[j].Method);var k=of&&head==null?null:Known(keys[j],of?head.Hash:null);if(k==null)missing.Add(j);else{values[j]=k.Value;if(newest==null||k.Stamp.ReceivedAt>newest.ReceivedAt)newest=k.Stamp;}}
+    // The times are the ones of the last part that arrived: before it the whole answer was not known. Without a block in the request, the last part is the newest block.
+    if(missing.Count==0){r.Values=values;r.Cached=true;r.Stamp=!q.Block.HasValue&&head!=null&&head.Stamp.ReceivedAt>newest.ReceivedAt?head.Stamp:newest;Count(n,q.Study,m=>m.Cached++);return r;}
     // The block goes in the same request, so the answers and the block come from the same server.
     var asks=missing.Select(j=>OfBlock.Contains(q.Asks[j].Method)?new ChainAsk{Method=q.Asks[j].Method,Args=(q.Asks[j].Args??new object[0]).Concat(new object[]{Hex(at)}).ToArray()}:q.Asks[j]).ToList();if(pinned)asks.Add(BlockAsk(Hex(at)));
     var x=Send(n,q.Study,q.Priority,asks.ToArray());if(x.Reply==null&&x.Issue!=AskIssue.NotYet)return Fail(r,x.Issue,x.Why);
     var now=x.Reply==null||!pinned?null:PublicApi.SpareBlock(x.Reply.Values[asks.Count-1]);bool late=x.Reply==null||x.Reply.Errors.Any(e=>e!=null&&e.Cause==RpcCause.Behind)||pinned&&now==null;string trouble=null;
     if(!late&&pinned&&now.Number!=at)return Fail(r,AskIssue.Transient,"o nó respondeu por outro bloco");
-    if(!late&&pinned&&head!=null&&head.Hash!=now.Hash){late=true;trouble="os servidores do nó discordam sobre o bloco";lock(gate)n.Head=null;}
-    if(late){if(i>=Tries)return Fail(r,trouble!=null?AskIssue.Transient:AskIssue.NotYet,trouble??RpcCauses.Name(RpcCause.Behind));Count(n,q.Study,m=>m.Repeated++);if(trouble!=null)head=now;System.Threading.Thread.Sleep(Wait*i);continue;}
+    if(!late&&pinned&&head!=null&&head.Hash!=now.Hash){late=true;trouble="os servidores do nó discordam sobre o bloco";lock(gate){n.Head=null;n.ChainAt=double.NegativeInfinity;}}
+    if(late){if(i>=Tries)return Fail(r,trouble!=null?AskIssue.Transient:AskIssue.NotYet,trouble??RpcCauses.Name(RpcCause.Behind));Count(n,q.Study,m=>m.Repeated++);if(trouble!=null){now.Stamp=StampOf(x.Reply,now.At,head);head=now;}System.Threading.Thread.Sleep(Wait*i);continue;}
     var gone=x.Reply.Errors.FirstOrDefault(e=>e!=null&&e.Cause==RpcCause.Archive);if(gone!=null)return Fail(r,AskIssue.Unsupported,RpcCauses.Name(RpcCause.Archive));
-    r.Stamp=StampOf(x.Reply,pinned?now.At:(DateTime?)null);if(pinned)Keep(prefix+"bloco|"+at,now,now.Hash,r.Stamp,200);var notes=new List<string>();int silent=0;
+    r.Stamp=StampOf(x.Reply,pinned?now.At:(DateTime?)null,q.Block.HasValue?null:head);if(Future(r.Stamp)){Failed(n);return Fail(r,AskIssue.Transient,FutureWhy(r.Stamp));}if(pinned)Keep(prefix+"bloco|"+at,now,now.Hash,r.Stamp,200);var notes=new List<string>();int silent=0;
     for(int j=0;j<missing.Count;j++){var e=x.Reply.Errors[j];var v=values[missing[j]]=x.Reply.Values[j];if(e!=null){silent+=e.Cause==RpcCause.Reverted?0:1;notes.Add("pergunta "+(missing[j]+1)+": "+RpcCauses.Name(e.Cause));}
      bool of=OfBlock.Contains(q.Asks[missing[j]].Method);if(of&&(e==null||e.Cause==RpcCause.Reverted)||!of&&v!=null){var text=v as string;Keep(keys[missing[j]],v,of?now.Hash:null,r.Stamp,120+(text!=null?text.Length:v==null?0:PublicApi.SpareJson(v).Length));}}
     if(silent==q.Asks.Length){var e=x.Reply.Errors.First(b=>b!=null&&b.Cause!=RpcCause.Reverted);return Fail(r,IssueOf(e.Cause),RpcCauses.Name(e.Cause));}
-    r.Values=values;r.Why=notes.Count==0?null:string.Join("; ",notes);if(oldest!=null&&oldest.ReceivedAt<r.Stamp.ReceivedAt)r.Stamp=oldest;return r;
+    r.Values=values;r.Why=notes.Count==0?null:string.Join("; ",notes);return r;
    }
   }
 
@@ -246,7 +274,8 @@ namespace BNBIntelligence {
     if(cause!=null||x.Reply==null){stop=x.Reply==null?x.Issue:IssueOf(cause.Value);why=x.Reply==null?x.Why:RpcCauses.Name(cause.Value);break;}if(found==null){stop=AskIssue.Transient;why="eventos em formato inesperado";break;}
     // Some nodes answer an empty list for a period that they no longer keep, instead of refusing it.
     if(found.Count==0&&to<head.Number-OldBlocks){stop=AskIssue.Unsupported;why="lista vazia de um período antigo não prova que nada aconteceu";break;}
-    rows.AddRange(found);r.Stamp=StampOf(x.Reply,last.At);r.Block=to;at=to+1;tries=0;
+    var stamp=StampOf(x.Reply,last.At,head);if(Future(stamp)){Failed(n);stop=AskIssue.Transient;why=FutureWhy(stamp);break;}
+    rows.AddRange(found);r.Stamp=stamp;r.Block=to;at=to+1;tries=0;
    }
    if(!r.Block.HasValue){Fail(r,stop==AskIssue.None?AskIssue.Busy:stop,why);return;}r.Rows=rows.ToArray();r.From=q.From;r.To=r.Block.Value;r.Complete=r.To==q.To;r.Why=r.Complete?null:why;
   }

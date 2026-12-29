@@ -97,6 +97,7 @@ namespace BNBIntelligence {
   static string H(long n){return "0x"+n.ToString("x");}static string Hash(long n){return "0x"+n.ToString("x").PadLeft(64,'0');}DateTime At(long n){return DateTime.UtcNow.AddSeconds(-(Head-n)*.45);}
   public string Reply(string host,string sent,HttpListenerResponse r){var calls=((object[])js.DeserializeObject(sent)).Cast<Dictionary<string,object>>().ToArray();lock(this)Items+=calls.Length;long head=Head-(host.Contains("blockmachine")?Lag:0);
    return "["+string.Join(",",calls.Select(c=>{string m=(string)c["method"];var a=(object[])c["params"];Func<object,long> num=x=>(string)x=="latest"?head:Convert.ToInt64(((string)x).Substring(2),16);Func<object,string> ok=vv=>"{\"id\":"+c["id"]+",\"result\":"+js.Serialize(vv)+"}";
+    if(m=="eth_chainId")return ok("0x38");
     if(m=="eth_getBlockByNumber"){long n=num(a[0]);return ok(n>head?null:new Dictionary<string,object>{{"number",H(n)},{"hash",Hash(n)},{"parentHash",Hash(n-1)},{"timestamp",H((long)(At(n)-new DateTime(1970,1,1)).TotalSeconds)}});}
     if(m=="eth_getLogs"){var f=(Dictionary<string,object>)a[0];long from=num(f["fromBlock"]),to=num(f["toBlock"]);object tp;f.TryGetValue("topics",out tp);var tops=tp==null?null:((System.Collections.IEnumerable)tp).Cast<object>().Select(o=>o is string||o==null?o:(object)((System.Collections.IEnumerable)o).Cast<string>().ToArray()).ToArray();P.Chain.Head=Head;P.Chain.LogSpan=99999;
      return ok(P.Chain.Logs(new LogRequest{Study="x",Address=(string)f["address"],From=from,To=to,Topics=tops}).Rows.Select(e=>new Dictionary<string,object>{{"address",e.Address},{"data",e.Data},{"topics",e.Topics},{"blockNumber",H(e.Block)},{"blockHash",Hash(e.Block)},{"logIndex",H(e.Index)},{"transactionHash",e.Tx}}).ToArray());}
@@ -138,12 +139,12 @@ namespace BNBIntelligence {
    }finally{P0Clean();}
   }
 
-  // Two operators that may see different chains. "sumiu" = the pool is empty, "inteiro" = nothing happened, "fora" = it does not answer.
+  // Two operators that may see different chains. "sumiu" = the pool is empty, "sumiu, do primeiro" = the first operator answers in the place of the second, "inteiro" = nothing happened, "fora" = it does not answer.
   sealed class TwoOperators:ISpareChain {
    public readonly RugPool Whole=new RugPool(),Gone=new RugPool();public string First="inteiro",Second="inteiro";
    public TwoOperators(){Whole.Launch(500,RugPool.Who(1),1000);Gone.Launch(500,RugPool.Who(1),1000);Gone.Remove(990,RugPool.Who(1),1000);}
    public string Refusal(string s){return null;}
-   public ChainAnswer Read(ChainRequest q){string sees=q.Other?Second:First;if(sees=="fora")return new ChainAnswer{Node=q.Other?"no-b":"no-a",Issue=AskIssue.Transient,Why="nó sem resposta"};return (sees=="sumiu"?Gone:Whole).Chain.Read(q);}
+   public ChainAnswer Read(ChainRequest q){string sees=q.Other?Second:First;if(sees=="fora")return new ChainAnswer{Node=q.Other?"no-b":"no-a",Issue=AskIssue.Transient,Why="nó sem resposta"};var x=(sees.StartsWith("sumiu",StringComparison.Ordinal)?Gone:Whole).Chain.Read(q);if(sees=="sumiu, do primeiro")x.Node="no-a";return x;}
    public ChainLogs Logs(LogRequest q){return (First=="sumiu"?Gone:Whole).Chain.Logs(q);}
   }
   // One suspicion crosses the four fronts: front A asks two operators, front B keeps the end of the token, and front D writes what was known. Nothing that only one
@@ -152,6 +153,7 @@ namespace BNBIntelligence {
    foreach(var c in new[]{
     new{Name="um operador errado, o outro discorda",First="sumiu",Second="inteiro",Restart=false,Later=(string)null,Fact=false},new{Name="o segundo operador vê o colapso que o primeiro não viu",First="inteiro",Second="sumiu",Restart=false,Later=(string)null,Fact=false},
     new{Name="o segundo operador não responde",First="sumiu",Second="fora",Restart=false,Later=(string)null,Fact=false},new{Name="ninguém responde",First="fora",Second="fora",Restart=false,Later=(string)null,Fact=false},
+    new{Name="o mesmo operador responde duas vezes",First="sumiu",Second="sumiu, do primeiro",Restart=false,Later=(string)null,Fact=false},
     new{Name="os dois concordam",First="sumiu",Second="sumiu",Restart=false,Later=(string)null,Fact=true},new{Name="reinício entre as respostas, e o segundo concorda",First="sumiu",Second="fora",Restart=true,Later="sumiu",Fact=true},
     new{Name="reinício entre as respostas, e o segundo discorda",First="sumiu",Second="fora",Restart=true,Later="inteiro",Fact=false}})try{
      string dir=NewFolder();var chain=new TwoOperators();double t=1000;var f=OpenStudies(dir,true,chain);var asset=chain.Whole.Key;string note=c.Name+": ";
