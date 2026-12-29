@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 28/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -52,6 +52,8 @@ Iniciada pelo Kauan em 28/12/2026, sobre a 526: segurança on-chain, prevenção
 | C | RPC, horários, cotações e cobertura do Shadow | [PR 32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32), aguardando revisão |
 | D | Base de dados para aprendizado, sem treino | [PR 30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30), aguardando revisão |
 
+A primeira revisão independente, sobre `0fcc758`, não autorizou a publicação. As correções de 29/12/2026 estão nos mesmos PRs, com o resultado de cada apontamento na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026), e esperam nova revisão.
+
 Se for aprovada, entra por **um** merge do PR 34, e os outros são encerrados sem merge. Falta dar o número da build.
 
 ## Outros pull requests abertos
@@ -73,7 +75,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Publicar a rodada P0 | Kauan | Revisão independente do PR 34 |
+| Publicar a rodada P0 | Kauan | Nova revisão independente do PR 34, depois das correções |
 | Ligar os estudos de cadeia na rede real | Kauan | Publicação e acompanhamento das primeiras horas |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
 | Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |

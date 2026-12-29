@@ -1,6 +1,6 @@
 # Rodada P0: segurança on-chain, prevenção de rug pulls e base para aprendizado
 
-28/12/2026, sobre a build 526. Relatório para a revisão independente. **Nada foi mesclado, publicado ou instalado, e não há número de build.** Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
+28/12/2026, sobre a build 526, com a [rodada corretiva de 29/12/2026](#13-rodada-corretiva-de-29122026) já aplicada. Relatório para a revisão independente. **Nada foi mesclado, publicado ou instalado, e não há número de build.** Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
 
 **Em uma frase:** o programa ganhou os instrumentos para medir rug pulls, carteiras ligadas e resultados futuros, tudo sem influenciar compras ou vendas. Nenhum deles rodou ainda com a rede real, então nada está provado sobre evitar perdas.
 
@@ -9,19 +9,19 @@
 | PR | Conteúdo | Commit |
 |---|---|---|
 | [34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34) | **Integração final.** É o que deve ser revisado | O último do PR |
-| [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) | Contratos comuns, plano da nuvem e memória | `08c3ff1` |
-| [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) | Frente A, rug pull | `f7cd2b0` |
-| [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) | Frente B, carteiras | `906f1dd` |
-| [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `7c7285f` |
-| [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `16c660e` |
+| [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) | Contratos comuns, plano da nuvem e memória | `5143932` |
+| [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) | Frente A, rug pull | `c3bbc9f` |
+| [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) | Frente B, carteiras | `f89eb2c` |
+| [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `9259cf4` |
+| [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `8ea3fe7` |
 
-Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge.
+Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge. A revisão independente anterior foi feita sobre `0fcc758`. A diferença está em [`0fcc758...`](https://github.com/ozkauan/bnb-intelligence-agent/compare/0fcc758...claude/integracao-p0).
 
 ## 2. O que foi implementado
 
 | Frente | Funciona hoje, no código e nos testes | Detalhe |
 |---|---|---|
-| A | Trocas lidas do evento do pool; quem controla a LP em V2 e V3; vendas de fato realizadas; vigia de colapso com confirmação por dois operadores; classe de risco com evidências, suspeitas e ausências separadas | [REVISAO-RISCO-RUG](REVISAO-RISCO-RUG.md) |
+| A | Trocas lidas do evento do pool; quem controla a LP em V2 e V3; vendas de fato realizadas; vigia de colapso, confirmado só quando dois operadores concordam; classe de risco com evidências, suspeitas e ausências separadas | [REVISAO-RISCO-RUG](REVISAO-RISCO-RUG.md) |
 | B | Primeiros compradores, grupos por ligação demonstrada, insiders, snipers, memória de criadores entre sessões e concentração sem pool, queima e corretoras | [REVISAO-CARTEIRAS](REVISAO-CARTEIRAS.md) |
 | C | Causa de cada recusa de RPC, horários em UTC, acesso próprio à cadeia com cota e pausas, qualidade das cotações e um desfecho para cada rejeitado | [REVISAO-ACESSO-CADEIA](REVISAO-ACESSO-CADEIA.md) |
 | D | Amostras imutáveis do que se sabia em cada momento, resultados em 5, 15, 30, 60 e 120 minutos, divisão por data, exportação e relatório de prontidão. Nenhum modelo treinado | [REVISAO-APRENDIZADO](REVISAO-APRENDIZADO.md) |
@@ -46,7 +46,7 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 | −32602 é sempre temporário | **Refutada** |
 | Mesmo bloco ou mesma corretora bastam para ligar carteiras | **Refutada como regra** |
 | Só escutar basta para todos os horizontes de resultado | **Refutada**: há preço em 27% dos casos aos 15 minutos e 26% aos 60 |
-| Zero vendas indica rug pull | **Inconclusiva** |
+| Zero vendas indica rug pull | **Inconclusiva**. Agora só conta quando o período todo foi lido |
 | LP bloqueada ou queimada reduz o colapso | **Inconclusiva**: 6 casos |
 | Avisar antes permitiria vender | **Inconclusiva**. No caso de referência já não havia liquidez no primeiro aviso |
 | Bundles, insiders e snipers preveem prejuízo | **Inconclusiva**: não há dado real |
@@ -85,9 +85,9 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 | Verificação | Resultado |
 |---|---|
 | Suíte completa no Windows, neste PR | No commit final. O número está na [descrição do PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), porque só existe depois do último commit |
-| Suíte no Linux, em 12 partes, antes dos últimos ajustes de tela | 223 grupos, sem defeito do programa. Duas partes pararam por serem rodadas fora da raiz do repositório e passaram ao repetir |
-| Windows em cada PR, no commit final | 29: 298.557 verificações. 30: 298.706. 31: 299.656. 32: 319.506. 33: 313.272. Nenhuma falha |
-| O que o Windows apontou antes disso | `horarios quarentena`, na frente C: a troca de fuso simulada pelo teste não alcançava `DateTime.Now` no .NET Framework. O teste foi corrigido, e o programa não tinha defeito. `aprendizado janela`, na integração em `4178fb2` (335.523 verificações, 1 grupo com falha): defeito real, descrito abaixo. `saidas: reserva do agente`, em `79ea381` (335.431 verificações, 7 grupos com falha): corrida de um teste que já vinha da 526. O relógio de 500 ms da janela às vezes iniciava o estudo das saídas antes do teste, e os outros seis grupos falharam por herdar a recusa simulada. Com esse relógio a 5 ms, o teste antigo falha em 5 de 12 vezes e o corrigido em nenhuma de 12. As verificações dele não mudaram, e o programa também não |
+| Suíte no Linux, com as quatro correções juntas | 235 grupos, cerca de 337 mil verificações, 0 falhas. Ficou fora só `524 video com som`, que leva 7 minutos e roda no Windows. Os 73 grupos desta rodada rodaram de novo com um relógio em passos de 15,6 ms, sem falha |
+| Windows em cada PR | O resultado do commit final de cada um está na descrição do PR 34 |
+| O que o Windows apontou antes da primeira revisão | `horarios quarentena`, na frente C: a troca de fuso simulada pelo teste não alcançava `DateTime.Now` no .NET Framework. O teste foi corrigido, e o programa não tinha defeito. `aprendizado janela`, na integração em `4178fb2` (335.523 verificações, 1 grupo com falha): defeito real, descrito abaixo. `saidas: reserva do agente`, em `79ea381` (335.431 verificações, 7 grupos com falha): corrida de um teste que já vinha da 526. O relógio de 500 ms da janela às vezes iniciava o estudo das saídas antes do teste, e os outros seis grupos falharam por herdar a recusa simulada. Com esse relógio a 5 ms, o teste antigo falha em 5 de 12 vezes e o corrigido em nenhuma de 12. As verificações dele não mudaram, e o programa também não |
 | Testes existentes | Nenhum enfraquecido, pulado ou apagado |
 
 ### O que o pedido exigia
@@ -112,23 +112,25 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 
 ## 7. Comparação com a 526
 
-- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. No Windows, contra a `main` compilada na hora, as mesmas linhas também são idênticas (`4178fb2`). O resultado do commit final está na descrição do PR 34.
+Tudo nesta seção foi repetido depois das correções, sobre o conjunto das quatro frentes.
+
+- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. A mesma comparação roda no Windows contra a `main` compilada na hora, e o resultado do commit final está na descrição do PR 34.
 - **Com todos os estudos ligados** e uma cadeia simulada que mente, cai e recusa, as mesmas linhas. O acelerado do teste deixa os estudos fazerem poucas consultas nele, então o isolamento da rede é provado à parte, em `p0 conjunto acesso proprio`: nenhuma fonte do motor recebeu pedido novo.
 - **Código de decisão:** mudaram `13`, `14` e `15`, que leem a cadeia. O hash foi de `e40193a7311eaaef` para `10463bed6ef8e08c`, com prova registrada. A única diferença é que uma recusa definitiva chega ao motor cerca de 1,4 s antes, porque deixou de ser repetida.
-- **Atualização ensaiada** com o código publicado da 526 e dados fictícios: carteira, posição e histórico iguais; mesma coorte; trecho seguido e observação somada continuam. Com outros parâmetros, a coorte muda, como deve.
+- **Atualização ensaiada** com o código publicado da 526 e dados fictícios: caixa, posição e operações iguais, os eventos do histórico permanente preservados byte a byte, com os novos no fim, e a mesma coorte. Um trecho seguido de 10 horas continuou contando depois da troca, e a observação somada também. Com outros parâmetros, a coorte muda, como deve. Fechamento forçado encerra o trecho e mantém os dados, também como deve.
 - **Volta para a 526:** abre os mesmos dados e ignora a pasta nova. O trecho seguido de 72 horas recomeça, porque a 526 não conhece a prova de compatibilidade. A observação somada continua.
 
 **Limite:** entradas fixas não provam igualdade no tempo da rede real.
 
 ## 8. Desempenho e armazenamento
 
-Medido no Windows do GitHub, no commit `4178fb2`: 120 minutos de uso simulados em tempo acelerado, com 60 tokens a cada varredura. Compara as três situações entre si e não mede um dia real.
+120 minutos de uso simulados em tempo acelerado, com 60 tokens a cada varredura, já com as correções. Compara as três situações entre si e não mede um dia real. A tabela é do Linux. A do Windows, no commit final, está na [descrição do PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34).
 
 | Situação | Ciclo médio | Pior ciclo | Processador | Memória a mais | Disco | Consultas |
 |---|---|---|---|---|---|---|
-| Tudo desligado | 1,13 ms | 199,8 ms | 1,8 s | 0,8 MB | 2 KB | 0 |
-| Como entregue | 1,08 ms | 59,8 ms | 2,0 s | 0,8 MB | 182 KB | 0 |
-| Tudo ligado | 1,23 ms | 63,0 ms | 2,1 s | 1,0 MB | 182 KB | 28 |
+| Tudo desligado | 1,70 ms | 94,4 ms | 2,5 s | 1,0 MB | 2 KB | 0 |
+| Como entregue | 1,79 ms | 66,5 ms | 2,8 s | 0,4 MB | 186 KB | 0 |
+| Tudo ligado | 2,01 ms | 61,9 ms | 3,1 s | 0,5 MB | 187 KB | 27 |
 
 O pior ciclo do primeiro caso inclui o aquecimento do programa. Com o tempo acelerado, os estudos fazem poucas consultas, então o custo delas está na tabela seguinte, com os limites de cada frente.
 
@@ -140,7 +142,7 @@ Medidas de cada frente:
 | Memória | Cerca de 2 MB com 360 amostras, mais até 20 MB de qualidade e rejeitados no limite | Até cerca de 24 MB do acesso, 14 MB de dossiês e 4 MB do vigia, nos limites |
 | Disco em `estudos-cadeia` | Estimativa de 1,3 MB por dia. Limites de 480 MB em dados e 48 MB em acesso | Mais 80 MB de dossiês, 11 MB de endereços e 20 MB de risco, no máximo |
 
-**Pacote:** cerca de 1.980.000 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 117 mil bytes, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
+**Pacote:** cerca de 2.018.000 bytes dos 2.097.152 aceitos pelos atualizadores instalados. As correções custaram cerca de 38 mil bytes, e **sobram cerca de 79 mil, menos do que uma frente do tamanho das desta rodada,** que usam de 74 a 113 KB cada. A próxima rodada de código precisa tratar disso primeiro.
 
 ## 9. Riscos e limitações
 
@@ -151,6 +153,7 @@ Medidas de cada frente:
 5. **Coleta ligada por padrão.** Só escuta, mas grava em disco. Pode ser desligada em Configurações.
 6. **Tamanho do pacote,** no item 8.
 7. **As 72 horas.** A continuidade foi ensaiada com dados fictícios, não no computador do Kauan.
+8. **Dois operadores não são certeza.** O programa compara o endereço dos nós. Se duas empresas usassem o mesmo servidor por trás, a concordância valeria menos do que parece.
 
 ## 10. O que vem desligado
 
@@ -174,3 +177,51 @@ Ligar ou desligar um estudo não muda a coorte nem as 72 horas.
 3. **Próxima rodada de código: separar o motor da tela** (etapas N1 e N2 do [plano](docs/memoria/CLOUD.md)) e abrir espaço no pacote. Não custa nada e prepara o servidor.
 4. **Depois da coleta,** medir se LP livre, zero vendas e grupos separam os colapsos dos demais, em período reservado. Só então discutir um filtro.
 5. **Não** treinar modelo, não abrir outra rede e não mexer em stops com os dados atuais.
+
+## 13. Rodada corretiva de 29/12/2026
+
+A revisão independente do ChatGPT sobre `0fcc758` apontou oito itens e **não** autorizou a publicação. Cada ponto foi conferido no código revisado antes de ser corrigido. As tabelas completas, com causa, impacto e teste de cada um, estão nos relatórios de cada frente. Regras do motor, entrada de US$ 5 e `StrictBlocks` não mudaram.
+
+| Item | Resultado | O que acontecia | O que mudou | Teste |
+|---|---|---|---|---|
+| 1. Colapso e memória de criadores | **Confirmado** | Com um só operador, o quadro dizia "colapso confirmado", a classe de risco mudava e a memória permanente guardava o colapso, mesmo se o segundo discordasse | Seis situações separadas: suspeita, um operador, dois de acordo, divergência, segundo sem resposta e impossível verificar. Só dois operadores diferentes que concordam geram a leitura `colapso_confirmado_utc`, única prova aceita pela memória, pela classe e pelo aprendizado. A hora da primeira evidência e a da confirmação ficam em campos próprios | `p0 rug operadores`, `p0 carteiras colapso`, `p0 conjunto confirmacao` |
+| 1. `saida_possivel` | **Confirmado** | Continuava publicada depois da discordância | Desconhecida até os dois concordarem | `p0 rug operadores` |
+| 2. Preço extremo isolado | **Confirmado** | Um preço de 20 vezes no fechamento virava +1900% nos cinco horizontes | O horizonte espera uma segunda leitura que concorde. Sem ela não há retorno em nenhum arquivo. A suspeita e a hora da confirmação ficam registradas | `aprendizado extremo` |
+| 3. Pesos | **Confirmado** | Uma amostra futura, que ficou fora, baixava um peso de 1 para 0,5 | O peso conta só o grupo dentro da mesma parte, e excluída pesa zero. Os grupos são formados em ordem de tempo | `aprendizado divisao`, `aprendizado corte congelado` |
+| 4. Relatório de prontidão | **Confirmado** | Excluídas entravam nas estatísticas | Treino e validação em seções próprias. Excluídas e teste mostram só quantidade e motivo | `aprendizado partes` |
+| 5. Vendas com leitura incompleta | **Confirmado** | Zero vendas era publicado como lido na cadeia mesmo com blocos faltando | Três respostas: nenhuma no período completo, nenhuma na parte lida, impossível verificar. Só a primeira é zero | `p0 rug vendas cobertura` |
+| 6. Hora em que se soube | **Confirmado** | O colapso recebia a hora da cotação, anterior à confirmação. Dossiês levavam a hora do começo da leitura | Cada fato leva a hora em que ficou conhecido. Ocorrência, consulta e conhecimento são campos separados | `p0 carteiras colapso`, `horarios bloco` |
+| 6. Rede do nó | **Confirmado** | Nenhum nó provava ser da BNB Chain | `eth_chainId` igual a `0x38` antes de qualquer resposta valer, a cada dez minutos e depois de cada falha. No máximo 432 perguntas por dia, dentro da cota | `rpc rede` |
+| 6. Hora do bloco | **Confirmado** | Bloco do futuro ou sem idade era aceito como atual | Os dois são recusados | `horarios bloco`, `p0 rug confirmacao` |
+| 6. Nó atrasado na ponta e relógio local errado | **Refutado** | Nó mais de 30 s atrasado já era recusado, e a idade já vinha do relógio da rede. As durações do vigia usam um contador próprio | Nada no programa. Os casos ganharam teste, com o computador 190 s errado | `horarios bloco` |
+| 7. Falha ao gravar | **Confirmado** | Resultado e contagem saíam da memória antes de o registro ser aceito | Só saem depois de aceitos, e a gravação é tentada de novo | `aprendizado falha de gravacao` |
+| 7. Exportação incremental | **Confirmado** | Os cortes eram refeitos a cada exportação | `cortes.json` fixa os cortes de um estudo. Se ele sumir ou não servir, nada é escrito | `aprendizado corte congelado` |
+| 7. Retirada inferida ou comprovada | **Confirmado** | Um só rótulo para os dois casos | "Inferida pelas reservas" e "comprovada por evento" separadas. Nas cotações, `inferido` | `p0 rug confirmacao`, `aprendizado colapso na cadeia` |
+| 7. Os 90% de 2.012 casos | **Confirmado** | Pareciam prova de remoção de LP | Agora constam como inferência, e a hipótese é inconclusiva | |
+
+### Conferência das frentes juntas
+
+`p0 conjunto confirmacao` leva uma suspeita por todas as frentes, com o programa real: vigia, quadro, classe de risco, memória de criadores, gravação em disco, amostra e resultado de aprendizado. No código revisado ele falhava já na primeira resposta. Agora passa em oito situações: o primeiro operador errado; o segundo vendo o que o primeiro não viu; o segundo sem resposta; ninguém respondendo; o mesmo operador duas vezes; os dois de acordo; e reinício entre as respostas, com o segundo concordando ou discordando. Quando os dois concordam, também confere que antes da confirmação ninguém sabia dela, e que a volta posterior da liquidez não apaga o fato provado.
+
+### Outros defeitos achados e corrigidos
+
+- Queda à metade recebia a classe "colapso confirmado" e contava como colapso do criador. Pode ser uma venda grande.
+- O que só a DEX Screener informou era somado ao que a cadeia confirmou. Agora fica em `criador_esvaziados_n`.
+- Um colapso só era aprendido se chegasse outra cotação, e um pool morto pode não ter outra.
+- Trocas que não puderam ser lidas eram ignoradas sem aviso.
+- Um nó parado repetia por até 30 s a idade da primeira leitura.
+- O Windows acusou duas falhas durante esta rodada. `horarios bloco`, em `a02e8d0`, era defeito da correção: a ordem das respostas vinha da hora do computador, que anda em passos de até 16 ms, e agora vem de um contador. `aprendizado falha de gravacao`, em `aa4779f`, era do teste, que dependia da velocidade do disco.
+
+### Testes que mudaram de expectativa
+
+Alguns testes desta mesma rodada descreviam o defeito e agora exigem mais. O peso de 0,5 passou a ser 1. Colapso com um só operador, na vigia, na classe e na memória, deixou de ser aceito. Zero vendas com o relógio atrasado passou a desconhecido, e a primeira evidência deixou de contar como confirmação. Nenhum arquivo de teste perdeu verificações, nenhum teste foi pulado ou apagado, e os que vieram da 526 não mudaram de expectativa.
+
+### O que continua pendente
+
+1. **Nada rodou com a rede real.** O comportamento dos nós, inclusive o do `eth_chainId`, foi provado só com respostas simuladas.
+2. As duas leituras de um colapso podem ser de blocos diferentes. Se a liquidez voltar entre elas, o resultado é "operadores discordam".
+3. O evento de retirada é lido em um operador só.
+4. Um preço extremo confirmado mais de 5 minutos depois é marcado como parcial. Descartá-lo esconderia 92 quedas das 1.349 amostras medidas. Um estudo pode exigir só `observado`.
+5. Se o relógio do computador estiver muito adiantado ao abrir, a memória de criadores esquece endereços vistos uma única vez. A cópia anterior do arquivo fica guardada.
+6. Um colapso confirmado enquanto o estudo de criadores está desligado só é aprendido se a leitura ainda estiver no quadro.
+7. Um colapso gravado antes desta rodada, sem o número de operadores, volta a desconhecido. A linha antiga não é apagada.
