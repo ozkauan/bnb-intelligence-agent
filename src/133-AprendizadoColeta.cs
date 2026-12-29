@@ -84,18 +84,22 @@ namespace BNBIntelligence {
   // ---- What came later. Only quotes that some other part of the program asked for.
   List<LearnTrack> Of(string pool){List<LearnTrack> l;return byPool.TryGetValue(pool,out l)?l:null;}
   public void See(Token t,bool empty,DateTime now){var l=Of(ObservationResearch.Key(t));if(l!=null)foreach(var a in l)a.See(t,empty,now);}
-  public void Refused(string pool){var l=Of(pool);if(l!=null)foreach(var a in l)if(!a.Complete)a.Refused++;}
+  public void Refused(string pool,DateTime at){var l=Of(pool);if(l!=null)foreach(var a in l)if(a.Within(at))a.Refused++;}
   // The source was asked about these contracts. heard = the pool was in the answer, good or bad.
-  public void Answered(ICollection<string> asked,Func<string,bool> heard){foreach(var a in active)if(!a.Track.Complete&&asked.Contains(a.Track.CA)&&!heard(a.Track.Key))a.Track.Absent++;}
+  public void Answered(ICollection<string> asked,Func<string,bool> heard,DateTime at){foreach(var a in active)if(a.Track.Within(at)&&asked.Contains(a.Track.CA)&&!heard(a.Track.Key))a.Track.Absent++;}
   // The contract got a critical alert after the sample. It is a fact of the future: it stays with the result.
+  // Nothing that became known after the 125 minutes enters, even when the program only looks at it later and the result is still open.
   // proven = when two operators of the chain agreed that the liquidity is gone. A suspicion, or one operator alone, never comes here: it is not a result.
   public void Alerts(Func<string,Token> live,DateTime now,Func<LearnTrack,StudyReading> proven=null){
-   if(proven!=null)foreach(var a in active)if(!a.Track.ChainAt.HasValue&&!a.Track.Complete){var r=proven(a.Track);if(r!=null&&r.State==ReadingState.Proven&&r.KnownAt>a.Track.Started&&r.KnownAt<=now)a.Track.ChainAt=r.KnownAt;}
-   foreach(var a in active)if(!a.Track.Complete&&!a.Track.AlertAt.HasValue&&!a.Track.Blocked){var t=live(a.Track.CA);if(t!=null&&Rejections.Alerted(t))a.Track.AlertAt=now;}
+   if(proven!=null)foreach(var a in active)if(!a.Track.ChainAt.HasValue&&!a.Track.Complete){var r=proven(a.Track);if(r!=null&&r.State==ReadingState.Proven&&a.Track.Within(r.KnownAt)&&r.KnownAt<=now)a.Track.ChainAt=r.KnownAt;}
+   foreach(var a in active)if(a.Track.Within(now)&&!a.Track.AlertAt.HasValue&&!a.Track.Blocked){var t=live(a.Track.CA);if(t!=null&&Rejections.Alerted(t))a.Track.AlertAt=now;}
   }
   static DateTime Hour(DateTime t){return new DateTime(t.Year,t.Month,t.Day,t.Hour,0,0,DateTimeKind.Utc);}
+  double Jump(DateTime now,TimeSpan at){return (now-lastTick).TotalSeconds-(at-lastCounter).TotalSeconds;}
+  // The clock changed, or the computer slept, since the last pass. What arrives now cannot be placed after the samples in progress: the next pass closes them.
+  public bool Jumped(DateTime now){return ready&&Math.Abs(Jump(now,Elapsed()))>ClockJump;}
   public void Tick(DateTime now,RunContext run){
-   if(!Ready(now))return;var at=Elapsed();double jump=(now-lastTick).TotalSeconds-(at-lastCounter).TotalSeconds;lastTick=now;lastCounter=at;string why=null;
+   if(!Ready(now))return;var at=Elapsed();double jump=Jump(now,at);lastTick=now;lastCounter=at;string why=null;
    // Times taken before and after a change of the clock cannot be compared. The ones in progress end here and say why.
    if(Math.Abs(jump)>ClockJump){why="o relógio do computador mudou "+Math.Round(jump).ToString("+0;-0",CultureInfo.InvariantCulture)+" s, ou o computador foi suspenso";Count("mudança do relógio");episodes.Clear();}
    foreach(var a in active.ToArray()){a.Track.Tick(now,why);if(!a.Track.Complete||!Finish(a))continue;active.Remove(a);var l=Of(a.Track.Key);if(l!=null){l.Remove(a.Track);if(l.Count==0)byPool.Remove(a.Track.Key);}}

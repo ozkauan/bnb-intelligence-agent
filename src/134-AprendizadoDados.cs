@@ -12,7 +12,7 @@ namespace BNBIntelligence {
   public string Id,Kind,Opportunity,CA,Pool,Creator,Funder,Dex,Cohort,Build,Reason,Flaw,Part,PartWhy;public long Seq;public DateTime At;public bool First;public double? Liquidity;public int Group;public double Weight;
   public LearnOutcome[] Outcomes; // null = there is no result yet
  }
- public struct LearnOutcome {public char State;public bool Collapse,Doubt,Suspect;public float? Gross,Net,Max,Min;}
+ public struct LearnOutcome {public char State;public bool Collapse,Doubt,Suspect,Lost;public float? Gross,Net,Max,Min;}
 
  // The stored records as a dataset: checks, chronological division and files for a program outside. It reads the disk and changes nothing in it.
  public sealed class LearnSet {
@@ -35,12 +35,13 @@ namespace BNBIntelligence {
    foreach(var r in List(e["estudos"]))if(string.CompareOrdinal(T(r,"conhecido"),e.At)>0)return "informação do futuro: "+T(r,"nome");return N(e["valores"] as Dictionary<string,object>,"preco")>0?null:"sem preço";
   }
   static string FlawOf(HistoryEvent e,DateTime sample){
-   if(e.When<sample)return "resultado anterior à amostra";var all=e["horizontes"] as Dictionary<string,object>;if(all==null)return "resultado ilegível";
-   foreach(var x in all){int h;var d=x.Value as Dictionary<string,object>;if(d==null||!int.TryParse(x.Key,NumberStyles.Integer,CultureInfo.InvariantCulture,out h))return "resultado ilegível";var read=N(d,"lido_min");if(read.HasValue&&read+.01<h)return "resultado lido antes do horizonte";}return null;
+   if(e.When<sample)return "resultado anterior à amostra";var all=e["horizontes"] as Dictionary<string,object>;if(all==null)return "resultado ilegível";const string late="resultado com informação de depois do limite";
+   foreach(var x in all){int h;var d=x.Value as Dictionary<string,object>;if(d==null||!int.TryParse(x.Key,NumberStyles.Integer,CultureInfo.InvariantCulture,out h))return "resultado ilegível";var read=N(d,"lido_min");if(read.HasValue&&read+.01<h)return "resultado lido antes do horizonte";if(read>h+LearnTrack.Window(h)||new[]{"max_min","min_min","colapso_min"}.Any(k=>N(d,k)>h+LearnTrack.Window(h))||new[]{"suspeita_min","confirmado_min","colapso_confirmado_min"}.Any(k=>N(d,k)>LearnTrack.EndMinutes))return late;}
+   return new[]{"alerta_min","colapso_cadeia_min"}.Any(k=>N(e.Data,k)>LearnTrack.EndMinutes)?late:null;
   }
   static LearnOutcome[] Outcomes(HistoryEvent e){
    var all=e["horizontes"] as Dictionary<string,object>;Func<Dictionary<string,object>,string,float?> f=(d,k)=>{var v=N(d,k);return v.HasValue?(float?)v.Value:null;};
-   return Horizons.Select(h=>{var d=Of(all,h) as Dictionary<string,object>;var s=T(d,"estado");return new LearnOutcome{State=s==LearnHorizon.Observed?'o':s==LearnHorizon.Partial?'p':'d',Collapse=T(d,"colapso")==LearnTrack.Inferred,Suspect=N(d,"suspeita_bruto").HasValue&&!N(d,"confirmado_min").HasValue,Doubt=T(d,"colapso")=="desconhecido"||T(d,"colapso")=="suspeita",Gross=f(d,"bruto"),Net=f(d,"liquido"),Max=f(d,"max"),Min=f(d,"min")};}).ToArray();
+   return Horizons.Select(h=>{var d=Of(all,h) as Dictionary<string,object>;var s=T(d,"estado");return new LearnOutcome{State=s==LearnHorizon.Observed?'o':s==LearnHorizon.Partial?'p':'d',Collapse=T(d,"colapso")==LearnTrack.Inferred,Lost=T(d,"saida")==LearnTrack.NoPool,Suspect=N(d,"suspeita_bruto").HasValue&&!N(d,"confirmado_min").HasValue,Doubt=T(d,"colapso")=="desconhecido"||T(d,"colapso")=="suspeita",Gross=f(d,"bruto"),Net=f(d,"liquido"),Max=f(d,"max"),Min=f(d,"min")};}).ToArray();
   }
   static string Same(string s){return string.IsNullOrEmpty(s)?null:string.Intern(s);}
   public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0){
@@ -110,19 +111,32 @@ namespace BNBIntelligence {
    "colapso_cadeia|resultado|comprovado|texto|Só existe quando dois operadores da rede concordam. Vazio não quer dizer que não houve","colapso_cadeia_min|resultado|comprovado|min|Minuto em que os dois concordaram","suspeita_bruto|resultado|medido|%|Preço extremo visto na hora do horizonte. Sozinho não é resultado","suspeita_min|resultado|medido|min|Minuto da primeira leitura extrema","confirmado_min|resultado|medido|min|Minuto da leitura que confirmou o preço extremo. Vazio: não confirmado"};
   static string Line(IEnumerable<object> cells){return string.Join(",",cells.Select(c=>c is bool?((bool)c?"1":"0"):DiagnosticsLog.Cell(c)));}
   // The cuts of a study. The file is written once and never again: with it, every later export to the folder divides at the same two moments.
-  public sealed class Frozen {public string Primeiro,Ultimo,RegraDivisao,Corte1,Corte2,CongeladoUtc;public long Seq;}
+  // Selo is a hash of the other fields. It finds a file that was changed by mistake or by hand, not somebody who also makes the seal again; for that there are the manifest and the samples.
+  public sealed class Frozen {public string Primeiro,Ultimo,RegraDivisao,Corte1,Corte2,CongeladoUtc,Selo;public long Seq;public string Seal(){return History.Hash(string.Join("|","cortes",Primeiro,Ultimo,RegraDivisao,Corte1,Corte2,CongeladoUtc,Seq.ToString(CultureInfo.InvariantCulture)));}}
+  // Only the exact text that the export writes is a date here: anything else was changed.
+  static DateTime? Exact(string s){var t=History.Time(s);return t!=DateTime.MinValue&&History.Text(t)==s?(DateTime?)t:null;}
+  static IOException Broken(string why){return new IOException("Os cortes congelados desta pasta não conferem: "+why+". Nada foi escrito, e os arquivos continuam como estavam. Recoloque o "+FrozenFile+" original ou escolha outra pasta.");}
   public const string FrozenFile="cortes.json";
-  static Frozen Cuts(string to,string start,Func<long,HistoryEvent> at,bool expected,JavaScriptSerializer js){
+  static Frozen Cuts(string to,string start,Func<long,HistoryEvent> at,bool expected,Manifest old,JavaScriptSerializer js){
    string file=Path.Combine(to,FrozenFile);if(!File.Exists(file)){if(expected)throw new IOException("O arquivo "+FrozenFile+" dos cortes congelados sumiu desta pasta. Nada foi escrito. Recoloque o arquivo ou escolha outra pasta.");return null;}Frozen f=null;try{f=js.Deserialize<Frozen>(File.ReadAllText(file));}catch(Exception){}
-   if(f==null||string.IsNullOrEmpty(f.Corte1)||string.IsNullOrEmpty(f.Corte2)||string.CompareOrdinal(f.Corte1,f.Corte2)>=0)throw new IOException("Os cortes congelados desta pasta não podem ser lidos. Nada foi escrito, para não mudar a divisão do estudo.");
-   var end=at(f.Seq);bool other=f.Primeiro!=start||end==null||end.Id!=f.Ultimo;if(other||f.RegraDivisao!=Division)throw new IOException("Esta pasta tem cortes congelados de "+(other?"outros registros":"outra regra de divisão")+". Nada foi escrito. Escolha outra pasta.");return f;
+   if(f==null||string.IsNullOrEmpty(f.Corte1)||string.IsNullOrEmpty(f.Corte2))throw new IOException("Os cortes congelados desta pasta não podem ser lidos. Nada foi escrito, para não mudar a divisão do estudo.");
+   var end=at(f.Seq);bool other=f.Primeiro!=start||end==null||end.Id!=f.Ultimo;if(other||f.RegraDivisao!=Division)throw new IOException("Esta pasta tem cortes congelados de "+(other?"outros registros":"outra regra de divisão")+". Nada foi escrito. Escolha outra pasta.");
+   DateTime? one=Exact(f.Corte1),two=Exact(f.Corte2);if(!one.HasValue||!two.HasValue||!Exact(f.CongeladoUtc).HasValue)throw Broken("há uma data inválida");if(one>=two)throw Broken("o primeiro corte não vem antes do segundo");
+   if(old!=null&&old.CortesCongelados&&(old.Corte1!=f.Corte1||old.Corte2!=f.Corte2))throw Broken("as datas são diferentes das que o manifesto guardou");if(f.Selo!=f.Seal())throw Broken("o conteúdo mudou depois do congelamento");return f;
+  }
+  // A cut is always the time of a sample that existed when it was frozen, and both are inside the time of those samples.
+  static void Fits(Frozen f,LearnSet d){
+   DateTime one=History.Time(f.Corte1),two=History.Time(f.Corte2);var had=d.Rows.Where(r=>r.Seq<=f.Seq&&r.At!=DateTime.MinValue).Select(r=>r.At).ToArray();
+   if(had.Length==0||one<had.Min()||two>had.Max())throw Broken("os cortes estão fora do período das amostras congeladas");if(!had.Contains(one)||!had.Contains(two))throw Broken("não há amostra congelada na hora de um dos cortes");
   }
   // Writes what is new since the last export to the same folder. A file that was cut, or that belongs to other records, makes it write everything again, and it says so.
   // freeze = keep from now on the cuts that this export finds.
   public static string Export(HistoryStore store,string to,out LearnSet set,bool freeze=false){
    Directory.CreateDirectory(to);var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};string path=Path.Combine(to,"manifesto.json"),why=null;var cut=store.Mark();if(!cut.Ready())throw new IOException("Os registros não responderam.");
-   Manifest old=null;try{if(File.Exists(path))old=js.Deserialize<Manifest>(File.ReadAllText(path));}catch(Exception){why="o manifesto não pôde ser lido";}
-   var head=store.Read(null,cut).FirstOrDefault();string start=head==null?"":head.Id;Func<long,HistoryEvent> at=n=>{var e=n>0?store.Read(null,cut,n-1).FirstOrDefault():null;return e!=null&&e.Seq==n?e:null;};var frozen=Cuts(to,start,at,old!=null&&old.CortesCongelados,js);
+   Manifest old=null;string raw="";try{if(File.Exists(path)){raw=File.ReadAllText(path);old=js.Deserialize<Manifest>(raw);}}catch(Exception){why="o manifesto não pôde ser lido";}
+   var head=store.Read(null,cut).FirstOrDefault();string start=head==null?"":head.Id;Func<long,HistoryEvent> at=n=>{var e=n>0?store.Read(null,cut,n-1).FirstOrDefault():null;return e!=null&&e.Seq==n?e:null;};var frozen=Cuts(to,start,at,raw.Contains("\"CortesCongelados\":true"),old,js);
+   // Everything is read and compared before the first file of the folder changes.
+   set=frozen==null?Read(store,cut):Read(store,cut,History.Time(frozen.Corte1),History.Time(frozen.Corte2),frozen.Seq);if(frozen!=null)Fits(frozen,set);
    if(old!=null){
     var end=at(old.Seq);
     if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Id!=old.Ultimo))why="a pasta é de outros registros";
@@ -134,9 +148,9 @@ namespace BNBIntelligence {
     foreach(var e in store.Read(null,cut,m.Seq)){Write(e,open,js);m.Seq=e.Seq;m.Ultimo=e.Id;rows++;}
     foreach(var w in open){w.Value.Flush();((FileStream)w.Value.BaseStream).Flush(true);m.Arquivos[w.Key]=w.Value.BaseStream.Length;}
    }finally{foreach(var w in open.Values)w.Dispose();}
-   set=frozen==null?Read(store,cut):Read(store,cut,History.Time(frozen.Corte1),History.Time(frozen.Corte2),frozen.Seq);var all=set;string kept="";Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Delete(file);File.Move(tmp,file);};
+   var all=set;string kept="";Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Delete(file);File.Move(tmp,file);};
    if(frozen!=null)kept=" Cortes congelados mantidos.";else if(freeze&&all.NoDivision!=null)kept=" Os cortes não foram congelados: "+all.NoDivision+".";
-   else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=m.Ultimo,Seq=m.Seq,RegraDivisao=Division,Corte1=History.Text(all.Cut1.Value),Corte2=History.Text(all.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};put(FrozenFile,w=>w.Write(js.Serialize(frozen)));kept=" Cortes congelados nesta exportação.";}
+   else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=m.Ultimo,Seq=m.Seq,RegraDivisao=Division,Corte1=History.Text(all.Cut1.Value),Corte2=History.Text(all.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};frozen.Selo=frozen.Seal();put(FrozenFile,w=>w.Write(js.Serialize(frozen)));kept=" Cortes congelados nesta exportação.";}
    all.CutsFrozen=frozen!=null;m.CortesCongelados=frozen!=null;
    // The division is written again each time. Without frozen cuts they walk with the data, and a study must not mix two of them.
    put("divisao.csv",w=>{w.WriteLine("amostra,momento_utc,parte,motivo,grupo,peso,primeira,coorte,tem_resultado");foreach(var r in all.Rows)w.WriteLine(Line(new object[]{r.Id,r.At,r.Part,r.PartWhy,r.Group,Math.Round(r.Weight,6),r.First,r.Cohort,r.Outcomes!=null}));});
@@ -176,7 +190,7 @@ namespace BNBIntelligence {
    foreach(var p in new[]{LearnSet.Train,LearnSet.Validation}){
     var part=seen.Where(r=>r.Part==p).ToArray();title("RESULTADOS "+(p==LearnSet.Train?"DO TREINO":"DA VALIDAÇÃO")+" (primeira amostra de cada oportunidade: "+part.Length+")");if(d.NoDivision!=null){line("Nenhum retorno é mostrado enquanto não há divisão: "+d.NoDivision+".");continue;}
     for(int i=0;i<LearnSet.Horizons.Length;i++){int k=i;var done=part.Where(r=>r.Outcomes!=null).Select(r=>r.Outcomes[k]).ToArray();line(LearnSet.Horizons[i]+" min: "+States(done,part.Length)+". Colapso inferido por duas cotações, sem prova da cadeia: "+done.Count(o=>o.Collapse)+", sem como saber: "+done.Count(o=>!o.Collapse&&o.Doubt)+", preço extremo sem confirmação: "+done.Count(o=>o.Suspect));
-     line("   Bruto: "+Spread(done.Select(o=>o.Gross)));line("   Líquido estimado: "+Spread(done.Select(o=>o.Net)));int lost=done.Count(o=>o.Collapse&&!o.Net.HasValue);if(lost>0&&done.Any(o=>o.Net.HasValue))line("   Líquido estimado, com o colapso contado como perda total: "+Spread(done.Select(o=>o.Collapse&&!o.Net.HasValue?(float?)-100:o.Net)));}
+     line("   Bruto: "+Spread(done.Select(o=>o.Gross)));line("   Líquido estimado: "+Spread(done.Select(o=>o.Net)));int lost=done.Count(o=>o.Lost&&!o.Net.HasValue);if(lost>0&&done.Any(o=>o.Net.HasValue))line("   Líquido estimado, com o pool sem liquidez contado como perda total: "+Spread(done.Select(o=>o.Lost&&!o.Net.HasValue?(float?)-100:o.Net)));}
    }
    title("FORA DAS ESTATÍSTICAS DE RESULTADO");var o2=good.Where(r=>r.Part==LearnSet.Out).GroupBy(r=>r.PartWhy).Select(g=>g.Key+" "+g.Count()).ToArray();line("Excluídas, com peso zero: "+(o2.Length==0?"nenhuma":string.Join(", ",o2)));line("Reservadas para o teste: "+good.Count(r=>r.Part==LearnSet.Test)+". O resultado delas não é mostrado");
    title("MEDIÇÃO (descrição geral das "+first.Length+" oportunidades válidas, de todas as partes, sem retornos)");for(int i=0;i<LearnSet.Horizons.Length;i++){int k=i;line(LearnSet.Horizons[i]+" min: "+States(first.Where(r=>r.Outcomes!=null).Select(r=>r.Outcomes[k]).ToArray(),first.Length));}

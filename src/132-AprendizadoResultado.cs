@@ -37,25 +37,31 @@ namespace BNBIntelligence {
   }
   double? Result(double? quantity,double? tax,Token t){return quantity.HasValue&&tax.HasValue&&t.Liquidity>0?(double?)((PaperMath.Sell(quantity.Value*t.Price.Value,Costs.Gas,Costs.Fee,Costs.Slip,tax,t.Liquidity,false)/Costs.Amount-1)*100):null;}
   bool Mine(Token t){return t!=null&&string.Equals(CA,t.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(Pair,Dex,t);}
+  // The pool is without liquidity now: two readings or more, 10 seconds apart, and none since then that showed it back. CollapsedAt is only the memory of the first time.
+  bool Drained{get{return LowReads>1&&(LowLast.Value-LowFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds;}}
+  public DateTime Ends{get{return Started.AddMinutes(EndMinutes);}} // the last instant of which this sample may know something
+  public bool Within(DateTime at){return !Complete&&at>Started&&at<=Ends;}
   double Minutes(DateTime at){return Math.Round((at-Started).TotalMinutes,2);}
   static double? Round(double? v){return v.HasValue?(double?)Math.Round(v.Value,3):null;}
   // One quote that was already judged. It must be newer than the sample and than the previous one, so nothing from before the sample or out of order counts.
   // empty = the source answered and the pool has no liquidity: it says something about the exit and nothing about the price.
   public bool See(Token t,bool empty,DateTime now){
-   if(Complete||!Mine(t)||t.Seen<=Started||t.Seen<=Last||t.Seen>now||now-t.Seen>TimeSpan.FromSeconds(60))return false;
-   LongestGap=Math.Max(LongestGap,(t.Seen-Last).TotalSeconds);Last=t.Seen;Readings++;double? liquidity=empty?0:t.Liquidity;
+   if(!Mine(t)||!Within(t.Seen)||t.Seen<=Last||t.Seen>now||now-t.Seen>TimeSpan.FromSeconds(60))return false;
+   Tick(t.Seen); // a horizon whose window ended before this quote closes without it
+   LongestGap=Math.Max(LongestGap,(t.Seen-Last).TotalSeconds);Last=t.Seen;Readings++;bool low=false;double? liquidity=empty?0:t.Liquidity;
    if(liquidity>=0){
     LowLiquidity=Math.Min(LowLiquidity??double.MaxValue,liquidity.Value);
-    if(Liquidity>0&&liquidity<=Liquidity*Collapsed){if(!LowFirst.HasValue)LowFirst=t.Seen;LowReads++;LowLast=t.Seen;if(!CollapsedAt.HasValue&&LowReads>1&&(LowLast.Value-LowFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds){CollapsedAt=LowFirst;CollapseKnown=t.Seen;}}
-    else if(!CollapsedAt.HasValue){LowReads=0;LowFirst=LowLast=null;}
+    if(Liquidity>0&&liquidity<=Liquidity*Collapsed){if(!LowFirst.HasValue)LowFirst=t.Seen;low=true;LowReads++;LowLast=t.Seen;if(!CollapsedAt.HasValue&&Drained){CollapsedAt=LowFirst;CollapseKnown=t.Seen;}}
+    else{LowReads=0;LowFirst=LowLast=null;}
    }
    double? gross=!empty&&t.Price>0?(double?)((t.Price.Value/Price-1)*100):null;if(gross.HasValue&&(double.IsNaN(gross.Value)||double.IsInfinity(gross.Value)))gross=null;
    // One reading with a price ten times higher, or almost zero, may be a defect of the source. It is only a suspicion until a second reading, 10 seconds later or
-   // more, is on the same side (going up, with at most twice the difference), or until the liquidity is gone in two readings. Leaving the confirmed ones out would hide the best and the worst cases.
-   bool wild=Wild(gross),sure=true;if(wild){Extreme=true;if(!WildFirst.HasValue||!Agree(WildGross,gross.Value)){WildFirst=t.Seen;WildGross=gross.Value;}sure=(t.Seen-WildFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds||gross<0&&CollapsedAt.HasValue;}
+   // more, is on the same side (going up, with at most twice the difference), or until the pool is empty in this reading and in an earlier one. A pool that was empty once and came back confirms nothing. Leaving the confirmed ones out would hide the best and the worst cases.
+   bool gone=low&&Drained,wild=Wild(gross),sure=true;if(wild){Extreme=true;if(!WildFirst.HasValue||!Agree(WildGross,gross.Value)){WildFirst=t.Seen;WildGross=gross.Value;}sure=(t.Seen-WildFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds||gross<0&&gone;}
    var denied=new Dictionary<string,LearnHorizon>();foreach(var k in Waiting.Keys.ToArray()){
-    var x=Waiting[k];bool gone=x.Gross<0&&CollapsedAt.HasValue;if(!gross.HasValue&&!gone)continue; // no price: nothing for or against
-    if(!gross.HasValue||Agree(x.Gross.Value,gross.Value)){if(gone||(t.Seen-Started).TotalMinutes-x.SuspectMin>=Rejections.ConfirmSeconds/60.0)Settle(k,x,t.Seen);continue;}
+    // The empty pool speaks about this fall only if it began to be empty before it, or up to 5 minutes later.
+    var x=Waiting[k];bool dry=x.Gross<0&&gone&&(LowFirst.Value-Started).TotalMinutes-x.SuspectMin<=ConfirmMinutes;if(!gross.HasValue&&!dry)continue; // no price: nothing for or against
+    if(!gross.HasValue||Agree(x.Gross.Value,gross.Value)){if(dry||(t.Seen-Started).TotalMinutes-x.SuspectMin>=Rejections.ConfirmSeconds/60.0)Settle(k,x,t.Seen,dry);continue;}
     // The next price denies it. Inside the window of the horizon that price is the result; after it there is none.
     Waiting.Remove(k);if((t.Seen-Started).TotalMinutes>End(k))Horizons[k]=Denied(x,"preço extremo desmentido pela leitura seguinte");else denied[k]=x;
    }
@@ -71,22 +77,23 @@ namespace BNBIntelligence {
   void Extend(double gross,DateTime at){if(!Max.HasValue||gross>Max){Max=gross;MaxAt=at;}if(!Min.HasValue||gross<Min){Min=gross;MinAt=at;}}
   // The value is the one of the first reading, which is the nearest to the horizon. The second one only says that it was true, and when that was known.
   // It may come until the end of the following, or the pools that nobody quotes again after the fall would vanish; more than 5 minutes later the result is only partial.
-  void Settle(string k,LearnHorizon x,DateTime at){
+  // dry = the pool is empty now. The first collapse stays written as a fact of the way, also when the pool came back and this fall was confirmed by another price.
+  void Settle(string k,LearnHorizon x,DateTime at,bool dry){
    Waiting.Remove(k);x=x.Copy();x.ConfirmMin=Minutes(at);if(x.ConfirmMin-x.SuspectMin>ConfirmMinutes){x.State=LearnHorizon.Partial;x.Why="preço extremo confirmado só "+Math.Round(x.ConfirmMin.Value-x.SuspectMin.Value)+" min depois";}if(!x.Max.HasValue||x.Gross>x.Max){x.Max=x.Gross;x.MaxMin=Round(x.SuspectMin);}if(!x.Min.HasValue||x.Gross<x.Min){x.Min=x.Gross;x.MinMin=Round(x.SuspectMin);}
-   if(CollapsedAt.HasValue&&Minutes(CollapsedAt.Value)<=x.SuspectMin){x.Collapse=Inferred;x.CollapseMin=Minutes(CollapsedAt.Value);x.CollapseKnown=Minutes(CollapseKnown.Value);x.Exit=NoPool;}Horizons[k]=x;
+   if(CollapsedAt.HasValue&&Minutes(CollapsedAt.Value)<=x.SuspectMin){x.Collapse=Inferred;x.CollapseMin=Minutes(CollapsedAt.Value);x.CollapseKnown=Minutes(CollapseKnown.Value);if(dry&&Minutes(LowFirst.Value)<=Math.Round(x.SuspectMin.Value,2))x.Exit=NoPool;}Horizons[k]=x;Extend(x.Gross.Value,Started.AddMinutes(x.SuspectMin.Value));
   }
   // The price does not enter as a result, but what was seen stays written.
   static LearnHorizon Denied(LearnHorizon x,string why){x=x.Copy();x.State=LearnHorizon.Unknown;x.Why=why;x.Gross=x.Net=x.Ceiling=null;if(x.Exit==Possible)x.Exit="desconhecida";return x;}
   // Closes the horizons whose window passed. why = something that ended the measuring for all of them, like a jump of the clock.
   public bool Tick(DateTime now,string why=null,bool all=true){
-   bool any=false;foreach(var k in Waiting.Keys.ToArray()){var x=Waiting[k];bool over=now>Started.AddMinutes(EndMinutes);if(over||why!=null&&all){Waiting.Remove(k);Horizons[k]=Denied(x,"preço extremo sem confirmação"+(why==null?"":": "+why));any=true;}}
+   bool any=false;foreach(var k in Waiting.Keys.ToArray()){var x=Waiting[k];bool over=now>Ends;if(over||why!=null&&all){Waiting.Remove(k);Horizons[k]=Denied(x,"preço extremo sem confirmação"+(why==null?"":": "+why));any=true;}}
    foreach(int h in ShadowStudy.Horizons)if(!Horizons.ContainsKey(K(h))&&!Waiting.ContainsKey(K(h))&&(why!=null&&all||now>Started.AddMinutes(h+Window(h)))){Horizons[K(h)]=Measure(null,null,null,why??Missing());any=true;}return any;
   }
   // The program was closed or stopped: a window that passed in the meantime has no reading, and that is the reason.
   public void Resume(DateTime now){Tick(now,"o programa estava fechado",false);}
-  string Missing(){return CollapsedAt.HasValue?"pool sem liquidez":Refused>0?"só cotações recusadas, antigas ou congeladas":Absent>0?"a fonte respondeu sem o par":Readings==0?"nenhuma cotação depois da amostra":"fora do acompanhamento na janela";}
+  string Missing(){return Drained?"pool sem liquidez":Refused>0?"só cotações recusadas, antigas ou congeladas":Absent>0?"a fonte respondeu sem o par":Readings==0?"nenhuma cotação depois da amostra":"fora do acompanhamento na janela";}
   // Inferred = from the liquidity that the source tells, in two readings. It is not a proof on chain that somebody took the liquidity away.
-  public const string Inferred="inferido";const string NoPool="improvável: pool sem liquidez",Possible="estimada possível";
+  public const string Inferred="inferido";internal const string NoPool="improvável: pool sem liquidez",Possible="estimada possível";
   LearnHorizon Measure(Token t,double? gross,double? liquidity,string why){
    var x=new LearnHorizon{Readings=Readings,LongestGap=Math.Round(LongestGap),Max=Round(Max),Min=Round(Min),MaxMin=MaxAt.HasValue?(double?)Minutes(MaxAt.Value):null,MinMin=MinAt.HasValue?(double?)Minutes(MinAt.Value):null,LowLiquidityPct=Liquidity>0?Round(LowLiquidity/Liquidity*100):null,Extreme=Extreme};
    bool seen=liquidity.HasValue||t!=null;if(seen)x.AtMin=Minutes(Last);if(liquidity.HasValue){x.Liquidity=Math.Round(liquidity.Value,2);x.LiquidityPct=Liquidity>0?Round(liquidity/Liquidity*100):null;}
@@ -95,7 +102,7 @@ namespace BNBIntelligence {
    // A collapse that was not seen is only "not seen" when the whole way was followed.
    x.Collapse=CollapsedAt.HasValue?Inferred:LowReads>0?"suspeita":x.State==LearnHorizon.Observed?"não visto":"desconhecido";if(CollapsedAt.HasValue){x.CollapseMin=Minutes(CollapsedAt.Value);x.CollapseKnown=Minutes(CollapseKnown.Value);}
    // An estimate, never a proof of sale: nobody sent an order.
-   x.Exit=CollapsedAt.HasValue&&!(liquidity>Liquidity*Collapsed)?NoPool:AlertAt.HasValue||Blocked?"improvável: alerta no contrato":t==null||x.Quiet?"desconhecida":!Quantity.HasValue?"desconhecida: imposto não verificado":Possible;return x;
+   x.Exit=Drained?NoPool:AlertAt.HasValue||Blocked?"improvável: alerta no contrato":t==null||x.Quiet?"desconhecida":!Quantity.HasValue?"desconhecida: imposto não verificado":Possible;return x;
   }
   public Dictionary<string,object> Data(){
    var all=new Dictionary<string,object>();foreach(int h in ShadowStudy.Horizons){LearnHorizon x;if(!Horizons.TryGetValue(K(h),out x))continue;var d=new Dictionary<string,object>();Action<string,object> put=(k,v)=>{if(v!=null)d[k]=v;};

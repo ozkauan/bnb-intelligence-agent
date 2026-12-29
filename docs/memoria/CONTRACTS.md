@@ -91,10 +91,10 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 
 - `colapso_confirmado_utc` é a **única** prova de colapso para memória permanente, rótulo ou classe. Só existe com dois operadores, e `KnownAt` é a hora da confirmação. Depois de reabrir o programa, volta com a hora original: repetição é o mesmo fato.
 - `colapso_primeira_evidencia_utc` é a hora do primeiro operador. É provisória e continua registrada mesmo se o segundo discordar.
-- `saida_possivel` fica desconhecida até os dois concordarem.
+- `saida_possivel` fica desconhecida até os dois concordarem. É a pior das duas contas, com fonte, bloco e hora do operador que a deu.
 - `colapso_causa` é `Estimated` quando a retirada foi inferida pelas reservas, e `Proven` quando o evento `Burn` explica pelo menos metade do que sumiu.
 
-**Vendas (A).** `vendas_reais_n` igual a zero só existe com o período todo lido (`Proven`, cobertura 1). Nenhuma venda em leitura parcial é `Unknown`. Venda em leitura parcial é um mínimo, `Estimated`. `vendas_situacao` diz qual dos casos é.
+**Vendas (A).** `vendas_reais_n` igual a zero só existe com o período todo lido, até o último bloco (`Proven`, cobertura 1). O mesmo vale para `lp_removida_pct` igual a zero. Nenhuma venda em leitura parcial é `Unknown`. Venda em leitura parcial é um mínimo, `Estimated`. `vendas_situacao` diz qual dos casos é.
 
 Nome novo pode ser criado: siga o padrão e acrescente aqui no mesmo PR. D grava o que encontrar no quadro, sem lista fixa.
 

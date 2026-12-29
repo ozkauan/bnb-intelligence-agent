@@ -52,7 +52,7 @@ Iniciada pelo Kauan em 28/12/2026, sobre a 526: segurança on-chain, prevenção
 | C | RPC, horários, cotações e cobertura do Shadow | [PR 32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32), aguardando revisão |
 | D | Base de dados para aprendizado, sem treino | [PR 30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30), aguardando revisão |
 
-A primeira revisão independente, sobre `0fcc758`, não autorizou a publicação. As correções de 29/12/2026 estão nos mesmos PRs, com o resultado de cada apontamento na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026), e esperam nova revisão.
+A primeira revisão independente, sobre `0fcc758`, não autorizou a publicação. As correções de 29/12/2026 estão nos mesmos PRs, com o resultado de cada apontamento na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026). A segunda revisão, sobre `0f8dce9`, aceitou essas correções e deixou cinco pontos, corrigidos no PR 34 e respondidos na [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026). Falta a nova revisão.
 
 Se for aprovada, entra por **um** merge do PR 34, e os outros são encerrados sem merge. Falta dar o número da build.
 

@@ -16,10 +16,12 @@ namespace BNBIntelligence {
   // What one reading says by itself.
   public const string Gone="colapso",Fell="queda forte",Middle="intermediário",Calm="sem queda";
   public const string Withdrawn="liquidez retirada",Sold="venda, sem retirada de LP",Inferred="inferida pelas reservas",ByEvent="comprovada por evento",NoEvent="inferida; sem evento de retirada no período lido",SmallEvent="inferida; o evento encontrado é menor que a queda";
-  public string Id,Address,Pair,Dex,Kind,Flow,Source,Verdict=Open,Why,Cause,CauseProof,Nodes,First,Second,FirstNode,SecondNode,EngineReason,Exit="desconhecida",ExitWhy;public DateTime Suspected;public DateTime? Closed;public bool Held,Refused,PriceStopped,Resumed,Recovered,Announced;
+  public string Id,Address,Pair,Dex,Kind,Flow,Source,Verdict=Open,Why,Cause,CauseProof,Nodes,First,Second,FirstNode,SecondNode,EngineReason,Exit="desconhecida",ExitWhy,ExitNode;public DateTime Suspected;public DateTime? Closed;public bool Held,Refused,PriceStopped,Resumed,Recovered,Announced;
   // By the clock of the computer: when the first operator said it, when the second one agreed, when the source showed the liquidity again, and when the present state became known.
   public DateTime? FirstUtc,ConfirmedUtc,RecoveredUtc,KnownUtc,CauseUtc;
   public double? Price,Liquidity,RefPrice,RefLiquidity,ChainLiquidity,Unit,FirstReadS,ConfirmS,EngineS,EventS,ExitValue,ExitBefore;public long? Block,SecondBlock,EventBlock;public DateTime? BlockAt,SecondBlockAt;public int Attempts,Misses,LateTries,Confirmations,OriginTries;public double NextTry;
+  // Which reading gave the estimate of the exit. It may be the first or the second operator, each one at its own block.
+  public long? ExitBlock;public DateTime? ExitBlockAt;
   internal double Clock; // the counter of this session. Not saved: another session has another counter
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex);}}
   [ScriptIgnore] public bool Real{get{return Confirmations==2&&(Verdict==Confirmed||Verdict==Strong);}}
@@ -29,7 +31,7 @@ namespace BNBIntelligence {
 
  // Listens to every quote that arrives, also the ones that the engine refused, and never asks anything. It only says: this looks like the liquidity went away.
  public sealed class LiquidityWatch {
-  public const string Rules="vigia-2";public const double Gone=.10,Fallen=.50,Withdrawn=.60,StillPrice=.15,Whole=.70,Least=1000,SilentSeconds=45,Memory=600,CoolSeconds=300;public const int MostPools=4000;
+  public const string Rules="vigia-3";public const double Gone=.10,Fallen=.50,Withdrawn=.60,StillPrice=.15,Whole=.70,Least=1000,SilentSeconds=45,Memory=600,CoolSeconds=300;public const int MostPools=4000;
   sealed class Mark {public double Clock,Liquidity,Price;public string Origin;}
   sealed class Pool {public AssetKey Asset;public readonly List<Mark> Marks=new List<Mark>();public double Last,Quiet=double.NegativeInfinity;public bool Silent;}
   readonly Dictionary<string,Pool> pools=new Dictionary<string,Pool>(StringComparer.Ordinal);double lastMonitor=double.NegativeInfinity,pruned;public int Count{get{return pools.Count;}}
@@ -121,16 +123,16 @@ namespace BNBIntelligence {
   }
   static void State(CollapseCase c,string verdict,DateTime now){c.Verdict=verdict;c.KnownUtc=now;}
   // What was concluded from one operator does not survive when the second one does not agree. The first answer stays in First, FirstUtc and in the log.
-  internal static void Forget(CollapseCase c,string why){c.Cause=c.CauseProof=null;c.Exit="desconhecida";c.ExitValue=null;c.ExitWhy=why;}
+  internal static void Forget(CollapseCase c,string why){c.Cause=c.CauseProof=null;c.Exit="desconhecida";c.ExitValue=null;c.ExitNode=null;c.ExitBlock=null;c.ExitBlockAt=null;c.ExitWhy=why;}
   // Would a sale have received something at that block? It is an account over the reserves, never an execution: the order would only enter one or more blocks later.
-  // With two readings the worse one stays.
+  // With two readings the worse one stays, with its operator, block and time.
   static void Way(CollapseCase c,PoolState s,double qty){
-   if(!(qty>0)||!(c.RefPrice>0)){c.ExitWhy="quantidade desconhecida";return;}c.ExitBefore=qty*c.RefPrice;double value=0;string exit="não",why="o pool não tem mais com o que pagar";
+   if(!(qty>0)||!(c.RefPrice>0)){if(!c.ExitValue.HasValue)c.ExitWhy="quantidade desconhecida";return;}double before=qty*c.RefPrice.Value,value=0;if(!c.ExitValue.HasValue)c.ExitBefore=before;string exit="não",why="o pool não tem mais com o que pagar";
    if(s.Paid>0){
     if(!s.Root.HasValue||!s.Unit.HasValue){if(!c.ExitValue.HasValue)c.ExitWhy="pool V3: o valor depende das faixas que sobraram";return;}
-    double sent=qty*(1-Fee);value=Math.Max(0,sent*s.Paid.Value/(s.Tokens.Value+sent)*s.Unit.Value-Gas);double share=value/c.ExitBefore.Value;exit=share>=.5?"possível no bloco lido":share<.1?"não":"só em parte";why="conta sobre as reservas do bloco, sem o imposto do token e sem garantia de que a ordem entraria";
+    double sent=qty*(1-Fee);value=Math.Max(0,sent*s.Paid.Value/(s.Tokens.Value+sent)*s.Unit.Value-Gas);double share=value/before;exit=share>=.5?"possível no bloco lido":share<.1?"não":"só em parte";why="conta sobre as reservas do bloco, sem o imposto do token e sem garantia de que a ordem entraria";
    }
-   if(c.ExitValue<=value)return;c.Exit=exit;c.ExitValue=value;c.ExitWhy=why;
+   if(c.ExitValue<=value)return;c.ExitBefore=before;c.ExitNode=s.Node;c.ExitBlock=s.Block;c.ExitBlockAt=s.Stamp==null?null:s.Stamp.BlockAt;c.Exit=exit;c.ExitValue=value;c.ExitWhy=why;
   }
   // Reserves and price only suggest a withdrawal. Its own event proves it, when what left is at least half of what disappeared.
   // It is asked some seconds later, because the node of the events may still not have that block.
@@ -158,7 +160,7 @@ namespace BNBIntelligence {
    var list=new List<StudyReading>{Reading(c)};if(!CollapseCase.Falls(c.First)||!c.FirstUtc.HasValue)return list;Action<StudyReading> add=i=>{i.Source=i.Source??"BNB Chain";i.Rules=LiquidityWatch.Rules;if(i.KnownAt==DateTime.MinValue)i.KnownAt=c.KnownUtc??DateTime.MinValue;list.Add(i);};
    add(new StudyReading{Key="colapso_primeira_evidencia_utc",State=ReadingState.Estimated,Text=Iso(c.FirstUtc.Value),Block=c.Block,BlockAt=c.BlockAt,Trust=Trust.Low,Operators=1,Limits=c.Real?"um operador; confirmado depois por outro":c.Confirmations==2?"um operador; o segundo não confirmou":"um operador, sem confirmação"});
    if(c.Real&&c.Verdict==CollapseCase.Confirmed)add(new StudyReading{Key="colapso_confirmado_utc",State=ReadingState.Proven,Text=Iso(c.ConfirmedUtc.Value),Source=c.Nodes,Block=c.SecondBlock,BlockAt=c.SecondBlockAt,Coverage=1,Trust=Trust.High,Operators=2});
-   bool out1=c.Real&&c.Exit!="desconhecida";add(new StudyReading{Key="saida_possivel",State=out1?ReadingState.Estimated:ReadingState.Unknown,Text=out1?c.Exit:null,Why=out1?null:c.Real?c.ExitWhy??"não calculada":c.Verdict==CollapseCase.OneFell?"aguarda o segundo operador":c.ExitWhy??"sem confirmação",Block=c.Block,BlockAt=c.BlockAt,Trust=out1?Trust.Low:Trust.None,Limits=out1?c.ExitWhy:null});
+   bool out1=c.Real&&c.Exit!="desconhecida";add(new StudyReading{Key="saida_possivel",State=out1?ReadingState.Estimated:ReadingState.Unknown,Text=out1?c.Exit:null,Why=out1?null:c.Real?c.ExitWhy??"não calculada":c.Verdict==CollapseCase.OneFell?"aguarda o segundo operador":c.ExitWhy??"sem confirmação",Source=out1?c.ExitNode:null,Block=out1?c.ExitBlock:null,BlockAt=out1?c.ExitBlockAt:null,Operators=out1&&c.ExitNode!=null?(int?)1:null,Trust=out1?Trust.Low:Trust.None,Limits=out1?c.ExitWhy:null});
    if(c.Real){bool proof=c.CauseProof==CollapseCase.ByEvent&&c.EventBlock.HasValue;add(new StudyReading{Key="colapso_causa",KnownAt=c.CauseUtc??DateTime.MinValue,State=c.Cause==null?ReadingState.Unknown:proof?ReadingState.Proven:ReadingState.Estimated,Text=c.Cause,Why=c.Cause==null?"sem as reservas de um pool V2, só o evento diz a causa":null,Block=proof?c.EventBlock:c.Block,Trust=c.Cause==null?Trust.None:proof?Trust.Medium:Trust.Low,Limits=c.Cause==null?null:c.CauseProof,Operators=c.Cause==null?null:(int?)1});}
    return list;
   }

@@ -26,7 +26,7 @@ Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no r
 | Rejeitados sem vaga ou interrompidos sumiam das contas | Não entravam em nenhum denominador | `rpc rejeitados casos` |
 | Shadow seguia com lotes de 30 depois de um limite da fonte | Sem pausa nem retomada gradual | `rpc rejeitados no programa` |
 
-A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em 29/12/2026: colapso tratado como fato com um só operador, preço extremo isolado como retorno, peso que dependia de amostra excluída, zero vendas com leitura incompleta, nó sem prova de rede e hora anterior à do conhecimento. Tabela na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026).
+A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em 29/12/2026: colapso tratado como fato com um só operador, preço extremo isolado como retorno, peso que dependia de amostra excluída, zero vendas com leitura incompleta, nó sem prova de rede e hora anterior à do conhecimento. Tabela na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026). A segunda revisão, sobre `0f8dce9`, achou mais cinco, também corrigidos: [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026).
 
 **Aberto, espera autorização:** bloco ausente dentro de um lote é aceito como leitura parcial. A correção (`StrictBlocks`) existe, está desligada e exige coorte nova.
 

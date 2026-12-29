@@ -8,7 +8,7 @@ namespace BNBIntelligence {
  // Who really sold in this pool. No sale is a hypothesis under study, not a sentence: a legitimate token may spend its first minutes without one.
  public sealed class Seller {public int Sales,Buys;public double Usd,Tokens;public long LastBuy;}
  public sealed class SalesLedger {
-  public const int MostWallets=1500,RoundTripBlocks=20;public const string Rules="vendas-2";
+  public const int MostWallets=1500,RoundTripBlocks=20;public const string Rules="vendas-3";
   public string Asset;public long From,To;public int Buys,Sells,NoWallet,BuyNoWallet,RoundTrips,Moves;public double BuyUsd,SellUsd;public bool UsdGap,Cut;public long LastSell,FirstTrade;public Dictionary<string,Seller> Wallets=new Dictionary<string,Seller>();public DateTime Touched;
   // The transfers of the token into the pool that were not a sale, over the blocks MovesFrom to MovesTo. Naive counters call them sales.
   public long MovesFrom,MovesTo;
@@ -35,6 +35,7 @@ namespace BNBIntelligence {
  public static class SalesReader {
   public const int EnoughSales=5,MostSenders=20,NearHead=40;public const string Sold="houve venda",NoneWhole="nenhuma venda no período completo",NonePart="nenhuma venda na parte lida";public const double Concentrated=80,Artificial=50;
   public static readonly string[] Keys={"compras_reais_n","vendas_reais_n","vendedores_distintos_n","vendas_reais_usd","vendas_por_hora","ultima_venda_min","maior_vendedor_pct","vendas_concentradas","vendas_ida_volta_pct","transferencias_sem_troca_n","vendas_situacao","vendas_cobertura_pct"};
+  // NearHead = how late the reading may be and still be good enough to wait for the next round, with no new question. It says nothing about what was read: see Readings.
   // Continues from the last block read. Returns null when it went well, or the reason.
   public static ChainResult Update(AssetKey a,SalesLedger l,double? ageMinutes,StudyPriority priority){
    var head=SpareChain.Now.Read(new ChainRequest{Study=Studies.Sales,Priority=priority,Asks=new[]{ChainAsk.Call(a.Address,"0x18160ddd")}});if(!head.Ok||!head.Block.HasValue)return new ChainResult{Issue=head.Ok?AskIssue.Transient:head.Issue,Why=head.Why};BlockPace.See(head);
@@ -45,16 +46,17 @@ namespace BNBIntelligence {
    // Same blocks, now by the Transfer of the token into the pool. Only a complete reading is counted.
    var t=SpareChain.Now.Logs(new LogRequest{Study=Studies.Sales,Address=a.Address,Priority=priority,From=from,To=b.To,Topics=new object[]{SwapCodec.Transfer,null,ChainWord.Topic(a.Pair)}});
    if(t.Ok&&t.Complete&&(l.MovesTo==0||l.MovesTo==from-1)){var swaps=new HashSet<string>(b.Rows.Select(x=>x.Tx),StringComparer.OrdinalIgnoreCase);l.Moves+=t.Rows.Where(e=>!swaps.Contains(e.Tx)).Select(e=>e.Tx).Distinct().Count();if(l.MovesTo==0)l.MovesFrom=from;l.MovesTo=b.To;}
-   // The part that is missing is asked again soon, and until then nobody calls this a whole reading.
+   // A part that is missing is asked again soon. Up to NearHead blocks, which are the usual delay of the node of the events, it waits for the next reading.
    return to-l.To<=NearHead?head:new ChainResult{Issue=b.Issue==AskIssue.None?AskIssue.Transient:b.Issue,Why=b.Why,Block=to,Stamp=head.Stamp};
   }
   public static List<StudyReading> Readings(SalesLedger l,ChainResult head){
    var list=new List<StudyReading>();const string source="BNB Chain, eventos do pool";
    if(!l.Started||l.To<l.From||head==null||!head.Block.HasValue){var state=head!=null&&head.Issue==AskIssue.Off?ReadingState.NotAsked:head!=null&&head.Issue==AskIssue.Unsupported?ReadingState.Unknown:ReadingState.Failed;foreach(var k in Keys)list.Add(StudyReading.Missing(k,head==null?"sem leitura":head.Why??"falha na consulta",state,source));foreach(var r in list)r.Rules=SalesLedger.Rules;return list;}
-   long now=Math.Max(head.Block.Value,l.To);int trades=l.Buys+l.Sells;bool near=now-l.To<=NearHead,all=near&&l.From==l.First&&l.Illegible==0;double cover=all?1:Math.Min(.999,(l.To-l.From+1)/(double)Math.Max(1,(near?l.To:now)-l.First+1)*(trades+1)/(trades+1+l.Illegible));
+   long now=Math.Max(head.Block.Value,l.To);int trades=l.Buys+l.Sells;bool all=l.To>=now&&l.From==l.First&&l.Illegible==0;double cover=all?1:Math.Min(.999,(l.To-l.From+1)/(double)Math.Max(1,now-l.First+1)*(trades+1)/(trades+1+l.Illegible));
+   // Every block up to the head has to be read before a zero is a zero: the sale may be in the last one. One block that is missing makes this a partial reading.
    // Three different answers: no sale with everything read, no sale in the part that was read, and nothing read. Only the first one is a zero.
-   var gaps=new List<string>();if(!near)gaps.Add("só até o bloco "+l.To+"; faltam "+(now-l.To)+" blocos");if(l.From>l.First)gaps.Add((l.From-l.First)+" blocos antes do "+l.From+" ficaram sem leitura numa pausa"+(l.Earlier>0?", e já havia "+l.Earlier+" vendas":""));if(l.Illegible>0)gaps.Add(l.Illegible+" trocas não puderam ser lidas");
-   string part=gaps.Count==0?null:"parcial: "+string.Join("; ",gaps),range=part!=null?"no mínimo; "+part:l.Birth?null:"desde o bloco "+l.From+"; a criação do pool pode ter ficado fora",blank="nenhuma venda na parte lida ("+(100*cover).ToString("0",CultureInfo.InvariantCulture)+"%); "+part;bool none=l.Sells==0&&!all;
+   var gaps=new List<string>();if(l.To<now)gaps.Add("só até o bloco "+l.To+"; "+(now-l.To==1?"falta 1 bloco":"faltam "+(now-l.To)+" blocos"));if(l.From>l.First)gaps.Add((l.From-l.First)+" blocos antes do "+l.From+" ficaram sem leitura numa pausa"+(l.Earlier>0?", e já havia "+l.Earlier+" vendas":""));if(l.Illegible>0)gaps.Add(l.Illegible+" trocas não puderam ser lidas");
+   string part=gaps.Count==0?null:"parcial: "+string.Join("; ",gaps),range=part!=null?"no mínimo; "+part:l.Birth?null:"desde o bloco "+l.From+"; a criação do pool pode ter ficado fora",blank="nenhuma venda na parte lida ("+(100*cover).ToString("0.#",CultureInfo.InvariantCulture)+"%); "+part;bool none=l.Sells==0&&!all;
    Action<string,double?,string,bool,string,string,double> put=(key,value,text,proven,limits,why,known)=>list.Add(value.HasValue||text!=null?new StudyReading{Key=key,State=proven&&all?ReadingState.Proven:ReadingState.Estimated,Value=value,Text=text,Source=source,Block=l.To,BlockAt=l.To==head.Block&&BlockPace.Timely(head.Stamp)?head.Stamp.BlockAt:null,Coverage=Math.Max(0,Math.Min(1,cover*known)),Trust=!all||known<.8?Trust.Low:proven?Trust.High:Trust.Medium,Limits=limits==null?part??(proven?null:"estimativa"):part==null||limits.Contains(part)?limits:limits+"; "+part,Rules=SalesLedger.Rules}:new StudyReading{Key=key,State=ReadingState.Unknown,Why=why,Source=source,Rules=SalesLedger.Rules});
    put("compras_reais_n",l.Buys==0&&!all?null:(double?)l.Buys,null,true,range,"nenhuma compra na parte lida; "+part,1);put("vendas_reais_n",none?null:(double?)l.Sells,null,true,range,blank,1);
    put("vendas_situacao",null,l.Sells+l.Earlier>0?Sold:all?NoneWhole:NonePart,true,range,null,1);put("vendas_cobertura_pct",100*cover,null,false,part??"blocos lidos do período estudado",null,1);

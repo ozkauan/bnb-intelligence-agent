@@ -1,6 +1,6 @@
 # Rodada P0: segurança on-chain, prevenção de rug pulls e base para aprendizado
 
-28/12/2026, sobre a build 526, com a [rodada corretiva de 29/12/2026](#13-rodada-corretiva-de-29122026) já aplicada. Relatório para a revisão independente. **Nada foi mesclado, publicado ou instalado, e não há número de build.** Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
+28/12/2026, sobre a build 526, com a [rodada corretiva](#13-rodada-corretiva-de-29122026) e a [segunda revisão](#14-segunda-revisão-independente-de-29122026) de 29/12/2026 já aplicadas. Relatório para a revisão independente. **Nada foi mesclado, publicado ou instalado, e não há número de build.** Segue só paper trading, com entrada de US$ 5, os mesmos stops, alvos, limites e parâmetros, e o J7 desconectado.
 
 **Em uma frase:** o programa ganhou os instrumentos para medir rug pulls, carteiras ligadas e resultados futuros, tudo sem influenciar compras ou vendas. Nenhum deles rodou ainda com a rede real, então nada está provado sobre evitar perdas.
 
@@ -15,7 +15,7 @@
 | [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `9259cf4` |
 | [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `8ea3fe7` |
 
-Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge. A revisão independente anterior foi feita sobre `0fcc758`. A diferença está em [`0fcc758...`](https://github.com/ozkauan/bnb-intelligence-agent/compare/0fcc758...claude/integracao-p0).
+Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge. A última revisão independente foi feita sobre `0f8dce9`. A diferença está em [`0f8dce9...`](https://github.com/ozkauan/bnb-intelligence-agent/compare/0f8dce9...claude/integracao-p0).
 
 ## 2. O que foi implementado
 
@@ -142,7 +142,7 @@ Medidas de cada frente:
 | Memória | Cerca de 2 MB com 360 amostras, mais até 20 MB de qualidade e rejeitados no limite | Até cerca de 24 MB do acesso, 14 MB de dossiês e 4 MB do vigia, nos limites |
 | Disco em `estudos-cadeia` | Estimativa de 1,3 MB por dia. Limites de 480 MB em dados e 48 MB em acesso | Mais 80 MB de dossiês, 11 MB de endereços e 20 MB de risco, no máximo |
 
-**Pacote:** cerca de 2.018.000 bytes dos 2.097.152 aceitos pelos atualizadores instalados. As correções custaram cerca de 38 mil bytes, e **sobram cerca de 79 mil, menos do que uma frente do tamanho das desta rodada,** que usam de 74 a 113 KB cada. A próxima rodada de código precisa tratar disso primeiro.
+**Pacote:** cerca de 2.023.000 bytes dos 2.097.152 aceitos pelos atualizadores instalados. As duas rodadas de correção custaram cerca de 43 mil bytes, e **sobram cerca de 74 mil, menos do que uma frente do tamanho das desta rodada,** que usam de 74 a 113 KB cada. A próxima rodada de código precisa tratar disso primeiro.
 
 ## 9. Riscos e limitações
 
@@ -225,3 +225,68 @@ Alguns testes desta mesma rodada descreviam o defeito e agora exigem mais. O pes
 5. Se o relógio do computador estiver muito adiantado ao abrir, a memória de criadores esquece endereços vistos uma única vez. A cópia anterior do arquivo fica guardada.
 6. Um colapso confirmado enquanto o estudo de criadores está desligado só é aprendido se a leitura ainda estiver no quadro.
 7. Um colapso gravado antes desta rodada, sem o número de operadores, volta a desconhecido. A linha antiga não é apagada.
+
+## 14. Segunda revisão independente, de 29/12/2026
+
+A revisão de `0f8dce9` aceitou as correções anteriores e deixou cinco pontos. **Os cinco foram confirmados**, reproduzidos por teste no próprio `0f8dce9` e corrigidos no PR 34. Só mudaram arquivos dos estudos. Motor, coorte, entrada de US$ 5, `StrictBlocks` e padrões das opções continuam iguais.
+
+Cada grupo de `tests/RevisaoP0.cs` foi executado nos dois códigos. A coluna "Antes" traz o que o código revisado respondeu.
+
+| Ponto | Antes, no `0f8dce9` | Agora | Testes |
+|---|---|---|---|
+| 1. Preço extremo após a recuperação | No caso descrito, bruto −99,99%, líquido −100% e mínima −99,99% aos 15 min, herdada pelos horizontes seguintes | Bruto 0 e mínima 0. A suspeita de −99,99% e o colapso do minuto 3 continuam registrados | `aprendizado recuperacao` |
+| 2. Limite temporal | Confirmação aceita 1 ms e 30 s depois dos 125 min | Aceita até o instante exato e recusada 1 ms depois, em todas as entradas | `aprendizado limite`, `limite coleta`, `limite janela` |
+| 3. Cobertura das vendas | Com venda no último bloco e 1, 20 ou 40 blocos de atraso: zero, `Proven` | Desconhecida, dizendo quantos blocos faltam. A rodada seguinte encontra a venda | `p0 rug vendas ponta`, `p0 rug lp ponta` |
+| 4. Cortes congelados | Datas inválidas, fora do período ou trocadas por outra válida eram aceitas, e a divisão era refeita | Exportação recusada, com o motivo, e nenhum arquivo da pasta muda | `aprendizado corte adulterado` |
+| 5. Origem da saída estimada | Quando a segunda conta era a pior, saía com o bloco e a hora da primeira | Operador, bloco e hora de quem deu a conta escolhida | `p0 rug saida bloco` |
+
+### 14.1 Preço extremo depois da recuperação
+
+**Causa:** a memória de que houve um colapso servia também como prova de que o pool estava vazio agora. Além do caso descrito, ela fazia um pool recuperado aparecer como "pool sem liquidez" e, sem imposto conhecido, entrar como perda de 100% em uma linha do relatório.
+
+**Regra de confirmação.** Uma queda extrema só vira resultado com uma destas evidências:
+
+1. um segundo preço, ao menos 10 segundos depois, com perda de 90% ou mais;
+2. o pool vazio nesta leitura e em outra ao menos 10 segundos antes, sem nenhuma leitura de liquidez recuperada entre elas, tendo começado a esvaziar antes da queda ou até 5 minutos depois.
+
+O desaparecimento efetivo do pool continua valendo como perda, na primeira ou na segunda vez, com e sem reinício. Liquidez desconhecida não confirma. `colapso` e a sua hora são o fato histórico. `saida` descreve a situação naquele horizonte. Pool que esvazia mais de 5 minutos depois de um preço isolado deixa aquele preço como desconhecido.
+
+### 14.2 Limite de 125 minutos
+
+**Causa:** só a passagem de um segundo fechava a amostra, e o que chegava antes dela no mesmo segundo entrava. Isso também acontecia no fim de cada janela: uma cotação posterior mudava máxima, mínima e colapso do horizonte já encerrado.
+
+**Agora** cada entrada confere a hora: cotação, pool vazio, recusa, ausência, alerta do contrato e prova da cadeia. A cotação fecha primeiro as janelas que terminaram antes dela. Salto do relógio ou suspensão é percebido antes de aplicar o que chegou. A leitura da base recusa registros com informação posterior ao limite, venham de onde vierem.
+
+**Cortes:** fica fora a amostra cujos 125 minutos terminam no corte ou depois. Por isso nenhuma confirmação tardia leva informação da validação ao treino, nem do teste à validação. Testado 1 ms antes, no instante e 1 ms depois dos dois cortes.
+
+### 14.3 Cobertura das vendas
+
+Os 40 blocos continuam só como atualidade: decidem se vale repetir a consulta já. Zero comprovado exige todos os blocos até a ponta. O teste cobre 0, 1, 20, 40 e 41 blocos, com e sem venda, e confere que completar não custa mais pedidos do que a primeira leitura. **O mesmo defeito existia em "nenhuma retirada de LP"** e foi corrigido junto.
+
+**Consequência:** quando o nó dos eventos vier atrás da ponta, "sem venda" ficará desconhecido e a classe poderá dizer "dados insuficientes". Com que frequência isso acontece só se saberá na rede real.
+
+### 14.4 Cortes congelados
+
+Tudo é lido e comparado antes de tocar em qualquer arquivo: formato exato das datas, ordem, igualdade com o manifesto anterior, selo sobre o conteúdo, período das amostras congeladas e existência de uma amostra na hora exata de cada corte. Manifesto cortado que ainda diz que havia cortes também impede a exportação sem eles. Perder só o manifesto não bloqueia: os cortes certos são mantidos.
+
+**Limite:** o selo encontra alteração acidental ou manual, e não é assinatura. Quem refizer selo e manifesto, escolhendo a hora de outra amostra real, não é percebido.
+
+### 14.5 Origem da saída estimada
+
+O caso guarda operador, bloco e hora da conta escolhida, inclusive no arquivo e no `risco_alertas.csv`, em três colunas novas no fim. Testado com a primeira pior, a segunda pior, contas iguais, uma delas ausente, discordância e reinício entre as respostas e no fim.
+
+### 14.6 Validação
+
+| Verificação | Resultado |
+|---|---|
+| Suíte no Linux | 338.122 verificações em 243 grupos, 0 falhas. O vídeo com som só é verificado no Windows |
+| Grupos da P0 com o relógio em passos de 16 ms, como no Windows | 81 grupos, 0 falhas |
+| `--decisoes` contra a 526, de fábrica e com todos os estudos ligados | 84.076 linhas idênticas nos dois casos |
+| Migração da 526, com dados fictícios | Caixa, posição, coorte e trecho contínuo de 10 horas preservados. O histórico anterior continua byte a byte no começo do novo. Parâmetro trocado abre outra coorte. A volta à 526 recomeça só o trecho contínuo |
+| Exportação incremental | Acrescenta só o novo e mantém a divisão, com e sem o manifesto |
+| Consumo no Linux, por segundo de tela | 1,85 ms em média com tudo desligado, 1,95 ms como entregue e 2,20 ms com tudo ligado. Consultas: 0, 0 e 28 em 24 minutos simulados |
+| Windows, pacote final e consumo no Windows | No [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), para o commit final |
+
+**Teste que mudou de expectativa:** em `p0 rug vendas cobertura`, 20 blocos de atraso contavam como leitura completa. Era a tolerância apontada no ponto 3, e agora o teste exige o contrário. Nenhum teste foi apagado ou pulado.
+
+**Continua pendente:** nada rodou com a rede real, e os números de quedas confirmadas tarde (seção 13) foram medidos antes desta regra. Os demais limites da seção 13 continuam valendo.

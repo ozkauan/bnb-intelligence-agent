@@ -38,7 +38,7 @@ namespace BNBIntelligence {
   LearnCosts LearnCostsNow(){return new LearnCosts{Amount=(double)amount.Value,Gas=(double)gas.Value,Fee=(double)fee.Value,Slip=(double)slip.Value,TakeProfit=(double)autoTP.Value,Stop=(double)autoSL.Value};}
   // What the periodic reading of the followed pools found, already judged: the quotes themselves were heard before.
   void DataFollowed(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused,Dictionary<string,Token> empties){
-   if(learning==null||learning.Active==0)return;Guard("Estudos: dados",()=>{if(empties!=null)foreach(var e in empties.Values)learning.See(e,true,now);learning.Answered(requested,pool=>exact.ContainsKey(pool)||refused!=null&&refused.Contains(pool)||empties!=null&&empties.ContainsKey(pool));});
+   if(learning==null||learning.Active==0||learning.Jumped(now))return;Guard("Estudos: dados",()=>{if(empties!=null)foreach(var e in empties.Values)learning.See(e,true,now);learning.Answered(requested,pool=>exact.ContainsKey(pool)||refused!=null&&refused.Contains(pool)||empties!=null&&empties.ContainsKey(pool),now);});
   }
   partial void DataTick(DateTime now){
    if(learning==null)return;var w=Stopwatch.StartNew();var run=journal==null?null:journal.Now;
@@ -48,11 +48,11 @@ namespace BNBIntelligence {
     foreach(var h in learnJudged.Values)Sampled(h,h.Choices.Any(c=>c.Decision=="aprovada")?LearnSample.Approved:LearnSample.Refused,costs,run);
     foreach(var h in learnBought){foreach(var c in h.Choices){Book b;if(c.Wallet!=null&&books.TryGetValue(c.Wallet,out b)){var p=b.Positions.LastOrDefault(x=>string.Equals(x.Address,h.Token.Address,StringComparison.OrdinalIgnoreCase));if(p!=null)c.Position=p.PositionId;}}Sampled(h,LearnSample.Bought,costs,run);}
     learnJudged.Clear();learnBought.Clear();}
-   foreach(var q in learnQuotes){
+   bool jumped=learning.Jumped(now);if(jumped)learnQuotes.Clear();foreach(var q in learnQuotes){
     string key=ObservationResearch.Key(q);bool empty=q.Liquidity==0&&!(q.Photo==Photo.Older);if(!empty&&!QuoteLedger.Refused(q)&&!q.Frozen&&q.Photo!=Photo.Unjudged&&ObservationResearch.MarketQuote(q)){learnPrices[key]=q;learning.See(q,false,now);}
-    else if(empty)learning.See(q,true,now);else if(q.Photo!=Photo.Unjudged)learning.Refused(key);
+    else if(empty)learning.See(q,true,now);else if(q.Photo!=Photo.Unjudged)learning.Refused(key,now);
    }learnQuotes.Clear();if(learnPrices.Count>500)foreach(var old in learnPrices.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())learnPrices.Remove(old);
-   if(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now,a=>PublicApi.IsAddress(a.CA)?ReadingBoard.Get(new AssetKey(a.CA,a.Pair,a.Dex),ProvenCollapse):null);}
+   if(!jumped&&(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts)){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now,a=>PublicApi.IsAddress(a.CA)?ReadingBoard.Get(new AssetKey(a.CA,a.Pair,a.Dex),ProvenCollapse):null);}
    learning.Tick(now,run);if(learnTicks>600&&!learnReading&&!learnExporting&&LearnOld(TimeSpan.FromHours(6)))LearnRead();double ms=w.Elapsed.TotalMilliseconds;learnMs+=ms;learnTicks++;learnWorst=Math.Max(learnWorst,ms);
   }
   void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.Before(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}

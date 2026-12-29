@@ -38,7 +38,7 @@ namespace BNBIntelligence {
  }
 
  public static class LpReader {
-  public const string Rules="lp-1",Zero="0x0000000000000000000000000000000000000000",Dead="0x000000000000000000000000000000000000dead";
+  public const string Rules="lp-2",Zero="0x0000000000000000000000000000000000000000",Dead="0x000000000000000000000000000000000000dead";
   // Addresses published by the projects and used by DefiLlama to count what they hold (DefiLlama-Adapters: projects/pinksale and projects/unicrypt).
   public const string PinkV1="0x7ee058420e5937496f5a2096f04caa7721cf70cc",PinkV2="0x407993575c91ce7643a4d4ccacc9a98c36ee1bbe",Uncx="0xc765bddb93b0d1c1a88282ba0fa6b2d00e3e0c83";
   static readonly string[] Lockers={PinkV1,PinkV2,Uncx};
@@ -108,7 +108,8 @@ namespace BNBIntelligence {
    if(!Owners(x,owners,priority))return x;x.Unknown=Math.Max(0,x.Supply-held.Values.Sum());if(x.Unknown<x.Supply*1e-9)x.Unknown=0;Moves(x,l,x.Supply);x.Ok=true;return x;
   }
   static bool Full(LiquidityAudit x,LpLedger l){return l.Origin&&!l.Cut&&l.To>=x.Block-NearHead;}
-  static void Moves(LiquidityAudit x,LpLedger l,double now){x.Adds=l.Adds;x.Removes=l.Removes;x.Whole=Full(x,l)&&l.Late!=x.Block;x.Removed=l.Removes==0&&l.To<x.Block-NearHead?null:RemovedPct(l.Moves,now);}
+  // Full is enough to know whom to ask about the balances, which are read on the chain and must fit in the total. That nothing was removed is another thing: it needs every block.
+  static void Moves(LiquidityAudit x,LpLedger l,double now){x.Adds=l.Adds;x.Removes=l.Removes;x.Whole=Full(x,l)&&l.To>=x.Block&&l.Late!=x.Block;x.Removed=l.Removes==0&&l.To<x.Block?null:RemovedPct(l.Moves,now);}
   // A wallet can take its LP. A contract that nobody identified may be another locker, a farm or a disguise, so it is neither free nor locked.
   static bool Owners(LiquidityAudit x,KeyValuePair<string,double>[] owners,StudyPriority priority){
    if(owners.Length==0)return true;var big=owners.Where(o=>x.Pct(o.Value)>=WorthCode).Take(MostCode).ToArray();var code=big.Length==0?new object[0]:Ask(x,priority,x.Block,big.Select(o=>ChainAsk.Code(o.Key)).ToArray());if(code==null)return false;
