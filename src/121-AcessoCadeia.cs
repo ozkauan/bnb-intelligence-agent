@@ -46,7 +46,7 @@ namespace BNBIntelligence {
   public double ChainAt=double.NegativeInfinity;public string Wrong;
   public SpareNode(string url,bool state,bool logs,bool second,int span,int depth,int perMinute){Url=url;Host=new Uri(url).Host;State=state;Logs=logs;Second=second;Span=span;Depth=depth;Budget=new SpareBudget(perMinute);}
  }
- public sealed class SpareHead {public long Number;public string Hash,Parent;public DateTime At;public ChainStamp Stamp;}
+ public sealed class SpareHead {public long Number;public string Hash,Parent;public DateTime At;public ChainStamp Stamp;public double Read;}
 
  public static partial class PublicApi {
   internal sealed class SpareReply {public object[] Values;public RpcException[] Errors;public DateTime Asked,Received;public double Ms;public DateTime? Server;public int Bytes;}
@@ -191,7 +191,7 @@ namespace BNBIntelligence {
   SpareHead HeadOf(SpareNode n,string study,StudyPriority p,ChainResult to,int rest){
    lock(gate)if(n.Head!=null&&clock()-n.HeadAt<=HeadSeconds)return n.Head;
    var x=Send(n,study,p,new[]{BlockAsk("latest")},rest);if(x.Reply==null){to.Issue=x.Issue;to.Why=x.Why;return null;}
-   var h=PublicApi.SpareBlock(x.Reply.Values[0]);if(h==null){to.Issue=AskIssue.Transient;to.Why="bloco mais novo sem conteúdo";return null;}h.Stamp=StampOf(x.Reply,h.At);
+   var h=PublicApi.SpareBlock(x.Reply.Values[0]);if(h==null){to.Issue=AskIssue.Transient;to.Why="bloco mais novo sem conteúdo";return null;}h.Stamp=StampOf(x.Reply,h.At);h.Read=clock();
    // Late, in the future or without a time to compare with: this node cannot say what is happening now. In the last case it is not the fault of the node.
    var age=h.Stamp.Age;string no=!age.HasValue?"sem referência de hora para saber se o bloco é atual":Future(h.Stamp)?FutureWhy(h.Stamp):age>StaleSeconds?"nó atrasado "+age.Value.ToString("0",CultureInfo.InvariantCulture)+" s":null;
    lock(gate){n.HeadAge=age;n.Head=no==null?h:null;n.HeadAt=clock();if(no==null||age>0)n.Top=Math.Max(n.Top,h.Number);if(no!=null&&age.HasValue)n.Budget.Failed(clock());}
@@ -223,17 +223,18 @@ namespace BNBIntelligence {
    var r=new ChainAnswer();bool pinned=q.Asks.Any(a=>OfBlock.Contains(a.Method));SpareHead head=null;string prefix=n.Host+"|";
    if(pinned){if(!q.Block.HasValue){head=HeadOf(n,q.Study,q.Priority,r,q.Asks.Length+1);if(head==null)return r;}else{var k=Known(prefix+"bloco|"+q.Block.Value);if(k!=null)head=(SpareHead)k.Value;}r.Block=head!=null?head.Number:q.Block;}
    for(int i=1;;i++){
-    long at=r.Block??0;var keys=q.Asks.Select(a=>prefix+(OfBlock.Contains(a.Method)?Hex(at):"-")+"|"+a.Method+"|"+PublicApi.SpareJson(a.Args)).ToArray();var values=new object[keys.Length];var missing=new List<int>();ChainStamp newest=null;
-    for(int j=0;j<keys.Length;j++){bool of=OfBlock.Contains(q.Asks[j].Method);var k=of&&head==null?null:Known(keys[j],of?head.Hash:null);if(k==null)missing.Add(j);else{values[j]=k.Value;if(newest==null||k.Stamp.ReceivedAt>newest.ReceivedAt)newest=k.Stamp;}}
+    long at=r.Block??0;var keys=q.Asks.Select(a=>prefix+(OfBlock.Contains(a.Method)?Hex(at):"-")+"|"+a.Method+"|"+PublicApi.SpareJson(a.Args)).ToArray();var values=new object[keys.Length];var missing=new List<int>();Kept newest=null;
+    for(int j=0;j<keys.Length;j++){bool of=OfBlock.Contains(q.Asks[j].Method);var k=of&&head==null?null:Known(keys[j],of?head.Hash:null);if(k==null)missing.Add(j);else{values[j]=k.Value;if(newest==null||k.Order>newest.Order)newest=k;}}
     // The times are the ones of the last part that arrived: before it the whole answer was not known. Without a block in the request, the last part is the newest block.
-    if(missing.Count==0){r.Values=values;r.Cached=true;r.Stamp=!q.Block.HasValue&&head!=null&&head.Stamp.ReceivedAt>newest.ReceivedAt?head.Stamp:newest;Count(n,q.Study,m=>m.Cached++);return r;}
+    // The order comes from the counter: the clock of the computer walks in steps, and may go back.
+    if(missing.Count==0){r.Values=values;r.Cached=true;r.Stamp=!q.Block.HasValue&&head!=null&&head.Read>newest.At?head.Stamp:newest.Stamp;Count(n,q.Study,m=>m.Cached++);return r;}
     // The block goes in the same request, so the answers and the block come from the same server.
     var asks=missing.Select(j=>OfBlock.Contains(q.Asks[j].Method)?new ChainAsk{Method=q.Asks[j].Method,Args=(q.Asks[j].Args??new object[0]).Concat(new object[]{Hex(at)}).ToArray()}:q.Asks[j]).ToList();if(pinned)asks.Add(BlockAsk(Hex(at)));
     var x=Send(n,q.Study,q.Priority,asks.ToArray());if(x.Reply==null&&x.Issue!=AskIssue.NotYet)return Fail(r,x.Issue,x.Why);
     var now=x.Reply==null||!pinned?null:PublicApi.SpareBlock(x.Reply.Values[asks.Count-1]);bool late=x.Reply==null||x.Reply.Errors.Any(e=>e!=null&&e.Cause==RpcCause.Behind)||pinned&&now==null;string trouble=null;
     if(!late&&pinned&&now.Number!=at)return Fail(r,AskIssue.Transient,"o nó respondeu por outro bloco");
     if(!late&&pinned&&head!=null&&head.Hash!=now.Hash){late=true;trouble="os servidores do nó discordam sobre o bloco";lock(gate){n.Head=null;n.ChainAt=double.NegativeInfinity;}}
-    if(late){if(i>=Tries)return Fail(r,trouble!=null?AskIssue.Transient:AskIssue.NotYet,trouble??RpcCauses.Name(RpcCause.Behind));Count(n,q.Study,m=>m.Repeated++);if(trouble!=null){now.Stamp=StampOf(x.Reply,now.At,head);head=now;}System.Threading.Thread.Sleep(Wait*i);continue;}
+    if(late){if(i>=Tries)return Fail(r,trouble!=null?AskIssue.Transient:AskIssue.NotYet,trouble??RpcCauses.Name(RpcCause.Behind));Count(n,q.Study,m=>m.Repeated++);if(trouble!=null){now.Stamp=StampOf(x.Reply,now.At,head);now.Read=clock();head=now;}System.Threading.Thread.Sleep(Wait*i);continue;}
     var gone=x.Reply.Errors.FirstOrDefault(e=>e!=null&&e.Cause==RpcCause.Archive);if(gone!=null)return Fail(r,AskIssue.Unsupported,RpcCauses.Name(RpcCause.Archive));
     r.Stamp=StampOf(x.Reply,pinned?now.At:(DateTime?)null,q.Block.HasValue?null:head);if(Future(r.Stamp)){Failed(n);return Fail(r,AskIssue.Transient,FutureWhy(r.Stamp));}if(pinned)Keep(prefix+"bloco|"+at,now,now.Hash,r.Stamp,200);var notes=new List<string>();int silent=0;
     for(int j=0;j<missing.Count;j++){var e=x.Reply.Errors[j];var v=values[missing[j]]=x.Reply.Values[j];if(e!=null){silent+=e.Cause==RpcCause.Reverted?0:1;notes.Add("pergunta "+(missing[j]+1)+": "+RpcCauses.Name(e.Cause));}

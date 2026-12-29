@@ -63,7 +63,7 @@ A revisão independente do commit `0fcc758` pediu a conferência da rede e dos h
 | Os nós não provavam que são da BNB Chain | Confirmado | Nenhuma pergunta `eth_chainId`. Um nó de outra rede seria aceito | A pergunta vai no mesmo pedido, antes de qualquer resultado valer. Só `0x38` é aceito | `rpc rede` |
 | Bloco com hora no futuro | Confirmado | Idade negativa, de qualquer tamanho, passava | Mais de 15 s à frente da referência: recusado, na ponta, no bloco escolhido e nos eventos | `horarios bloco` |
 | Idade desconhecida aceita como atual | Confirmado | Sem referência de hora, o bloco mais novo valia, com a idade vazia | A leitura do momento é recusada. Um bloco escolhido pelo estudo continua valendo, com idade desconhecida | `horarios bloco`, `horarios relogio` |
-| Idade congelada na memória | Confirmado | Um nó parado repetia a idade da primeira leitura, por até 30 s | A resposta leva as horas da última confirmação do bloco | `horarios bloco` |
+| Idade congelada na memória | Confirmado | Um nó parado repetia a idade da primeira leitura, por até 30 s | A resposta leva as horas da última confirmação do bloco. A ordem vem de um contador, porque o relógio do Windows anda em passos de até 16 ms e pode voltar. O Windows acusou a primeira versão, que comparava horas | `horarios bloco` |
 | Resposta em duas partes com a hora da primeira | Confirmado | O que chegou depois recebia um instante anterior | Vale a hora da última parte que chegou | `horarios bloco` |
 | Nó atrasado aceito | Refutado para a ponta | Acima de 30 s já era recusado | Nenhuma. Coberto agora para um só nó e para todos | `horarios bloco` |
 | Relógio local errado muda a idade | Refutado | A referência já era o relógio dos servidores, ou a hora escrita pelo nó | Nenhuma. Testado com o computador 190 s atrasado e adiantado, com o relógio da rede conhecido e desconhecido | `horarios bloco` |
@@ -126,7 +126,7 @@ Uma alta depois da rejeição não é lucro perdido, e nenhum preço do Shadow �
 | Memória dos rejeitados, no limite de 20.000 casos | 16 MB |
 | Memória do acesso | No máximo 4.000 itens e 12 milhões de caracteres, cerca de 24 MB. É o teto do código, não uma medida |
 | Disco | 48 MB no máximo na pasta `estudos-cadeia/acesso`. Os registros novos seguem o limite dos registros da sessão |
-| Código | 74.374 bytes nos arquivos `121` a `124`. O arquivo único fica com 1.710.631 dos 2.097.152 bytes aceitos pelo atualizador |
+| Código | 74.483 bytes nos arquivos `121` a `124`. O arquivo único fica com 1.710.740 dos 2.097.152 bytes aceitos pelo atualizador |
 
 ## 8. Compatibilidade
 
