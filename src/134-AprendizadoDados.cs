@@ -20,7 +20,7 @@ namespace BNBIntelligence {
  public sealed class LearnSet {
   public const string Division="D2",ExportVersion="E2",Train="treino",Validation="validacao",Test="teste",Out="fora";public const int CommonTokens=20;public const double CommonShare=.05;
   public readonly List<LearnRow> Rows=new List<LearnRow>();public readonly Dictionary<string,int> Flaws=new Dictionary<string,int>(StringComparer.Ordinal);public readonly Dictionary<string,Dictionary<string,int>> Absent=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal),Studies=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal);
-  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public bool CutsFrozen;public string NoDivision;public long Seq;long frozenSeq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
+  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public bool CutsFrozen;public string NoDivision;public long Seq;public bool Gap;long frozenSeq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
   internal static readonly string[] Horizons=ShadowStudy.Horizons.Select(h=>h.ToString(CultureInfo.InvariantCulture)).ToArray();
   internal static void Add(Dictionary<string,int> d,string k,int n=1){int v;d.TryGetValue(k,out v);d[k]=v+n;}
   static IEnumerable<Dictionary<string,object>> List(object o){var a=o as System.Collections.IEnumerable;return a==null||o is string?new Dictionary<string,object>[0]:a.OfType<Dictionary<string,object>>();}
@@ -48,7 +48,8 @@ namespace BNBIntelligence {
   static string Same(string s){return string.IsNullOrEmpty(s)?null:string.Intern(s);}
   public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0){
    var d=new LearnSet{frozenSeq=upTo};var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);cut=cut??store.Mark();
-   foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Seq=e.Seq;}
+   // The numbers of the records follow one another from 1, also after a fall: a jump is a day or a line that was lost.
+   foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Gap|=e.Seq!=d.Seq+1;d.Seq=e.Seq;}d.Gap|=cut.Seq!=d.Seq;
    d.Finish(store.LastSeq>=0?store.Problems:null,c1,c2);return d;
   }
   // Records already in memory, for the tests.
@@ -206,11 +207,13 @@ namespace BNBIntelligence {
    // What is frozen now goes through the same door that the next export will use, so a study never begins with cuts that the program refuses later.
    string kept="",seal=null;if(frozen!=null)kept=" Cortes congelados mantidos.";else if(freeze&&set.Unfit()!=null)kept=" Os cortes não foram congelados: "+set.Unfit()+".";
    else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=at(set.Seq).Id,Seq=set.Seq,RegraDivisao=Division,Corte1=History.Text(set.Cut1.Value),Corte2=History.Text(set.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};frozen.Selo=frozen.Seal();seal=js.Serialize(frozen);Fits(Cuts(seal,start,at,null,js),set);kept=" Cortes congelados nesta exportação.";}
-   if(old!=null){
-    var end=at(old.Seq);
+   bool shorter=false;if(old!=null){
+    var end=at(old.Seq);shorter=old.Primeiro==start&&old.Seq>0&&(end==null||end.Id!=old.Ultimo);
     if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Id!=old.Ultimo))why="a pasta é de outros registros";
     else if(Heads.Keys.Any(f=>{long n;var file=new FileInfo(Path.Combine(to,f));return !old.Arquivos.TryGetValue(f,out n)||!file.Exists||file.Length<n;}))why="um arquivo anterior foi cortado ou apagado";else if(old.Seq>0&&old.Tabelas==null)why="a exportação anterior não guardou a prova das tabelas";if(why!=null||old.Seq==0)old=null;
    }
+   // Tables with lines are made again only from whole records: otherwise the folder may hold the last copy of what the program lost.
+   var now=set;Action whole=()=>{if(why!=null&&(shorter||now.Gap)&&Heads.Any(f=>{var x=new FileInfo(Path.Combine(to,f.Key));return x.Exists&&x.Length>Encoding.UTF8.GetByteCount(f.Value)+5;}))throw new IOException("As tabelas desta pasta precisariam ser refeitas, porque "+why+", mas faltam registros no programa, e linhas que só existem aqui seriam perdidas. Nada foi escrito. Guarde esta pasta e exporte para outra"+(frozen==null?".":", levando para ela só uma cópia do "+FrozenFile+"."));};whole();
    var m=new Manifest{Exportacao=ExportVersion,Esquema=LearnSchema.Version,Primeiro=start,Ultimo="",RegraAmostra=LearnKeeper.Rule,RegraDivisao=Division};int rows=0;var open=new Dictionary<string,StreamWriter>();var files=new Dictionary<string,FileStream>();
    Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);};
    // A new folder begins with a manifest that says so: if the program falls in the middle, the next export knows that nothing was frozen here.
@@ -219,7 +222,7 @@ namespace BNBIntelligence {
     // All of them open before the first one changes: a file in use by another program stops everything.
     foreach(var f in Heads.Keys)files[f]=new FileStream(Path.Combine(to,f),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
     // Going on from the old sequence is only right over the same tables that it ended.
-    if(old!=null&&Proof(old,files)!=old.Tabelas){why="as tabelas não são as que o manifesto guardou";old=null;}if(old!=null){m.Seq=old.Seq;m.Ultimo=old.Ultimo;}
+    if(old!=null&&Proof(old,files)!=old.Tabelas){why="as tabelas não são as que o manifesto guardou";old=null;whole();}if(old!=null){m.Seq=old.Seq;m.Ultimo=old.Ultimo;}
     foreach(var f in Heads){var s=files[f.Key];s.SetLength(old==null?0:old.Arquivos[f.Key]);s.Position=s.Length;var w=new StreamWriter(s,new UTF8Encoding(s.Length==0));open[f.Key]=w;if(s.Length==0)w.WriteLine(f.Value);}
     foreach(var e in store.Read(null,cut,m.Seq)){Write(e,open,js);m.Seq=e.Seq;m.Ultimo=e.Id;rows++;}
     foreach(var w in open){w.Value.Flush();((FileStream)w.Value.BaseStream).Flush(true);m.Arquivos[w.Key]=w.Value.BaseStream.Length;}m.Tabelas=Proof(m,files);
