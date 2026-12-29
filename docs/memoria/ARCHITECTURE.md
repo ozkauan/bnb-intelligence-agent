@@ -1,12 +1,12 @@
 # Arquitetura
 
-Atualizado em 27/12/2026, sobre a build 525 (`0120187`).
+Atualizado em 28/12/2026, sobre a build 526 (`c0e001a`) e a rodada P0.
 
 ## Visão geral
 
 Um único executável WinForms, em C# 5 e .NET Framework 4.5 ou mais novo. O código fica em `src/`, dividido por responsabilidade, e o `juntar.ps1` reúne tudo em um só `Agent.cs` na publicação.
 
-**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. O conjunto da 524 tem cerca de 1,2 MB. Por isso não há NuGet, WPF nem WebView2.
+**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. A 526 tem 1,6 MB, e o limite exato é 2.097.152 bytes. Por isso não há NuGet, WPF nem WebView2.
 
 ## Ciclos
 
@@ -47,6 +47,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `90` a `94` | Portfólio, cartão de PNL e vídeo |
 | `95`, `96` | Relatórios automáticos e preparo para análise externa, sem envio |
 | `97`, `98` | Laboratório de estratégias |
+| `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
