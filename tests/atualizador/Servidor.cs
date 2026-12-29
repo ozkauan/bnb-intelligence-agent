@@ -15,7 +15,7 @@ public sealed class ServidorFalso:IDisposable {
    string caminho=linha.Split(' ')[1],curto=caminho.Replace("/teste/canal/updates/","");Falha f;lock(Pedidos){Pedidos.Add(curto);if(!Falhas.TryGetValue(curto,out f))f=new Falha();}
    string arquivo=Path.Combine(Raiz,curto.Replace('/','\\'));int status=f.Status!=200?f.Status:File.Exists(arquivo)?200:404;byte[] corpo=status==200?File.ReadAllBytes(arquivo):new byte[0];
    string topo="HTTP/1.1 "+status+" X\r\nConnection: close\r\n"+(f.Destino==null?"":"Location: "+f.Destino+"\r\n")+(f.SemTamanho?"":"Content-Length: "+(f.TamanhoDito>=0?f.TamanhoDito:corpo.Length)+"\r\n")+"\r\n";var b=Encoding.ASCII.GetBytes(topo);s.Write(b,0,b.Length);
-   int ate=f.CortarEm>=0?Math.Min(f.CortarEm,corpo.Length):corpo.Length,bloco=f.Taxa>0?Math.Max(1024,f.Taxa/20):65536;
+   int ate=f.CortarEm>=0?Math.Min(f.CortarEm,corpo.Length):corpo.Length,bloco=f.Taxa>0?Math.Max(1024,f.Taxa/20):65536;if(f.Parar>0)bloco=Math.Max(1,ate/2);
    for(int i=0;i<ate;i+=bloco){int n=Math.Min(bloco,ate-i);if(f.Parar>0&&i>=ate/2){Thread.Sleep(f.Parar);f.Parar=0;}s.Write(corpo,i,n);lock(Pedidos)Bytes+=n;if(f.Taxa>0)Thread.Sleep(50);}
    s.Flush();
   }}catch(Exception){}

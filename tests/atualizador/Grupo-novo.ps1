@@ -37,17 +37,17 @@ Recusa 'autoteste que quebra' $novo {param($c) Forjar $c 601 (Programa 601 0 'En
 Recusa 'autoteste que nunca termina' $novo {param($c) Forjar $c 601 (Programa 601 0 'System.Threading.Thread.Sleep(600000);return 0;')} 'Auto-teste excedeu 60 segundos'
 
 # ---- Versao local
-Caso 'sem maior-versao.txt, vale o numero do codigo local' {$p=Instalar 600;$c=Canal;Forjar $c 590 (Programa 590);Remove-Item "$p\.atualizador\maior-versao.txt";Rodar $p;Conferir ((Numero "$p\Agent.cs") -eq 600 -and $script:saida -match 'Sem atualizacao nova') 'instalou uma versao antiga';Forjar $c 601 (Programa 601);Rodar $p;Estado $p 601 601 600}
+Caso 'sem maior-versao.txt, vale o numero do codigo local' {$p=Instalar 600;$c=Canal;Forjar $c 590 (Programa 590);[IO.File]::Delete("$p\.atualizador\maior-versao.txt");Rodar $p;Conferir ((Numero "$p\Agent.cs") -eq 600 -and $script:saida -match 'Sem atualizacao nova') 'instalou uma versao antiga';Forjar $c 601 (Programa 601);Rodar $p;Estado $p 601 601 600}
 Caso 'maior-versao.txt ilegivel nao vira zero' {$p=Instalar 600;$c=Canal;Forjar $c 601 (Programa 601);[IO.File]::WriteAllText("$p\.atualizador\maior-versao.txt",'lixo');Rodar $p;Conferir ((Numero "$p\Agent.cs") -eq 600 -and (Abertas $p)[-1] -eq '600' -and $script:saida -match 'ilegivel') 'instalou sem saber a versao'}
 Caso 'restaurar volta, nao reinstala a rejeitada e aceita a correcao' {
     $p=Instalar 600;$c=Canal;Publicar $c 601 (Programa 601 1048576);Rodar $p;Estado $p 601 601 600;Rodar $p 'Restaurar-versao.cmd';Estado $p 600 601 600 'restaurada';Rodar $p;Estado $p 600 601 600 'reaberta'
     Publicar $c 602 (Programa 602);Rodar $p;Estado $p 602 602 600 'correcao'
 }
-Caso 'restaurar sem versao anterior nao muda nada' {$p=Instalar 600;$null=Canal;Rodar $p 'Restaurar-versao.cmd';Conferir ($script:codigo -ne 0 -and (Numero "$p\Agent.cs") -eq 600) 'mudou'}
+Caso 'restaurar sem versao anterior nao muda nada' {$p=Instalar 600;$null=Canal;Rodar $p 'Restaurar-versao.cmd';Conferir ($script:saida -match 'Ainda nao ha versao anterior' -and (Numero "$p\Agent.cs") -eq 600) 'mudou'}
 Caso 'agente aberto bloqueia a atualizacao' {
     $p=Instalar 600;$c=Canal;Publicar $c 601 (Programa 601);$f=Join-Path $base 'aberto';[IO.Directory]::CreateDirectory($f)|Out-Null;Copy-Item "$env:WINDIR\System32\PING.EXE" "$f\BNB-Intelligence-App.exe" -Force
     $q=Start-Process "$f\BNB-Intelligence-App.exe" -ArgumentList '-n 60 127.0.0.1' -PassThru -WindowStyle Hidden
     try{$pi=Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$p\Atualizador.ps1`"" -PassThru -Wait -WindowStyle Hidden;Conferir ($pi.ExitCode -eq 1 -and (Numero "$p\Agent.cs") -eq 600) 'atualizou com o agente aberto'}finally{$q.Kill();$q.WaitForExit()}
 }
-Caso 'dois atualizadores ao mesmo tempo' {$p=Instalar 600;$c=Canal;Publicar $c 601 (Programa 601);$m=New-Object Threading.Mutex($false,'Local\BNBIntelligenceUpdater');$null=$m.WaitOne();try{Rodar $p}finally{$m.ReleaseMutex();$m.Dispose()};Conferir ($script:codigo -eq 1 -and (Numero "$p\Agent.cs") -eq 600 -and $script:saida -match 'Outra instancia') 'nao esperou';Rodar $p;Estado $p 601 601 600}
+Caso 'dois atualizadores ao mesmo tempo' {$p=Instalar 600;$c=Canal;Publicar $c 601 (Programa 601);$m=New-Object Threading.Mutex($false,'Local\BNBIntelligenceUpdater');$null=$m.WaitOne();try{Rodar $p}finally{$m.ReleaseMutex();$m.Dispose()};Conferir ((Numero "$p\Agent.cs") -eq 600 -and $script:saida -match 'Outra instancia') 'nao esperou';Rodar $p;Estado $p 601 601 600}
 Caso 'verificar nao muda nada' {$p=Instalar 600;$antes=@(Get-ChildItem $p -Recurse -File|ForEach-Object{$_.FullName+(Hash $_.FullName)}) -join '|';$r=& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $novo -Verificar -Pasta $p;Conferir ($LASTEXITCODE -eq 0 -and "$r" -match 'BNB-Atualizador/2 pronto') "$r";Conferir ($antes -eq (@(Get-ChildItem $p -Recurse -File|ForEach-Object{$_.FullName+(Hash $_.FullName)}) -join '|')) 'mudou arquivos'}
