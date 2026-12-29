@@ -1,6 +1,6 @@
 # Rodada de infraestrutura: atualizador e base de aprendizado
 
-29/12/2026. Itens D1, D2 e D3 do [roadmap](ROADMAP.md#depois-da-527), sobre a `main` da build 527 (`09ec19d`). Paper Mode. **Nada foi mesclado, publicado ou instalado, e nenhum número de build foi dado.** Aguarda a revisão independente e a autorização do Kauan.
+29/12/2026. Itens D1, D2 e D3 do [roadmap](ROADMAP.md#depois-da-527), sobre a `main` da build 527 (`09ec19d`). Paper Mode. **Nada foi mesclado, publicado ou instalado, e nenhum número de build foi dado.** Aguarda a nova revisão independente e a autorização do Kauan.
 
 ## 1. Resumo
 
@@ -12,7 +12,9 @@
 | D2, manifesto da exportação | Reproduzido na 527 e corrigido | Na dúvida, recusa antes de alterar qualquer arquivo |
 | Decisões do motor | Comparadas com a 527 | Idênticas: 84.076 linhas, com e sem os estudos |
 
-**O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.056.554 bytes, e sobram 40.598. Só depois dela o código pode crescer.
+**Revisão corretiva.** A revisão independente deixou três apontamentos. Os três foram confirmados e corrigidos: [seção 18](#18-revisão-corretiva).
+
+**O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.060.131 bytes, e sobram 37.021. Só depois dela o código pode crescer.
 
 **Limite principal:** o atualizador antigo não sabe trocar a si mesmo. A troca é feita pelo programa, com confirmação. Ver a [seção 6](#6-transição-e-recuperação).
 
@@ -77,9 +79,9 @@ A mesma chave assina os dois. Enquanto o código couber em 2 MiB, os dois format
 |---|---|---|
 | Código | 2.097.152 | **16.777.216** |
 | Pacote baixado | 4.194.304 | 6.291.456, compactado |
-| Tamanho deste código | 2.022.905 na 527 | 2.056.554 |
-| Livre na versão de transição | 74.247 | **40.598** |
-| Livre depois da transição | | 14.720.662 |
+| Tamanho deste código | 2.022.905 na 527 | 2.060.131 |
+| Livre na versão de transição | 74.247 | **37.021** |
+| Livre depois da transição | | 14.717.085 |
 
 ## 6. Transição e recuperação
 
@@ -103,6 +105,7 @@ Quem preferir pode extrair o [ZIP](downloads/BNB-AutoUpdater-Windows.zip) por ci
 |---|---|
 | Assinatura RSA, SHA-256, produto, Paper Mode e formato | Mantidos. O pacote compactado ganhou hash próprio |
 | Versão antiga não autorizada | Mantido. Sem `maior-versao.txt`, vale o número do código local, e antes valia 500. Registro ilegível bloqueia a atualização |
+| Versão anterior guardada | Novo: uma atualização que falha não muda a versão guardada ([seção 18.1](#181-a-versão-guardada-quando-a-atualização-falha)) |
 | Tamanho | Exato e assinado, antes e depois de descompactar. A escrita para no byte assinado |
 | Download | Arquivo temporário, prazo total de 180 s, sem redirecionamento |
 | Compilação e autoteste antes da troca | Mantidos. A compilação ganhou prazo de 180 s, e o autoteste passou de 20 para 60 s no computador. Nos workflows continua em 20 s |
@@ -171,7 +174,7 @@ O teste `--decisoes` passa 12.000 tokens fictícios por quatro carteiras, com 33
 
 O mesmo resultado saiu no Linux, com o mesmo SHA-256 nos três arquivos, antes da última correção de D2. Ela só muda a leitura da pasta exportada, e o Windows repetiu a comparação depois dela.
 
-O hash do código de decisão continua `10463bed6ef8e08c`, e o da contagem, `18823eeb06489e39`. Só o dos estudos mudou, para `11764465471a0ab0`, por causa de `src/134`. A coorte é a mesma. Motor V7.4, entrada de US$ 5, stops, alvos, estratégias, `StrictBlocks` e consultas experimentais não foram tocados.
+O hash do código de decisão continua `10463bed6ef8e08c`, e o da contagem, `18823eeb06489e39`. Só o dos estudos mudou, para `8c24708cb11ba975`, por causa de `src/134`. A coorte é a mesma. Motor V7.4, entrada de US$ 5, stops, alvos, estratégias, `StrictBlocks` e consultas experimentais não foram tocados.
 
 ## 11. Migração e preservação dos dados
 
@@ -254,3 +257,137 @@ Mesclar sem mudar o número não publica: o workflow roda e recusa.
 |---|---|
 | Revisão independente e publicação | Publicar esta rodada antes de qualquer frente grande de código |
 | Troca do atualizador com um clique ou automática | **Um clique**, como está. Automática seria possível com as mesmas conferências, mas mudaria sem aviso o arquivo que abre o programa. Só com autorização expressa |
+
+## 18. Revisão corretiva
+
+29/12/2026. A revisão independente do commit `60f1e3c` aceitou a arquitetura do atualizador, a correção D1 e as principais correções de D2, e deixou três apontamentos. **Os três foram reproduzidos antes de qualquer correção.** Esta seção substitui os números das seções 5, 9, 12, 14 e 16 onde eles diferem.
+
+| Apontamento | Conclusão | Situação |
+|---|---|---|
+| 1. A versão guardada se perde quando a atualização falha | **Confirmado** | Corrigido no PR 35 |
+| 2. A exportação incremental aceita um tamanho menor no manifesto | **Confirmado** | Corrigido no PR 36 |
+| 3. O manifesto contradiz o relatório de prontidão | **Confirmado** | Corrigido no PR 36 |
+
+### 18.1. A versão guardada quando a atualização falha
+
+**Causa.** A troca grava, nesta ordem, o código, o programa, a versão anterior e o número da versão. Se a gravação do número falhava, a volta devolvia o código, o programa e o número, mas não a versão anterior. No lugar da 600 ficava a 601, igual à que estava em uso.
+
+**Impacto.** A versão em uso continuava funcionando. Mas `Restaurar-versao.cmd` voltava para ela mesma, e a última opção de recuperação estava perdida. O defeito só existia no atualizador novo, que nunca foi publicado.
+
+**Correção.** Antes de tocar em qualquer arquivo, a troca copia também a versão guardada para `.atualizador\troca\guardado.cs`, confere a cópia e registra o hash em `pronto.json`. A volta devolve essa cópia. Se antes não havia versão guardada, a volta também não deixa uma falsa. A conferência de espaço livre passou de seis para sete vezes o tamanho do código.
+
+**Testes novos,** no Windows, com pacotes fictícios:
+
+| Teste | Antes, em `544bfe3` | Depois |
+|---|---|---|
+| Escrita que falha em cada ponto da troca | **Falhou** nos 3 pontos depois de `anterior.cs` trocado | Passou nos 17 |
+| O cenário 600, 601 e 602, com falha em `maior-versao.txt` | **Falhou**: a 600 se perdeu | Passou |
+| Primeira atualização que falha, sem versão guardada | **Falhou**: guardou a versão em uso como anterior | Passou |
+| Falha ao encerrar a troca | **Falhou** | Passou |
+| Queda com a 600 já trocada e a preparação danificada | **Falhou** | Passou |
+| Queda em cada escrita da própria volta | Não se aplica: a volta não devolvia a versão guardada | Passou nas 6 |
+| Escrita que falha e continua falhando | Passou | Passou nos 17 |
+| Processo derrubado em cada escrita, e no meio dela | Passou | Passou nos 17 e nos 11 |
+
+Logo depois de cada falha, e antes de abrir de novo, o teste confere: código e programa da 601 iguais byte a byte, número 601, a 600 guardada igual byte a byte e nenhuma sobra. Depois, em uma cópia da pasta e sem rede, `Restaurar-versao.cmd` precisa voltar à 600.
+
+**Limites.** Se uma queda deixar a troca pronta, a abertura seguinte conclui a 602, e a versão guardada passa a ser a 601. É o resultado normal de uma atualização concluída. Se o disco estragar a própria cópia em `troca` e a troca não puder ser concluída, a 600 não volta, e o registro avisa.
+
+### 18.2. Tamanho menor no manifesto
+
+**Causa.** A conferência só recusava uma tabela **menor** que o tamanho registrado. Com um tamanho menor que o verdadeiro, a tabela era cortada ali, e a leitura seguia da sequência antiga. As linhas do meio não voltavam, e a exportação dizia que o conteúdo anterior continuava valendo.
+
+**Impacto,** em `amostras.csv`, com 42 linhas esperadas:
+
+| Tamanho no manifesto | Linhas inteiras, antes | Depois |
+|---|---|---|
+| Zero | 2 | 42 |
+| Um byte | 0 | 42 |
+| Metade | 20 | 42 |
+| No meio de uma linha | 40, e uma emendada em outra | 42 |
+| No fim exato de uma linha | 41 | 42 |
+
+**Correção.** O manifesto passa a guardar um hash da sequência, do primeiro e do último registro, e do tamanho e dos bytes confirmados de cada tabela. Ele é conferido antes de qualquer corte. Se não confere, as tabelas são refeitas dos registros do programa, e a mensagem avisa.
+
+| Caso que precisava continuar | Resultado |
+|---|---|
+| Bytes a mais, de uma exportação interrompida | Não entram no hash. São descartados, e só o que é novo é escrito, sem refazer |
+| Pasta criada pela 527 | Refeita uma vez, com os mesmos cortes. Depois volta a acrescentar, e a 527 ainda abre a pasta |
+| Memória, com 20 mil amostras e 48 MB | Pico de 92 a 97 MB, antes e depois |
+| Tempo ao acrescentar, no Linux | 62 a 68 s antes, 65 a 66 s depois. Refazer uma pasta da 527: 96 s, uma vez |
+
+**Achado na conferência desta correção, confirmado.** Refazer apagaria linhas que só a pasta tem, se faltasse um dia nos registros do programa. Agora, se falta algum registro e a tabela já tem linhas, a exportação recusa antes de escrever e orienta a usar outra pasta.
+
+### 18.3. Manifesto contra o relatório de prontidão
+
+**Causa.** O relatório só era lido quando o manifesto não servia. Sem `cortes.json`, um manifesto com `CortesCongelados` em falso bastava para o estudo virar provisório. O manifesto legítimo de antes do congelamento causava o mesmo.
+
+**Correção.** Os dois precisam concordar. A tabela vale para uma pasta **sem** `cortes.json`:
+
+| Manifesto | Relatório | Resultado |
+|---|---|---|
+| Não congelado, ou de antes do congelamento | Congelado | Recusa: os dois se contradizem |
+| Não congelado | Ausente ou cortado | Recusa: não há como saber |
+| Congelado | Qualquer um | Recusa: `cortes.json` sumiu |
+| Não congelado | Não congelado | Continua |
+| O que abre uma pasta nova | Ainda não existe | Continua: é a primeira exportação interrompida |
+
+Com `cortes.json` íntegro, o estudo continua, e o manifesto errado ou antigo é refeito. Em toda recusa, o teste confere que nenhum arquivo mudou.
+
+**Testes de 18.2 e 18.3:** `aprendizado tabelas`, `aprendizado relatorio e manifesto` e `aprendizado registros incompletos`. Repeti os três sobre o código de `60f1e3c`, e os três falham. No código novo, passam.
+
+**Limites**
+1. O hash acha erro, troca e corte. Ele não impede quem altere a tabela e refaça o hash.
+2. Se `cortes.json` sumir e o manifesto e o relatório forem trocados **juntos** pelos antigos, os dois concordam, e a pasta parece provisória.
+3. Sem manifesto legível, a perda só do fim dos registros não é percebida.
+4. Quem apagar o relatório de uma pasta sem estudo precisará exportar para outra pasta.
+
+### 18.4. Validação final
+
+No Windows do GitHub, no commit `10f391a`, com dados fictícios, chave de teste e servidor local:
+
+| O que foi pedido | Resultado |
+|---|---|
+| Testes direcionados, antes e depois | Falham no código revisado e passam no novo, nos três apontamentos |
+| Nove grupos do atualizador | **2.869 verificações, nenhuma falha.** Eram 1.676 |
+| Suíte completa | **339.113 verificações, nenhum grupo com falha.** Eram 338.511 |
+| Decisões contra a 527 | **Idênticas:** 84.076 linhas, com e sem os estudos, e contra a `main` compilada na mesma máquina |
+| Migração da 526 e da 527 | Saldo, posição, 2 operações, coorte, observação acumulada, 40 horas seguidas e histórico preservados |
+| Limite personalizado de 5 GB | Preservado em todos os passos |
+| Recuperação sem internet | Passou depois de cada falha, queda e volta interrompida, com zero acessos à rede em `Restaurar-versao.cmd` |
+| Tempo e memória do atualizador | Sem mudança relevante: 3,7 s e 133 MB na versão de transição, 23,6 s e 146 MB em 16 MiB |
+
+### 18.5. Tamanho da versão de transição
+
+| | `60f1e3c` | Agora |
+|---|---|---|
+| Código | 2.056.554 bytes | **2.060.131 bytes** |
+| Livre no limite antigo de 2.097.152 | 40.598 | **37.021** |
+
+Item 1: 769 bytes. Itens 2 e 3: 2.808 bytes. As correções couberam, então não foi preciso propor alternativas.
+
+### 18.6. O que mudou desde `60f1e3c`
+
+| Arquivo | Mudança |
+|---|---|
+| `atualizador/Atualizador.ps1`, `src/140` e o ZIP | Item 1. Os três têm o mesmo atualizador |
+| `src/134` | Itens 2 e 3 |
+| `src/40` | Hash dos estudos: `8c24708cb11ba975`. Decisão, contagem e coorte iguais às da 527 |
+| `tests/atualizador/` | Conferência logo depois de cada falha e seis casos novos |
+| `tests/IntegridadeExportacao.cs` | Três grupos novos |
+| Relatórios e memória | Esta seção, `REVISAO-APRENDIZADO.md`, `BUG_HISTORY` e `PROJECT_STATE` |
+
+Nenhum teste existente foi removido ou enfraquecido. [Comparação completa](https://github.com/ozkauan/bnb-intelligence-agent/compare/60f1e3c...claude/integracao-infraestrutura). 
+
+**Commit final do código: [`10f391a`](https://github.com/ozkauan/bnb-intelligence-agent/commit/10f391a0cdc4b99cbffb13c66145dbf20629e773).** O commit seguinte só completa este relatório e a memória.
+
+| Verificação | Commit | Resultado |
+|---|---|---|
+| [Suíte completa e decisões, integração](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52605225705/job/162781098840) | `10f391a` | Passou |
+| [Nove grupos do atualizador, integração](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52605225560) | `10f391a` | Passou |
+| [Item 1 reproduzido, antes da correção](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52594881242/job/162745547392) | `544bfe3` | Falhou, como esperado |
+| [PR 35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35/checks) | `bf006f6` | Passou |
+| [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36/checks) | `f33751e` | Passou |
+| [PR 37, commit de documentos](https://github.com/ozkauan/bnb-intelligence-agent/pull/37/checks) | O último | Ver a página |
+
+A troca do atualizador continua com um clique e confirmação. Nada foi mesclado, publicado ou instalado.
