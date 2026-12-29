@@ -19,11 +19,11 @@ Atualizado em 28/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
-| **526** | V7.4 | **Publicada** em 28/12/2026. `main` em `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), [publicação](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52232026241). Instalação ainda não confirmada pelo Kauan |
-| 525 | V7.4 | **Instalada**, com a validação de 72 horas em andamento. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
+| **526** | V7.4 | **Publicada** em 28/12/2026. `main` em `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), [publicação](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52232026241). **Instalada**, confirmado pelo Kauan em 28/12/2026 |
+| 525 | V7.4 | Substituída pela 526. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 
 - A 525 trouxe só Portfólio e cartão de PnL. O motor é o mesmo da 524. A revisão independente dela foi feita pelo Claude, a pedido do Kauan, e não pelo ChatGPT.
-- A validação de 72 horas roda na 525. **Não a interrompa.** A 526 entra na próxima abertura do programa, e os passos para preservar a contagem estão em [REVISAO-526](../../REVISAO-526.md#5-como-atualizar-a-525). Nenhuma build a concluiu até agora. Ver [VALIDATION](VALIDATION.md).
+- Ainda **não confirmado** pelo Kauan: se saldo, posições e horas de validação foram preservados na passagem da 525 para a 526. Nenhuma build concluiu as 72 horas seguidas até agora. **Não interrompa a contagem em andamento.** Ver [VALIDATION](VALIDATION.md).
 - O que cada versão trouxe está em [BUILDS](BUILDS.md).
 
 ## Rodada estrutural
@@ -39,7 +39,17 @@ Pedida pelo Kauan em 27/12/2026 e **encerrada com a publicação da 526**. Motor
 
 O ChatGPT fez quatro auditorias. A última aprovou o PR 27, com a correção `e235f87`. O Kauan autorizou a publicação em 28/12/2026. As evidências estão em [REVISAO-526](../../REVISAO-526.md) e [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md). Os PRs 23, 18, 24, 20 e 26 foram encerrados sem merge, porque o conteúdo saiu pelo 27.
 
-A próxima rodada é a [prevenção de rug pulls](../../ROADMAP.md#prevenção-de-rug-pulls), **ainda não iniciada**.
+## Rodada P0
+
+Iniciada pelo Kauan em 28/12/2026, sobre a 526: segurança on-chain, prevenção de rug pulls e base de dados para aprendizado. **Tudo só mede.** Consultas novas vêm desligadas, nada influencia compras ou vendas, e não há número de build. Estão autorizados código, testes e integração em branches. **Não** estão autorizados merge, publicação nem instalação.
+
+| Frente | Conteúdo | Situação |
+|---|---|---|
+| Contratos, plano e integração | Formatos comuns ([CONTRACTS](CONTRACTS.md)), [plano da nuvem](CLOUD.md), memória, testes conjuntos e relatório | [PR 29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29), em andamento |
+| A | Prevenção de rug pulls | Em andamento |
+| B | Inteligência on-chain | Em andamento |
+| C | RPC, horários, cotações e cobertura do Shadow | Em andamento |
+| D | Base de dados para aprendizado, sem treino | Em andamento |
 
 ## Outros pull requests abertos
 
