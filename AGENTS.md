@@ -23,6 +23,7 @@ Este arquivo é carregado em toda sessão, então é curto. **Leia primeiro o [e
 | Hipóteses, laboratórios e amostras | [EXPERIMENTS](docs/memoria/EXPERIMENTS.md) |
 | O que os dados mostraram sobre o mercado | [MARKET_RESEARCH](docs/memoria/MARKET_RESEARCH.md) |
 | O que as operações simuladas ensinaram | [TRADE_ANALYSIS](docs/memoria/TRADE_ANALYSIS.md) |
+| Nuvem, motor separado, banco e outras redes (só plano) | [CLOUD](docs/memoria/CLOUD.md) |
 | Próximas etapas e propostas | [ROADMAP](ROADMAP.md) |
 | Telas | [DESIGN-SYSTEM](DESIGN-SYSTEM.md) e [UI-REDESIGN](UI-REDESIGN.md) |
 | Uso, compilação e publicação | [README](README.md) |

@@ -19,7 +19,7 @@ Tomadas pelo Kauan. Só ele muda.
 | K9 | Nenhum modelo de IA altera regras de risco ou autoriza operações (27/12/2026) | Vale também para integrações futuras |
 | K11 | A validação tem dois indicadores separados: 72 h de observação somada por coorte e 72 h de estabilidade seguida (27/12/2026) | Fechar o computador não apaga o que foi observado, e a soma não prova estabilidade |
 | K10 | Gas de US$ 0,005 é só hipótese de sensibilidade | Falta comparar com transações reais equivalentes |
-| K11 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
+| K12 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
 
 ## Técnicas
 
