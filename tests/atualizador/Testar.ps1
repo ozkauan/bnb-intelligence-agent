@@ -48,7 +48,7 @@ function Rodar([string]$p,[string]$cmd='iniciar.cmd',[bool]$abre=$true){
     $pi=New-Object Diagnostics.ProcessStartInfo($env:ComSpec,"/c `"`"$p\$cmd`" <nul >`"$p\saida.txt`" 2>&1`"");$pi.UseShellExecute=$false;$pi.WorkingDirectory=$env:RUNNER_TEMP
     $q=[Diagnostics.Process]::Start($pi);if(!$q.WaitForExit(300000)){$q.Kill();throw 'atualizador nao terminou'}
     $script:codigo=$q.ExitCode;$script:saida=[IO.File]::ReadAllText("$p\saida.txt")
-    if($cmd -eq 'iniciar.cmd' -and $abre -and $script:codigo -eq 0){$fim=(Get-Date).AddSeconds(15);while((Abertas $p).Count -le $abriu -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}}
+    if((($cmd -eq 'iniciar.cmd' -and $abre) -or $script:saida -match 'Versao anterior restaurada') -and $script:codigo -eq 0){$fim=(Get-Date).AddSeconds(15);while((Abertas $p).Count -le $abriu -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}}
     $fim=(Get-Date).AddSeconds(15);while((Get-Process -Name BNB-Intelligence-App -ErrorAction SilentlyContinue) -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}
 }
 function Abertas([string]$p){if(Test-Path -LiteralPath "$p\abriu.txt"){return ,@([IO.File]::ReadAllLines("$p\abriu.txt"))}else{return ,@()}}
@@ -85,14 +85,32 @@ function Recusa([string]$nome,[string]$script,[scriptblock]$canal,[string]$motiv
     Caso $nome {$p=Instalar 600 $script;$c=Canal;& $canal $c;$antes=Hash "$p\Agent.cs";Rodar $p;Estado $p 600 600;Conferir ((Hash "$p\Agent.cs") -eq $antes) 'codigo mudou';Conferir (!(Test-Path -LiteralPath "$p\.atualizador\anterior.cs")) 'gravou versao anterior';Conferir ($script:saida -match $motivo) "motivo esperado: $motivo"}
 }
 # Copia do atualizador que cai ou falha na escrita de numero $k, para testar a interrupcao em cada ponto da troca.
-function Sabotar([string]$p,[int]$k,[string]$modo){
-    $t=[IO.File]::ReadAllText($novo);$acao=switch($modo){'cai'{'Stop-Process -Id $PID -Force;Start-Sleep 9'}'meio'{'[IO.File]::WriteAllBytes($path,[byte[]]$bytes[0..([int]($bytes.Length/2))]);Stop-Process -Id $PID -Force;Start-Sleep 9'}'falha'{"throw 'Espaco insuficiente (simulado)'"}}
-    $a="`$global:conta++;if(`$global:conta -eq $k){[IO.File]::WriteAllText((Join-Path `$state 'sabotado.txt'),`$path);$acao}`n"
+# $quando troca a escrita $k por outra condicao. Em flagra.cs fica o anterior.cs do momento da falha: prova se ele ja tinha sido trocado.
+function Sabotar([string]$p,[int]$k,[string]$modo,[string]$quando="`$global:conta -eq $k"){
+    $cai='Stop-Process -Id $PID -Force;Start-Sleep 9';$erro="throw 'Espaco insuficiente (simulado)'"
+    $t=[IO.File]::ReadAllText($novo);$acao=switch($modo){'cai'{$cai}'meio'{"[IO.File]::WriteAllBytes(`$path,[byte[]]`$bytes[0..([int](`$bytes.Length/2))]);$cai"}'falha'{$erro}'desfaz'{"`$global:queda=`$global:conta+$k;$erro"}}
+    $a="`$global:conta++;if($quando){if([IO.File]::Exists(`$backup)){[IO.File]::Copy(`$backup,(Join-Path `$state 'flagra.cs'),`$true)};[IO.File]::WriteAllText((Join-Path `$state 'sabotado.txt'),`$path);$acao}`n"
+    if($modo -eq 'desfaz'){$a+="if(`$global:conta -eq `$global:queda){[IO.File]::WriteAllText((Join-Path `$state 'desfazendo.txt'),`$path);$cai}`n"}
     $velho='function Write-Safe([string]$path,[byte[]]$bytes){'+"`n";if($t.IndexOf($velho) -lt 0){throw 'atualizador mudou, ajuste a sabotagem'}
     $t=$t.Replace($velho,$velho+$a)
     $velho="else{[IO.File]::Move(`$tmp,`$path)}`n";if($t.IndexOf($velho) -lt 0){throw 'atualizador mudou, ajuste a sabotagem'}
     if($modo -ne 'meio'){$t=$t.Replace($velho,$velho+$a)}
     [IO.File]::WriteAllText("$p\Atualizador.ps1",$t,$utf8)
+}
+# A 600 guardada e a 601 em uso, pronta para receber a 602.
+function Preparar([string]$c,[string]$nota=''){
+    $p=Instalar 600;$servidor.Raiz=$c;Publicar $c 601 (Programa 601);Rodar $p;Estado $p 601 601 600 "preparo $nota"
+    $script:exe601=Hash "$p\BNB-Intelligence-App.exe";Publicar $c 602 (Programa 602);return $p
+}
+# Logo depois da falha, antes de qualquer tentativa nova: a 601 inteira, a 600 ainda guardada, e a volta a 600 sem rede funcionando.
+function Preservada([string]$p,[string]$nota,[bool]$mesmoExe=$true){
+    Estado $p 601 601 600 "$nota, logo depois"
+    Conferir ((Hash "$p\Agent.cs") -eq (HashB (Programa 601))) "$nota codigo da 601 mudou"
+    if($mesmoExe){Conferir ((Hash "$p\BNB-Intelligence-App.exe") -eq $script:exe601) "$nota executavel da 601 mudou"}
+    Conferir ((Hash "$p\.atualizador\anterior.cs") -eq (HashB (Programa 600))) "$nota a 600 guardada se perdeu"
+    $q="$p volta";Copy-Item -LiteralPath $p -Destination $q -Recurse;Copy-Item -LiteralPath $novo -Destination "$q\Atualizador.ps1" -Force
+    $antes=$servidor.Raiz;$servidor.Raiz=Join-Path $base 'nada';$servidor.Zerar();Rodar $q 'Restaurar-versao.cmd';$servidor.Raiz=$antes
+    Estado $q 600 601 600 "$nota, restaurada sem rede";Conferir (@($servidor.Vistos()).Count -eq 0) "$nota usou a rede para restaurar"
 }
 
 # ---- Preparo da maquina
