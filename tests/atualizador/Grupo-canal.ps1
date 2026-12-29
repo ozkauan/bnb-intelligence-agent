@@ -22,8 +22,8 @@ Caso 'publicacao em um repositorio local, com conversao de linhas ligada' {
     $r=Join-Path $base 'git';$bare=Join-Path $base 'remoto.git';git init --quiet --bare $bare;git init --quiet $r;Push-Location $r
     try{
         git config core.autocrlf true;git config user.name teste;git config user.email teste@example.invalid;[IO.File]::WriteAllText("$r\principal.txt","da main`n");git add .;git commit --quiet -m um;git remote add origin $bare
-        $env:SIGN_KEY=$privada;$i=0
-        $envia={param($v,$cod) $script:n++;$f=Join-Path $base 'git-fonte.cs';[IO.File]::WriteAllBytes($f,$cod);& "$repo\atualizador\publicar-canal.ps1" -Fonte $f -Versao $v -Trabalho (Join-Path $base "trabalho $($script:n)")}
+        
+        $envia={param($v,$cod) $script:n++;$env:SIGN_KEY=$privada;$f=Join-Path $base 'git-fonte.cs';[IO.File]::WriteAllBytes($f,$cod);& "$repo\atualizador\publicar-canal.ps1" -Fonte $f -Versao $v -Trabalho (Join-Path $base "trabalho $($script:n)")}
         & $envia 601 (Programa 601);& $envia 602 (Programa 602);& $envia 603 (Programa 603 3145728)
         $antes=git --git-dir $bare rev-parse updates;$erro='';try{& $envia 603 (Programa 603)}catch{$erro=$_.Exception.Message};Conferir ($erro -match 'Aumente') "erro: $erro";Conferir ($antes -eq (git --git-dir $bare rev-parse updates)) 'uma publicacao recusada chegou ao canal'
         Conferir ((git --git-dir $bare rev-list --count updates) -eq '3') 'historico do canal';Conferir (((git --git-dir $bare ls-tree -r --name-only updates) -join ',') -eq 'update.json,v2/codigo-602.gz,v2/codigo-603.gz,v2/manifesto.json') "arquivos: $(git --git-dir $bare ls-tree -r --name-only updates)"

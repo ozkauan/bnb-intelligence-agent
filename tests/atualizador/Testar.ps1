@@ -87,7 +87,7 @@ function Recusa([string]$nome,[string]$script,[scriptblock]$canal,[string]$motiv
 # Copia do atualizador que cai ou falha na escrita de numero $k, para testar a interrupcao em cada ponto da troca.
 function Sabotar([string]$p,[int]$k,[string]$modo){
     $t=[IO.File]::ReadAllText($novo);$acao=switch($modo){'cai'{'Stop-Process -Id $PID -Force;Start-Sleep 9'}'meio'{'[IO.File]::WriteAllBytes($path,[byte[]]$bytes[0..([int]($bytes.Length/2))]);Stop-Process -Id $PID -Force;Start-Sleep 9'}'falha'{"throw 'Espaco insuficiente (simulado)'"}}
-    $a="`$global:conta++;if(`$global:conta -eq $k){[IO.File]::WriteAllText('$($p.Replace("'","''"))\.atualizador\sabotado.txt',`$path);$acao}`n"
+    $a="`$global:conta++;if(`$global:conta -eq $k){[IO.File]::WriteAllText((Join-Path `$state 'sabotado.txt'),`$path);$acao}`n"
     $velho='function Write-Safe([string]$path,[byte[]]$bytes){'+"`n";if($t.IndexOf($velho) -lt 0){throw 'atualizador mudou, ajuste a sabotagem'}
     $t=$t.Replace($velho,$velho+$a)
     $velho="else{[IO.File]::Move(`$tmp,`$path)}`n";if($t.IndexOf($velho) -lt 0){throw 'atualizador mudou, ajuste a sabotagem'}

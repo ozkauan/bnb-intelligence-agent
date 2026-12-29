@@ -13,7 +13,7 @@ if($existe -eq 0){
     GitOk worktree add --quiet --detach $Trabalho HEAD
     Push-Location $Trabalho;try{GitOk switch --quiet --orphan updates}finally{Pop-Location}
 }else{throw 'Nao foi possivel consultar branch updates'}
-& (Join-Path $PSScriptRoot 'empacotar.ps1') -Fonte $Fonte -Versao $Versao -Canal $Trabalho
+try{& (Join-Path $PSScriptRoot 'empacotar.ps1') -Fonte $Fonte -Versao $Versao -Canal $Trabalho}finally{$env:SIGN_KEY=$null} # a chave nao passa para o git
 Push-Location $Trabalho
 try{
     GitOk add --all update.json v2
