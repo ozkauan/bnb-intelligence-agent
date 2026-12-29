@@ -28,7 +28,7 @@ namespace BNBIntelligence {
    foreach(var n in chainAccess.Nodes)if(n.Top>0)DiagnosticsLog.Write("cadeia_fontes","fonte,bloco_mais_novo,atraso_blocos,idade_do_bloco_s,ritmo_por_minuto,limites_recebidos,perguntas_hoje",n.Host,n.Top,chainAccess.Lag(n),n.HeadAge,n.Budget.Rate,n.Budget.Limits,chainAccess.Today);
    try{Atomic(AccessUsePath(),js.Serialize(new AccessUse{Day=chainAccess.Day==DateTime.MinValue?DateTime.UtcNow.ToString("yyyy-MM-dd"):chainAccess.Day.ToString("yyyy-MM-dd"),Questions=chainAccess.Today}));}catch(Exception e){if(accessFailures++==0)AccessNote("uso do dia não pôde ser gravado: "+e.GetType().Name);}
   }
-  partial void AccessClose(){if(chainAccess==null)return;chainAccess.Stopped="o programa está fechando";Guard("Uso do acesso",()=>AccessWrite(DateTime.UtcNow));Guard("Qualidade das cotações",QualityClose);Guard("Cobertura das rejeições",FunnelClose);if(SpareChain.Now==chainAccess)SpareChain.Now=SpareChain.None;}
+  partial void AccessClose(){if(chainAccess==null)return;chainAccess.Stopped="o programa está fechando";CloseStudy("Uso do acesso",()=>AccessWrite(DateTime.UtcNow));CloseStudy("Qualidade das cotações",QualityClose);CloseStudy("Cobertura das rejeições",FunnelClose);if(SpareChain.Now==chainAccess)SpareChain.Now=SpareChain.None;}
   partial void AccessExport(string stage){QualityExport(stage);FunnelExport(stage);}
   partial void AccessReport(List<StudyReport> to){
    var b=new StringBuilder();if(chainAccess==null)return;b.Append("Acesso experimental: "+(chainAccess.Refusal("relatorio")??"ligado")+". Perguntas hoje: "+chainAccess.Today+" de "+SpareAccess.PerDay+". Itens guardados na memória: "+chainAccess.Items+".\r\n");

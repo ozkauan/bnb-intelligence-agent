@@ -13,14 +13,15 @@ Atualizado em 28/12/2026. Este documento diz o que vem depois. O que está publi
 | Ordem | Etapa | Antes chamada de | Depende de | Custo | Situação |
 |---|---|---|---|---|---|
 | 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Publicada na 526. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
-| Próxima | [Prevenção de rug pulls](#prevenção-de-rug-pulls) | | Autorização do Kauan | A definir | **Não iniciada** |
-| 2 | [Inteligência on-chain](#inteligência-on-chain), com bundles e insiders | 525 | Histórico contínuo | Grátis, com chave | Planejada |
+| Agora | **Rodada P0:** [prevenção de rug pulls](#prevenção-de-rug-pulls), [inteligência on-chain](#inteligência-on-chain), RPC e dados para aprendizado | | 526 | Nenhum | Em andamento, só medição. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0) |
+| 2 | Medir os sinais da P0 com dados reais e decidir quais merecem virar regra | 525 | P0 revisada e semanas de coleta | Grátis. Parte pode exigir chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
 | 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
 | 5 | [Smart money](#sem-número-smart-money) | Sem número | On-chain | Pode exigir serviço pago | Planejada |
 | 6 | [Pontuação integrada e interface](#pontuação-integrada-e-interface) | Depois da 527 | Validação quantitativa | | Planejada |
+| Em paralelo | [Nuvem, motor separado e outras redes](#nuvem-motor-separado-e-outras-redes) | | Autorização por etapa | Zero até o servidor. Depois, a escolher | **Só plano** |
 
-A ordem de 2 a 6 é proposta e depende do Kauan. **Fora da rodada estrutural, por decisão dele:** on-chain completa, smart money, bundles, insiders, otimização automática de estratégias e negociação real. Só a leitura do pool na BNB Chain para conferir cotações continua permitida, em modo experimental.
+A ordem de 2 a 6 é proposta e depende do Kauan. Seguem fora, por decisão dele: smart money, otimização automática de estratégias, treino de modelos e negociação real.
 
 **Por que on-chain vem antes da validação quantitativa:** um sinal só pode ser medido a partir do dia em que começa a ser gravado. Os sinais novos entram **só como registro**, e nenhum vira filtro ou pontuação antes de ser medido.
 
@@ -160,7 +161,7 @@ Depende das correções da 522, porque portfólio, fichas e comparações usam a
 
 ## Prevenção de rug pulls
 
-Escolhida pelo Kauan em 28/12/2026 como a próxima rodada, por causa de um caso observado. **Nada foi implementado.** O escopo será definido no início da rodada.
+Escolhida pelo Kauan em 28/12/2026, por causa de um caso observado, e iniciada no mesmo dia dentro da rodada P0: auditoria da liquidez, vendas de fato realizadas, acompanhamento de emergência e classes de risco explicadas. O que ficou pronto está no [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0).
 
 - Começa por entender o caso: o que era visível antes da queda e o que só apareceu depois.
 - Sinal novo entra primeiro só como registro. Virar filtro ou saída muda decisões e exige medição, autorização e coorte nova.
@@ -269,6 +270,22 @@ Concluída quando:
 - [ ] Nenhuma nota alta libera um token com alerta crítico, verificado por teste
 - [ ] A pontuação supera a regra atual nos dados de validação. Caso contrário, fica só informativa
 - [ ] O token do Telegram fica protegido no computador e fora de registros e exportações
+
+## Nuvem, motor separado e outras redes
+
+Pedido pelo Kauan em 28/12/2026, **só como plano**. Nada foi implementado nem contratado. O desenho, os riscos e os custos estão no [plano da nuvem](docs/memoria/CLOUD.md).
+
+| Etapa | Conteúdo | Depende de |
+|---|---|---|
+| N1 e N2 | Tirar os parâmetros e o ciclo do motor de dentro da janela, sem mudar nenhuma decisão | Autorização. Entram sozinhas em uma versão |
+| N3 e N4 | Motor sem janela no próprio computador e depois no Linux, com as mesmas decisões | N2 |
+| N5 | Banco central e trava contra dois motores, no computador e no servidor | N3 |
+| N6 | Servidor só em observação, por 7 dias | N5, conta e custo aprovados |
+| N7 | Servidor como motor principal e Windows como interface | N6, coorte própria |
+| Aprendizado de máquina | Treino fora do motor, com modelos primeiro em Shadow | Relatório de prontidão dos dados e decisão do Kauan |
+| Base, Ethereum e Solana | Uma rede por vez, com custos, estratégias e calibração próprios | Resposta sobre vantagem na BNB Chain |
+
+**Recomendação:** começar por N1 e N2. Custam zero, servem mesmo sem servidor e são o que mais reduz o risco das seguintes.
 
 ## Propostas futuras
 
