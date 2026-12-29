@@ -26,7 +26,7 @@ Tomadas pelo Kauan. Só ele muda.
 | # | Decisão | Motivo | Evidência |
 |---|---|---|---|
 | T1 | WinForms com desenho próprio | O atualizador instalado não aceita WPF nem WebView2 | [UI-REDESIGN](../../UI-REDESIGN.md) |
-| T2 | Código em `src/`, reunido em um arquivo só ao publicar | O atualizador aceita um único arquivo | PR 5, build 519 |
+| T2 | Código em `src/`, reunido em um arquivo só ao publicar | O atualizador aceita um único arquivo, no formato antigo e no novo | PR 5, build 519 |
 | T3 | `csc` repetido nos dois workflows | Mexer em `publicar.yml` inicia uma publicação | PR 2 |
 | T4 | A cotação tem intervalo de origem, nunca uma hora inventada | O DEX Screener não informa a hora do preço | [REVISAO-522](../../REVISAO-522.md), seção 1 |
 | T5 | Cotação de ordem incerta espera até outra leitura decidir. Nos registros, metade esperou até 15 s e 95% até 29 s, com máximo de 56 s. Não há teto garantido: o ChatGPT reproduziu 60 s | Um preço antigo já causou uma venda errada. O custo é um stop mais lento | [REVISAO-OPERACOES-521](../../REVISAO-OPERACOES-521.md) |
@@ -45,6 +45,8 @@ Tomadas pelo Kauan. Só ele muda.
 | T19 | Nenhuma classe de risco diz que um token é seguro | Falta de sinal não é prova | [REVISAO-RISCO-RUG](../../REVISAO-RISCO-RUG.md) |
 | T20 | A resposta de um operador da cadeia é evidência. Só dois diferentes, de acordo, provam um colapso, e só a prova entra em memória, classe ou rótulo (29/12/2026) | Um nó errado marcaria um criador para sempre | [CONTRACTS](CONTRACTS.md) |
 | T21 | Um fato leva a hora em que ficou conhecido, e não a da ocorrência nem a da pergunta (29/12/2026) | Senão o aprendizado usaria o futuro | [CONTRACTS](CONTRACTS.md) |
+| T22 | O canal tem dois formatos, e o antigo nunca é apagado (29/12/2026, proposta desta rodada) | Quem ficou meses sem atualizar ainda recebe a versão de transição | [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md) |
+| T23 | O programa só troca o atualizador com confirmação do usuário, sobre um arquivo conhecido por hash, com conferência antes e cópia do anterior (29/12/2026, proposta) | Ele abre o programa: um defeito ali impede tudo | [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas

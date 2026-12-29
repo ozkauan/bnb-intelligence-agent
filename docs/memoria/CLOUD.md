@@ -18,7 +18,7 @@ Lido no código da 526:
 | Scanner, monitor e ordens passam pela thread da tela | Sem tela, é preciso uma fila única de decisões que mantenha a mesma ordem |
 | A trava contra duas cópias é um `Mutex` do Windows, com nome local | Impede duas cópias na mesma sessão do Windows. **Não** impede computador e servidor juntos |
 | Carteiras são JSON com revisão e cópia anterior. O histórico só recebe acréscimos | O formato serve de base para a sincronização |
-| O atualizador compila um arquivo só, em C# 5, com até 2.097.152 bytes | O programa do Windows continua assim. O motor do servidor tem entrega própria |
+| O atualizador compila um arquivo só, em C# 5, com até 2 MiB no atualizador antigo e 16 MiB no novo | O programa do Windows continua assim. O motor do servidor tem entrega própria |
 | Os testes já compilam e rodam no Mono, no Linux | As regras não dependem do Windows. Isso não prova o uso contínuo |
 
 ## Desenho proposto

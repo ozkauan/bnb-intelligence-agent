@@ -56,7 +56,7 @@ Quando duas frentes trabalham ao mesmo tempo, só uma altera a branch de integra
 2. Confirme a verificação do Windows no commit exato que vai entrar.
 3. Peça ao Kauan para exportar o diagnóstico e copiar a pasta de dados.
 4. Faça o merge e acompanhe o workflow `Publicar versao paper` até o fim.
-5. Confira a versão no `update.json` da branch `updates`.
+5. Confira a versão em `update.json` e em `v2/manifesto.json`, na branch `updates`. Os dois têm o mesmo número enquanto o código couber em 2 MiB.
 6. Registre a interrupção ou conclusão das 72 horas anteriores e atualize [PROJECT_STATE](PROJECT_STATE.md) e [BUILDS](BUILDS.md).
 
 Para desfazer, siga [RECOVERY](RECOVERY.md#no-canal-de-publicação).

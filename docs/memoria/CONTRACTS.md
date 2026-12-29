@@ -22,7 +22,7 @@ Atualizado em 29/12/2026. Situação: **publicado na 527**, com as consultas des
 | D, dados | `src/131` a `139` | `tests/Aprendizado*.cs` | `estudos-cadeia/dados`, 500 MB | 90 KB |
 | Integração | `src/100*`, `40-Compatibilidade` (lista de arquivos), telas, memória | `tests/ContratosP0.cs` | | 25 KB |
 
-O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos limites deixa cerca de 118 KB livres.
+O limite do código e o caminho para passar de 2 MiB estão em [ARCHITECTURE](ARCHITECTURE.md#visão-geral).
 
 **Pontos de contato:**
 

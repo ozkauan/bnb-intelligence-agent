@@ -9,6 +9,8 @@ Atualizado em 29/12/2026. O que fazer quando algo dá errado, sem perder o hist�
 | Problema | O que fazer |
 |---|---|
 | Versão nova com defeito | Feche o programa e execute `Restaurar-versao.cmd`, na pasta do aplicativo. Ele volta ao código anterior à última atualização e não reinstala a versão rejeitada. Os dados não são apagados |
+| Computador desligou durante a atualização | Abra de novo. O atualizador 2 conclui a troca ou volta à versão que funcionava. O antigo reinstala, mas pode perder a versão anterior guardada |
+| Atualizador novo com defeito | Feche o programa e execute `Restaurar-atualizador.cmd`, na pasta do aplicativo. A versão instalada e os dados não mudam |
 | Arquivo de carteira danificado ou ausente | O programa recupera sozinho da cópia `.bak` ou das cópias diárias de 7 dias, avisa na tela e guarda o original. Operações posteriores à cópia podem faltar |
 | Nenhuma cópia legível | O programa não recria nada. Restaure a pasta de um backup |
 | Falta de espaço | Libere espaço. Os registros voltam, e o trecho perdido aparece como omitido e interrompe a validação |
@@ -26,6 +28,8 @@ O workflow recusa número igual ou menor que o publicado. Para desfazer uma vers
 1. Abra um PR que reverta o commit, com número **maior** em `release-version.txt` e em `BuildNumber`.
 2. Espere a suíte do Windows e a autorização do Kauan.
 3. Faça o merge. O conteúdo antigo sai com número novo.
+
+**Código acima de 2 MiB:** quem tem o atualizador antigo continua em `update.json`, parado na versão de transição. Nunca apague esse arquivo. Uma correção para essas pessoas precisa ter até 2 MiB, trazer o atualizador 2 e número maior que o dos dois formatos.
 
 Se o workflow falhar, nada chega aos usuários e o canal continua na versão anterior.
 
