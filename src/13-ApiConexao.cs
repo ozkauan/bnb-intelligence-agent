@@ -14,12 +14,34 @@ using System.Windows.Forms;
 using System.Windows.Automation;
 
 namespace BNBIntelligence {
+ // Why a node refused. The code alone does not tell it: BSC nodes use -32602 for a block that is still coming, for a period they do not keep, for an answer that is
+ // too large and for a wrong parameter. Behind = the block is not there yet. Archive = older than what the node keeps. TooMany = the answer is too large.
+ // Range = more blocks than one question may cover. Invalid = the question itself is wrong or not offered. Unclear = the node gave no reason.
+ public enum RpcCause {Behind,Archive,TooMany,Range,Limit,Invalid,Reverted,Unclear,Other}
+ public static class RpcCauses {
+  static bool Says(string text,string what){return Regex.IsMatch(text,what,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);}
+  public static RpcCause Of(int? code,string text){
+   text=text??"";if(Says(text,@"beyond (the )?(current )?(head|latest)|header not found|unknown block|block not found|not yet available|after last accepted block"))return RpcCause.Behind;
+   if(code==4444||Says(text,"archive|missing trie node|pruned|histor(y|ical) .*(unavailable|not available)|state .*not available|older than|older blocks"))return RpcCause.Archive;
+   if(Says(text,@"max(imum)? results|more than \d+ (results|logs|events)|too many (results|logs)|response (size|is too|too)|too large|too big"))return RpcCause.TooMany;
+   if(Says(text,@"block range (is )?(too|limit|exceed|greater|larger|over)|(max(imum)?|exceeds?) (allowed )?(block )?range|range (is )?(too|limited|over)|limited to (a )?[\d,]+ blocks?|up to (a )?[\d,]+ blocks?"))return RpcCause.Range;
+   if(code==-32005||code==-32016||code==-32029||code==429||Says(text,"rate.?limit|too many requests|limit exceeded|quota|capacity|throttl"))return RpcCause.Limit;
+   if(code==3||Says(text,"revert|out of gas|invalid opcode"))return RpcCause.Reverted;
+   if(code==-32601||code==-32600||code==-32700||Says(text,"specify an address|request blocked|method .*(not |un)(found|supported|available|allowed)|invalid argument|unmarshal|missing value|hex string|odd length|invalid block range|unauthorized|forbidden"))return RpcCause.Invalid;
+   if(code==-32001||Says(text,"not (yet )?available"))return RpcCause.Behind;return code==-32602||code==null&&text==""?RpcCause.Unclear:RpcCause.Other;
+  }
+  // The same question will be refused again, however many times it is asked.
+  public static bool Permanent(RpcCause c){return c==RpcCause.Archive||c==RpcCause.TooMany||c==RpcCause.Range||c==RpcCause.Invalid;}
+  public static string Name(RpcCause c){switch(c){case RpcCause.Behind:return "bloco ainda indisponivel";case RpcCause.Archive:return "periodo fora do que o no guarda";case RpcCause.TooMany:return "resposta grande demais";case RpcCause.Range:return "intervalo de blocos grande demais";case RpcCause.Limit:return "limite de consultas";case RpcCause.Invalid:return "consulta invalida ou nao oferecida";case RpcCause.Reverted:return "o contrato recusou a chamada";case RpcCause.Unclear:return "recusa sem explicacao";default:return "outra recusa";}}
+ }
  // What the node said when it refused a request. The text of the provider is kept without addresses, because the code alone does not tell the cause.
  public sealed class RpcException:Exception {
   public readonly int? Code;public readonly string Text;
   public RpcException(int? code,string text):base("RPC recusou a consulta"+(code.HasValue?" ("+code.Value.ToString(CultureInfo.InvariantCulture)+")":"")+(string.IsNullOrEmpty(text)?"":": "+text)){Code=code;Text=text;}
+  public RpcCause Cause{get{return RpcCauses.Of(Code,Text);}}
   // Asking the same thing again can solve it: the node does not have the block yet. -32602 is what the public address of BSC answers in that case for a range of blocks.
-  public bool Behind{get{return Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase);}}
+  // A refusal that would come again is not repeated. The one that the node did not explain still is, as before.
+  public bool Behind{get{return (Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase)||PublicApi.StrictBlocks&&Cause==RpcCause.Behind)&&!RpcCauses.Permanent(Cause);}}
   public static RpcException Of(int? code,string text){text=Regex.Replace(text??"","0x[0-9a-fA-F]{16,}","{id}");text=Regex.Replace(text,@"\s+"," ").Trim();return new RpcException(code,text.Length>160?text.Substring(0,160):text);}
  }
  public static partial class PublicApi {

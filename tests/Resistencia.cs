@@ -22,10 +22,11 @@ namespace BNBIntelligence {
   public int Block=16;public string Logs;public int Refusals,RefusalCode=-32602;public string RefusalText="block range extends beyond current head block"; // Logs = answer of eth_getLogs. Refusals = next requests that the node refuses
   public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
   public Func<string,string,string> Extra;public string SlowPath,RefuseHost;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
+  public Func<string,string,HttpListenerResponse,string> Spare; // the nodes of the experimental access
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
-  public double? Reserve,Other,Supply;public double CreatorHeld;public bool Proxy,NoCode;public int ChainLag;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
+  public double? Reserve,Other,Supply;public double CreatorHeld;public bool Proxy,NoCode;public int ChainLag,NoBlock;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
   public void ResetChain(){Reserve=Other=Supply=null;CreatorHeld=0;Proxy=NoCode=false;ChainLag=0;Block=16;Logs=null;Refusals=0;RefusalCode=-32602;Decimals=18;Quote=Wbnb;}
   static int FreePort(){var l=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p;}
   public FakeNet(){
@@ -41,6 +42,7 @@ namespace BNBIntelligence {
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
    if(Has(Down,host)||FailPath!=null&&path.Contains(FailPath)){c.Response.Abort();return;}if(SlowPath!=null&&path.Contains(SlowPath))Thread.Sleep(SlowMs);if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
    string sent;using(var reader=new StreamReader(c.Request.InputStream,Encoding.UTF8))sent=reader.ReadToEnd();lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
+   if(Spare!=null&&(host.Contains("48.club")||host.Contains("blockmachine")||host.Contains("pocket"))){var own=Encoding.UTF8.GetBytes(Spare(host,sent,c.Response));c.Response.OutputStream.Write(own,0,own.Length);c.Response.Close();return;}
    string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
@@ -56,7 +58,7 @@ namespace BNBIntelligence {
    var calls=new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(sent) as object[];if(!Reserve.HasValue||calls==null)return "{}";
    return "["+string.Join(",",calls.Cast<Dictionary<string,object>>().Select(q=>{string m=(string)q["method"],x="null";var a=(object[])q["params"];var call=a.Length>0?a[0] as Dictionary<string,object>:null;string data=call==null?"":(string)call["data"],to=call==null?"":(string)call["to"];
     string own=Extra==null?null:Extra(to,data);if(own!=null)x=own;else if(m=="eth_chainId")x="\"0x38\"";else if(m=="eth_blockNumber")x="\"0x"+Block.ToString("x")+"\"";else if(m=="eth_getCode")x=NoCode?"\"0x\"":"\"0x6001\"";
-    else if(m=="eth_getBlockByNumber")x="{\"timestamp\":\"0x"+((long)(DateTime.UtcNow.AddSeconds(WorldAhead-ChainLag)-new DateTime(1970,1,1)).TotalSeconds).ToString("x")+"\"}";
+    else if(m=="eth_getBlockByNumber"&&NoBlock>0)NoBlock--;else if(m=="eth_getBlockByNumber")x="{\"timestamp\":\"0x"+((long)(DateTime.UtcNow.AddSeconds(WorldAhead-ChainLag)-new DateTime(1970,1,1)).TotalSeconds).ToString("x")+"\"}";
     else if(m=="eth_getStorageAt")x=Word(Proxy&&((string)a[1]).StartsWith("0x3608")?new string('7',40):"0");
     else if(data=="0x0dfe1681"){lock(Pools)x=Word(Pools.First(p=>p.Pair==to).CA.Substring(2));}
     else if(data=="0xd21220a7")x=Word(Quote.Substring(2));

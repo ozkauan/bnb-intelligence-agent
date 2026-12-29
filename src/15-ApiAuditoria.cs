@@ -43,7 +43,18 @@ namespace BNBIntelligence {
   // blocks behind, which refuses a block that it does not know yet. Waiting a little and asking exactly the same thing again solves it. The range is never changed.
   const int BehindTries=3;internal static int BehindWait=700;
   static T Behind<T>(Func<T> ask){for(int i=1;;i++)try{return ask();}catch(RpcException e){if(i>=BehindTries||!e.Behind)throw;System.Threading.Thread.Sleep(BehindWait);}}
-  static void RpcIssue(string host,string method,RpcException e){DiagnosticsLog.Write("rpc_issues","fonte,metodo,codigo,mensagem,aceita_nova_tentativa",host,method,e.Code,e.Text,e.Behind);}
+  static void RpcIssue(string host,string method,RpcException e,int? http=null){DiagnosticsLog.Write("rpc_issues","fonte,metodo,codigo,mensagem,aceita_nova_tentativa,causa,http",host,method,e.Code,e.Text,http.HasValue?false:e.Behind,RpcCauses.Name(e.Cause),http);}
+  // Some nodes explain a refusal inside an HTTP error, such as the 403 of a period that needs a key. It is only recorded: the reading fails as before.
+  static void HttpIssue(string host,string method,Exception e){
+   try{var web=e as WebException;var answer=web==null?null:web.Response as HttpWebResponse;if(answer==null||(int)answer.StatusCode==429||answer.ContentLength==0||answer.ContentLength>4096)return;var part=new byte[4096];int n=0;
+    var s=answer.GetResponseStream();if(s.CanTimeout)s.ReadTimeout=1000;while(n<part.Length){int r=s.Read(part,n,part.Length-n);if(r<=0)break;n+=r;} // whoever receives the exception still reads the headers, so nothing is closed here
+    var body=Serializer().DeserializeObject(Encoding.UTF8.GetString(part,0,n));var list=A(body);var error=V(list.Count>0?list[0]:body,"error");if(error!=null)RpcIssue(host,method,RpcException.Of(I(error,"code"),error as string??S(error,"message")),(int)answer.StatusCode);
+   }catch{}
+  }
+  // A group of nodes may answer a part of one batch from a server that does not have the block yet. A block without content is the same thing, said without an error.
+  // Repeating the whole batch gives one consistent reading, but it changes how fast an emptied pool is confirmed, which the engine reads. It is off, no setting
+  // turns it on, and using it needs Kauan's authorisation and another cohort.
+  internal static bool StrictBlocks;
   static object[] ReadBatch(List<ReadRequest> requests,string node=RpcUrl,params int[] optional){return Behind(()=>Limited(node,"batch/read",()=>ReadBatchNow(requests,node,optional)));}
   static object[] ReadBatchNow(List<ReadRequest> requests,string node,int[] optional){string host=new Uri(node).Host;
    if(requests.Count<1||requests.Count>25)throw new Exception("Limite do lote RPC");
@@ -52,10 +63,11 @@ namespace BNBIntelligence {
     var asked=DateTime.UtcNow;string raw=w.UploadString(node,"POST",Serializer().Serialize(requests));Clock(w,host,asked);var j=Serializer().DeserializeObject(raw);
     var rows=A(j);if(rows.Count!=requests.Count)throw new Exception("RPC lote incompleto");var results=new object[requests.Count];var ids=new HashSet<int>();RpcException refused=null;int refusals=0;
     foreach(var row in rows){var id=I(row,"id");if(!id.HasValue||id<1||id>requests.Count||!ids.Add(id.Value))throw new Exception("ID RPC invalido");if(V(row,"error")==null)results[id.Value-1]=V(row,"result");else if(!optional.Contains(id.Value-1)){var issue=RpcException.Of(I(V(row,"error"),"code"),S(V(row,"error"),"message"));refusals++;if(refused==null||issue.Behind)refused=issue;}}
+    for(int i=0;i<results.Length;i++)if(requests[i].method=="eth_getBlockByNumber"&&results[i]==null&&refused==null){var issue=RpcException.Of(null,"block not found: resposta vazia");RpcIssue(host,"eth_getBlockByNumber",issue);if(StrictBlocks)throw issue;}
     // One refused position is a partial answer. When the node refused all that was required, the whole request failed.
-    if(refused!=null)RpcIssue(host,"batch/read/"+requests.Count,refused);if(refused!=null&&refusals==requests.Count-optional.Length)throw refused;
+    if(refused!=null)RpcIssue(host,"batch/read/"+requests.Count,refused);if(refused!=null&&(refusals==requests.Count-optional.Length||StrictBlocks&&refused.Cause==RpcCause.Behind))throw refused;
     DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",results.Where((x,i)=>x==null&&!optional.Contains(i)).Any()?"RPC parcial":results.Any(x=>x==null)?"RPC OK / campo opcional ausente":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,results.All(x=>x==null));return results;}}
-   catch(Exception ex){DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);throw;}
+   catch(Exception ex){DiagnosticsLog.Api(host,"batch/read/"+requests.Count,"",DiagnosticsLog.ErrorCode(ex),sw.ElapsedMilliseconds,0,true);HttpIssue(host,"batch/read/"+requests.Count,ex);throw;}
   }
   static string BscBlock(string node=RpcUrl){var r=ReadBatch(new List<ReadRequest>{Req("eth_chainId"),Req("eth_blockNumber")},node);if(!string.Equals(r[0] as string,"0x38",StringComparison.OrdinalIgnoreCase))throw new Exception("Rede RPC nao confirmada BSC");var block=r[1] as string;if(block==null||!Regex.IsMatch(block,@"^0x[0-9a-fA-F]+$"))throw new Exception("Bloco RPC ND");return block;}
   // Two calls to the public node, in one block. A failure is an unknown reading, never zero.
@@ -124,7 +136,7 @@ namespace BNBIntelligence {
     var asked=DateTime.UtcNow;string raw=w.UploadString(RpcUrl,"POST",Serializer().Serialize(new {jsonrpc="2.0",id=1,method=method,@params=args}));Clock(w,new Uri(RpcUrl).Host,asked);var j=Serializer().DeserializeObject(raw);
     if(V(j,"error")!=null||V(j,"result")==null){var issue=RpcException.Of(I(V(j,"error"),"code"),S(V(j,"error"),"message"));RpcIssue(new Uri(RpcUrl).Host,method,issue);throw issue;}
     var value=V(j,"result");bool empty=value is System.Collections.IList&&A(value).Count==0;DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",empty?method=="eth_getLogs"?"RPC OK / sem eventos":"RPC OK / vazio":"RPC OK",sw.ElapsedMilliseconds,Encoding.UTF8.GetByteCount(raw),false,empty);return value;}}
-   catch(Exception e){DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);throw;}}
+   catch(Exception e){DiagnosticsLog.Api("bsc-rpc.publicnode.com",method,"",DiagnosticsLog.ErrorCode(e),sw.ElapsedMilliseconds,0,true);HttpIssue("bsc-rpc.publicnode.com",method,e);throw;}}
   static string Topic(string a){return "0x"+a.Substring(2).ToLowerInvariant().PadLeft(64,'0');}
   static string Recipient(object log){var ts=A(V(log,"topics"));if(ts.Count<3)return "";var x=Convert.ToString(ts[2]);return x!=null&&x.Length==66?"0x"+x.Substring(26).ToLowerInvariant():"";}
   public static List<string> News(){
