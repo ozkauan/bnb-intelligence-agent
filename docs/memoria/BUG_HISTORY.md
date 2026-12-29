@@ -17,6 +17,15 @@ Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no r
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
+## Corrigidos depois da 527, ainda não publicados
+
+| Defeito | Causa raiz |
+|---|---|
+| Estudo congelado com os dois cortes na mesma hora, e recusado na exportação seguinte (D1) | A hora das amostras em 60% e 80% podia ser a mesma, e o congelamento não conferia |
+| Com `cortes.json` perdido, a base podia ser dividida de novo sem aviso (D2) | O manifesto era procurado por um trecho exato, e a pasta sem ele parecia nova |
+
+Relatório: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527).
+
 ## Corrigidos na rodada P0, publicados na 527
 
 | Defeito | Causa raiz | Teste |
