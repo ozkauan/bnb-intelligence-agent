@@ -32,7 +32,7 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 | LP, bloqueio, remoção, colapso e classe de risco | A | D |
 | Endereços de bloqueadores | A, em `AddressBook` | B |
 | Roteadores, corretoras, fábricas e plataformas de lançamento | B, em `AddressBook` | A |
-| Criador, financiador e desfecho dos tokens anteriores | B. O colapso vem da leitura `liquidez_colapso` de A | A, D |
+| Criador, financiador e desfecho dos tokens anteriores | B. O colapso vem só da leitura `colapso_confirmado_utc` de A | A, D |
 | Cota, cache, nós, consistência de bloco e prioridade | C, em `SpareChain.Now` | A, B |
 | Horários de bloco, idade e qualidade das cotações | C | A, D |
 | Rejeitados: quantos, acompanhados, sem vaga e por quê | C | D |
@@ -40,7 +40,7 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 
 ## Peças
 
-**Leitura (`StudyReading`) e quadro (`ReadingBoard`).** Todo indicador usa um só formato: nome, valor ou texto, estado, fonte, bloco, hora do bloco, hora em que o programa soube, cobertura de 0 a 1, confiança, limitação e versão das regras.
+**Leitura (`StudyReading`) e quadro (`ReadingBoard`).** Todo indicador usa um só formato: nome, valor ou texto, estado, fonte, bloco, hora do bloco, hora em que o programa soube, cobertura de 0 a 1, confiança, limitação, versão das regras e `Operators`: quantos operadores diferentes disseram o mesmo (vazio quando não se aplica).
 
 | Estado | Quando usar |
 |---|---|
@@ -50,7 +50,7 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 | `Unknown`, `Failed`, `NotAsked` | Sem valor. Exigem o motivo |
 
 - `ReadingBoard.Put(ativo, leitura)` valida, copia e registra em `indicadores.csv` quando muda.
-- `ReadingBoard.At(ativo, momento)` devolve só o que já era conhecido naquele momento, sem consulta. É a leitura que D usa.
+- `ReadingBoard.At(ativo, momento)` devolve só o que já era conhecido naquele momento, sem consulta. `Before` é a leitura que D usa: com a mesma hora do relógio, que no Windows anda em passos de até 16 ms, a leitura fica de fora, porque não dá para provar que veio antes.
 - A tela **Investigador › Risco e cadeia** mostra todas as leituras do token. Nenhuma frente precisa de tela própria para isso.
 
 **Momentos (`Moments`).** `Moments.Listen("nome", m => …)` ouve cotações, avaliações, rejeições, ordens, entradas e saídas, depois de acontecerem. O ouvinte roda dentro do fluxo do programa: só anote e saia, em menos de 1 ms. Três falhas e ele para de ouvir, sem afetar a compra ou a venda. Avaliações chegam no ritmo do `decisions.csv`: quando algo muda, ou a cada cinco minutos.
@@ -74,9 +74,27 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 
 `_pct` vai de 0 a 100. `_n` é contagem, `_usd` é dólar, `_min` é minuto, `_s` é segundo, `_utc` é texto ISO.
 
-- **A:** `lp_formato`, `lp_bloqueada_pct`, `lp_queimada_pct`, `lp_livre_pct`, `lp_maior_dono_pct`, `lp_criador_pct`, `lp_bloqueador`, `lp_desbloqueio_utc`, `lp_removida_pct`, `lp_remocoes_n`, `lp_adicoes_n`, `compras_reais_n`, `vendas_reais_n`, `vendedores_distintos_n`, `vendas_reais_usd`, `ultima_venda_min`, `maior_vendedor_pct`, `vendas_concentradas`, `liquidez_colapso`, `saida_possivel`, `risco_rug`, `risco_rug_evidencias`, `risco_rug_suspeitas`, `risco_rug_ausencias`, `lp_bloqueada_declarada_pct`, `lp_contrato_desconhecido_pct`, `lp_sem_dono_pct`, `vendas_por_hora`, `vendas_ida_volta_pct`, `transferencias_sem_troca_n`.
+- **A:** `lp_formato`, `lp_bloqueada_pct`, `lp_queimada_pct`, `lp_livre_pct`, `lp_maior_dono_pct`, `lp_criador_pct`, `lp_bloqueador`, `lp_desbloqueio_utc`, `lp_removida_pct`, `lp_remocoes_n`, `lp_adicoes_n`, `compras_reais_n`, `vendas_reais_n`, `vendedores_distintos_n`, `vendas_reais_usd`, `ultima_venda_min`, `maior_vendedor_pct`, `vendas_concentradas`, `liquidez_colapso`, `saida_possivel`, `risco_rug`, `risco_rug_evidencias`, `risco_rug_suspeitas`, `risco_rug_ausencias`, `lp_bloqueada_declarada_pct`, `lp_contrato_desconhecido_pct`, `lp_sem_dono_pct`, `vendas_por_hora`, `vendas_ida_volta_pct`, `transferencias_sem_troca_n`, `vendas_situacao`, `vendas_cobertura_pct`, `colapso_primeira_evidencia_utc`, `colapso_confirmado_utc`, `colapso_recuperado_utc`, `colapso_causa`.
 - **B:** `bundle_grupos_n`, `bundle_pct`, `bundle_mesma_tx_n`, `vendas_coordenadas_n`, `insider_carteiras_n`, `insider_pct`, `insider_pre_lancamento_n`, `sniper_n`, `sniper_inicial_pct`, `sniper_restante_pct`, `sniper_recorrentes_n`, `criador_tokens_n`, `criador_colapsos_n`, `criador_abandonos_n`, `financiador`, `financiador_tokens_n`, `concentracao_real_pct`, `concentracao_grupos_pct`.
 - **C:** `cotacao_idade_s`, `cotacao_congelada`, `cotacao_divergencia_pct`, `cotacao_fora_de_ordem`, `liquidez_idade_s`, `no_atraso_blocos_n`.
+
+**Confirmação de colapso (A).** A resposta de um operador é evidência, não conclusão.
+
+| Situação | `liquidez_colapso` | Estado | `Operators` |
+|---|---|---|---|
+| Suspeita inicial | sem valor | `Unknown` | vazio |
+| Um operador respondeu | "queda vista por um operador", "sem queda em um operador" ou "valor intermediário em um operador" | `Estimated`, confiança baixa | 1 |
+| Dois operadores diferentes concordam | "colapso confirmado" (os dois com 10% ou menos), "queda forte confirmada" (os dois com metade ou menos) ou "negado pela cadeia" | `Proven`, confiança alta | 2 |
+| Divergência | "operadores discordam" ou "inconclusivo" | `Estimated`, confiança baixa | 1 |
+| O segundo não respondeu | "confirmação incompleta". Ele ainda é perguntado mais três vezes, em 17 minutos | `Estimated`, confiança baixa | 1 |
+| Ninguém respondeu | sem valor | `Failed` | vazio |
+
+- `colapso_confirmado_utc` é a **única** prova de colapso para memória permanente, rótulo ou classe. Só existe com dois operadores, e `KnownAt` é a hora da confirmação. Depois de reabrir o programa, volta com a hora original: repetição é o mesmo fato.
+- `colapso_primeira_evidencia_utc` é a hora do primeiro operador. É provisória e continua registrada mesmo se o segundo discordar.
+- `saida_possivel` fica desconhecida até os dois concordarem.
+- `colapso_causa` é `Estimated` quando a retirada foi inferida pelas reservas, e `Proven` quando o evento `Burn` explica pelo menos metade do que sumiu.
+
+**Vendas (A).** `vendas_reais_n` igual a zero só existe com o período todo lido (`Proven`, cobertura 1). Nenhuma venda em leitura parcial é `Unknown`. Venda em leitura parcial é um mínimo, `Estimated`. `vendas_situacao` diz qual dos casos é.
 
 Nome novo pode ser criado: siga o padrão e acrescente aqui no mesmo PR. D grava o que encontrar no quadro, sem lista fixa.
 

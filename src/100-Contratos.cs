@@ -25,6 +25,7 @@ namespace BNBIntelligence {
  public sealed class StudyReading {
   public string Key,Text,Source,Limits,Why,Rules;public double? Value,Coverage;public ReadingState State;public Trust Trust;
   public long? Block;public DateTime? BlockAt; // when the thing happened, by the chain
+  public int? Operators; // how many different operators of nodes said the same. Null = this indicator is not confirmed by a second one. A provisional reading has 1
   public DateTime KnownAt; // when the PROGRAM knew it, UTC, by the clock of the computer. A sample may only use what was known before it
   public bool Has{get{return State==ReadingState.Proven||State==ReadingState.Declared||State==ReadingState.Estimated;}}
   public StudyReading Copy(){return (StudyReading)MemberwiseClone();}
@@ -35,7 +36,7 @@ namespace BNBIntelligence {
    if(!i.Has)return i.Value.HasValue||i.Text!=null?"dado desconhecido com valor":string.IsNullOrEmpty(i.Why)?"dado desconhecido sem motivo":Times(i);
    if(!i.Value.HasValue&&string.IsNullOrEmpty(i.Text))return "sem valor";if(i.Value.HasValue&&(double.IsNaN(i.Value.Value)||double.IsInfinity(i.Value.Value)))return "valor invalido";
    if(i.Value.HasValue&&i.Key.EndsWith("_pct",StringComparison.Ordinal)&&!(i.Value>=0&&i.Value<=100.000001))return "percentual fora de 0 a 100";
-   if(i.Coverage.HasValue&&!(i.Coverage>=0&&i.Coverage<=1))return "cobertura fora de 0 a 1";if(string.IsNullOrEmpty(i.Source))return "sem fonte";
+   if(i.Coverage.HasValue&&!(i.Coverage>=0&&i.Coverage<=1))return "cobertura fora de 0 a 1";if(string.IsNullOrEmpty(i.Source))return "sem fonte";if(i.Operators<1)return "operadores invalidos";
    if(i.State==ReadingState.Proven&&!i.Block.HasValue)return "comprovado sem bloco";if(i.State==ReadingState.Estimated&&string.IsNullOrEmpty(i.Limits))return "estimativa sem limitacao";return Times(i);
   }
   static string Times(StudyReading i){return i.KnownAt!=DateTime.MinValue&&i.KnownAt.Kind!=DateTimeKind.Utc||i.BlockAt.HasValue&&i.BlockAt.Value.Kind!=DateTimeKind.Utc?"hora sem fuso UTC":null;}
@@ -59,15 +60,18 @@ namespace BNBIntelligence {
    lock(gate){
     Shelf s;string key=asset.ToString();if(!shelves.TryGetValue(key,out s)){if(shelves.Count>=Assets){string old=shelves.OrderBy(v=>v.Value.Order).First().Key;shelves.Remove(old);}shelves[key]=s=new Shelf();}
     s.Touched=now;s.Order=++order;List<StudyReading> rows;if(!s.Rows.TryGetValue(x.Key,out rows))s.Rows[x.Key]=rows=new List<StudyReading>();var last=rows.LastOrDefault();
-    changed=last==null||last.State!=x.State||last.Value!=x.Value||last.Text!=x.Text||last.Why!=x.Why||last.Rules!=x.Rules||x.KnownAt-last.KnownAt>TimeSpan.FromMinutes(10);
+    changed=last==null||last.Operators!=x.Operators||last.State!=x.State||last.Value!=x.Value||last.Text!=x.Text||last.Why!=x.Why||last.Rules!=x.Rules||x.KnownAt-last.KnownAt>TimeSpan.FromMinutes(10);
     rows.Add(x);while(rows.Count>Versions)rows.RemoveAt(0);
    }
-   if(changed)DiagnosticsLog.Write("indicadores","rede,ca,par,dex,indicador,estado,valor,texto,fonte,bloco,bloco_utc,conhecido_utc,cobertura,confianca,limitacao,motivo_ausencia,regras",asset.Chain,asset.Address,asset.Pair,asset.Dex,x.Key,x.StateName,x.Value,x.Text,x.Source,x.Block,x.BlockAt,x.KnownAt,x.Coverage,x.TrustName,x.Limits,x.Why,x.Rules);
+   if(changed)DiagnosticsLog.Write("indicadores","rede,ca,par,dex,indicador,estado,valor,texto,fonte,bloco,bloco_utc,conhecido_utc,cobertura,confianca,limitacao,motivo_ausencia,regras,operadores",asset.Chain,asset.Address,asset.Pair,asset.Dex,x.Key,x.StateName,x.Value,x.Text,x.Source,x.Block,x.BlockAt,x.KnownAt,x.Coverage,x.TrustName,x.Limits,x.Why,x.Rules,x.Operators);
   }
   // What was already known at that moment, one reading for each indicator. A reading known later is never returned, not even as unknown.
-  public static List<StudyReading> At(AssetKey asset,DateTime moment){
+  public static List<StudyReading> At(AssetKey asset,DateTime moment){return Known(asset,moment,moment);}
+  // The same, for a record of a decision. The clock of Windows walks in steps of up to 16 ms: with equal times nobody can say which came first, and the doubt is left out.
+  public static List<StudyReading> Before(AssetKey asset,DateTime moment){return Known(asset,moment,moment.AddTicks(-1));}
+  static List<StudyReading> Known(AssetKey asset,DateTime moment,DateTime last){
    if(moment.Kind!=DateTimeKind.Utc)throw new ArgumentException("momento sem fuso UTC");
-   lock(gate){Shelf s;if(!shelves.TryGetValue(asset.ToString(),out s))return new List<StudyReading>();return s.Rows.OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Value.LastOrDefault(i=>i.KnownAt<=moment)).Where(i=>i!=null).Select(i=>i.Copy()).ToList();}
+   lock(gate){Shelf s;if(!shelves.TryGetValue(asset.ToString(),out s))return new List<StudyReading>();return s.Rows.OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Value.LastOrDefault(i=>i.KnownAt<=last)).Where(i=>i!=null).Select(i=>i.Copy()).ToList();}
   }
   public static StudyReading Get(AssetKey asset,string key){lock(gate){Shelf s;List<StudyReading> rows;return shelves.TryGetValue(asset.ToString(),out s)&&s.Rows.TryGetValue(key,out rows)?rows[rows.Count-1].Copy():null;}}
  }
@@ -136,7 +140,7 @@ namespace BNBIntelligence {
 
  // ---- A real trade in the pool, read from its Swap event, never from a Transfer. Front A decodes; front B only uses the result.
  public sealed class SwapFact {public bool Buy;public string Tx,Wallet;public double Tokens;public double? Paid,Usd;public long Block;public int Index;public DateTime? BlockAt;} // Wallet = who sent the transaction; null = not read, and never the router in its place
- public sealed class SwapBatch {public SwapFact[] Rows=new SwapFact[0];public long From,To;public bool Complete;public AskIssue Issue;public string Why;}
+ public sealed class SwapBatch {public SwapFact[] Rows=new SwapFact[0];public long From,To;public bool Complete;public AskIssue Issue;public string Why;public int Illegible;} // Illegible = trades that happened and could not be read
  public static class Swaps {public static Func<AssetKey,long,long,StudyPriority,SwapBatch> Read=(a,from,to,p)=>new SwapBatch{Issue=AskIssue.Off,Why="leitura de trocas desligada"};} // front A puts its reader here
 
  // ---- Known addresses, with who says so. Front A registers lockers; front B registers routers, exchanges and launchpads. Unknown is an answer: it is not "a person".

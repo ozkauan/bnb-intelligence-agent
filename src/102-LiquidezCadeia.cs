@@ -12,7 +12,10 @@ namespace BNBIntelligence {
  public static class BlockPace {
   public const double Usual=.45;static readonly object gate=new object();static long block;static DateTime at;static double? pace;
   internal static void Reset(){lock(gate){block=0;at=DateTime.MinValue;pace=null;}}
-  public static void See(ChainResult r){if(r==null||!r.Ok||!r.Block.HasValue||r.Stamp==null||!r.Stamp.BlockAt.HasValue)return;lock(gate){long b=r.Block.Value;var t=r.Stamp.BlockAt.Value;if(block==0||b<block){block=b;at=t;return;}if(b-block<200)return;double s=(t-at).TotalSeconds/(b-block);if(s>=.1&&s<=5)pace=s;block=b;at=t;}}
+  public const double Early=5; // seconds that a block may be ahead of the clock of the network
+  // The time of a block is only believed with a known age, and not when it comes from the future.
+  public static bool Timely(ChainStamp s){return s!=null&&s.BlockAt.HasValue&&s.Age>=-Early;}
+  public static void See(ChainResult r){if(r==null||!r.Ok||!r.Block.HasValue||!Timely(r.Stamp))return;lock(gate){long b=r.Block.Value;var t=r.Stamp.BlockAt.Value;if(block==0||b<block){block=b;at=t;return;}if(b-block<200)return;double s=(t-at).TotalSeconds/(b-block);if(s>=.1&&s<=5)pace=s;block=b;at=t;}}
   public static double Seconds{get{lock(gate)return pace??Usual;}}
   public static double MinutesBetween(long from,long to){return Math.Max(0,to-from)*Seconds/60;}
  }
@@ -117,7 +120,7 @@ namespace BNBIntelligence {
 
   // The balance of a locker proves who holds the LP. Only the record of the lock proves until when, and a lock whose date passed is free again.
   static bool Locks(LiquidityAudit x,PoolShape p,Dictionary<string,double> held,StudyPriority priority){
-   DateTime now=x.Stamp!=null&&x.Stamp.BlockAt.HasValue?x.Stamp.BlockAt.Value:DateTime.MinValue;
+   DateTime now=BlockPace.Timely(x.Stamp)?x.Stamp.BlockAt.Value:DateTime.MinValue;
    foreach(var locker in Lockers){
     double all=held[locker];if(!(all>0))continue;string name=AddressBook.Of(locker)==null?locker:AddressBook.Of(locker).Name;double proven=0,ended=0;double? count=null;
     if(locker!=PinkV1){var c=Ask(x,priority,x.Block,ChainAsk.Call(locker,(locker==Uncx?"0x1f2a1d2f":"0xe3676f88")+ChainWord.Pad(p.Pair)));if(c==null)return false;count=ChainWord.Number(c[0]);}

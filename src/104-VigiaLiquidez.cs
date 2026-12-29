@@ -9,18 +9,27 @@ namespace BNBIntelligence {
  public sealed class QuoteSight {public AssetKey Asset;public string Flow,Source;public DateTime At;public double Clock;public double? Price,Liquidity;public Token Live;public Photo Photo;public bool Held;}
 
  // One suspicion that the liquidity went away, from the first sign to the end. The times are of this program; the ones of the chain are kept apart.
+ // What one operator says is evidence, never a conclusion. Only two different operators that agree confirm or deny, and that is the only state that is written as proven.
  public sealed class CollapseCase {
-  public const string Open="em verificação",Confirmed="colapso confirmado",Strong="queda forte confirmada",Denied="negado pela cadeia",Unclear="inconclusivo",Unverified="sem confirmação";
-  public string Id,Address,Pair,Dex,Kind,Flow,Source,Verdict=Open,Why,Cause,Nodes,EngineReason,Exit="desconhecida",ExitWhy;public DateTime Suspected;public DateTime? Closed;public bool Held,Refused,PriceStopped,Resumed,Recovered,Announced;
-  public double? Price,Liquidity,RefPrice,RefLiquidity,ChainLiquidity,FirstReadS,ConfirmS,EngineS,EventS,ExitValue,ExitBefore;public long? Block;public DateTime? BlockAt;public int Attempts,Confirmations,OriginTries;public double NextTry;
+  public const string Open="em verificação",OneFell="queda vista por um operador",OneCalm="sem queda em um operador",OneMiddle="valor intermediário em um operador",
+   Confirmed="colapso confirmado",Strong="queda forte confirmada",Denied="negado pela cadeia",Unclear="inconclusivo",Split="operadores discordam",Partial="confirmação incompleta",Unverified="impossível verificar";
+  // What one reading says by itself.
+  public const string Gone="colapso",Fell="queda forte",Middle="intermediário",Calm="sem queda";
+  public const string Withdrawn="liquidez retirada",Sold="venda, sem retirada de LP",Inferred="inferida pelas reservas",ByEvent="comprovada por evento",NoEvent="inferida; sem evento de retirada no período lido",SmallEvent="inferida; o evento encontrado é menor que a queda";
+  public string Id,Address,Pair,Dex,Kind,Flow,Source,Verdict=Open,Why,Cause,CauseProof,Nodes,First,Second,FirstNode,SecondNode,EngineReason,Exit="desconhecida",ExitWhy;public DateTime Suspected;public DateTime? Closed;public bool Held,Refused,PriceStopped,Resumed,Recovered,Announced;
+  // By the clock of the computer: when the first operator said it, when the second one agreed, when the source showed the liquidity again, and when the present state became known.
+  public DateTime? FirstUtc,ConfirmedUtc,RecoveredUtc,KnownUtc,CauseUtc;
+  public double? Price,Liquidity,RefPrice,RefLiquidity,ChainLiquidity,Unit,FirstReadS,ConfirmS,EngineS,EventS,ExitValue,ExitBefore;public long? Block,SecondBlock,EventBlock;public DateTime? BlockAt,SecondBlockAt;public int Attempts,Misses,LateTries,Confirmations,OriginTries;public double NextTry;
   internal double Clock; // the counter of this session. Not saved: another session has another counter
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex);}}
-  [ScriptIgnore] public bool Real{get{return Verdict==Confirmed||Verdict==Strong;}}
+  [ScriptIgnore] public bool Real{get{return Confirmations==2&&(Verdict==Confirmed||Verdict==Strong);}}
+  [ScriptIgnore] public bool Waits{get{return Verdict==Partial&&LateTries<CollapseCheck.MostLate;}} // the second operator is still asked now and then
+  internal static bool Falls(string said){return said==Gone||said==Fell;}
  }
 
  // Listens to every quote that arrives, also the ones that the engine refused, and never asks anything. It only says: this looks like the liquidity went away.
  public sealed class LiquidityWatch {
-  public const string Rules="vigia-1";public const double Gone=.10,Fallen=.50,Withdrawn=.60,StillPrice=.15,Whole=.70,Least=1000,SilentSeconds=45,Memory=600,CoolSeconds=300;public const int MostPools=4000;
+  public const string Rules="vigia-2";public const double Gone=.10,Fallen=.50,Withdrawn=.60,StillPrice=.15,Whole=.70,Least=1000,SilentSeconds=45,Memory=600,CoolSeconds=300;public const int MostPools=4000;
   sealed class Mark {public double Clock,Liquidity,Price;public string Origin;}
   sealed class Pool {public AssetKey Asset;public readonly List<Mark> Marks=new List<Mark>();public double Last,Quiet=double.NegativeInfinity;public bool Silent;}
   readonly Dictionary<string,Pool> pools=new Dictionary<string,Pool>(StringComparer.Ordinal);double lastMonitor=double.NegativeInfinity,pruned;public int Count{get{return pools.Count;}}
@@ -65,53 +74,93 @@ namespace BNBIntelligence {
  public sealed class PoolState {public AskIssue Issue;public string Why,Node;public long? Block;public ChainStamp Stamp;public double? Tokens,Paid,Unit,Liquidity,Root;public bool Ok{get{return Issue==AskIssue.None;}}}
 
  public static class CollapseCheck {
-  public const double LateSeconds=15,Fee=.0025,Gas=.06;static readonly double[] Waits={2,3,5,10,20,40};public const int MostAttempts=6,OriginMost=3;public const double OriginWait=10;
+  public const double LateSeconds=15,Fee=.0025,Gas=.06;static readonly double[] Waits={2,3,5,10,20,40};static readonly double[] LateWaits={120,300,600};public const int MostAttempts=6,OriginMost=3,MostLate=3;public const double OriginWait=10;
   public static double Wait(int attempt){return Waits[Math.Min(Waits.Length-1,Math.Max(0,attempt-1))];}
+  static double LateWait(int tries){return LateWaits[Math.Min(LateWaits.Length-1,tries)];}
   public static PoolState Read(AssetKey a,StudyPriority priority,bool other){
    var p=PoolReader.Of(a,Studies.Emergency,priority);var s=new PoolState();if(!p.Ok){s.Issue=p.Issue!=null?AskIssue.Unsupported:p.Fault;s.Why=p.Reason;return s;}
    // The fewest questions possible: this is the reading that cannot wait.
    var asks=new List<ChainAsk>{ChainAsk.Call(p.Pair,p.Concentrated?"0x3850c7bd":"0x0902f1ac")};if(p.Concentrated){asks.Add(ChainAsk.Call(p.Address,"0x70a08231"+ChainWord.Pad(p.Pair)));asks.Add(ChainAsk.Call(p.Quote,"0x70a08231"+ChainWord.Pad(p.Pair)));}if(p.Bnb)asks.Add(PoolReader.UnitAsk);
    var r=SpareChain.Now.Read(new ChainRequest{Study=Studies.Emergency,Priority=priority,Other=other,Asks=asks.ToArray()});s.Node=r.Node;s.Block=r.Block;s.Stamp=r.Stamp;if(!r.Ok){s.Issue=r.Issue;s.Why=r.Why;return s;}BlockPace.See(r);var v=r.Values;
    s.Unit=PoolReader.Unit(p,p.Bnb?PoolReader.At(v,asks.Count-1):null);double? t=p.Concentrated?ChainWord.Number(PoolReader.At(v,1)):ChainWord.Number(PoolReader.At(v,0),p.First?0:1),q=p.Concentrated?ChainWord.Number(PoolReader.At(v,2)):ChainWord.Number(PoolReader.At(v,0),p.First?1:0);
-   if(!t.HasValue||!q.HasValue){s.Issue=AskIssue.Transient;s.Why="reservas sem resposta";return s;}if(s.Stamp!=null&&s.Stamp.Age>LateSeconds){s.Issue=AskIssue.NotYet;s.Why="nó atrasado "+s.Stamp.Age.Value.ToString("0",CultureInfo.InvariantCulture)+" s";return s;}
+   if(!t.HasValue||!q.HasValue){s.Issue=AskIssue.Transient;s.Why="reservas sem resposta";return s;}
+   // Without a time that can be believed, the answer neither confirms nor denies.
+   if(!BlockPace.Timely(s.Stamp)){s.Issue=AskIssue.Transient;s.Why=s.Stamp!=null&&s.Stamp.Age.HasValue?"horário do bloco no futuro":"idade do bloco desconhecida";return s;}
+   if(s.Stamp.Age>LateSeconds){s.Issue=AskIssue.NotYet;s.Why="nó atrasado "+s.Stamp.Age.Value.ToString("0",CultureInfo.InvariantCulture)+" s";return s;}
    s.Tokens=t.Value/p.TokenUnit;s.Paid=q.Value/p.QuoteUnit;if(!s.Unit.HasValue)return s;
    if(!p.Concentrated){s.Liquidity=2*s.Paid*s.Unit;s.Root=Math.Sqrt(s.Tokens.Value*s.Paid.Value);return s;}
    double? root=ChainWord.Number(PoolReader.At(v,0));if(root>0){double ratio=Math.Pow(root.Value/Math.Pow(2,96),2),price=(p.First?ratio:1/ratio)*p.TokenUnit/p.QuoteUnit;s.Liquidity=(s.Paid+s.Tokens*price)*s.Unit;}else if(s.Paid==0)s.Liquidity=0;return s;
   }
-  // One reading of the chain, applied to the suspicion. True = there is nothing else to ask. The first operator gives a verdict; the second one only confirms it.
-  public static bool Apply(CollapseCase c,PoolState s,double clock,double qty){
-   c.Attempts++;if(!s.Ok||!s.Liquidity.HasValue||!(c.RefLiquidity>0)){
-    c.Why=s.Ok?"sem referência de valor para comparar":s.Why;if(c.Confirmations>0){if(c.Attempts>=MostAttempts){c.Why="só um operador respondeu: "+c.Why;return true;}}
-    else if(s.Issue==AskIssue.Unsupported||s.Issue==AskIssue.BadRequest||s.Ok||c.Attempts>=MostAttempts){c.Verdict=CollapseCase.Unverified;return true;}c.NextTry=clock+Wait(c.Attempts);return false;}
-   double took=clock-c.Clock,share=s.Liquidity.Value/c.RefLiquidity.Value;if(!c.FirstReadS.HasValue&&took>=0&&!c.Resumed)c.FirstReadS=took;
-   string said=share<=LiquidityWatch.Gone?CollapseCase.Confirmed:share<=LiquidityWatch.Fallen?CollapseCase.Strong:share>=LiquidityWatch.Whole?CollapseCase.Denied:CollapseCase.Unclear;
-   if(c.Confirmations==0){
-    c.Verdict=said;c.Block=s.Block;c.BlockAt=s.Stamp==null?null:s.Stamp.BlockAt;c.ChainLiquidity=s.Liquidity;c.Nodes=s.Node;c.Confirmations=1;c.Why=null;
-    if(c.Real){if(took>=0&&!c.Resumed)c.ConfirmS=took;if(s.Root.HasValue&&c.RefPrice>0&&s.Unit>0){double was=c.RefLiquidity.Value/(2*s.Unit.Value)*Math.Sqrt(s.Unit.Value/c.RefPrice.Value);c.Cause=s.Root<=was*LiquidityWatch.Withdrawn?"liquidez retirada":"venda, sem retirada de LP";}Way(c,s,qty);}
-    c.NextTry=clock;return false;
+  static string Finding(double share){return share<=LiquidityWatch.Gone?CollapseCase.Gone:share<=LiquidityWatch.Fallen?CollapseCase.Fell:share>=LiquidityWatch.Whole?CollapseCase.Calm:CollapseCase.Middle;}
+  // One reading of the chain, applied to the suspicion. True = there is nothing else to ask now. A Partial one may still be completed later.
+  public static bool Apply(CollapseCase c,PoolState s,double clock,double qty,DateTime? at=null){
+   DateTime now=at??DateTime.UtcNow;c.Attempts++;bool late=c.Verdict==CollapseCase.Partial,second=c.Confirmations>0;double took=clock-c.Clock;
+   string no=!s.Ok?s.Why??"sem resposta":!s.Liquidity.HasValue||!(c.RefLiquidity>0)?"sem referência de valor para comparar":null,said=no==null?Finding(s.Liquidity.Value/c.RefLiquidity.Value):null;
+   // "Nothing happened" is only believed about a block that is not older than the suspicion, and the second operator must have reached the block of the first one.
+   if(no==null&&said==CollapseCase.Calm&&s.Stamp!=null&&s.Stamp.Age>Math.Max(0,took)+BlockPace.Early)no="o bloco lido é anterior ao alerta";
+   if(no==null&&second&&(string.IsNullOrEmpty(s.Node)||string.IsNullOrEmpty(c.FirstNode)||string.Equals(s.Node,c.FirstNode,StringComparison.OrdinalIgnoreCase)))no="a segunda resposta não veio de outro operador";
+   if(no==null&&second&&s.Block<c.Block&&said!=c.First)no="o segundo operador ainda não chegou ao bloco do primeiro";
+   if(no!=null){
+    c.Why=no;if(late){c.LateTries++;c.NextTry=clock+LateWait(c.LateTries);return !c.Waits;}bool last=++c.Misses>=MostAttempts;
+    if(second){if(last){c.Why="o segundo operador não respondeu: "+no;if(CollapseCase.Falls(c.First)){State(c,CollapseCase.Partial,now);c.NextTry=clock+LateWait(0);Forget(c,"só um operador respondeu");}return true;}}
+    else if(last||s.Ok&&!s.Liquidity.HasValue||!(c.RefLiquidity>0)||s.Issue==AskIssue.Unsupported||s.Issue==AskIssue.BadRequest){State(c,CollapseCase.Unverified,now);return true;}
+    c.NextTry=clock+Wait(c.Misses);return false;
    }
-   if(said!=c.Verdict&&!(c.Real&&(said==CollapseCase.Confirmed||said==CollapseCase.Strong))){c.Why="os dois operadores discordam: "+c.Verdict+" e "+said;c.Verdict=CollapseCase.Unclear;c.Nodes+=" x "+s.Node;return true;}
-   c.Confirmations=2;c.Nodes+=" + "+s.Node;if(said==CollapseCase.Confirmed)c.Verdict=said;c.ChainLiquidity=s.Liquidity;return true;
+   c.Misses=0;c.Why=null;c.ChainLiquidity=s.Liquidity;DateTime? blockAt=s.Stamp==null?null:s.Stamp.BlockAt;
+   if(!second){
+    if(took>=0&&!c.Resumed)c.FirstReadS=took;c.Confirmations=1;c.First=said;c.FirstNode=c.Nodes=s.Node;c.FirstUtc=now;c.Block=s.Block;c.BlockAt=blockAt;c.Unit=s.Unit;c.NextTry=clock;State(c,CollapseCase.Falls(said)?CollapseCase.OneFell:said==CollapseCase.Calm?CollapseCase.OneCalm:CollapseCase.OneMiddle,now);
+    if(CollapseCase.Falls(said)){if(s.Root.HasValue&&c.RefPrice>0&&s.Unit>0){double was=c.RefLiquidity.Value/(2*s.Unit.Value)*Math.Sqrt(s.Unit.Value/c.RefPrice.Value);c.Cause=s.Root<=was*LiquidityWatch.Withdrawn?CollapseCase.Withdrawn:CollapseCase.Sold;c.CauseProof=CollapseCase.Inferred;}Way(c,s,qty);}
+    return false;
+   }
+   c.Confirmations=2;c.Second=said;c.SecondNode=s.Node;c.SecondBlock=s.Block;c.SecondBlockAt=blockAt;bool a=CollapseCase.Falls(c.First),b=CollapseCase.Falls(said);
+   State(c,a&&b?c.First==CollapseCase.Gone&&said==CollapseCase.Gone?CollapseCase.Confirmed:CollapseCase.Strong:c.First==said&&said==CollapseCase.Calm?CollapseCase.Denied:c.First==CollapseCase.Middle||said==CollapseCase.Middle?CollapseCase.Unclear:CollapseCase.Split,now);
+   c.Nodes+=(c.Verdict==CollapseCase.Split?" x ":" + ")+s.Node;
+   if(c.Real){c.ConfirmedUtc=now;if(took>=0&&!c.Resumed)c.ConfirmS=took;Way(c,s,qty);}
+   else{c.Why=c.Verdict==CollapseCase.Denied?null:"primeiro operador: "+c.First+"; segundo: "+said;Forget(c,c.Verdict==CollapseCase.Split?"os dois operadores discordam sobre a liquidez":"a queda não foi confirmada");}
+   return true;
   }
+  static void State(CollapseCase c,string verdict,DateTime now){c.Verdict=verdict;c.KnownUtc=now;}
+  // What was concluded from one operator does not survive when the second one does not agree. The first answer stays in First, FirstUtc and in the log.
+  internal static void Forget(CollapseCase c,string why){c.Cause=c.CauseProof=null;c.Exit="desconhecida";c.ExitValue=null;c.ExitWhy=why;}
   // Would a sale have received something at that block? It is an account over the reserves, never an execution: the order would only enter one or more blocks later.
+  // With two readings the worse one stays.
   static void Way(CollapseCase c,PoolState s,double qty){
-   if(!(qty>0)||!(c.RefPrice>0)){c.ExitWhy="quantidade desconhecida";return;}c.ExitBefore=qty*c.RefPrice;
-   if(s.Paid<=0){c.Exit="não";c.ExitValue=0;c.ExitWhy="o pool não tem mais com o que pagar";return;}if(!s.Root.HasValue){c.ExitWhy="pool V3: o valor depende das faixas que sobraram";return;}
-   double sent=qty*(1-Fee);c.ExitValue=Math.Max(0,sent*s.Paid.Value/(s.Tokens.Value+sent)*s.Unit.Value-Gas);double share=c.ExitValue.Value/c.ExitBefore.Value;
-   c.Exit=share>=.5?"possível no bloco lido":share<.1?"não":"só em parte";c.ExitWhy="conta sobre as reservas do bloco, sem o imposto do token e sem garantia de que a ordem entraria";
+   if(!(qty>0)||!(c.RefPrice>0)){c.ExitWhy="quantidade desconhecida";return;}c.ExitBefore=qty*c.RefPrice;double value=0;string exit="não",why="o pool não tem mais com o que pagar";
+   if(s.Paid>0){
+    if(!s.Root.HasValue||!s.Unit.HasValue){if(!c.ExitValue.HasValue)c.ExitWhy="pool V3: o valor depende das faixas que sobraram";return;}
+    double sent=qty*(1-Fee);value=Math.Max(0,sent*s.Paid.Value/(s.Tokens.Value+sent)*s.Unit.Value-Gas);double share=value/c.ExitBefore.Value;exit=share>=.5?"possível no bloco lido":share<.1?"não":"só em parte";why="conta sobre as reservas do bloco, sem o imposto do token e sem garantia de que a ordem entraria";
+   }
+   if(c.ExitValue<=value)return;c.Exit=exit;c.ExitValue=value;c.ExitWhy=why;
   }
-  // When the LP left, by its own event. Seconds between that block and the first suspicion, both by the clock of the network.
+  // Reserves and price only suggest a withdrawal. Its own event proves it, when what left is at least half of what disappeared.
   // It is asked some seconds later, because the node of the events may still not have that block.
-  public static bool WantsOrigin(CollapseCase c){return c.Announced&&c.Real&&!c.EventS.HasValue&&c.OriginTries<OriginMost;}
-  public static void Origin(CollapseCase c,StudyPriority priority){
-   c.OriginTries++;   var p=PoolReader.Of(c.Asset,Studies.Emergency,priority);if(!p.Ok||!c.Block.HasValue||!c.BlockAt.HasValue)return;long back=(long)(300/BlockPace.Seconds);
+  public static bool WantsOrigin(CollapseCase c){return c.Announced&&c.Real&&c.CauseProof!=CollapseCase.ByEvent&&c.OriginTries<OriginMost;}
+  public static void Origin(CollapseCase c,StudyPriority priority,DateTime? at=null){
+   c.OriginTries++;var p=PoolReader.Of(c.Asset,Studies.Emergency,priority);if(!p.Ok||!c.Block.HasValue)return;long back=(long)(300/BlockPace.Seconds);
    var r=SpareChain.Now.Logs(new LogRequest{Study=Studies.Emergency,Address=p.Pair,Priority=priority,From=Math.Max(1,c.Block.Value-back),To=c.Block.Value,Topics=new object[]{p.Concentrated?SwapCodec.BurnV3:SwapCodec.BurnV2}});if(!r.Ok)return;
-   var e=r.Rows.LastOrDefault(x=>!p.Concentrated||ChainWord.Number(x.Data)>0);if(e==null){if(r.Complete)c.OriginTries=OriginMost;return;}var shift=r.Stamp==null?TimeSpan.Zero:r.Stamp.AdjustedAt-r.Stamp.ReceivedAt;
-   c.EventS=(c.Suspected+shift-c.BlockAt.Value.AddSeconds(-(c.Block.Value-e.Block)*BlockPace.Seconds)).TotalSeconds;
+   int word=p.Concentrated?1:0;Func<ChainLog,double> took=e=>{double? t=ChainWord.Number(e.Data,word+(p.First?0:1)),q=ChainWord.Number(e.Data,word+(p.First?1:0));if(!t.HasValue||!q.HasValue||!c.Unit.HasValue)return 0;double paid=q.Value/p.QuoteUnit*c.Unit.Value;return paid+(p.Concentrated?Math.Min(paid,t.Value/p.TokenUnit*(c.RefPrice??0)):paid);};
+   var burns=r.Rows.Select(e=>new{e.Block,Usd=took(e)}).Where(e=>e.Usd>0).OrderByDescending(e=>e.Usd).ToArray();double lost=c.RefLiquidity.Value-(c.ChainLiquidity??0);
+   if(lost>0&&burns.Sum(e=>e.Usd)>=lost/2){
+    c.Cause=CollapseCase.Withdrawn;c.CauseProof=CollapseCase.ByEvent;c.CauseUtc=at??DateTime.UtcNow;c.EventBlock=burns[0].Block;
+    // Seconds between that block and the first suspicion, both by the clock of the network. Without a reference of time it stays unknown.
+    if(BlockPace.Timely(r.Stamp)&&c.BlockAt.HasValue)c.EventS=(c.Suspected+(r.Stamp.AdjustedAt-r.Stamp.ReceivedAt)-c.BlockAt.Value.AddSeconds(-(c.Block.Value-c.EventBlock.Value)*BlockPace.Seconds)).TotalSeconds;
+   }else if(r.Complete){c.OriginTries=OriginMost;c.CauseUtc=at??DateTime.UtcNow;if(c.Cause==CollapseCase.Withdrawn)c.CauseProof=burns.Length>0?CollapseCase.SmallEvent:CollapseCase.NoEvent;}
   }
+  static string Iso(DateTime d){return d.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture);}
   public static StudyReading Reading(CollapseCase c){
-   bool known=c.Verdict!=CollapseCase.Unverified&&c.Verdict!=CollapseCase.Open;if(!known)return new StudyReading{Key="liquidez_colapso",State=c.Verdict==CollapseCase.Open?ReadingState.Unknown:ReadingState.Failed,Why=c.Verdict==CollapseCase.Open?"suspeita em verificação: "+c.Kind:"suspeita sem confirmação: "+(c.Why??"sem resposta"),Source="BNB Chain",Rules=LiquidityWatch.Rules};
-   return new StudyReading{Key="liquidez_colapso",State=c.Block.HasValue?ReadingState.Proven:ReadingState.Estimated,Text=c.Verdict,Source=c.Nodes,Block=c.Block,BlockAt=c.BlockAt,Coverage=1,Trust=c.Verdict==CollapseCase.Unclear?Trust.Low:c.Confirmations>1?Trust.High:Trust.Medium,Limits=c.Confirmations>1?c.Cause??"comparado com a liquidez da fonte antes do alerta":"um só operador"+(c.Cause==null?"":"; "+c.Cause),Rules=LiquidityWatch.Rules};
+   var i=new StudyReading{Key="liquidez_colapso",Source="BNB Chain",Rules=LiquidityWatch.Rules,KnownAt=c.KnownUtc??DateTime.MinValue};
+   if(c.Verdict==CollapseCase.Open||c.Verdict==CollapseCase.Unverified){i.State=c.Verdict==CollapseCase.Open?ReadingState.Unknown:ReadingState.Failed;i.Why=c.Verdict==CollapseCase.Open?"suspeita em verificação: "+c.Kind:"impossível verificar: "+(c.Why??"sem resposta");return i;}
+   bool two=c.Real||c.Confirmations==2&&c.Verdict==CollapseCase.Denied;i.Text=c.Verdict;i.Source=c.Nodes??i.Source;i.Operators=two?2:1;i.State=two&&c.SecondBlock.HasValue?ReadingState.Proven:ReadingState.Estimated;i.Trust=two?Trust.High:Trust.Low;
+   i.Block=c.SecondBlock??c.Block;i.BlockAt=c.SecondBlock.HasValue?c.SecondBlockAt:c.BlockAt;i.Limits=two?"dois operadores, comparados com a liquidez da fonte antes do alerta":c.Why??"provisório: falta o segundo operador";return i;
+  }
+  // Everything that a case says. Only colapso_confirmado_utc proves a collapse for the memory of other studies.
+  public static List<StudyReading> Readings(CollapseCase c){
+   var list=new List<StudyReading>{Reading(c)};if(!CollapseCase.Falls(c.First)||!c.FirstUtc.HasValue)return list;Action<StudyReading> add=i=>{i.Source=i.Source??"BNB Chain";i.Rules=LiquidityWatch.Rules;if(i.KnownAt==DateTime.MinValue)i.KnownAt=c.KnownUtc??DateTime.MinValue;list.Add(i);};
+   add(new StudyReading{Key="colapso_primeira_evidencia_utc",State=ReadingState.Estimated,Text=Iso(c.FirstUtc.Value),Block=c.Block,BlockAt=c.BlockAt,Trust=Trust.Low,Operators=1,Limits=c.Real?"um operador; confirmado depois por outro":c.Confirmations==2?"um operador; o segundo não confirmou":"um operador, sem confirmação"});
+   if(c.Real&&c.Verdict==CollapseCase.Confirmed)add(new StudyReading{Key="colapso_confirmado_utc",State=ReadingState.Proven,Text=Iso(c.ConfirmedUtc.Value),Source=c.Nodes,Block=c.SecondBlock,BlockAt=c.SecondBlockAt,Coverage=1,Trust=Trust.High,Operators=2});
+   bool out1=c.Real&&c.Exit!="desconhecida";add(new StudyReading{Key="saida_possivel",State=out1?ReadingState.Estimated:ReadingState.Unknown,Text=out1?c.Exit:null,Why=out1?null:c.Real?c.ExitWhy??"não calculada":c.Verdict==CollapseCase.OneFell?"aguarda o segundo operador":c.ExitWhy??"sem confirmação",Block=c.Block,BlockAt=c.BlockAt,Trust=out1?Trust.Low:Trust.None,Limits=out1?c.ExitWhy:null});
+   if(c.Real){bool proof=c.CauseProof==CollapseCase.ByEvent&&c.EventBlock.HasValue;add(new StudyReading{Key="colapso_causa",KnownAt=c.CauseUtc??DateTime.MinValue,State=c.Cause==null?ReadingState.Unknown:proof?ReadingState.Proven:ReadingState.Estimated,Text=c.Cause,Why=c.Cause==null?"sem as reservas de um pool V2, só o evento diz a causa":null,Block=proof?c.EventBlock:c.Block,Trust=c.Cause==null?Trust.None:proof?Trust.Medium:Trust.Low,Limits=c.Cause==null?null:c.CauseProof,Operators=c.Cause==null?null:(int?)1});}
+   return list;
   }
  }
 }

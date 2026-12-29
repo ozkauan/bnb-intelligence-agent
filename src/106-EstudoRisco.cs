@@ -57,37 +57,37 @@ namespace BNBIntelligence {
    QuoteSight[] all;lock(gate){all=sights.ToArray();sights.Clear();}
    lock(gate){
     foreach(var q in all){
-     q.Photo=q.Live.Photo;q.Live=null;q.Held=held.ContainsKey(q.Asset.ToString());foreach(var c in state.Cases)if(c.Real&&!c.Recovered&&now-c.Clock<=ExitWait&&watch.Back(c,q)){c.Recovered=true;Tell("Liquidez voltou",c);}
+     q.Photo=q.Live.Photo;q.Live=null;q.Held=held.ContainsKey(q.Asset.ToString());foreach(var c in state.Cases)if(c.Real&&!c.Recovered&&now-c.Clock<=ExitWait&&watch.Back(c,q)){c.Recovered=true;c.RecoveredUtc=Now();dirty=true;Tell("Liquidez voltou",c);Back(c);Classify(c.Asset);}
      if(!Running(q.Asset))Begin(watch.See(q));
     }
     foreach(var c in watch.Missing(held.Values.Select(h=>h.Asset),Now(),now))if(!Running(c.Asset))Begin(c);
     // A position is followed until the engine leaves it, to measure how long that took. The others end with the verdict.
-    foreach(var c in state.Cases.Where(c=>c.Closed==null&&c.Announced&&(!CollapseCheck.WantsOrigin(c)||now-c.Clock>ExitWait)&&(!c.Held||!c.Real||c.EngineReason!=null||now-c.Clock>ExitWait)).ToArray()){c.Closed=Now();dirty=true;watch.Rest(c.Asset,now);Tell("Encerrado",c);}
+    foreach(var c in state.Cases.Where(c=>c.Closed==null&&c.Announced&&!c.Waits&&(!CollapseCheck.WantsOrigin(c)||now-c.Clock>ExitWait)&&(!c.Held||!c.Real||c.EngineReason!=null||now-c.Clock>ExitWait)).ToArray()){c.Closed=Now();dirty=true;watch.Rest(c.Asset,now);Tell("Encerrado",c);}
    }
   }
   bool Running(AssetKey a){return state.Cases.Any(c=>c.Closed==null&&c.Asset.Equals(a));}
-  void Begin(CollapseCase c){if(c==null)return;state.Cases.Add(c);while(state.Cases.Count>MostCases){int i=state.Cases.FindIndex(x=>x.Closed!=null);state.Cases.RemoveAt(i<0?0:i);}dirty=true;Tell("Suspeita",c);Put(c.Asset,CollapseCheck.Reading(c));}
+  void Begin(CollapseCase c){if(c==null)return;c.KnownUtc=Now();state.Cases.Add(c);while(state.Cases.Count>MostCases){int i=state.Cases.FindIndex(x=>x.Closed!=null);state.Cases.RemoveAt(i<0?0:i);}dirty=true;Tell("Suspeita",c);Put(c.Asset,CollapseCheck.Reading(c));}
 
   // One reading of one suspicion. Open positions go first.
   Task NextAlarm(double now){
-   CollapseCase c;lock(gate)c=state.Cases.Where(x=>x.Closed==null&&!x.Announced&&x.NextTry<=now).OrderBy(x=>!x.Held).ThenBy(x=>x.NextTry).FirstOrDefault();
+   CollapseCase c;lock(gate)c=state.Cases.Where(x=>x.Closed==null&&(!x.Announced||x.Waits)&&x.NextTry<=now).OrderBy(x=>x.Announced).ThenBy(x=>!x.Held).ThenBy(x=>x.NextTry).FirstOrDefault();
    if(c==null){
-    CollapseCase late;lock(gate)late=state.Cases.FirstOrDefault(x=>x.Closed==null&&CollapseCheck.WantsOrigin(x)&&x.NextTry<=now);if(late!=null)return Task.Run(()=>{try{CollapseCheck.Origin(late,StudyPriority.Normal);}catch(Exception){}lock(gate){late.NextTry=Clock()+CollapseCheck.OriginWait*3;dirty=true;if(late.EventS.HasValue)Tell("Hora da retirada",late);}});
+    CollapseCase late;lock(gate)late=state.Cases.FirstOrDefault(x=>x.Closed==null&&CollapseCheck.WantsOrigin(x)&&x.NextTry<=now);if(late!=null)return Task.Run(()=>{try{CollapseCheck.Origin(late,StudyPriority.Normal,Now());}catch(Exception){}lock(gate){late.NextTry=Clock()+CollapseCheck.OriginWait*3;dirty=true;if(!CollapseCheck.WantsOrigin(late)){Tell("Causa",late);Say(late);}}});
     // What never changes in the pool of a position is read before it is needed, so that a suspicion costs one question and not ten.
     var cold=held.Values.Select(x=>x.Asset).FirstOrDefault(x=>!PoolReader.Knows(x));if(cold==null||now<nextShape||SpareChain.Now.Refusal(Studies.Emergency)!=null)return null;nextShape=now+60;return Task.Run(()=>{try{PoolReader.Of(cold,Studies.Emergency,StudyPriority.Position);}catch(Exception){}});
    }
    // The room of the studies is small. Pools without a position share a few checks an hour, and the ones that did not fit say so.
-   if(!c.Held&&c.Attempts==0){while(others.Count>0&&now-others.Peek()>=3600)others.Dequeue();if(others.Count>=OthersPerHour){lock(gate){c.Verdict=CollapseCase.Unverified;c.Why="limite de confirmações por hora para pools sem posição";c.Announced=true;dirty=true;Tell("Conclusão",c);Put(c.Asset,CollapseCheck.Reading(c));}return null;}others.Enqueue(now);}
+   if(!c.Held&&c.Attempts==0){while(others.Count>0&&now-others.Peek()>=3600)others.Dequeue();if(others.Count>=OthersPerHour){lock(gate){c.Verdict=CollapseCase.Unverified;c.KnownUtc=Now();c.Why="limite de confirmações por hora para pools sem posição";c.Announced=true;dirty=true;Tell("Conclusão",c);Put(c.Asset,CollapseCheck.Reading(c));}return null;}others.Enqueue(now);}
    HeldPool h;double qty=held.TryGetValue(c.Asset.ToString(),out h)&&h.Qty>0?h.Qty:c.RefPrice>0?Entry/c.RefPrice.Value:0;var priority=c.Held?StudyPriority.Emergency:StudyPriority.Normal;bool other=c.Confirmations>0;Alarms++;
    return Task.Run(()=>{
     PoolState s;string full=SpareChain.Now.Refusal(Studies.Emergency);try{s=full!=null?new PoolState{Issue=AskIssue.Busy,Why="sem vaga: "+full}:CollapseCheck.Read(c.Asset,priority,other);}catch(Exception e){s=new PoolState{Issue=AskIssue.Transient,Why=e.GetType().Name};}
-    bool end;lock(gate)end=CollapseCheck.Apply(c,s,Clock(),qty);
-    lock(gate){dirty=true;Tell(end?"Conclusão":c.Confirmations>0?"Primeiro operador":"Sem resposta",c);if(end||c.Confirmations==1){Put(c.Asset,CollapseCheck.Reading(c));if(c.Real)Put(c.Asset,Way(c));Classify(c.Asset);}if(end){c.Announced=true;c.NextTry=Clock()+CollapseCheck.OriginWait;}}
+    lock(gate){string was=c.Verdict;bool end=CollapseCheck.Apply(c,s,Clock(),qty,Now()),news=c.Verdict!=was;dirty=true;Tell(end?"Conclusão":news?"Primeiro operador":"Sem resposta",c);if(news)Say(c);if(end){c.Announced=true;if(!c.Waits)c.NextTry=Clock()+CollapseCheck.OriginWait;}}
    });
   }
-  static StudyReading Way(CollapseCase c){return c.Exit=="desconhecida"?new StudyReading{Key="saida_possivel",State=ReadingState.Unknown,Why=c.ExitWhy??"não calculada",Source="BNB Chain",Rules=LiquidityWatch.Rules}:new StudyReading{Key="saida_possivel",State=ReadingState.Estimated,Text=c.Exit,Source="BNB Chain",Block=c.Block,BlockAt=c.BlockAt,Trust=Trust.Low,Limits=c.ExitWhy,Rules=LiquidityWatch.Rules};}
+  static void Say(CollapseCase c){foreach(var i in CollapseCheck.Readings(c))Put(c.Asset,i);Classify(c.Asset);}
+  static void Back(CollapseCase c){Put(c.Asset,new StudyReading{Key="colapso_recuperado_utc",State=ReadingState.Estimated,Text=c.RecoveredUtc.Value.ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture),Source=c.Source??"fonte de preço",Trust=Trust.Low,Limits="a fonte voltou a mostrar a liquidez; não foi lido na cadeia",Rules=LiquidityWatch.Rules,KnownAt=c.RecoveredUtc.Value});}
   static void Put(AssetKey a,StudyReading i){ReadingBoard.Put(a,i);}
-  static void Classify(AssetKey a){var now=DateTime.UtcNow;var all=ReadingBoard.At(a,now);foreach(var i in RugRisk.Readings(RugRisk.Judge(all,now),null))Put(a,i);}
+  static void Classify(AssetKey a){var now=DateTime.UtcNow;var all=ReadingBoard.At(a,now);foreach(var i in RugRisk.Readings(RugRisk.Judge(all,WorldClock.Behind().HasValue?now+WorldClock.Shift:now),null))Put(a,i);}
 
   // ---- The audits, one pool at a time
   Task NextAudit(double now){
@@ -125,10 +125,19 @@ namespace BNBIntelligence {
     try{var s=Json().Deserialize<RiskState>(File.ReadAllText(path,Encoding.UTF8));if(s==null||s.Version!=1||s.Cases==null||s.Lp==null||s.Sales==null)throw new InvalidDataException("formato");if(s.Cases.Any(c=>!PublicApi.IsAddress(c.Address))||s.Lp.Any(l=>l.Owners==null||l.Moves==null||l.Mints==null||l.Positions==null)||s.Sales.Any(l=>l.Wallets==null))throw new InvalidDataException("conteudo");state=s;}
     catch(Exception e){Trouble="estado anterior ilegível: "+e.GetType().Name;state=new RiskState();dirty=true;try{File.Copy(path,path+".ilegivel",true);}catch(IOException){}DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Estudo de risco",e.GetType().Name,"estado anterior guardado a parte; o estudo recomeca");return;}
     // What was being checked goes on, but its times are lost: the counter of the other session ended with it.
-    foreach(var c in state.Cases.Where(c=>c.Closed==null)){double old=(Now()-Utc(c.Suspected)).TotalMinutes;c.Suspected=Utc(c.Suspected);if(c.BlockAt.HasValue)c.BlockAt=Utc(c.BlockAt.Value);c.Resumed=true;c.Clock=Clock();c.NextTry=c.Clock;if(!c.Announced&&old>ResumeMinutes){c.Verdict=c.Confirmations>0?c.Verdict:CollapseCase.Unverified;c.Why="o programa ficou fechado";c.Announced=true;}Tell("Retomado",c);}
+    foreach(var c in state.Cases){
+     c.Suspected=Utc(c.Suspected);c.BlockAt=Utc(c.BlockAt);c.SecondBlockAt=Utc(c.SecondBlockAt);c.FirstUtc=Utc(c.FirstUtc);c.ConfirmedUtc=Utc(c.ConfirmedUtc);c.RecoveredUtc=Utc(c.RecoveredUtc);c.KnownUtc=Utc(c.KnownUtc);c.CauseUtc=Utc(c.CauseUtc);
+     // A conclusion without two different operators is not one, whoever wrote the file.
+     if((c.Verdict==CollapseCase.Confirmed||c.Verdict==CollapseCase.Strong||c.Verdict==CollapseCase.Denied)&&(c.Confirmations!=2||!c.ConfirmedUtc.HasValue&&c.Verdict!=CollapseCase.Denied||!c.SecondBlock.HasValue||string.IsNullOrEmpty(c.FirstNode)||string.Equals(c.FirstNode,c.SecondNode,StringComparison.OrdinalIgnoreCase))){c.Verdict=CollapseCase.Unverified;c.Why="registro anterior sem os dois operadores";CollapseCheck.Forget(c,c.Why);}
+    }
+    foreach(var c in state.Cases.Where(c=>c.Closed==null)){double old=(Now()-Utc(c.Suspected)).TotalMinutes;c.Resumed=true;c.Clock=Clock();c.NextTry=c.Clock;
+     if(!c.Announced&&old>ResumeMinutes){c.KnownUtc=Now();c.Verdict=c.Confirmations==0?CollapseCase.Unverified:CollapseCase.Falls(c.First)?CollapseCase.Partial:c.Verdict;CollapseCheck.Forget(c,"o programa ficou fechado");c.Why="o programa ficou fechado";c.Announced=true;}Tell("Retomado",c);}
+    // The board is only in memory. What was known comes back with the time when it became known, and not as something new.
+    if(Studies.On(Studies.Emergency))foreach(var c in state.Cases.Where(c=>c.KnownUtc.HasValue&&(Now()-c.KnownUtc.Value).TotalHours<=24).OrderBy(c=>c.KnownUtc)){Say(c);if(c.RecoveredUtc.HasValue){Back(c);Classify(c.Asset);}}
    }
   }
   static DateTime Utc(DateTime d){return d.Kind==DateTimeKind.Utc?d:d.Kind==DateTimeKind.Local?d.ToUniversalTime():DateTime.SpecifyKind(d,DateTimeKind.Utc);}
+  static DateTime? Utc(DateTime? d){return d.HasValue?(DateTime?)Utc(d.Value):null;}
   static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue};}
   // ledgers=false when an audit is still running: they are left out rather than written half way, and are read again.
   public void Save(bool ledgers){
@@ -141,15 +150,15 @@ namespace BNBIntelligence {
 
   // ---- What it says
   static void Tell(string what,CollapseCase c){
-   DiagnosticsLog.Write("risco_alertas","evento,caso,ca,par,dex,sinal,fluxo,cotacao_recusada,preco_parado,posicao_aberta,suspeita_utc,liquidez_referencia,liquidez_recebida,preco_referencia,preco_recebido,veredito,causa,nos,bloco,bloco_utc,liquidez_na_cadeia,da_retirada_ate_a_suspeita_s,ate_a_primeira_leitura_s,ate_confirmar_s,ate_o_motor_sair_s,saida_do_motor,saida_possivel,valor_antes_usd,valor_estimado_usd,tentativas,retomado,liquidez_voltou,motivo",what,c.Id,c.Address,c.Pair,c.Dex,c.Kind,c.Flow,c.Refused?"Sim":"Nao",c.PriceStopped?"Sim":"Nao",c.Held?"Sim":"Nao",c.Suspected,c.RefLiquidity,c.Liquidity,c.RefPrice,c.Price,c.Verdict,c.Cause,c.Nodes,c.Block,c.BlockAt,c.ChainLiquidity,c.EventS,c.FirstReadS,c.ConfirmS,c.EngineS,c.EngineReason,c.Exit,c.ExitBefore,c.ExitValue,c.Attempts,c.Resumed?"Sim":"Nao",c.Recovered?"Sim":"Nao",c.Why??c.ExitWhy);
+   DiagnosticsLog.Write("risco_alertas","evento,caso,ca,par,dex,sinal,fluxo,cotacao_recusada,preco_parado,posicao_aberta,suspeita_utc,liquidez_referencia,liquidez_recebida,preco_referencia,preco_recebido,veredito,causa,nos,bloco,bloco_utc,liquidez_na_cadeia,da_retirada_ate_a_suspeita_s,ate_a_primeira_leitura_s,ate_confirmar_s,ate_o_motor_sair_s,saida_do_motor,saida_possivel,valor_antes_usd,valor_estimado_usd,tentativas,retomado,liquidez_voltou,motivo,primeiro_operador,segundo_operador,primeira_evidencia_utc,confirmado_utc,bloco_2,bloco_2_utc,prova_da_causa,bloco_do_evento",what,c.Id,c.Address,c.Pair,c.Dex,c.Kind,c.Flow,c.Refused?"Sim":"Nao",c.PriceStopped?"Sim":"Nao",c.Held?"Sim":"Nao",c.Suspected,c.RefLiquidity,c.Liquidity,c.RefPrice,c.Price,c.Verdict,c.Cause,c.Nodes,c.Block,c.BlockAt,c.ChainLiquidity,c.EventS,c.FirstReadS,c.ConfirmS,c.EngineS,c.EngineReason,c.Exit,c.ExitBefore,c.ExitValue,c.Attempts,c.Resumed?"Sim":"Nao",c.Recovered?"Sim":"Nao",c.Why??c.ExitWhy,c.First,c.Second,c.FirstUtc,c.ConfirmedUtc,c.SecondBlock,c.SecondBlockAt,c.CauseProof,c.EventBlock);
   }
   static string Mid(IEnumerable<double?> v){var a=v.Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();return a.Length==0?"ainda sem medida":a[(a.Length-1)/2].ToString("0.0",CultureInfo.GetCultureInfo("pt-BR"))+" s (mediana de "+a.Length+")";}
   public string Report(){
    var all=Cases;var real=all.Where(c=>c.Real).ToArray();var b=new StringBuilder();Action<string> w=s=>b.AppendLine(s);
    w("Nada aqui compra, vende ou muda um preço. Uma detecção antecipada não prova que a venda seria possível.");w("");
    w("Auditoria da liquidez: "+(Studies.On(Studies.Liquidity)?"ligada":"desligada")+". Vendas efetivas: "+(Studies.On(Studies.Sales)?"ligadas":"desligadas")+". Alerta de colapso: "+(Studies.On(Studies.Emergency)?"ligado":"desligado")+".");string no=SpareChain.Now.Refusal(Studies.Emergency);if(no!=null)w("Acesso à cadeia: "+no+".");w("");
-   w("Alertas guardados: "+all.Length);foreach(var g in all.GroupBy(c=>c.Verdict).OrderByDescending(g=>g.Count()))w("  "+g.Key+": "+g.Count());w("Falsos alertas (a cadeia negou): "+all.Count(c=>c.Verdict==CollapseCase.Denied)+" de "+all.Count(c=>c.Real||c.Verdict==CollapseCase.Denied)+" verificados");w("Sinais que vieram de cotação recusada pelo motor: "+all.Count(c=>c.Refused)+", com colapso confirmado em "+real.Count(c=>c.Refused));w("");
-   w("Da retirada até a primeira suspeita: "+Mid(real.Select(c=>c.EventS)));w("Da suspeita até a confirmação: "+Mid(real.Select(c=>c.ConfirmS)));w("Da suspeita até o motor sair: "+Mid(real.Select(c=>c.EngineS)));w("Colapsos em que uma venda ainda receberia metade ou mais no bloco lido: "+real.Count(c=>c.Exit=="possível no bloco lido")+"; só em parte: "+real.Count(c=>c.Exit=="só em parte")+"; nada: "+real.Count(c=>c.Exit=="não")+"; desconhecido: "+real.Count(c=>c.Exit=="desconhecida"));w("");
+   w("Alertas guardados: "+all.Length);foreach(var g in all.GroupBy(c=>c.Verdict).OrderByDescending(g=>g.Count()))w("  "+g.Key+": "+g.Count());w("Queda vista por um operador e não confirmada pelo segundo: "+all.Count(c=>c.Verdict==CollapseCase.Split||c.Verdict==CollapseCase.Partial));w("Falsos alertas (dois operadores negaram): "+all.Count(c=>c.Verdict==CollapseCase.Denied)+" de "+all.Count(c=>c.Real||c.Verdict==CollapseCase.Denied)+" verificados");w("Sinais que vieram de cotação recusada pelo motor: "+all.Count(c=>c.Refused)+", com colapso confirmado em "+real.Count(c=>c.Refused));w("");
+   w("Da retirada até a primeira suspeita: "+Mid(real.Select(c=>c.EventS)));w("Da suspeita até a primeira evidência: "+Mid(real.Select(c=>c.FirstReadS)));w("Da suspeita até a confirmação por dois operadores: "+Mid(real.Select(c=>c.ConfirmS)));w("Retirada de liquidez comprovada por evento: "+real.Count(c=>c.CauseProof==CollapseCase.ByEvent)+"; só inferida pelas reservas: "+real.Count(c=>c.Cause==CollapseCase.Withdrawn&&c.CauseProof!=CollapseCase.ByEvent));w("Da suspeita até o motor sair: "+Mid(real.Select(c=>c.EngineS)));w("Colapsos em que uma venda ainda receberia metade ou mais no bloco lido: "+real.Count(c=>c.Exit=="possível no bloco lido")+"; só em parte: "+real.Count(c=>c.Exit=="só em parte")+"; nada: "+real.Count(c=>c.Exit=="não")+"; desconhecido: "+real.Count(c=>c.Exit=="desconhecida"));w("");
    w("Auditorias nesta sessão: "+Audits+(Audits>0?", "+(AuditMs/Audits).ToString("0",CultureInfo.InvariantCulture)+" ms em média":"")+". Falhas: "+AuditFaults+". Cotações não ouvidas por excesso: "+Lost+".");if(Trouble!=null)w("Último problema: "+Trouble);return b.ToString();
   }
   // Only totals: no wallet, no amount and no time of a position.
