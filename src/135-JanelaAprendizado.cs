@@ -54,7 +54,7 @@ namespace BNBIntelligence {
    if(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now);}
    learning.Tick(now,run);if(learnTicks>600&&!learnReading&&!learnExporting&&LearnOld(TimeSpan.FromHours(6)))LearnRead();double ms=w.Elapsed.TotalMilliseconds;learnMs+=ms;learnTicks++;learnWorst=Math.Max(learnWorst,ms);
   }
-  void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.At(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}
+  void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.Before(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}
   partial void DataClose(){
    if(learnEar!=null&&Moments.Listeners.Any(x=>x.Study=="dados"&&x.Hear==learnEar))Moments.Silence("dados");if(learning!=null&&journal!=null)learning.Close(DateTime.UtcNow,journal.Now);learning=null;
   }

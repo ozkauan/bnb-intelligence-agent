@@ -13,7 +13,7 @@
 | [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) | Frente A, rug pull | `f7cd2b0` |
 | [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) | Frente B, carteiras | `906f1dd` |
 | [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `7c7285f` |
-| [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `6e0c426` |
+| [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `16c660e` |
 
 Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge.
 
@@ -86,7 +86,8 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 |---|---|
 | Suíte completa no Windows, neste PR | No commit final. O número está na [descrição do PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), porque só existe depois do último commit |
 | Suíte no Linux, em 12 partes, antes dos últimos ajustes de tela | 223 grupos, sem defeito do programa. Duas partes pararam por serem rodadas fora da raiz do repositório e passaram ao repetir |
-| Windows em cada PR | 29 (`77be234`): 298.556 verificações. 30 (`6e0c426`): 298.705. 31 (`fdf34a8`): 299.653. 33 (`309bb96`): 313.271. Nenhuma falha. 32 (`fbbe302`): 319.492, com 1 grupo com falha, `horarios quarentena`, corrigido em `7c7285f`. Era a troca de fuso simulada pelo teste, que não alcançava `DateTime.Now` no .NET Framework. O programa não mudou por isso |
+| Windows em cada PR, no commit final | 29: 298.557 verificações. 30: 298.706. 31: 299.656. 32: 319.506. 33: 313.272. Nenhuma falha |
+| O que o Windows apontou antes disso | `horarios quarentena`, na frente C: a troca de fuso simulada pelo teste não alcançava `DateTime.Now` no .NET Framework. O teste foi corrigido, e o programa não tinha defeito. `aprendizado janela`, na integração em `4178fb2` (335.523 verificações, 1 grupo com falha): defeito real, descrito abaixo |
 | Testes existentes | Nenhum enfraquecido, pulado ou apagado |
 
 ### O que o pedido exigia
@@ -107,11 +108,11 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 | Shadow sem capacidade | `rpc rejeitados casos`, `rpc rejeitados ritmo` |
 | Memória, CPU, disco e requisições | `--consumo`, `p0 rug recursos`, `p0 carteiras custo`, `aprendizado consumo` |
 
-**Defeitos achados ao juntar as frentes e no Windows:** o fechamento de um estudo com defeito podia derrubar o programa no Windows depois de a janela sumir (corrigido, com teste); dois testes usavam o mesmo nome, o que impedia compilar o conjunto; e a troca de fuso do teste de quarentena, descrita acima.
+**Defeitos achados ao juntar as frentes e no Windows:** o fechamento de um estudo com defeito podia derrubar o programa no Windows depois de a janela sumir (corrigido, com teste); dois testes usavam o mesmo nome, o que impedia compilar o conjunto; e um indicador calculado logo depois de uma decisão podia entrar na amostra dela quando os dois tinham a mesma hora. O relógio do Windows anda em passos de até 16 ms, então a hora igual não prova a ordem. Agora a amostra só aceita o que tem hora anterior. Foi reproduzido com um relógio de passos de 15,6 ms, em que os testes de aprendizado e da rodada passam depois da correção.
 
 ## 7. Comparação com a 526
 
-- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. A mesma comparação roda no Windows, contra a `main` compilada na hora, e o resultado está na descrição do PR 34.
+- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. No Windows, contra a `main` compilada na hora, as mesmas linhas também são idênticas (`4178fb2`). O resultado do commit final está na descrição do PR 34.
 - **Com todos os estudos ligados** e uma cadeia simulada que mente, cai e recusa, as mesmas linhas. O acelerado do teste deixa os estudos fazerem poucas consultas nele, então o isolamento da rede é provado à parte, em `p0 conjunto acesso proprio`: nenhuma fonte do motor recebeu pedido novo.
 - **Código de decisão:** mudaram `13`, `14` e `15`, que leem a cadeia. O hash foi de `e40193a7311eaaef` para `10463bed6ef8e08c`, com prova registrada. A única diferença é que uma recusa definitiva chega ao motor cerca de 1,4 s antes, porque deixou de ser repetida.
 - **Atualização ensaiada** com o código publicado da 526 e dados fictícios: carteira, posição e histórico iguais; mesma coorte; trecho seguido e observação somada continuam. Com outros parâmetros, a coorte muda, como deve.
@@ -121,13 +122,15 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 
 ## 8. Desempenho e armazenamento
 
-Simulação de 120 ciclos com tempo acelerado, no Linux. Compara as três situações entre si e não mede um dia de uso. Os números do Windows estão na descrição do PR 34.
+Medido no Windows do GitHub, no commit `4178fb2`: 120 minutos de uso simulados em tempo acelerado, com 60 tokens a cada varredura. Compara as três situações entre si e não mede um dia real.
 
 | Situação | Ciclo médio | Pior ciclo | Processador | Memória a mais | Disco | Consultas |
 |---|---|---|---|---|---|---|
-| Tudo desligado | 1,38 ms | 83,7 ms | 2,1 s | 1,0 MB | 2 KB | 0 |
-| Como entregue | 1,47 ms | 49,2 ms | 2,3 s | 0,2 MB | 182 KB | 0 |
-| Tudo ligado | 1,72 ms | 50,6 ms | 2,7 s | 0,5 MB | 182 KB | 27 |
+| Tudo desligado | 1,13 ms | 199,8 ms | 1,8 s | 0,8 MB | 2 KB | 0 |
+| Como entregue | 1,08 ms | 59,8 ms | 2,0 s | 0,8 MB | 182 KB | 0 |
+| Tudo ligado | 1,23 ms | 63,0 ms | 2,1 s | 1,0 MB | 182 KB | 28 |
+
+O pior ciclo do primeiro caso inclui o aquecimento do programa. Com o tempo acelerado, os estudos fazem poucas consultas, então o custo delas está na tabela seguinte, com os limites de cada frente.
 
 Medidas de cada frente:
 
@@ -137,7 +140,7 @@ Medidas de cada frente:
 | Memória | Cerca de 2 MB com 360 amostras, mais até 20 MB de qualidade e rejeitados no limite | Até cerca de 24 MB do acesso, 14 MB de dossiês e 4 MB do vigia, nos limites |
 | Disco em `estudos-cadeia` | Estimativa de 1,3 MB por dia. Limites de 480 MB em dados e 48 MB em acesso | Mais 80 MB de dossiês, 11 MB de endereços e 20 MB de risco, no máximo |
 
-**Pacote:** 1.976.796 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 120 KB, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
+**Pacote:** cerca de 1.980.000 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 117 mil bytes, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
 
 ## 9. Riscos e limitações
 
