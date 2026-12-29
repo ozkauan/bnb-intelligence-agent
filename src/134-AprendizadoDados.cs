@@ -139,11 +139,11 @@ namespace BNBIntelligence {
   public const string FrozenFile="cortes.json",Book="manifesto.json",Ready="prontidao.txt",Division1="divisao.csv",Words="dicionario.csv";
   // JSON as the export writes it, whatever the spaces, the lines and the order. A name twice, a value of another kind of text or anything left over is an error, where the
   // reader of .NET would keep the last one and say nothing.
-  static readonly Regex Piece=new Regex("\"(?:[^\"\\\\]|\\\\.)*\"|[{}\\[\\],:]|[^\\s{}\\[\\],:]+"),Bare=new Regex("^(-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?|true|false|null)$");
+  static readonly Regex Piece=new Regex("\"(?:[^\"\\\\]|\\\\.)*\"|[{}\\[\\],:]|[^\\s{}\\[\\],:\"]+|\""),Bare=new Regex("^(-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?|true|false|null)$");
   static Dictionary<string,object> Strict(string text,JavaScriptSerializer js){
    var open=new Stack<HashSet<string>>();var all=Piece.Matches(text).Cast<Match>().Select(m=>m.Value).ToArray();
    for(int i=0;i<all.Length;i++){string x=all[i];if(x=="{")open.Push(new HashSet<string>(StringComparer.OrdinalIgnoreCase));else if(x=="[")open.Push(null);else if(x=="}"||x=="]"){if(open.Count==0)throw new FormatException("texto que sobra");open.Pop();}
-    else if(x[0]=='"'){if(i+1<all.Length&&all[i+1]==":"){string name=js.Deserialize<string>(x);if(open.Count==0||open.Peek()==null||!open.Peek().Add(name))throw new FormatException("campo repetido, "+name);}}else if(x!=","&&x!=":"&&!Bare.IsMatch(x))throw new FormatException("texto inválido");}
+    else if(x[0]=='"'){if(x.Length==1)throw new FormatException("texto incompleto");if(i+1<all.Length&&all[i+1]==":"){string name;try{name=js.Deserialize<string>(x);}catch(Exception){throw new FormatException("nome inválido");}if(open.Count==0||open.Peek()==null||!open.Peek().Add(name))throw new FormatException("campo repetido, "+name);}}else if(x!=","&&x!=":"&&!Bare.IsMatch(x))throw new FormatException("texto inválido");}
    Dictionary<string,object> d=null;try{d=js.DeserializeObject(text) as Dictionary<string,object>;}catch(Exception){}if(d==null||open.Count>0)throw new FormatException("texto incompleto");return d;
   }
   static string S(Dictionary<string,object> d,string k){var v=Of(d,k) as string;if(v==null)throw new FormatException("falta o campo "+k+", ou o tipo dele está errado");return v;}
