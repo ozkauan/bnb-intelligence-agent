@@ -327,7 +327,7 @@ namespace BNBIntelligence {
    net.Extra=(to,data)=>data=="0xc45a0155"?Address("ca143ce32fe78f1f7019d7d551a6402fc5350c73"):data.StartsWith("0xe6a43905",StringComparison.Ordinal)?Address(PoolA.Substring(2)):data=="0x0902f1ac"?to==bnbPool?Words(600e21,1e21,0):blocked??Words(25000e18/Math.Sqrt(price),25000e18/600*Math.Sqrt(price),0):data.StartsWith("0x70a08231",StringComparison.Ordinal)&&to==FakeNet.Wbnb?Words(25000e18/600*Math.Sqrt(price)):null;
    var pool=new FakePool{CA=CA,Pair=PoolA,Price=1,Liquidity=50000};net.Pools.Add(pool);int old=StudyReportSeconds;StudyReportSeconds=0;PublicApi.ResetGuard();string data_=NewFolder();
    try{using(var f=Open(data_)){
-    f.Prefs.ExitStudy=true;f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
+    f.Prefs.ExitStudy=true;f.studyTimer.Stop();f.Hold(W);Action pass=()=>{pool.Buys++;f.Pass();f.ExitStudyTick(true);Wait(f.exitStudy);System.Threading.Thread.Sleep(40);};
     pass();pass();Check(f.guardPools.Values.Single().Factory==ChainPool.V2,"pool confirmado");
     // The chain blinks: one reading beyond the stop, and back.
     price=.5;pass();price=1;pass();pass();Check(f.books[W].Positions.Count==1&&f.scored.Values.Single().Score.Result(ExitScore.Always)=="Falso positivo","queda de uma leitura");f.scored.Values.Single().Score=new ExitScore();
@@ -351,7 +351,8 @@ namespace BNBIntelligence {
    var pool=new FakePool{CA=CA,Pair=PoolA,Price=1,Liquidity=50000};net.Pools.Add(pool);PublicApi.ResetLimits();PublicApi.ResetGuard();string data_=NewFolder();var hosts=new[]{"publicnode","bnbchain","nodereal"};
    Func<string,Func<int>> since=h=>{int n=net.Count(h);return ()=>net.Count(h)-n;};
    using(var f=Open(data_)){
-    f.Prefs.ExitStudy=true;f.Hold(W);Action study=()=>{f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);};Action monitor=()=>{pool.Buys++;f.Pass();};monitor();
+    // Only this test starts the study. The clock of the window could start one before the refusal, and the next would not begin while it ran.
+    f.Prefs.ExitStudy=true;f.studyTimer.Stop();f.Hold(W);Action study=()=>{f.ExitStudyTick(true);if(f.exitStudy!=null)Wait(f.exitStudy);};Action monitor=()=>{pool.Buys++;f.Pass();};monitor();
     // Full work: nothing to DEX Screener, nothing to the first server of the agent, and one request a minute to the second.
     var asked=hosts.ToDictionary(h=>h,h=>since(h));var dex=since("dexscreener");for(int i=0;i<24;i++)study();
     Check(dex()==0&&asked["publicnode"]()==0&&asked["bnbchain"]()<=2&&asked["nodereal"]()>=24,"consultas do estudo: "+dex()+" / "+asked["publicnode"]()+" / "+asked["bnbchain"]()+" / "+asked["nodereal"]());

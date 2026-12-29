@@ -25,14 +25,14 @@ namespace BNBIntelligence {
   }
   void AccessWrite(DateTime now){
    accessWritten=now;var all=chainAccess.TakeMeters();if(all.Length==0)return;foreach(var m in all)DiagnosticsLog.Write("cadeia_consumo",UseHeader,m.Node==""?"memoria":m.Node,m.Study,m.Requests,m.Calls,m.Good,m.Limited,m.NotYet,m.Bad,m.Transient,m.Unsupported,m.Cached,m.Shared,m.Refused,m.Repeated,m.Bytes,m.Requests==0?(double?)null:Math.Round(m.Ms/m.Requests,1),Math.Round(m.Longest,1));
-   foreach(var n in chainAccess.Nodes)if(n.Top>0)DiagnosticsLog.Write("cadeia_fontes","fonte,bloco_mais_novo,atraso_blocos,idade_do_bloco_s,ritmo_por_minuto,limites_recebidos,perguntas_hoje",n.Host,n.Top,chainAccess.Lag(n),n.HeadAge,n.Budget.Rate,n.Budget.Limits,chainAccess.Today);
+   foreach(var n in chainAccess.Nodes)if(n.Top>0||n.Wrong!=null)DiagnosticsLog.Write("cadeia_fontes","fonte,bloco_mais_novo,atraso_blocos,idade_do_bloco_s,ritmo_por_minuto,limites_recebidos,perguntas_hoje,rede",n.Host,n.Top,chainAccess.Lag(n),n.HeadAge,n.Budget.Rate,n.Budget.Limits,chainAccess.Today,n.Wrong??(n.Top>0?SpareAccess.ChainId:null));
    try{Atomic(AccessUsePath(),js.Serialize(new AccessUse{Day=chainAccess.Day==DateTime.MinValue?DateTime.UtcNow.ToString("yyyy-MM-dd"):chainAccess.Day.ToString("yyyy-MM-dd"),Questions=chainAccess.Today}));}catch(Exception e){if(accessFailures++==0)AccessNote("uso do dia não pôde ser gravado: "+e.GetType().Name);}
   }
   partial void AccessClose(){if(chainAccess==null)return;chainAccess.Stopped="o programa está fechando";CloseStudy("Uso do acesso",()=>AccessWrite(DateTime.UtcNow));CloseStudy("Qualidade das cotações",QualityClose);CloseStudy("Cobertura das rejeições",FunnelClose);if(SpareChain.Now==chainAccess)SpareChain.Now=SpareChain.None;}
   partial void AccessExport(string stage){QualityExport(stage);FunnelExport(stage);}
   partial void AccessReport(List<StudyReport> to){
    var b=new StringBuilder();if(chainAccess==null)return;b.Append("Acesso experimental: "+(chainAccess.Refusal("relatorio")??"ligado")+". Perguntas hoje: "+chainAccess.Today+" de "+SpareAccess.PerDay+". Itens guardados na memória: "+chainAccess.Items+".\r\n");
-   foreach(var n in chainAccess.Nodes)b.Append("  "+n.Host+": ritmo "+n.Budget.Rate.ToString("0")+" por minuto, no máximo "+n.Budget.Max+(n.Budget.Limits>0?", "+n.Budget.Limits+" limites recebidos":"")+(n.Top>0?", último bloco "+n.Top+", atraso de "+chainAccess.Lag(n)+" blocos":", ainda sem resposta")+".\r\n");
+   foreach(var n in chainAccess.Nodes)b.Append("  "+n.Host+": ritmo "+n.Budget.Rate.ToString("0")+" por minuto, no máximo "+n.Budget.Max+(n.Budget.Limits>0?", "+n.Budget.Limits+" limites recebidos":"")+(n.Wrong!=null?", fora de uso porque responde por outra rede ("+n.Wrong+")":n.Top>0?", último bloco "+n.Top+", atraso de "+chainAccess.Lag(n)+" blocos":", ainda sem resposta")+".\r\n");
    foreach(var x in accessNotes)b.Append("  "+x+"\r\n");to.Add(new StudyReport{Front="C",Title="Acesso à cadeia",Text=b.ToString()});QualityReport(to);FunnelReport(to);
   }
  }

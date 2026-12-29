@@ -54,6 +54,30 @@ Três nós públicos sem chave, de operadores diferentes: `rpc-bsc.48.club`, `rp
 
 Cada resposta separa cinco tempos: hora original do bloco, hora do recebimento, hora ajustada pelo relógio dos servidores, latência e idade efetiva. Sem referência de relógio, a idade fica desconhecida, e não zero.
 
+### Rodada corretiva de 29/12/2026: rede certa e hora do bloco
+
+A revisão independente do commit `0fcc758` pediu a conferência da rede e dos horários neste acesso (item 6). O que foi avaliado em `src/121`:
+
+| Apontamento | Estado | O que acontecia | Correção | Teste |
+|---|---|---|---|---|
+| Os nós não provavam que são da BNB Chain | Confirmado | Nenhuma pergunta `eth_chainId`. Um nó de outra rede seria aceito | A pergunta vai no mesmo pedido, antes de qualquer resultado valer. Só `0x38` é aceito | `rpc rede` |
+| Bloco com hora no futuro | Confirmado | Idade negativa, de qualquer tamanho, passava | Mais de 15 s à frente da referência: recusado, na ponta, no bloco escolhido e nos eventos | `horarios bloco` |
+| Idade desconhecida aceita como atual | Confirmado | Sem referência de hora, o bloco mais novo valia, com a idade vazia | A leitura do momento é recusada. Um bloco escolhido pelo estudo continua valendo, com idade desconhecida | `horarios bloco`, `horarios relogio` |
+| Idade congelada na memória | Confirmado | Um nó parado repetia a idade da primeira leitura, por até 30 s | A resposta leva as horas da última confirmação do bloco | `horarios bloco` |
+| Resposta em duas partes com a hora da primeira | Confirmado | O que chegou depois recebia um instante anterior | Vale a hora da última parte que chegou | `horarios bloco` |
+| Nó atrasado aceito | Refutado para a ponta | Acima de 30 s já era recusado | Nenhuma. Coberto agora para um só nó e para todos | `horarios bloco` |
+| Relógio local errado muda a idade | Refutado | A referência já era o relógio dos servidores, ou a hora escrita pelo nó | Nenhuma. Testado com o computador 190 s atrasado e adiantado, com o relógio da rede conhecido e desconhecido | `horarios bloco` |
+
+**Rede.** A prova vale dez minutos e é refeita depois de qualquer falha, limite ou divergência de bloco. Rede errada: o nó fica uma hora fora de uso, o que ele respondeu antes sai da memória, e o motivo aparece em `cadeia_falhas`, em `cadeia_fontes` (coluna nova `rede`) e na tela. Rede sem resposta não é aprovação: o resultado é descartado e conta como falha do nó. O outro nó do mesmo papel responde no lugar. A confirmação independente nunca usa o nó do primeiro grupo.
+
+**Referência de hora, nesta ordem:** o relógio da rede que o agente já conhece, a hora que o nó escreveu na própria resposta e a referência do bloco mais novo, lido segundos antes. O relógio do computador nunca é usado sozinho. Sem referência, o nó não é punido, porque a culpa pode não ser dele.
+
+**Custo.** Uma pergunta por nó a cada dez minutos de uso, no máximo 144 por dia em cada nó e 432 nos três, mais uma por falha. Isso é 2,2% do limite de 20.000. Nenhuma requisição a mais, e tudo entra na cota e no total do dia. Com o acesso desligado, nada é perguntado.
+
+**Para quem usa o acesso.** Nenhum estado novo. Rede errada, rede sem resposta, hora futura e falta de referência chegam como `Transient`, com o motivo. Nas tentativas seguintes, o nó em pausa chega como `Limited`, com o mesmo motivo.
+
+**Limites.** A prova é de quem respondeu aquele pedido. Num grupo com vários servidores, as leituras seguintes são ligadas à ponta provada pelo hash do bloco, mas eventos e transações isoladas confiam na prova por até dez minutos. Um nó parado que escreve a própria hora também parada só é percebido quando o relógio da rede é conhecido. Uma diferença de até 5 s no relógio não é corrigida.
+
 ## 5. Qualidade das cotações
 
 Mede só o que o programa já recebe: intervalo entre consultas, intervalo entre conteúdos novos, repetidas, fora de ordem, incompletas, congeladas, idade de cache quando o servidor informa, e divergência entre DEX Screener e GeckoTerminal com até 60 s de distância. Um sinal novo é a **liquidez parada**: o preço mudou três vezes ou mais em 90 s e a liquidez não.
@@ -76,9 +100,9 @@ Uma alta depois da rejeição não é lucro perdido, e nenhum preço do Shadow �
 
 ## 7. Testes e medidas
 
-**Testes novos:** 19 grupos `rpc` e `horarios`, com dados fictícios e um servidor local. Levam cerca de um minuto. Cobrem nó fora do ar, resposta cortada, lixo, limite, nó atrasado, nós que discordam, relógio atrasado e adiantado em 190 s, cinco fusos, reinício, arquivo danificado, disco que recusa, falta de vaga, pausa e retomada.
+**Testes novos:** 21 grupos `rpc` e `horarios`, com dados fictícios e um servidor local. Levam cerca de um minuto. Cobrem nó fora do ar, resposta cortada, lixo, limite, nó atrasado, nós que discordam, relógio atrasado e adiantado em 190 s, cinco fusos, reinício, arquivo danificado, disco que recusa, falta de vaga, pausa e retomada.
 
-**Quatro correções foram desfeitas de propósito,** e os testes acusaram cada uma: hora sem fuso, textos ambíguos, cota de pedidos grandes e gravação repetida.
+**Quatro correções foram desfeitas de propósito,** e os testes acusaram cada uma: hora sem fuso, textos ambíguos, cota de pedidos grandes e gravação repetida. Na rodada corretiva, mais oito, todas acusadas: rede nunca conferida, rede sem resposta aceita, memória do nó errado mantida, hora futura na ponta, no bloco escolhido e nos eventos, falta de referência aceita e idade congelada na memória.
 
 | Verificação | Resultado |
 |---|---|
@@ -102,7 +126,7 @@ Uma alta depois da rejeição não é lucro perdido, e nenhum preço do Shadow �
 | Memória dos rejeitados, no limite de 20.000 casos | 16 MB |
 | Memória do acesso | No máximo 4.000 itens e 12 milhões de caracteres, cerca de 24 MB. É o teto do código, não uma medida |
 | Disco | 48 MB no máximo na pasta `estudos-cadeia/acesso`. Os registros novos seguem o limite dos registros da sessão |
-| Código | 69.962 bytes nos arquivos `121` a `124`. O arquivo único fica com 1.705.448 dos 2.097.152 bytes aceitos pelo atualizador |
+| Código | 74.374 bytes nos arquivos `121` a `124`. O arquivo único fica com 1.710.631 dos 2.097.152 bytes aceitos pelo atualizador |
 
 ## 8. Compatibilidade
 

@@ -12,6 +12,8 @@ namespace BNBIntelligence {
  // Nodes that fail in the ways that public nodes of BSC were seen to fail. Every address, block and value is fictitious.
  sealed class FakeNodes {
   public long Head=100000,Keeps=10000;public int MaxRows=100000,MaxSpan=100000,Ms,Cut;public bool OldEmpty,NoDate,Fork;public double AheadSeconds,StoppedSeconds;
+  public readonly Dictionary<string,string> Chain=new Dictionary<string,string>(); // the network that a host says; "" = it refuses the question, "null" = no content
+  public readonly Dictionary<string,double> Off=new Dictionary<string,double>(); // seconds added to the time of the blocks of one host
   public readonly Dictionary<string,long> Lag=new Dictionary<string,long>();public readonly Dictionary<string,Queue<string>> Next=new Dictionary<string,Queue<string>>(); // Next = what the host does with its next requests
   public readonly List<string> Asked=new List<string>();public readonly List<ChainLog> Events=new List<ChainLog>();public int Calls;public int Together,Most;public Func<string,object[],string> Value=(m,a)=>"\"0x01\"";
   readonly JavaScriptSerializer js=new JavaScriptSerializer();
@@ -29,12 +31,13 @@ namespace BNBIntelligence {
     if(way=="403"){r.StatusCode=403;return "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32602,\"message\":\"Archive requests require a personal token\"}}";}
     if(way!=null&&way.StartsWith("tudo:")){var p=way.Split(new[]{':'},3);return "["+string.Join(",",calls.Select(c=>Err(c["id"],int.Parse(p[1]),p[2])))+"]";}
     long lag;string known=Lag.Keys.FirstOrDefault(host.Contains);lag=known==null?0:Lag[known];if(way=="atras")lag+=50;long head=Head-lag;
-    return "["+string.Join(",",calls.Select(c=>One(c,head,way)))+"]";
+    return "["+string.Join(",",calls.Select(c=>One(c,head,way,host)))+"]";
    }finally{lock(Asked)Together--;}
   }
-  string One(Dictionary<string,object> c,long head,string way){
+  string One(Dictionary<string,object> c,long head,string way,string host){
    string m=(string)c["method"];var a=(object[])c["params"];object id=c["id"];Func<object,long> num=x=>(string)x=="latest"?head:Convert.ToInt64(((string)x).Substring(2),16);Func<string,string> ok=v=>"{\"id\":"+id+",\"result\":"+v+"}";
-   if(m=="eth_getBlockByNumber"){long n=num(a[0]);return ok(n>head?"null":"{\"number\":\""+H(n)+"\",\"hash\":\""+Hash(n,way=="bifurca")+"\",\"parentHash\":\""+Hash(n-1,false)+"\",\"timestamp\":\""+H((long)(At(n)-new DateTime(1970,1,1)).TotalSeconds)+"\"}");}
+   if(m=="eth_chainId"){string who=Chain.Keys.FirstOrDefault(host.Contains),net=way=="outra rede"?"0x1":who==null?"0x38":Chain[who];return net==""?Err(id,-32601,"the method eth_chainId does not exist/is not available"):ok(net=="null"?net:"\""+net+"\"");}
+   if(m=="eth_getBlockByNumber"){long n=num(a[0]);string off=Off.Keys.FirstOrDefault(host.Contains);return ok(n>head?"null":"{\"number\":\""+H(n)+"\",\"hash\":\""+Hash(n,way=="bifurca")+"\",\"parentHash\":\""+Hash(n-1,false)+"\",\"timestamp\":\""+H((long)(At(n).AddSeconds(off==null?0:Off[off])-new DateTime(1970,1,1)).TotalSeconds)+"\"}");}
    if(m=="eth_getLogs"){
     var f=(Dictionary<string,object>)a[0];long from=num(f["fromBlock"]),to=num(f["toBlock"]);if(to>head)return Err(id,-32602,"block range extends beyond current head block");if(from<head-Keeps)return OldEmpty?ok("[]"):Err(id,-32602,"Archive requests require a personal token");if(to-from+1>MaxSpan)return Err(id,-32005,"block range limit exceeded");
     var rows=Events.Where(e=>e.Block>=from&&e.Block<=to).ToArray();if(rows.Length>MaxRows)return Err(id,-32602,"query exceeds max results "+MaxRows);if(Cut>0)rows=rows.Take(Cut).ToArray();
@@ -45,7 +48,7 @@ namespace BNBIntelligence {
  }
  public partial class MainForm {
   static partial void AccessTests(Dictionary<string,Action> to,FakeNet net){
-   to["rpc causas"]=RpcCausesTest;to["rpc agente"]=()=>RpcAgent(net);to["rpc cota"]=RpcBudget;to["rpc pedido inteiro"]=()=>RpcWhole(net);to["rpc leitura"]=()=>RpcRead(net);to["rpc eventos"]=()=>RpcLogs(net);to["rpc falhas"]=()=>RpcFaults(net);to["rpc isolamento"]=()=>RpcApart(net);HoursTests(to,net);QualityTests(to,net);
+   to["rpc causas"]=RpcCausesTest;to["rpc agente"]=()=>RpcAgent(net);to["rpc cota"]=RpcBudget;to["rpc pedido inteiro"]=()=>RpcWhole(net);to["rpc rede"]=()=>RpcChain(net);to["rpc leitura"]=()=>RpcRead(net);to["rpc eventos"]=()=>RpcLogs(net);to["rpc falhas"]=()=>RpcFaults(net);to["rpc isolamento"]=()=>RpcApart(net);HoursTests(to,net);QualityTests(to,net);
   }
   // ---- Why a node refused
   static void RpcCausesTest(){
@@ -91,6 +94,34 @@ namespace BNBIntelligence {
   }
   static SpareAccess Access(FakeNet net,FakeNodes nodes,Func<bool> on=null){SpareAccess.Wait=1;PublicApi.SpareTimeout=1500;net.Spare=nodes.Reply;return new SpareAccess(on??(()=>true));}
   static ChainAsk Balance(string who){return new ChainAsk{Method="eth_getBalance",Args=new object[]{who}};}
+  // ---- Every node proves that it is BNB Chain before anything it says is used
+  static void RpcChain(FakeNet net){
+   string dir=NewFolder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"logs"));
+   try{
+    double t=0;FakeNodes f=null;Func<FakeNodes,SpareAccess> open=n=>{f=n;Access(net,n);return new SpareAccess(()=>true,null,()=>t);};Func<SpareAccess,long?,bool,ChainAnswer> read=(a,block,other)=>a.Read(new ChainRequest{Study="x",Asks=new[]{Balance(CA)},Block=block,Other=other});
+    // The proof goes inside the first request, is remembered for ten minutes, and counts in the budget and in the day.
+    var b=open(new FakeNodes());var r=read(b,null,false);Check(r.Ok&&f.Asked.Count==2&&f.Asked[0].EndsWith("eth_getBlockByNumber,eth_chainId")&&!f.Asked[1].Contains("eth_chainId")&&b.Today==4&&r.Values.Length==1&&(string)r.Values[0]=="0x01","a rede vai junto da primeira pergunta: "+string.Join(" / ",f.Asked)+" "+b.Today);
+    for(t=10;t<=600;t+=59)Check(read(b,null,false).Ok,"leitura aos "+t);Check(f.Asked.Count(x=>x.Contains("eth_chainId"))==1,"dentro de dez minutos, a rede nao e perguntada de novo");t=620;Check(read(b,f.Head-1,false).Ok&&f.Asked.Last().Contains("eth_chainId"),"depois de dez minutos, e conferida de novo na propria leitura");
+    f.Then("48.club","503");f.Then("pocket","503");t=630;read(b,f.Head-2,false);t=640;Check(read(b,f.Head-3,false).Ok&&f.Asked.Last().Contains("eth_chainId"),"depois de uma falha, tambem");
+    // Another network: the block exists and has a good time, and nothing of it is accepted.
+    foreach(var say in new[]{"0x1","0x61","0x3800","0x0"}){
+     b=open(new FakeNodes());f.Chain["48.club"]=say;r=read(b,null,false);Check(r.Ok&&r.Node.Contains("pocket")&&f.Count("rpc-bsc.48.club")==1,"rede "+say+": a outra fonte do grupo responde "+r.Why);Check(b.Nodes[0].Wrong==say&&b.Nodes[0].Top==0&&b.Nodes[0].Head==null&&b.Nodes[0].Budget.Paused(t+3599)&&!b.Nodes[0].Budget.Paused(t+3601)&&b.Nodes[0].Budget.Why.Contains("outra rede ("+say+")"),"uma hora fora de uso: "+b.Nodes[0].Budget.Why);
+     double was=t;t+=1800;read(b,null,false);Check(f.Count("rpc-bsc.48.club")==1,"nenhuma consulta durante a pausa");t=was+3601;f.Chain.Clear();r=read(b,null,false);Check(r.Ok&&r.Node.Contains("48.club")&&b.Nodes[0].Wrong==null,"volta quando prova a rede certa: "+r.Why);t+=1000;
+    }
+    b=open(new FakeNodes());f.Chain["48.club"]=f.Chain["pocket"]="0x1";r=read(b,null,false);Check(r.Issue==AskIssue.Transient&&r.Values.Length==0&&!r.Block.HasValue&&r.Stamp==null&&r.Why.Contains("outra rede"),"sem fonte da rede certa, desconhecido: "+r.Issue+" "+r.Why);
+    foreach(long? block in new long?[]{null,100000}){b=open(new FakeNodes());f.Chain["blockmachine"]="0x1";r=read(b,block,true);Check(!r.Ok&&r.Values.Length==0&&b.Items==0,"a confirmacao independente nao vem de outra rede: "+r.Why);}
+    // The events and the transactions do not pass by the newest block in every case.
+    b=open(new FakeNodes());f.Chain["blockmachine"]="0x1";f.Events.Add(Event(f.Head-3));var log=b.Logs(new LogRequest{Study="x",Address=PoolA,From=f.Head-10,To=f.Head-5});Check(log.Ok&&log.Node.Contains("pocket"),"eventos so da rede certa: "+log.Why);f.Chain["pocket"]="0x1";b=open(f);log=b.Logs(new LogRequest{Study="x",Address=PoolA,From=f.Head-10,To=f.Head-5});Check(!log.Ok&&log.Rows.Length==0&&!log.Complete,"sem fonte certa, eventos desconhecidos, e nao vazios: "+log.Why);
+    b=open(new FakeNodes());f.Chain["48.club"]=f.Chain["pocket"]="0x1";r=b.Read(new ChainRequest{Study="x",Asks=new[]{ChainAsk.Receipt("0x"+new string('c',64))}});Check(!r.Ok&&r.Values.Length==0&&b.Items==0,"recibo de outra rede nao vale: "+r.Why);
+    // The node does not answer about the network: that is not an approval.
+    foreach(var say in new[]{"","null","56","0x"}){b=open(new FakeNodes());f.Chain["48.club"]=say;r=read(b,null,false);Check(r.Ok&&r.Node.Contains("pocket")&&b.Nodes[0].Wrong==null&&b.Nodes[0].Head==null,"rede sem resposta ("+say+"): outra fonte");f.Chain["pocket"]=say;b=open(f);r=read(b,null,false);Check(r.Issue==AskIssue.Transient&&r.Why.Contains("não confirmou a rede")&&r.Values.Length==0,"e sozinha nao vale: "+r.Issue+" "+r.Why);}
+    // A node that was right and changes: what was kept from it is thrown away, and what came from the others stays.
+    b=open(new FakeNodes());Check(read(b,f.Head-4,false).Ok&&read(b,f.Head-4,true).Ok&&b.Logs(new LogRequest{Study="x",Address=PoolA,From=f.Head-30,To=f.Head-20}).Ok,"antes");int items=b.Items;f.Then("48.club","503");t+=5;read(b,f.Head-5,false);f.Chain["48.club"]="0x1";Check(read(b,f.Head-4,false).Node.Contains("48.club"),"ainda da memoria");r=read(b,f.Head-6,false);Check(r.Ok&&r.Node.Contains("pocket"),"mudou de rede");int asked=f.Asked.Count;r=read(b,f.Head-4,false);Check(r.Ok&&!r.Cached&&r.Node.Contains("pocket")&&f.Asked.Count==asked+1,"a memoria do no errado nao e usada: "+r.Node+" "+r.Cached);
+    // Many threads, one node that is wrong: not one answer escapes.
+    b=open(new FakeNodes{Ms=20});f.Chain["48.club"]="0x1";var all=new ChainAnswer[16];var threads=Enumerable.Range(0,16).Select(i=>new Thread(()=>all[i]=b.Read(new ChainRequest{Study="x"+i%4,Priority=StudyPriority.Emergency,Block=f.Head,Asks=new[]{Balance("0x"+(i+1).ToString("x").PadLeft(40,'0'))}}))).ToArray();foreach(var x in threads)x.Start();foreach(var x in threads)x.Join();Check(all.All(x=>!x.Ok||x.Node.Contains("pocket"))&&b.Items>=0,"nada do no errado, com varias leituras juntas");
+    DiagnosticsLog.Close();var rows=Directory.GetFiles(Path.Combine(dir,"logs"),"cadeia_falhas.csv",SearchOption.AllDirectories).SelectMany(File.ReadAllLines).ToArray();Check(rows.Any(x=>x.Contains("eth_chainId")&&x.Contains("outra rede (0x61)")),"o registro diz a rede errada");
+   }finally{net.Spare=null;SpareAccess.Wait=700;PublicApi.SpareTimeout=8000;DiagnosticsLog.Close();}Directory.Delete(dir,true);
+  }
   // A full reading, with the newest block and the largest number of questions, has to fit in a full budget for every priority. Without room, not even the block is asked.
   static void RpcWhole(FakeNet net){
    try{
@@ -117,7 +148,7 @@ namespace BNBIntelligence {
     a=Access(net,f);f.Then("48.club",null,"bifurca","bifurca","bifurca");f.Then("pocket","503");r=read(new[]{Balance(CA)},null);Check(!r.Ok||r.Block==f.Head,"blocos diferentes com o mesmo numero nao se misturam: "+r.Issue);
     // Independent confirmation, transactions and what no free node offers.
     a=Access(net,f);r=a.Read(new ChainRequest{Study="x",Asks=new[]{Balance(CA)},Other=true});Check(r.Ok&&r.Node.Contains("blockmachine"),"confirmacao por outro operador: "+r.Node);f.Then("blockmachine","503","503");a=Access(net,f);Check(!a.Read(new ChainRequest{Study="x",Asks=new[]{Balance(PoolA)},Other=true}).Ok,"sem o outro operador, nao ha confirmacao, e o primeiro nao fica no lugar dele");
-    string tx="0x"+new string('c',64),none="0x"+new string('c',63)+"0";n=f.Calls;r=read(new[]{ChainAsk.Receipt(tx),ChainAsk.Transaction(none)},null);Check(r.Ok&&r.Block==null&&f.Calls==n+2&&r.Values[0]!=null&&r.Values[1]==null,"transacoes nao precisam de bloco");n=f.Calls;r=read(new[]{ChainAsk.Receipt(tx),ChainAsk.Transaction(none)},null);Check(r.Ok&&f.Calls==n+1,"so a que nao existia e perguntada de novo");
+    string tx="0x"+new string('c',64),none="0x"+new string('c',63)+"0";n=f.Calls;r=read(new[]{ChainAsk.Receipt(tx),ChainAsk.Transaction(none)},null);Check(r.Ok&&r.Block==null&&f.Calls==n+3&&r.Values[0]!=null&&r.Values[1]==null,"transacoes nao precisam de bloco");n=f.Calls;r=read(new[]{ChainAsk.Receipt(tx),ChainAsk.Transaction(none)},null);Check(r.Ok&&f.Calls==n+1,"so a que nao existia e perguntada de novo");
     n=f.Asked.Count;Check(read(new[]{new ChainAsk{Method="nr_getAssetTransfers",Args=new object[]{new Dictionary<string,object>()}}},null).Issue==AskIssue.Unsupported&&read(new[]{new ChainAsk{Method="eth_sendRawTransaction",Args=new object[]{"0x"}}},null).Issue==AskIssue.BadRequest&&read(new ChainAsk[0],null).Issue==AskIssue.BadRequest&&read(Enumerable.Repeat(Balance(CA),21).ToArray(),null).Issue==AskIssue.BadRequest&&f.Asked.Count==n,"so leitura, sem envio de transacao, e sem consulta para o que nao pode ser respondido");
     f.Value=(m,p)=>"erro:-32602:invalid argument 0: odd length";r=read(new[]{Balance(CA)},f.Head-2);Check(r.Issue==AskIssue.BadRequest,"parametro errado nao e falha passageira: "+r.Issue);
     // A node that stopped says an old block, and is not used.
