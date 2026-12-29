@@ -51,7 +51,7 @@ namespace BNBIntelligence {
    }used=Store.Disk();spaceAt=now;lastTick=now;lastCounter=Elapsed();hour=Hour(now);return true;
   }
   // The JSON of .NET gives back UTC times without changing the instant, but only when the kind is right.
-  static void Utc(LearnTrack t){t.Started=t.Started.ToUniversalTime();t.Last=t.Last.ToUniversalTime();Func<DateTime?,DateTime?> u=d=>d.HasValue?(DateTime?)d.Value.ToUniversalTime():null;t.MaxAt=u(t.MaxAt);t.MinAt=u(t.MinAt);t.LowFirst=u(t.LowFirst);t.LowLast=u(t.LowLast);t.CollapsedAt=u(t.CollapsedAt);t.AlertAt=u(t.AlertAt);}
+  static void Utc(LearnTrack t){t.Started=t.Started.ToUniversalTime();t.Last=t.Last.ToUniversalTime();Func<DateTime?,DateTime?> u=d=>d.HasValue?(DateTime?)d.Value.ToUniversalTime():null;t.MaxAt=u(t.MaxAt);t.MinAt=u(t.MinAt);t.LowFirst=u(t.LowFirst);t.LowLast=u(t.LowLast);t.CollapsedAt=u(t.CollapsedAt);t.AlertAt=u(t.AlertAt);t.WildFirst=u(t.WildFirst);}
   static LearnTrack Again(HistoryEvent e){
    var v=e["valores"] as Dictionary<string,object>;var c=e["custos"] as Dictionary<string,object>;Func<Dictionary<string,object>,string,double?> n=(d,k)=>{object o;return d!=null&&d.TryGetValue(k,out o)&&o!=null&&!(o is string)?(double?)Convert.ToDouble(o,CultureInfo.InvariantCulture):null;};
    double? price=n(v,"preco");if(!(price>0))return null;var t=new Token{Address=e.Text("ca"),Pair=e.Text("par"),Dex=e.Text("dex"),Price=price,Liquidity=n(v,"liquidez")};

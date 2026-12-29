@@ -54,6 +54,8 @@ namespace BNBIntelligence {
    var blink=Walk(m=>new[]{1.0,m==14.5?900:50000});Check(blink.Horizons["15"].Collapse=="não visto","uma leitura so nao e colapso");blink=Walk(m=>new[]{1.0,m==15?900:50000});Check(blink.Horizons["15"].Collapse=="suspeita","leitura isolada na hora do horizonte fica como suspeita");
    var tax=Walk(m=>new[]{1.1,50000.0},126,30,t=>{t.SellTax=null;});Check(!tax.Horizons["30"].Net.HasValue&&tax.Horizons["30"].Ceiling.HasValue&&tax.Horizons["30"].Exit.StartsWith("desconhecida"),"imposto desconhecido: sem liquido, e o teto fica separado");
    var wild=Walk(m=>new[]{m==3?20.0:1,50000.0});Check(wild.Horizons["5"].Extreme&&wild.Horizons["5"].Max==0,"preco extremo fica marcado e nao vira maxima");
+   wild=Walk(m=>new[]{m>=3&&m<10?20.0:1,50000.0});Check(wild.Horizons["5"].Extreme&&Math.Abs(wild.Horizons["5"].Max.Value-1900)<.01&&wild.Horizons["5"].Net>1000,"alta extrema que se repete e um fato");
+   var dead=Walk(m=>new[]{m<4.9?1:.0001,m<4.9?50000:100.0});Check(dead.Horizons["5"].Min<-99&&dead.Horizons["5"].Net<=-90&&dead.Horizons["15"].Collapse=="sim","preco e liquidez somem juntos: a perda entra na conta, e nao some como erro da fonte: "+new JavaScriptSerializer().Serialize(dead.Horizons["5"]));
    var a=LearnTrack.Start("id",LToken(L0),L0,LCosts);Check(!a.See(LToken(L0),false,L0.AddSeconds(5))&&!a.See(LToken(L0.AddSeconds(90)),false,L0.AddSeconds(60))&&!a.See(LToken(L0.AddSeconds(10)),false,L0.AddSeconds(80)),"cotacao da propria amostra, do futuro ou velha nao conta");
    Check(a.See(LToken(L0.AddSeconds(30)),false,L0.AddSeconds(30))&&!a.See(LToken(L0.AddSeconds(20),5),false,L0.AddSeconds(31))&&a.Max==0,"cotacao fora de ordem nao conta");var other=LToken(L0.AddSeconds(40),9);other.Pair=PoolB;Check(!a.See(other,false,L0.AddSeconds(40)),"outro pool do mesmo contrato nao conta");
    a.Tick(L0.AddMinutes(1),"relógio");Check(a.Complete&&a.Horizons.Values.All(h=>h.State==LearnHorizon.Unknown&&h.Why=="relógio"),"mudanca do relogio encerra com motivo");
@@ -178,6 +180,10 @@ namespace BNBIntelligence {
    }finally{Moments.Reset();ReadingBoard.Reset();Studies.Use(null);}
   }
   static void Prefs524(MainForm f,bool on){Studies.Use(new Dictionary<string,bool>{{Studies.Collection,on}});}
+
+  void DemoLearning(){var all=new List<HistoryEvent>();for(int i=0;i<60;i++)all.AddRange(LearnPair(i,L0.AddHours(i),LCa(1000+i),null,i%3==0?.4:1.1));learnText=LearnReport.Text(LearnSet.Of(all));learnTextAt=DateTime.UtcNow;learning.Store.Flush();}
+  // Testes.exe --aprendizado <copy of the folder of the data> <folder of the files>: the same export, without the program.
+  internal static int LearnTool(string from,string to){var s=new HistoryStore(from,LearnKeeper.DaysRead);LearnSet set;Console.WriteLine(LearnSet.Export(s,to,out set));Console.WriteLine(LearnReport.Text(set));return 0;}
 
   // A day of samples in the size that the real program would produce, to know what it costs.
   static void LearnLoadTest(){

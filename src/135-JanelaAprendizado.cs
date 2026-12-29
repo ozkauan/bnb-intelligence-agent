@@ -12,7 +12,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   sealed class Heard {public Token Token;public DateTime At;public bool Bought;public readonly List<LearnChoice> Choices=new List<LearnChoice>();}
   internal LearnKeeper learning;readonly Dictionary<string,Heard> learnJudged=new Dictionary<string,Heard>(StringComparer.OrdinalIgnoreCase);readonly List<Heard> learnBought=new List<Heard>();readonly List<Token> learnQuotes=new List<Token>();readonly Dictionary<string,Token> learnPrices=new Dictionary<string,Token>(StringComparer.OrdinalIgnoreCase);
-  Action<Moment> learnEar;DateTime learnAlerts;double learnMs,learnWorst;long learnTicks;string learnText;DateTime learnTextAt;bool learnReading,learnExporting;
+  Action<Moment> learnEar;DateTime learnAlerts;double learnMs,learnWorst;long learnTicks;string learnText;DateTime learnTextAt;double learnCost;bool learnReading,learnExporting;
   partial void DataStart(){
    learning=new LearnKeeper(StudyFolder("dados"));learnEar=Learn;Moments.Listen("dados",learnEar);
   }
@@ -52,7 +52,7 @@ namespace BNBIntelligence {
     else if(empty)learning.See(q,true,now);else if(q.Photo!=Photo.Unjudged)learning.Refused(key);
    }learnQuotes.Clear();if(learnPrices.Count>500)foreach(var old in learnPrices.Where(x=>now-x.Value.Seen>TimeSpan.FromMinutes(2)).Select(x=>x.Key).ToArray())learnPrices.Remove(old);
    if(now-learnAlerts>TimeSpan.FromSeconds(15)||now<learnAlerts){learnAlerts=now;learning.Alerts(ca=>{Token t;return tokens.TryGetValue(ca,out t)?t:null;},now);}
-   learning.Tick(now,run);double ms=w.Elapsed.TotalMilliseconds;learnMs+=ms;learnTicks++;learnWorst=Math.Max(learnWorst,ms);
+   learning.Tick(now,run);if(learnTicks>600&&!learnReading&&!learnExporting&&LearnOld(TimeSpan.FromHours(6)))LearnRead();double ms=w.Elapsed.TotalMilliseconds;learnMs+=ms;learnTicks++;learnWorst=Math.Max(learnWorst,ms);
   }
   void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.At(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}
   partial void DataClose(){
@@ -61,14 +61,19 @@ namespace BNBIntelligence {
 
   // ---- Report and files. The reading of the disk is slow with months of records, so it never happens in the thread of the window.
   string LearnState(){return "Coleta: "+(Studies.On(Studies.Collection)?learning.State:"desligada em Configurações. O que já começou termina")+". Em acompanhamento: "+learning.Active+". No disco: "+learning.UsedMb.ToString("0.#")+" de "+LearnKeeper.Quota/1048576+" MB. Tempo na tela por segundo: "+(learnTicks==0?0:learnMs/learnTicks).ToString("0.00")+" ms em média, "+learnWorst.ToString("0")+" ms no pior caso.";}
-  Task LearnRead(){learnReading=true;var store=learning.Store;var job=Task.Run(()=>LearnReport.Text(LearnSet.Read(store)));return job.ContinueWith(t=>{if(t.Status==TaskStatus.RanToCompletion){learnText=t.Result;learnTextAt=DateTime.UtcNow;}else learnText=learnText??"O relatório não pôde ser feito: "+t.Exception.GetBaseException().Message;learnReading=false;});}
+  // Months of records take minutes to read, so the pause grows with the time that the last reading took.
+  bool LearnOld(TimeSpan age){return DateTime.UtcNow-learnTextAt>TimeSpan.FromMinutes(Math.Max(age.TotalMinutes,learnCost*60));}
+  Task LearnRead(){
+   learnReading=true;learnTextAt=DateTime.UtcNow;var store=learning.Store;var w=Stopwatch.StartNew();var job=Task.Factory.StartNew(()=>{System.Threading.Thread.CurrentThread.Priority=System.Threading.ThreadPriority.BelowNormal;return LearnReport.Text(LearnSet.Read(store));},System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+   return job.ContinueWith(t=>{learnCost=w.Elapsed.TotalMinutes;if(t.Status==TaskStatus.RanToCompletion)learnText=t.Result;else learnText=learnText??"O relatório não pôde ser feito: "+t.Exception.GetBaseException().Message;learnReading=false;},TaskScheduler.Default);
+  }
   partial void DataReport(List<StudyReport> to){
-   if(learning==null)return;if(!learnReading&&learning.Store.Loaded&&DateTime.UtcNow-learnTextAt>TimeSpan.FromMinutes(30)){learnTextAt=DateTime.UtcNow;LearnRead();}
+   if(learning==null)return;if(!learnReading&&learning.Store.Loaded&&LearnOld(TimeSpan.FromMinutes(30)))LearnRead();
    to.Add(new StudyReport{Front="D",Title="Dados para aprendizado",Text=LearnState()+"\n\n"+(learnText??"O relatório de prontidão está sendo preparado.")});
   }
-  // Only the summary goes with the diagnostic. The samples stay in the computer, and leave it only by the button.
+  // Only the summary goes with the diagnostic, the last one that was made; its date is in the first line. The samples stay in the computer, and leave it only by the button.
   partial void DataExport(string stage){
-   if(learning==null||!learning.Store.Loaded)return;if(!learnReading&&DateTime.UtcNow-learnTextAt>TimeSpan.FromHours(1)||learnText==null){var job=learnReading?null:LearnRead();if(job!=null)job.Wait(8000);}
+   if(learning==null||!learning.Store.Loaded)return;if(learnText==null&&!learnReading)LearnRead().Wait(5000);
    File.WriteAllText(Path.Combine(stage,"dados-prontidao.txt"),LearnState()+"\r\n\r\n"+(learnText??"O relatório ainda estava sendo preparado."),new UTF8Encoding(true));
   }
   Control LearnButton(){return B("Exportar base",async delegate{

@@ -15,7 +15,7 @@ namespace BNBIntelligence {
  public sealed class LearnTrack {
   public const int GapSeconds=Rejections.GapSeconds,EndMinutes=125;public const double Collapsed=Rejections.Alive;
   public string Id,CA,Pair,Dex;public DateTime Started,Last;public double Price;public double? Liquidity,Quantity,FreeQuantity,SellTax;public LearnCosts Costs;public bool Blocked;
-  public int Readings,Refused,Absent,LowReads;public double LongestGap;public double? Max,Min,LowLiquidity;public DateTime? MaxAt,MinAt,LowFirst,LowLast,CollapsedAt,AlertAt;public bool Extreme;
+  public int Readings,Refused,Absent,LowReads;public double LongestGap;public double? Max,Min,LowLiquidity;public DateTime? MaxAt,MinAt,LowFirst,LowLast,CollapsedAt,AlertAt,WildFirst;public bool Extreme,WildUp;
   public Dictionary<string,LearnHorizon> Horizons=new Dictionary<string,LearnHorizon>();
   public static int Window(int h){return h<=15?2:5;}
   static string K(int h){return h.ToString(CultureInfo.InvariantCulture);}
@@ -44,7 +44,10 @@ namespace BNBIntelligence {
     if(Liquidity>0&&liquidity<=Liquidity*Collapsed){if(!LowFirst.HasValue)LowFirst=t.Seen;LowReads++;LowLast=t.Seen;if(!CollapsedAt.HasValue&&LowReads>1&&(LowLast.Value-LowFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds)CollapsedAt=LowFirst;}
     else if(!CollapsedAt.HasValue){LowReads=0;LowFirst=LowLast=null;}
    }
-   double? gross=!empty&&t.Price>0?(double?)((t.Price.Value/Price-1)*100):null;if(gross.HasValue&&(double.IsNaN(gross.Value)||double.IsInfinity(gross.Value)))gross=null;bool wild=gross<=-99||gross>=900;if(wild)Extreme=true;
+   double? gross=!empty&&t.Price>0?(double?)((t.Price.Value/Price-1)*100):null;if(gross.HasValue&&(double.IsNaN(gross.Value)||double.IsInfinity(gross.Value)))gross=null;
+   // One reading with a price ten times higher, or almost zero, may be a defect of the source: it is marked and waits. A second one on the same side, or the
+   // liquidity gone together with the price, makes it a fact. Leaving it out for good would hide exactly the best and the worst cases.
+   bool wild=gross<=-99||gross>=900;if(wild){Extreme=true;bool up=gross>0;if(!WildFirst.HasValue||WildUp!=up){WildFirst=t.Seen;WildUp=up;}if((t.Seen-WildFirst.Value).TotalSeconds>=Rejections.ConfirmSeconds||!up&&Liquidity>0&&liquidity<=Liquidity*Collapsed)wild=false;}else if(gross.HasValue)WildFirst=null;
    if(gross.HasValue&&!wild){if(!Max.HasValue||gross>Max){Max=gross;MaxAt=t.Seen;}if(!Min.HasValue||gross<Min){Min=gross;MinAt=t.Seen;}}
    foreach(int h in ShadowStudy.Horizons)if(!Horizons.ContainsKey(K(h))&&t.Seen>=Started.AddMinutes(h)&&t.Seen<=Started.AddMinutes(h+Window(h)))Close(h,gross.HasValue?t:null,gross,liquidity,wild,null);
    return true;
