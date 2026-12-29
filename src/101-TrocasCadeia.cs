@@ -44,6 +44,7 @@ namespace BNBIntelligence {
 
  public static class PoolReader {
   static readonly object gate=new object();static readonly Dictionary<string,PoolShape> known=new Dictionary<string,PoolShape>(StringComparer.OrdinalIgnoreCase);public const int Memory=2000;
+  public static bool Knows(AssetKey a){lock(gate)return known.ContainsKey(a.ToString());}
   internal static void Reset(){lock(gate)known.Clear();}
   static PoolShape Keep(string key,PoolShape p){lock(gate){if(known.Count>=Memory)known.Clear();known[key]=p;}return p;}
   // The type comes from what the contract answers, not from the name of the exchange. The factory only confirms that the pool is the official one of the two tokens.
@@ -77,7 +78,7 @@ namespace BNBIntelligence {
   // keccak of the signatures. PancakeSwap V3 has two more fields than Uniswap V3, so its event has another number.
   public const string SwapV2="0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",SwapV3="0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",SwapPancakeV3="0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
    Transfer="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",MintV2="0x4c209b5fc8ad50758f13e2e1088ba56a560dff690a1c6fef26394f4c03821c4f",BurnV2="0xdccd412f0b1252819cb1fd330b93224ca42612892bb3f4f789976e6d81936496",
-   MintV3="0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde",BurnV3="0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c",Increase="0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f";
+   MintV3="0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde",BurnV3="0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c",StartV3="0x98636036cb66a9c19a37435efc1e90142190214e8abeb821bdba3f2990dd4c95",Increase="0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f";
   public static bool Is(ChainLog e,string topic){return e!=null&&e.Topics!=null&&e.Topics.Length>0&&string.Equals(e.Topics[0],topic,StringComparison.OrdinalIgnoreCase);}
   // One trade, or null when the event is not a trade of this pool that can be told apart: another contract, a malformed line, or both sides moving the same way.
   public static SwapFact Read(PoolShape p,ChainLog e,double? unit){
@@ -94,11 +95,13 @@ namespace BNBIntelligence {
 
  // Installed in Swaps.Read. It asks only through SpareChain, so with the access off the answer is "off", never "no trades".
  public static class SwapReader {
-  public const int Pieces=6,SendersEach=25,SendersMost=250,Memory=20000;
+  public const int Pieces=6,SendersEach=20,SendersMost=60,Memory=20000;
   static readonly object gate=new object();static readonly Dictionary<string,string> senders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
   internal static void Reset(){lock(gate)senders.Clear();}
   static string Study{get{return Studies.On(Studies.Sales)?Studies.Sales:Studies.On(Studies.Buyers)?Studies.Buyers:Studies.On(Studies.Creators)?Studies.Creators:Studies.Sales;}}
-  public static SwapBatch Read(AssetKey a,long from,long to,StudyPriority priority){
+  public static SwapBatch Read(AssetKey a,long from,long to,StudyPriority priority){return Read(a,from,to,priority,SendersMost,false);}
+  // Each sender is one more question, and the room of the studies is small. sales = only who sold.
+  public static SwapBatch Read(AssetKey a,long from,long to,StudyPriority priority,int most,bool sales){
    var b=new SwapBatch{From=from,To=from-1};if(from>to){b.Issue=AskIssue.BadRequest;b.Why="intervalo inválido";return b;}
    string study=Study;var p=PoolReader.Of(a,study,priority);if(!p.Ok){b.Issue=p.Issue!=null?AskIssue.Unsupported:p.Fault;b.Why=p.Reason;return b;}
    var rows=new List<SwapFact>();var seen=new HashSet<string>();double? unit=PublicApi.DollarToken(p.Quote)?(double?)1:null;
@@ -109,13 +112,13 @@ namespace BNBIntelligence {
     foreach(var e in part.Rows)if(seen.Add(e.Tx+"|"+e.Index)){var x=SwapCodec.Read(p,e,unit);if(x!=null)rows.Add(x);}b.To=part.To;
    }
    b.Complete=b.To>=to;if(!b.Complete&&b.Why==null)b.Why="intervalo maior que uma leitura; continue do bloco "+(b.To+1);
-   b.Rows=rows.OrderBy(x=>x.Block).ThenBy(x=>x.Index).ToArray();Senders(b.Rows,study,priority);return b;
+   b.Rows=rows.OrderBy(x=>x.Block).ThenBy(x=>x.Index).ToArray();Senders(b.Rows,study,priority,most,sales);return b;
   }
   // Who sent each transaction. The address inside the event is normally a router, and a router is not a person. Not read stays null.
-  static void Senders(SwapFact[] rows,string study,StudyPriority priority){
+  static void Senders(SwapFact[] rows,string study,StudyPriority priority,int most,bool sales){
    lock(gate)foreach(var x in rows){string w;if(senders.TryGetValue(x.Tx??"",out w))x.Wallet=w;}
    // Sales first: they are few, and they are the ones that a study of exits needs.
-   var left=rows.Where(x=>x.Wallet==null&&x.Tx!=null).OrderBy(x=>x.Buy).Select(x=>x.Tx).Distinct(StringComparer.OrdinalIgnoreCase).Take(SendersMost).ToArray();
+   var left=rows.Where(x=>x.Wallet==null&&x.Tx!=null&&!(sales&&x.Buy)).OrderBy(x=>x.Buy).Select(x=>x.Tx).Distinct(StringComparer.OrdinalIgnoreCase).Take(most).ToArray();
    for(int i=0;i<left.Length;i+=SendersEach){
     var some=left.Skip(i).Take(SendersEach).ToArray();var r=SpareChain.Now.Read(new ChainRequest{Study=study,Priority=priority,Asks=some.Select(ChainAsk.Transaction).ToArray()});if(!r.Ok)break;
     lock(gate){if(senders.Count>=Memory)senders.Clear();for(int j=0;j<some.Length;j++){string w=ChainWord.Field(PoolReader.At(r.Values,j),"from");if(PublicApi.IsAddress(w))senders[some[j]]=w.ToLowerInvariant();}}
