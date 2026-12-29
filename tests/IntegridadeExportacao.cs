@@ -9,6 +9,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static void ExportTests(Dictionary<string,Action> to){
    to["aprendizado cortes coincidentes"]=LearnTiesTest;to["aprendizado cortes reabertos"]=LearnReopenTest;to["aprendizado cortes validos"]=LearnSameCutsTest;to["aprendizado manifesto"]=LearnManifestTest;to["aprendizado manifesto ausente"]=LearnFolderTest;to["aprendizado exportacao interrompida"]=LearnStoppedTest;
+   to["aprendizado tabelas"]=LearnTablesTest;to["aprendizado relatorio e manifesto"]=LearnWitnessTest;to["aprendizado registros incompletos"]=LearnShortTest;
   }
   // hours = the hour of each sample, in the order of the records.
   static List<HistoryEvent> LearnAt(IEnumerable<double> hours,Func<int,string> creator=null){int n=0;var all=new List<HistoryEvent>();foreach(double h in hours){all.AddRange(LearnPair(n,L0.AddHours(h),LCa(1000+n),creator==null?null:creator(n)));n++;}return all;}
@@ -129,6 +130,82 @@ namespace BNBIntelligence {
    File.WriteAllText(Path.Combine(half,"indicadores.csv"),"");string before=LearnPhoto(half);string held=Path.Combine(half,"resultados.csv");said="aceita";using(new FileStream(held,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){try{LearnSet.Export(s,half,out set);}catch(IOException e){said=e.GetType().Name;}}
    Check(said!="aceita"&&LearnPhoto(half)==before,"tabela aberta em outro programa: nada muda: "+said);Check(LearnTry(s,half,out set).Contains("mantidos"),"e depois continua");
    Check(!Directory.GetFiles(half,"*.tmp").Any()&&!Directory.GetFiles(to,"*.tmp").Any(),"nenhum resto");
+  }
+
+  // ---- Second review. The size that the manifest tells, the content of the table and the sequence must be of the same export.
+  static void LearnTablesTest(){
+   string root=NewFolder(),model=Path.Combine(root,"m"),loose=Path.Combine(root,"l"),full=Path.Combine(root,"f");var s=LearnDisk(LearnAt(Enumerable.Range(0,40).Select(i=>(double)i)));LearnSet set;int n=0;var js=new JavaScriptSerializer();string[] tables={"amostras.csv","resultados.csv","indicadores.csv","cobertura.csv"};
+   Action<int> cover=i=>s.Add(new HistoryEvent{Type=LearnSchema.Coverage,At=History.Text(L0.AddHours(i)),Run=LRun,Id="c"+i,Data=new Dictionary<string,object>{{"ate_utc",History.Text(L0.AddHours(i+1))},{"pools_avaliados",i},{"em_acompanhamento",1},{"contagem",new Dictionary<string,object>{{"fora: ção",2}}}}});for(int i=0;i<4;i++)cover(i);
+   Func<int,double,HistoryEvent[]> read=(i,h)=>LearnPair(i,L0.AddHours(h),LCa(i),null,1.1,50000,x=>x["estudos"]=new object[]{new Dictionary<string,object>{{"nome","lp_livre_pct"},{"estado","comprovado"},{"valor",5},{"conhecido",x["cotacao_utc"]}}}).ToArray();foreach(int i in new[]{600,601,602})foreach(var e in read(i,45+i-600))s.Add(e);s.Flush();
+   LearnSet.Export(s,model,out set,true);LearnSet.Export(s,loose,out set);foreach(var e in read(900,60))s.Add(e);cover(9);s.Flush();File.Copy(Path.Combine(model,"cortes.json"),Path.Combine(Directory.CreateDirectory(full).FullName,"cortes.json"));LearnSet.Export(s,full,out set);
+   Func<string,string,string> edit=(folder,json)=>{File.WriteAllText(Path.Combine(folder,"manifesto.json"),json);return folder;};Func<string,string> copy=from=>{string to=Path.Combine(root,"t"+n++);CopyFolder(from,to);return to;};
+   Action<string,string,string> right=(what,to,says)=>{string said=LearnTry(s,to,out set);Check(said.Contains(says),what+": "+said);foreach(var f in tables)Check(File.ReadAllBytes(Path.Combine(to,f)).SequenceEqual(File.ReadAllBytes(Path.Combine(full,f))),what+": "+f+" inteira");Check(LearnTry(s,to,out set).StartsWith("0 registros novos. O que já estava na pasta continua valendo."),what+": e a seguinte nao acrescenta nada");};
+   foreach(string from in new[]{model,loose}){string kind=from==model?"com estudo, ":"sem estudo, ",book=File.ReadAllText(Path.Combine(from,"manifesto.json"));right(kind+"nada mudou",copy(from),"continua valendo");
+    foreach(var f in tables){
+     var bytes=File.ReadAllBytes(Path.Combine(from,f));int line=Array.LastIndexOf(bytes,(byte)10,bytes.Length-2)+1;Check(line>10&&bytes[bytes.Length-1]==10,"a tabela tem linhas: "+f);
+     foreach(var size in new Dictionary<string,int>{{"zero",0},{"um byte",1},{"metade",bytes.Length/2},{"no meio de uma linha",bytes.Length-3},{"no fim de uma linha",line},{"um byte a menos",bytes.Length-1}}){
+      var d=js.Deserialize<Dictionary<string,object>>(book);((Dictionary<string,object>)d["Arquivos"])[f]=size.Value;right(kind+f+" com tamanho "+size.Key,edit(copy(from),js.Serialize(d)),"escrito de novo");}
+     // Bytes of an export that fell in the middle are after the confirmed point: they go away, and only what is new is written.
+     string extra=copy(from);File.AppendAllText(Path.Combine(extra,f),"linha de uma exportação que caiu no me");right(kind+f+" com bytes a mais",extra,"continua valendo");
+     // The size is right and the content is not.
+     string other=copy(from);var changed=(byte[])bytes.Clone();changed[line+1]^=1;File.WriteAllBytes(Path.Combine(other,f),changed);right(kind+f+" com o conteudo trocado",other,"escrito de novo");
+    }
+    // Another sequence that exists, with its own id, and tables that are not of it.
+    var all=s.Read().ToArray();var back=js.Deserialize<Dictionary<string,object>>(book);var at=all[20];back["Seq"]=at.Seq;back["Ultimo"]=at.Id;if(from==loose)right(kind+"sequencia anterior",edit(copy(from),js.Serialize(back)),"escrito de novo");
+    var ahead=js.Deserialize<Dictionary<string,object>>(book);ahead["Seq"]=all.Last().Seq;ahead["Ultimo"]=all.Last().Id;right(kind+"sequencia adiante",edit(copy(from),js.Serialize(ahead)),"escrito de novo");
+    // The export of 527 did not keep the proof: its tables are made again once, and the cuts are the same.
+    var plain=js.Deserialize<Dictionary<string,object>>(book);plain.Remove("Tabelas");string old=edit(copy(from),js.Serialize(plain)),cuts=from==model?File.ReadAllText(Path.Combine(old,"cortes.json")):null;right(kind+"manifesto da 527",old,plain.Count==js.Deserialize<Dictionary<string,object>>(book).Count?"":"escrito de novo");Check(cuts==null||File.ReadAllText(Path.Combine(old,"cortes.json"))==cuts&&set.CutsFrozen,"com os cortes da 527");
+   }
+  }
+
+  // The manifest and the report are two witnesses. A study never becomes provisional because one of them is old, wrong or missing.
+  static void LearnWitnessTest(){
+   string root=NewFolder(),study=Path.Combine(root,"e"),free=Path.Combine(root,"l");var s=LearnDisk(LearnAt(Enumerable.Range(0,40).Select(i=>(double)i)));LearnSet set;int n=0;var js=new JavaScriptSerializer();
+   LearnSet.Export(s,study,out set);string before=File.ReadAllText(Path.Combine(study,"manifesto.json")),calm=File.ReadAllText(Path.Combine(study,"prontidao.txt"));CopyFolder(study,free);foreach(var e in LearnPair(700,L0.AddHours(50),LCa(7000)))s.Add(e);s.Flush();LearnSet.Export(s,study,out set,true);
+   string book=File.ReadAllText(Path.Combine(study,"manifesto.json")),division=File.ReadAllText(Path.Combine(study,"divisao.csv")),cuts=File.ReadAllText(Path.Combine(study,"cortes.json"));foreach(var e in LearnPair(900,L0.AddHours(60),LCa(9900)))s.Add(e);s.Flush();
+   Func<Action<Dictionary<string,object>>,string> edit=change=>{var d=js.Deserialize<Dictionary<string,object>>(book);change(d);return js.Serialize(d);};
+   Func<string,bool,string,string> folder=(manifest,frozen,report)=>{string to=Path.Combine(root,"t"+n++);CopyFolder(study,to);File.WriteAllText(Path.Combine(to,"manifesto.json"),manifest);if(!frozen)File.Delete(Path.Combine(to,"cortes.json"));if(report==null)File.Delete(Path.Combine(to,"prontidao.txt"));else if(report!="")File.WriteAllText(Path.Combine(to,"prontidao.txt"),report);return to;};
+   Action<string,string,string> refuses=(what,to,reason)=>{string photo=LearnPhoto(to);foreach(bool freeze in new[]{false,true}){string said=LearnTry(s,to,out set,freeze);Check(said.StartsWith("recusada")&&said.Contains(reason)&&said.Contains("Nada foi escrito"),what+": "+said);Check(LearnPhoto(to)==photo,what+": nenhum arquivo mudou");}};
+   string no=edit(d=>d["CortesCongelados"]=false),empty=edit(d=>{d["CortesCongelados"]=false;d["Corte1"]=null;d["Corte2"]=null;});
+   refuses("manifesto trocado para falso",folder(no,false,""),"se contradizem");refuses("falso e sem cortes",folder(empty,false,""),"se contradizem");refuses("falso, com espacos e outra ordem",folder(Pretty(no,true),false,""),"se contradizem");refuses("manifesto legitimo de antes do congelamento",folder(before,false,""),"se contradizem");
+   refuses("manifesto falso, sem o relatorio",folder(no,false,null),"não há como saber");refuses("manifesto antigo, sem o relatorio",folder(before,false,null),"não há como saber");refuses("manifesto falso, com o relatorio cortado",folder(no,false,"Base de dados"),"não há como saber");
+   refuses("manifesto do estudo e relatorio antigo",folder(book,false,calm),"sumiu");
+   // With the cuts whole, the old or wrong manifest does not matter: the study goes on.
+   foreach(var m in new Dictionary<string,string>{{"trocado para falso",no},{"falso e sem cortes",empty},{"de antes do congelamento",before}})foreach(var report in new[]{"",null,calm}){string to=folder(m.Value,true,report),said=LearnTry(s,to,out set);Check(said.Contains("mantidos")&&set.CutsFrozen&&File.ReadAllText(Path.Combine(to,"divisao.csv")).StartsWith(division)&&File.ReadAllText(Path.Combine(to,"cortes.json"))==cuts,"cortes inteiros, manifesto "+m.Key+": "+said);}
+   // And cuts of another time do not pass because the manifest is old: the last division tells where they were.
+   var moved=js.Deserialize<Dictionary<string,object>>(cuts);moved["Corte1"]=History.Text(L0.AddHours(15));var f=js.Deserialize<LearnSet.Frozen>(js.Serialize(moved));moved["Selo"]=f.Seal();string swapped=folder(before,true,"");File.WriteAllText(Path.Combine(swapped,"cortes.json"),js.Serialize(moved));refuses("cortes trocados, com o manifesto de antes",swapped,"última divisão usou");
+   // What was never a study goes on as before, and may become one.
+   Check(LearnTry(s,free,out set).Contains("continua valendo")&&!set.CutsFrozen&&LearnTry(s,free,out set,true).Contains("congelados nesta")&&LearnTry(s,free,out set).Contains("mantidos"),"a pasta sem estudo continua, congela e reabre");
+   var few=LearnDisk(LearnAt(Hours(0,3)));string small=Path.Combine(root,"p");Check(LearnTry(few,small,out set,true).Contains("não foram congelados")&&LearnTry(few,small,out set).Contains("continua valendo"),"sem divisao, a pasta tambem continua");var none=LearnDisk(new HistoryEvent[0]);string blank=Path.Combine(root,"b");LearnTry(none,blank,out set);Check(!LearnTry(none,blank,out set).StartsWith("recusada"),"e a de uma base vazia");
+  }
+
+  // Records of the program that lost a day, a line, the beginning or the end. What the folder still has is never exchanged for less.
+  static void LearnShortTest(){
+   string root=NewFolder(),data=Path.Combine(root,"d");int n=0;var js=new JavaScriptSerializer();LearnSet set;var day=L0;var s=new HistoryStore(data,2);s.Clock=()=>day;
+   for(int d=0;d<5;d++){day=L0.AddDays(d);for(int i=0;i<8;i++)foreach(var e in LearnPair(d*8+i,day.AddHours(i*2.5),LCa(d*8+i)))s.Add(e);Check(s.Flush(),"gravado");}
+   Func<string,HistoryStore> open=folder=>{var x=new HistoryStore(folder,2);x.Clock=()=>day;x.Open();x.Flush();return x;};
+   string loose=Path.Combine(root,"l"),model=Path.Combine(root,"m");LearnSet.Export(s,loose,out set);LearnSet.Export(s,model,out set,true);Check(set.CutsFrozen&&!set.Gap,"registros inteiros");foreach(var e in LearnPair(900,L0.AddDays(4).AddHours(22),LCa(9900)))s.Add(e);s.Flush();
+   Func<string,string> copy=from=>{string to=Path.Combine(root,"t"+n++);CopyFolder(from,to);return to;};
+   Func<string,Action<Dictionary<string,object>>,string> book=(from,change)=>{string to=copy(from),file=Path.Combine(to,"manifesto.json");var d=js.Deserialize<Dictionary<string,object>>(File.ReadAllText(file));change(d);File.WriteAllText(file,js.Serialize(d));return to;};
+   var folders=new Dictionary<string,Func<string,string>>{{"da 527",f=>book(f,d=>d.Remove("Tabelas"))},{"com tamanho trocado",f=>book(f,d=>((Dictionary<string,object>)d["Arquivos"])["amostras.csv"]=0)},{"de outra versao",f=>book(f,d=>d["Exportacao"]="E1")},
+    {"com tabela cortada",f=>{string to=copy(f);File.WriteAllText(Path.Combine(to,"cobertura.csv"),"x");return to;}},{"sem manifesto",f=>{string to=copy(f);File.Delete(Path.Combine(to,"manifesto.json"));return to;}},{"com manifesto ilegivel",f=>{string to=copy(f);File.WriteAllText(Path.Combine(to,"manifesto.json"),"{");return to;}}};
+   Func<string,int,string> packed=(folder,k)=>Directory.GetFiles(folder,"*.gz").OrderBy(x=>x).ElementAt(k);Action<string,Func<string[],string[]>> lines=(folder,change)=>{string f=Directory.GetFiles(folder,"*.jsonl").Single();File.WriteAllText(f,string.Join("\n",change(File.ReadAllLines(f)))+"\n");};
+   var hurts=new Dictionary<string,Action<string>>{{"dia apagado",f=>File.Delete(packed(f,2))},{"dia apagado, sem o indice",f=>{File.Delete(packed(f,2));File.Delete(Path.Combine(f,"indice.json"));}},{"primeiro dia apagado",f=>File.Delete(packed(f,0))},{"linha ilegivel",f=>lines(f,x=>x.Select((l,i)=>i==2?"nada":l).ToArray())},{"linha alterada",f=>lines(f,x=>x.Select((l,i)=>i==2?l.Replace("0x","0y"):l).ToArray())},{"fim perdido",f=>lines(f,x=>x.Take(3).ToArray())}};
+   foreach(var hurt in hurts){
+    string bad=Path.Combine(root,"r"+n++);CopyFolder(data,bad);hurt.Value(bad);var less=open(bad);bool first=hurt.Key=="primeiro dia apagado",tail=hurt.Key=="fim perdido";
+    foreach(var from in new[]{loose,model})foreach(var f in folders){
+     // Without a manifest nothing tells how far the folder went: the end that was lost is not seen there.
+     if(tail&&f.Key.Contains("manifesto"))continue;string to=f.Value(from),photo=LearnPhoto(to),said=LearnTry(less,to,out set);
+     Check(said.StartsWith("recusada")&&said.Contains("Nada foi escrito")&&LearnPhoto(to)==photo,hurt.Key+", pasta "+f.Key+(from==model?", com estudo: ":": ")+said);if(from==loose)Check(said.Contains("faltam registros"),"e diz por que: "+said);}
+    // A folder whose tables are proven keeps its old lines and goes on. A new one takes what there is.
+    if(!first&&!tail){string to=copy(loose),before=File.ReadAllText(Path.Combine(to,"amostras.csv")),said=LearnTry(less,to,out set);Check(said.Contains("continua valendo")&&File.ReadAllText(Path.Combine(to,"amostras.csv")).StartsWith(before),hurt.Key+", pasta provada: "+said);}
+    string blank=Path.Combine(root,"n"+n++);Check(LearnTry(less,blank,out set).Contains("Primeira exportação")&&LearnTry(less,blank,out set).Contains("continua valendo"),hurt.Key+", pasta nova");
+   }
+   // The way out of a study: another folder with only the cuts.
+   string hole=Path.Combine(root,"r"+n++);CopyFolder(data,hole);File.Delete(packed(hole,0+1));var some=open(hole);string taken=Path.Combine(root,"o");Directory.CreateDirectory(taken);File.Copy(Path.Combine(model,"cortes.json"),Path.Combine(taken,"cortes.json"));Check(LearnTry(some,taken,out set).Contains("mantidos")&&set.CutsFrozen,"os cortes seguem em outra pasta");
+   // A last line that was being written when the computer stopped was never exported: it is not a loss.
+   string torn=Path.Combine(root,"r"+n++);CopyFolder(data,torn);File.AppendAllText(Directory.GetFiles(torn,"*.jsonl").Single(),"{\"hash\":\"ab");var fine=open(torn);foreach(var e in LearnPair(950,L0.AddDays(4).AddHours(23),LCa(9950)))fine.Add(e);fine.Flush();
+   Check(fine.Problems.Length>0&&LearnTry(fine,folders["da 527"](model),out set).Contains("escrito de novo")&&!set.Gap,"queda no meio de uma linha: a pasta da 527 e refeita");
   }
  }
 }

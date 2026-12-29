@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -19,7 +20,7 @@ namespace BNBIntelligence {
  public sealed class LearnSet {
   public const string Division="D2",ExportVersion="E2",Train="treino",Validation="validacao",Test="teste",Out="fora";public const int CommonTokens=20;public const double CommonShare=.05;
   public readonly List<LearnRow> Rows=new List<LearnRow>();public readonly Dictionary<string,int> Flaws=new Dictionary<string,int>(StringComparer.Ordinal);public readonly Dictionary<string,Dictionary<string,int>> Absent=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal),Studies=new Dictionary<string,Dictionary<string,int>>(StringComparer.Ordinal);
-  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public bool CutsFrozen;public string NoDivision;public long Seq;long frozenSeq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
+  public readonly Dictionary<string,int> Coverage=new Dictionary<string,int>(StringComparer.Ordinal);public int Groups,CommonCreators,Orphans;public DateTime? Cut1,Cut2;public bool CutsFrozen;public string NoDivision;public long Seq;public bool Gap;long frozenSeq;public DateTime Made=DateTime.UtcNow;public string[] Problems=new string[0];
   internal static readonly string[] Horizons=ShadowStudy.Horizons.Select(h=>h.ToString(CultureInfo.InvariantCulture)).ToArray();
   internal static void Add(Dictionary<string,int> d,string k,int n=1){int v;d.TryGetValue(k,out v);d[k]=v+n;}
   static IEnumerable<Dictionary<string,object>> List(object o){var a=o as System.Collections.IEnumerable;return a==null||o is string?new Dictionary<string,object>[0]:a.OfType<Dictionary<string,object>>();}
@@ -47,7 +48,8 @@ namespace BNBIntelligence {
   static string Same(string s){return string.IsNullOrEmpty(s)?null:string.Intern(s);}
   public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0){
    var d=new LearnSet{frozenSeq=upTo};var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);cut=cut??store.Mark();
-   foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Seq=e.Seq;}
+   // The numbers of the records follow one another from 1, also after a fall: a jump is a day or a line that was lost.
+   foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Gap|=e.Seq!=d.Seq+1;d.Seq=e.Seq;}d.Gap|=cut.Seq!=d.Seq;
    d.Finish(store.LastSeq>=0?store.Problems:null,c1,c2);return d;
   }
   // Records already in memory, for the tests.
@@ -122,7 +124,7 @@ namespace BNBIntelligence {
   }
 
   // ---- Files for a program outside. Samples and results stay in different files, joined only by the id, so nobody takes a result for a feature by accident.
-  sealed class Manifest {public string Exportacao,Esquema,Primeiro,Ultimo,RegraAmostra,RegraDivisao,Corte1,Corte2,GeradoUtc,Aviso;public bool CortesCongelados;public long Seq;public Dictionary<string,long> Arquivos=new Dictionary<string,long>();public string[] Problemas;public Dictionary<string,int> Defeitos;}
+  sealed class Manifest {public string Exportacao,Esquema,Primeiro,Ultimo,RegraAmostra,RegraDivisao,Corte1,Corte2,GeradoUtc,Aviso,Tabelas;public bool CortesCongelados;public long Seq;public Dictionary<string,long> Arquivos=new Dictionary<string,long>();public string[] Problemas;public Dictionary<string,int> Defeitos;}
   static readonly string[] Common={"seq","amostra","momento_utc","momento","oportunidade","primeira","rede","ca","par","dex","token","criador","cotacao_utc","relogio_atraso_s","build","motor","sessao","configuracao","coorte","esquema"};
   static readonly string[] Way={"estado","motivo","bruto","liquido","liquido_teto","max","max_min","min","min_min","liquidez","liquidez_pct","liquidez_min_pct","saida","colapso","colapso_min","colapso_confirmado_min","suspeita_bruto","suspeita_min","confirmado_min","lido_min","leituras","maior_intervalo_s","extremo","sem_negocios"},Reading={"nome","estado","valor","texto","fonte","conhecido","bloco","bloco_utc","cobertura","confianca","limite","motivo","regras"};
   static readonly Dictionary<string,string> Heads=new Dictionary<string,string>{{"amostras.csv",string.Join(",",Common.Concat(LearnSchema.Fields.Select(f=>f.Name)).Concat(new[]{"faltam_json","grupos_json","carteiras_json","custos_json"}))},{"resultados.csv","amostra,horizonte_min,alerta_min,colapso_cadeia,colapso_cadeia_min,cotacoes_recusadas,respostas_sem_o_par,"+string.Join(",",Way)},{"indicadores.csv","amostra,"+string.Join(",",Reading)},{"cobertura.csv","hora_utc,ate_utc,build,coorte,pools_avaliados,em_acompanhamento,contagem_json"}};
@@ -151,21 +153,31 @@ namespace BNBIntelligence {
   static string Maybe(Dictionary<string,object> d,string k){if(d.ContainsKey(k)&&d[k]==null)return null;var v=S(d,k);if(!Exact(v).HasValue)throw new FormatException("data inválida em "+k);return v;}
   // Every field that decides something must be there, and they must agree with one another.
   static Manifest Manifesto(string text,JavaScriptSerializer js){
-   var d=Strict(text,js);var m=new Manifest{Exportacao=S(d,"Exportacao"),Esquema=S(d,"Esquema"),Primeiro=S(d,"Primeiro"),Ultimo=S(d,"Ultimo"),RegraDivisao=S(d,"RegraDivisao"),Corte1=Maybe(d,"Corte1"),Corte2=Maybe(d,"Corte2"),Seq=Whole(d,"Seq")};
+   var d=Strict(text,js);var m=new Manifest{Exportacao=S(d,"Exportacao"),Esquema=S(d,"Esquema"),Primeiro=S(d,"Primeiro"),Ultimo=S(d,"Ultimo"),RegraDivisao=S(d,"RegraDivisao"),Tabelas=Of(d,"Tabelas") as string,Corte1=Maybe(d,"Corte1"),Corte2=Maybe(d,"Corte2"),Seq=Whole(d,"Seq")};
    if(!(Of(d,"CortesCongelados") is bool))throw new FormatException("falta o campo CortesCongelados, ou o tipo dele está errado");m.CortesCongelados=(bool)d["CortesCongelados"];
    var files=Of(d,"Arquivos") as Dictionary<string,object>;if(files==null)throw new FormatException("falta o campo Arquivos, ou o tipo dele está errado");foreach(var f in files.Keys)m.Arquivos[f]=Whole(files,f);
    if((m.Corte1==null)!=(m.Corte2==null)||m.CortesCongelados&&(m.Corte1==null||Exact(m.Corte1)>=Exact(m.Corte2))||(m.Seq>0)!=(m.Ultimo!="")||m.Seq>0&&m.Primeiro=="")throw new FormatException("campos que se contradizem");return m;
   }
   static string Load(string file){try{return File.ReadAllText(file);}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;throw new IOException("O arquivo "+Path.GetFileName(file)+" não pôde ser aberto agora. Nada foi escrito. Feche o programa que o usa e tente de novo.");}}
+  // One hash for the sequence, the sizes and the bytes of the tables up to those sizes: when any of them is of another export, it is another hash. What is after the sizes does not
+  // count, because an export that fell in the middle leaves bytes there.
+  static string Proof(Manifest m,Dictionary<string,FileStream> files){
+   var b=new StringBuilder("tabelas|"+m.Primeiro+"|"+m.Ultimo+"|"+m.Seq.ToString(CultureInfo.InvariantCulture));var part=new byte[1<<16];
+   foreach(var f in Heads.Keys)using(var sha=SHA256.Create()){long left=m.Arquivos[f];b.Append("|"+f+"|"+left.ToString(CultureInfo.InvariantCulture)+"|");files[f].Position=0;while(left>0){int n=files[f].Read(part,0,(int)Math.Min(left,part.Length));if(n==0)return null;sha.TransformBlock(part,0,n,null,0);left-=n;}sha.TransformFinalBlock(part,0,0);b.Append(Convert.ToBase64String(sha.Hash));}
+   return History.Hash(b.ToString());
+  }
   // What the folder already is, before anything in it changes. Returns the frozen cuts, or null when it is certain that it has none.
   // old = the manifest when it can be believed; why = the reason to write everything again; used = the last division, when it is the only witness of the cuts. A folder is new only when it has none of the files of an export.
   static Frozen Folder(string to,string start,Func<long,HistoryEvent> at,JavaScriptSerializer js,out Manifest old,out string why,out bool fresh,out string used){
    old=null;why=used=null;string raw=null;Func<string,string> path=f=>Path.Combine(to,f);fresh=!Heads.Keys.Concat(new[]{FrozenFile,Book,Ready,Division1,Words}).Any(f=>File.Exists(path(f)));if(fresh)return null;
    if(File.Exists(path(Book))){raw=Load(path(Book));try{old=Manifesto(raw,js);}catch(FormatException e){why="o manifesto não pôde ser lido ("+e.Message+")";}}else why="o manifesto não estava na pasta";
-   string ready=old==null&&File.Exists(path(Ready))?Load(path(Ready)):"";bool said=ready.Contains(LearnReport.FrozenLine);
+   // The manifest and the report were written by the same export. When only one of them says that there is a study, the other is old or was changed.
+   bool study=old!=null&&old.CortesCongelados;string ready=!study&&File.Exists(path(Ready))?Load(path(Ready)):"";bool said=ready.Contains(LearnReport.FrozenLine);
    if(File.Exists(path(FrozenFile))){if(said&&File.Exists(path(Division1)))used=Load(path(Division1));return Cuts(Load(path(FrozenFile)),start,at,old,js);}
-   if(old!=null?old.CortesCongelados:said||raw!=null&&Regex.IsMatch(raw,"CortesCongelados(?!\"\\s*:\\s*false\\b)",RegexOptions.IgnoreCase))throw new IOException("O arquivo "+FrozenFile+" dos cortes congelados sumiu desta pasta. Nada foi escrito. Recoloque o arquivo ou escolha outra pasta.");
-   if(old==null&&!ready.Contains(LearnReport.LooseLine)&&!ready.Contains(LearnReport.NoneLine)&&!ready.Contains(LearnReport.EmptyLine))throw new IOException("Esta pasta tem arquivos de uma exportação anterior, "+why+", e não há como saber se ela tinha cortes congelados. Nada foi escrito. Recoloque os arquivos que faltam ou escolha outra pasta.");return null;
+   if(old!=null?study:said||raw!=null&&Regex.IsMatch(raw,"CortesCongelados(?!\"\\s*:\\s*false\\b)",RegexOptions.IgnoreCase))throw new IOException("O arquivo "+FrozenFile+" dos cortes congelados sumiu desta pasta. Nada foi escrito. Recoloque o arquivo ou escolha outra pasta.");
+   if(said)throw new IOException("O manifesto e o relatório de prontidão desta pasta se contradizem: o relatório diz que os cortes estão congelados, o manifesto diz que não, e o arquivo "+FrozenFile+" não está aqui. Nada foi escrito. Recoloque os arquivos originais ou escolha outra pasta.");
+   // Only the manifest that begins a folder comes before the report.
+   if((old==null||old.Seq>0)&&!ready.Contains(LearnReport.LooseLine)&&!ready.Contains(LearnReport.NoneLine)&&!ready.Contains(LearnReport.EmptyLine))throw new IOException("Esta pasta tem arquivos de uma exportação anterior, "+(why??"o relatório de prontidão falta ou está incompleto")+", e não há como saber se ela tinha cortes congelados. Nada foi escrito. Recoloque os arquivos que faltam ou escolha outra pasta.");return null;
   }
   static Frozen Cuts(string text,string start,Func<long,HistoryEvent> at,Manifest old,JavaScriptSerializer js){
    Frozen f=null;string flaw="";try{var d=Strict(text,js);f=new Frozen{Primeiro=S(d,"Primeiro"),Ultimo=S(d,"Ultimo"),RegraDivisao=S(d,"RegraDivisao"),Corte1=S(d,"Corte1"),Corte2=S(d,"Corte2"),CongeladoUtc=S(d,"CongeladoUtc"),Selo=Of(d,"Selo") as string,Seq=Whole(d,"Seq")};}catch(FormatException e){flaw=e.Message;}
@@ -195,21 +207,25 @@ namespace BNBIntelligence {
    // What is frozen now goes through the same door that the next export will use, so a study never begins with cuts that the program refuses later.
    string kept="",seal=null;if(frozen!=null)kept=" Cortes congelados mantidos.";else if(freeze&&set.Unfit()!=null)kept=" Os cortes não foram congelados: "+set.Unfit()+".";
    else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=at(set.Seq).Id,Seq=set.Seq,RegraDivisao=Division,Corte1=History.Text(set.Cut1.Value),Corte2=History.Text(set.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};frozen.Selo=frozen.Seal();seal=js.Serialize(frozen);Fits(Cuts(seal,start,at,null,js),set);kept=" Cortes congelados nesta exportação.";}
-   if(old!=null){
-    var end=at(old.Seq);
+   bool shorter=false;if(old!=null){
+    var end=at(old.Seq);shorter=old.Primeiro==start&&old.Seq>0&&(end==null||end.Id!=old.Ultimo);
     if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Id!=old.Ultimo))why="a pasta é de outros registros";
-    else if(Heads.Keys.Any(f=>{long n;var file=new FileInfo(Path.Combine(to,f));return !old.Arquivos.TryGetValue(f,out n)||!file.Exists||file.Length<n;}))why="um arquivo anterior foi cortado ou apagado";if(why!=null)old=null;
+    else if(Heads.Keys.Any(f=>{long n;var file=new FileInfo(Path.Combine(to,f));return !old.Arquivos.TryGetValue(f,out n)||!file.Exists||file.Length<n;}))why="um arquivo anterior foi cortado ou apagado";else if(old.Seq>0&&old.Tabelas==null)why="a exportação anterior não guardou a prova das tabelas";if(why!=null||old.Seq==0)old=null;
    }
-   var m=new Manifest{Exportacao=ExportVersion,Esquema=LearnSchema.Version,Primeiro=start,Ultimo=old==null?"":old.Ultimo,Seq=old==null?0:old.Seq,RegraAmostra=LearnKeeper.Rule,RegraDivisao=Division};int rows=0;var open=new Dictionary<string,StreamWriter>();var files=new Dictionary<string,FileStream>();
+   // Tables with lines are made again only from whole records: otherwise the folder may hold the last copy of what the program lost.
+   var now=set;Action whole=()=>{if(why!=null&&(shorter||now.Gap)&&Heads.Any(f=>{var x=new FileInfo(Path.Combine(to,f.Key));return x.Exists&&x.Length>Encoding.UTF8.GetByteCount(f.Value)+5;}))throw new IOException("As tabelas desta pasta precisariam ser refeitas, porque "+why+", mas faltam registros no programa, e linhas que só existem aqui seriam perdidas. Nada foi escrito. Guarde esta pasta e exporte para outra"+(frozen==null?".":", levando para ela só uma cópia do "+FrozenFile+"."));};whole();
+   var m=new Manifest{Exportacao=ExportVersion,Esquema=LearnSchema.Version,Primeiro=start,Ultimo="",RegraAmostra=LearnKeeper.Rule,RegraDivisao=Division};int rows=0;var open=new Dictionary<string,StreamWriter>();var files=new Dictionary<string,FileStream>();
    Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);};
    // A new folder begins with a manifest that says so: if the program falls in the middle, the next export knows that nothing was frozen here.
    Directory.CreateDirectory(to);if(fresh){foreach(var f in Heads.Keys)m.Arquivos[f]=0;m.GeradoUtc=History.Text(DateTime.UtcNow);put(Book,w=>w.Write(js.Serialize(m)));}
    try{
     // All of them open before the first one changes: a file in use by another program stops everything.
-    foreach(var f in Heads.Keys)files[f]=new FileStream(Path.Combine(to,f),FileMode.OpenOrCreate,FileAccess.Write,FileShare.Read);
+    foreach(var f in Heads.Keys)files[f]=new FileStream(Path.Combine(to,f),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
+    // Going on from the old sequence is only right over the same tables that it ended.
+    if(old!=null&&Proof(old,files)!=old.Tabelas){why="as tabelas não são as que o manifesto guardou";old=null;whole();}if(old!=null){m.Seq=old.Seq;m.Ultimo=old.Ultimo;}
     foreach(var f in Heads){var s=files[f.Key];s.SetLength(old==null?0:old.Arquivos[f.Key]);s.Position=s.Length;var w=new StreamWriter(s,new UTF8Encoding(s.Length==0));open[f.Key]=w;if(s.Length==0)w.WriteLine(f.Value);}
     foreach(var e in store.Read(null,cut,m.Seq)){Write(e,open,js);m.Seq=e.Seq;m.Ultimo=e.Id;rows++;}
-    foreach(var w in open){w.Value.Flush();((FileStream)w.Value.BaseStream).Flush(true);m.Arquivos[w.Key]=w.Value.BaseStream.Length;}
+    foreach(var w in open){w.Value.Flush();((FileStream)w.Value.BaseStream).Flush(true);m.Arquivos[w.Key]=w.Value.BaseStream.Length;}m.Tabelas=Proof(m,files);
    }finally{foreach(var w in open.Values)w.Dispose();foreach(var f in files.Values)f.Dispose();}
    var all=set;if(seal!=null)put(FrozenFile,w=>w.Write(seal));
    all.CutsFrozen=frozen!=null;m.CortesCongelados=frozen!=null;
@@ -218,7 +234,7 @@ namespace BNBIntelligence {
    put(Words,w=>{w.WriteLine("campo,grupo,natureza,unidade,descricao");foreach(var f in LearnSchema.Fields)w.WriteLine(Line(new object[]{f.Name,f.Group,LearnField.Label(f.Kind),f.Unit,f.About}));foreach(var a in About)w.WriteLine(Line(a.Split('|')));});
    put(Ready,w=>w.Write(LearnReport.Text(all)));m.Corte1=all.Cut1.HasValue?History.Text(all.Cut1.Value):null;m.Corte2=all.Cut2.HasValue?History.Text(all.Cut2.Value):null;m.GeradoUtc=History.Text(DateTime.UtcNow);m.Problemas=all.Problems;m.Defeitos=all.Flaws;
    m.Aviso="Dados de simulação, sem ordem real. Resultado não é característica: use resultados.csv só como resposta. A parte de teste não deve ser olhada antes da avaliação final.";
-   put(Book,w=>w.Write(js.Serialize(m)));return Fmt.Count(rows)+(rows==1?" registro novo":" registros novos")+(why==null?old==null||old.Seq==0?". Primeira exportação.":". O que já estava na pasta continua valendo.":". Tudo foi escrito de novo: "+why+".")+kept;
+   put(Book,w=>w.Write(js.Serialize(m)));return Fmt.Count(rows)+(rows==1?" registro novo":" registros novos")+(why==null?old==null?". Primeira exportação.":". O que já estava na pasta continua valendo.":". Tudo foi escrito de novo: "+why+".")+kept;
   }
   static void Write(HistoryEvent e,Dictionary<string,StreamWriter> to,JavaScriptSerializer js){
    Func<object,object> json=o=>o==null?null:new FullText(js.Serialize(o));

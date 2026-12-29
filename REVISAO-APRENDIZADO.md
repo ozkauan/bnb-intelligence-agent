@@ -84,12 +84,15 @@ Itens D1 e D2 do roadmap. Implementado em branch, **não publicado**. Só `src/1
 |---|---|
 | `cortes.json` íntegro, manifesto bom, ausente ou danificado | Continua com os mesmos cortes, e o manifesto é refeito |
 | Sem `cortes.json`, e o manifesto ou o relatório indica um estudo | Recusa |
+| Sem `cortes.json`, e o manifesto contradiz o relatório sobre o congelamento | Recusa |
 | Sem `cortes.json` e sem prova de que não havia estudo | Recusa |
-| Sem `cortes.json`, e o manifesto ou o relatório prova que não havia estudo | Continua, ou refaz e avisa |
+| Sem `cortes.json`, e o relatório prova que não havia estudo | Continua, ou refaz e avisa |
+| Tabelas que não são as que o manifesto guardou | Todas são escritas de novo, a partir dos registros do programa, e a mensagem avisa |
+| Tabelas com linhas que precisam ser refeitas, e faltam registros no programa | Recusa |
 | Datas diferentes das do manifesto ou, sem ele, das partes da última divisão | Recusa |
 | Manifesto de outra base, de outra regra ou anterior ao congelamento | Recusa |
 
-**Testes:** `tests/IntegridadeExportacao.cs`, seis grupos: cortes coincidentes (com 150 sorteios de horários), reabertos, válidos, manifesto, manifesto ausente e exportação interrompida. No código da 527, cinco falham. O sexto passa nos dois, porque prova que os cortes que já serviam não mudaram.
+**Testes:** `tests/IntegridadeExportacao.cs`, seis grupos na primeira entrega: cortes coincidentes (com 150 sorteios de horários), reabertos, válidos, manifesto, manifesto ausente e exportação interrompida. No código da 527, cinco falham. O sexto passa nos dois, porque prova que os cortes que já serviam não mudaram.
 
 **Medidas no Linux:** dividir 50 mil amostras leva o mesmo tempo que na 527, cerca de 0,13 s. Na sessão real reproduzida, de 10,4 horas, a validação passou de nenhuma para 140 amostras.
 
@@ -99,6 +102,45 @@ Itens D1 e D2 do roadmap. Implementado em branch, **não publicado**. Só `src/1
 3. Sem o manifesto e sem o relatório, até uma pasta sem estudo é recusada. As amostras continuam no programa, e outra pasta resolve.
 4. Com poucos horários, as partes podem ficar longe de 60, 20 e 20. O relatório mostra o tamanho de cada uma, e quem estuda decide se basta.
 5. Queda durante a escrita das tabelas deixa a pasta incompleta até a próxima exportação, que a refaz.
+
+### Revisão corretiva: tabelas e relatório
+
+A revisão independente do commit 60f1e3c deixou dois apontamentos aqui. Os dois foram reproduzidos antes da correção.
+
+**Tamanho menor no manifesto. Confirmado.** A conferência só recusava arquivo menor que o tamanho registrado. Com um tamanho menor que o verdadeiro, a tabela era cortada ali, a leitura seguia da sequência antiga, e a exportação dizia que o conteúdo anterior continuava valendo. Uma base de 40 amostras, com mais uma depois, em `amostras.csv`:
+
+| Tamanho no manifesto | Antes: linhas inteiras, de 42 | Depois |
+|---|---|---|
+| Zero | 2 | 42 |
+| Um byte | 0 | 42 |
+| Metade | 20 | 42 |
+| No meio de uma linha | 40, e uma emendada em outra | 42 |
+| No fim exato de uma linha | 41 | 42 |
+
+Em `resultados.csv`, com zero, ficavam 6 de 206 linhas.
+
+- **Correção.** O manifesto guarda em `Tabelas` um hash que cobre a sequência, o primeiro e o último registro, o tamanho e os bytes de cada tabela até esse tamanho. Ele é conferido com os arquivos já abertos, sem que outro programa possa escrever neles, e antes de qualquer corte. Se algo não confere, tudo é escrito de novo, e a mensagem avisa.
+- **Exportação interrompida.** Bytes depois do ponto confirmado não entram no hash. São descartados, e só o que é novo é escrito, como antes.
+- **Pasta da 527.** O manifesto dela não tem essa prova. A primeira exportação refaz as tabelas uma vez, com os mesmos cortes, e as seguintes voltam a acrescentar. A 527 abre a pasta depois. O formato das tabelas não mudou.
+- **Custo.** Com 20 mil amostras e 48 MB de tabelas, no Linux: 62 a 68 s antes e 65 a 66 s depois ao acrescentar, 70 s e 71 s na primeira exportação. Refazer uma pasta da 527 levou 96 s, uma única vez. Quase todo o tempo é a leitura dos registros. O pico de memória ficou em 92 a 97 MB nos dois, porque o hash lê blocos de 64 KB.
+
+**Refazer com registros incompletos. Confirmado,** achado na conferência desta correção. Com um dia apagado ou uma linha ilegível nos registros do programa, refazer trocava a tabela boa por uma menor, e as linhas que só existiam na pasta se perdiam.
+
+- **Correção.** Os registros são numerados sem salto. Se falta um número, ou se o último registro da exportação anterior não está mais lá, uma tabela que já tem linhas não é refeita, por nenhum motivo: a exportação recusa antes de escrever e orienta a usar outra pasta. Um estudo pode seguir em outra pasta só com a cópia do `cortes.json`, se as amostras dos cortes ainda existirem.
+- **Não muda:** pasta nova, pasta com as tabelas conferidas, e registros cuja última linha ficou pela metade em uma queda, porque ela nunca foi exportada.
+
+**Manifesto e relatório em contradição. Confirmado.** O relatório só era lido quando o manifesto não servia. Sem `cortes.json`, um manifesto com `CortesCongelados` em falso, ou o manifesto verdadeiro de antes do congelamento, bastava para o estudo virar provisório sem aviso.
+
+- **Correção.** O manifesto que diz não haver estudo só vale se o relatório disser o mesmo. Se o relatório diz que os cortes estão congelados, a exportação recusa e explica a contradição. Se o relatório falta ou está cortado, também recusa, porque ele é sempre escrito antes do manifesto. A exceção é o manifesto que abre uma pasta nova, que existe antes do relatório.
+- **Com `cortes.json` íntegro,** o estudo continua e o manifesto é refeito, também quando ele é o antigo. Nesse caso os cortes são conferidos com a última divisão.
+
+**Testes:** grupos `aprendizado tabelas`, `aprendizado relatorio e manifesto` e `aprendizado registros incompletos`. Os três falham no código de antes. O último cruza seis danos nos registros com seis tipos de pasta, com e sem estudo, e confere que nenhum arquivo mudou. O primeiro confere as quatro tabelas byte a byte contra uma exportação completa, em seis tamanhos, com e sem estudo, e ainda conteúdo trocado, sequência trocada, bytes a mais e manifesto da 527.
+
+**Limites**
+1. Sem um manifesto legível, a perda só do fim dos registros não é percebida, porque nada diz até onde a pasta ia. Falta no começo ou no meio é percebida sempre.
+2. O hash acha erro, troca e corte, não quem altere a tabela e refaça o hash.
+3. Se `cortes.json` sumir e o manifesto e o relatório forem trocados juntos pelos de antes do congelamento, os dois concordam, e a pasta parece provisória. Copiar a pasta inteira evita isso.
+4. Quem apagar o relatório de uma pasta sem estudo terá a exportação recusada nela. As amostras continuam no programa, e outra pasta resolve.
 
 ## Hipóteses
 

@@ -21,6 +21,9 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Estudo congelado com os dois cortes na mesma hora, e recusado na exportação seguinte (D1) | A hora das amostras em 60% e 80% podia ser a mesma, e o congelamento não conferia |
 | Com `cortes.json` perdido, a base podia ser dividida de novo sem aviso (D2) | O manifesto era procurado por um trecho exato, e a pasta sem ele parecia nova |
 | O atualizador antigo perde a versão anterior guardada se o computador cair no meio da troca | Grava o código novo antes do número da versão, sem registro da troca. Corrigido só no atualizador 2. Teste `defeito conhecido do antigo` |
+| Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
+| Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
+| Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 
@@ -33,7 +36,7 @@ Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-e
 | Rejeitados sem vaga ou interrompidos sumiam das contas | Não entravam em nenhum denominador | `rpc rejeitados casos` |
 | Shadow seguia com lotes de 30 depois de um limite da fonte | Sem pausa nem retomada gradual | `rpc rejeitados no programa` |
 
-A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em 29/12/2026: colapso tratado como fato com um só operador, preço extremo isolado como retorno, peso que dependia de amostra excluída, zero vendas com leitura incompleta, nó sem prova de rede e hora anterior à do conhecimento. Tabela na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026). A segunda revisão, sobre `0f8dce9`, achou mais cinco, também corrigidos: [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026).
+A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em duas rodadas: [seção 13](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026) e [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026) do relatório.
 
 **Aberto, espera autorização:** bloco ausente dentro de um lote é aceito como leitura parcial. A correção (`StrictBlocks`) existe, está desligada e exige coorte nova.
 
