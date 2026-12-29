@@ -44,13 +44,19 @@ namespace BNBIntelligence {
   }
   // Another wallet that refuses the same pool shares the study. It is attributed to that wallet only when the conditions are the same ones in which the study began.
   void RefusedBy(ShadowStudy a,string name,Token t){var x=a.Trace;string known;if(x==null||x.By==null||x.By.TryGetValue(name,out known)&&known!=null)return;var run=RefusalRun();bool same=!string.IsNullOrEmpty(x.Config)&&run.Build==x.Build&&run.Config==x.Config&&run.Cohort==x.Cohort;x.By[name]=same?Strategy(t)??"":null;}
-  void StartTrace(ShadowStudy a,Token t,string reason,bool light){a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);var run=RefusalRun();a.Trace.Build=run.Build;a.Trace.Config=run.Config;a.Trace.Cohort=run.Cohort;a.Trace.By=new Dictionary<string,string>{{a.Profile,Strategy(t)??""}};if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
+  void StartTrace(ShadowStudy a,Token t,string reason,bool light){FunnelBegan(a,light);a.Trace=Rejections.Begin(t,reason,SecurityGate(t)==null,light);var run=RefusalRun();a.Trace.Build=run.Build;a.Trace.Config=run.Config;a.Trace.Cohort=run.Cohort;a.Trace.By=new Dictionary<string,string>{{a.Profile,Strategy(t)??""}};if(light)return;Covers(t,reason).Full=true;if(a.Qty.HasValue)pricedAtStart++;}
   void WithoutPlace(string name,Token t,string reason,string experiment){
-   Covers(t,reason).Refused=true;if(!Prefs.LightFollow||censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
+   Covers(t,reason).Refused=true;FunnelNoPlace(t);if(!LightOn||censusFault||experiment==CreatorSplit.Experiment)return;string key=ObservationResearch.Key(t);var now=DateTime.UtcNow;
    foreach(var a in census.Where(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase)))RefusedBy(a,name,t);
    if(census.Any(a=>string.Equals(ObservationResearch.Key(a.Address,a.Pair,a.Dex),key,StringComparison.OrdinalIgnoreCase))||rejections.Any(r=>r.Engine==ObservationResearch.CurrentEngine&&now-r.Started<TimeSpan.FromMinutes(130)&&string.Equals(r.Key,key,StringComparison.OrdinalIgnoreCase)))return;
    if(census.Count>=CensusLimit)return;
    var s=ShadowStudy.Start(name,t,reason,ReplayKey(),(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,now);s.Experiment=experiment;s.RelatedProfiles[name]=reason;if(t.Blocked||t.EffectiveHoney!=0||t.CannotSell!=0)s.Qty=null;StartTrace(s,t,reason,true);census.Add(s);Covers(t,reason).Light=true;
+  }
+  // The study of the refusals without a place has two switches: its own, and the one of the wider coverage, which also draws some refusals outside the sample.
+  bool LightOn{get{return Prefs.LightFollow||Studies.On(Studies.Coverage);}}
+  bool FollowDrawn(Token t,string reason){
+   if(censusFault||census.Count>=CensusLimit||census.Count(a=>a.Experiment==RefusalFunnel.DrawExperiment)>=RefusalFunnel.DrawPlaces)return false;
+   var s=ShadowStudy.Start(BookName(),t,reason,ReplayKey(),(double)amount.Value,(double)gas.Value,(double)fee.Value,(double)slip.Value,(double)autoTP.Value,(double)autoSL.Value,DateTime.UtcNow);s.Experiment=RefusalFunnel.DrawExperiment;s.Qty=null;StartTrace(s,t,reason,true);census.Add(s);return true;
   }
   void Learn(ShadowStudy a){Token live;if(tokens.TryGetValue(a.Address,out live))Rejections.Learn(a,live,DateTime.UtcNow);}
   // One answer for one study, before the common rules of the Shadow judge the same quote.
@@ -59,7 +65,9 @@ namespace BNBIntelligence {
    if(!had&&a.Trace.Priced&&!a.Trace.Light&&!shadowOld.Contains(a.Id??""))pricedLater++;
   }
   void FinishRejection(ShadowStudy a,DateTime now){
-   if(a.Trace==null||!StudyRules.Current(a))return;var r=RejectionRecord.Of(a,now);rejections.Add(r);DiagnosticsLog.Write("rejeicoes",RejectionRecord.Header,r.Cells());
+   FunnelDone(a,now);if(a.Trace==null||!StudyRules.Current(a))return;var r=RejectionRecord.Of(a,now);
+   // Drawn outside the sample: it answers another question and never enters the summary of the refusals.
+   if(a.Experiment==RefusalFunnel.DrawExperiment){DiagnosticsLog.Write("rejeicoes_sorteio",RejectionRecord.Header,r.Cells());return;}rejections.Add(r);DiagnosticsLog.Write("rejeicoes",RejectionRecord.Header,r.Cells());
    if(!censusFault)try{RejectionFile.Add(RejectionPath(),r);}catch(Exception e){CensusFailed(e);}
    if(rejections.Count>20000)rejections.RemoveRange(0,2000);
   }
@@ -69,13 +77,13 @@ namespace BNBIntelligence {
   int CriticalContracts(){return books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(queues.Values.Concat(watches.Values).Select(x=>x.Address)).Distinct(StringComparer.OrdinalIgnoreCase).Count();}
   // Why the study does not ask now. Null = it may.
   internal string CensusYields(DateTime now){
-   if(!Prefs.LightFollow)return "desligado";if(monitoring)return "o monitor de posições está consultando";if(PublicApi.Pressed(now))return "a fonte limitou o programa há pouco";
+   if(!LightOn)return "desligado";if(monitoring)return "o monitor de posições está consultando";if(PublicApi.Pressed(now))return "a fonte limitou o programa há pouco";
    if(monitorFailures>0&&books.Values.Any(b=>b.Positions.Count>0))return "o monitor de posições falhou na última leitura";return spare.Refusal(now,CriticalContracts());
   }
   internal void MeasureSource(DateTime now){long sent,bad;PublicApi.DexUse(out sent,out bad);spare.See(now,sent,bad);}
   async Task FollowCensus(){
-   if(censusBusy||closing||storageFault)return;if(Prefs.LightFollow)MeasureSource(DateTime.UtcNow);if(census.Count==0)return;censusBusy=true;try{
-    var now=DateTime.UtcNow;string wait=CensusYields(now);censusWait=wait??"";var ids=census.Where(a=>wait==null&&Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
+   if(censusBusy||closing||storageFault)return;if(LightOn)MeasureSource(DateTime.UtcNow);if(census.Count==0)return;censusBusy=true;try{
+    var now=DateTime.UtcNow;string wait=CensusYields(now);censusWait=wait??"";if(wait!=null)foreach(var a in census)FunnelGap(a,wait=="desligado"?"a opção foi desligada":"cedeu a vez: "+wait,now);var ids=census.Where(a=>wait==null&&Rejections.Due(a,now)&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).ThenBy(g=>g.Min(a=>a.Started)).Take(30).Select(g=>g.Key).ToArray();
     var asked=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in census.Where(a=>asked.Contains(a.Address)))a.LastAttempt=now;
     var batch=new QuoteBatch();if(ids.Length>0){spare.Take(now);bool limited=false;batch=await Task.Run(()=>PublicApi.FetchSpare(ids,out limited));if(limited){spare.Limited(DateTime.UtcNow);Log("Acompanhamento leve: a fonte limitou a consulta do estudo. Ele parou, e o monitor de posições continua.");}}if(closing)return;AdvanceCensus(batch);
    }catch(Exception e){Log("Acompanhamento leve: "+e.Message);}finally{censusBusy=false;}
@@ -87,7 +95,7 @@ namespace BNBIntelligence {
    var exact=ByPool(usable.Where(ObservationResearch.MarketQuote));var empties=EmptyPools(batch,usable);var now=DateTime.UtcNow;bool done=false;DataFollowed(exact,new HashSet<string>(batch.Requested.Except(batch.Failed,StringComparer.OrdinalIgnoreCase),StringComparer.OrdinalIgnoreCase),now,refused,empties);
    foreach(var a in census.ToArray()){
     string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t,none;exact.TryGetValue(key,out t);empties.TryGetValue(key,out none);
-    Trace(a,t,none,batch.Requested.Contains(a.Address)&&!batch.Failed.Contains(a.Address)&&!refused.Contains(key),now);a.Apply(t,now);
+    if(batch.Requested.Contains(a.Address))FunnelRead(a,t??none,refused.Contains(key),!batch.Failed.Contains(a.Address),now);Trace(a,t,none,batch.Requested.Contains(a.Address)&&!batch.Failed.Contains(a.Address)&&!refused.Contains(key),now);a.Apply(t,now);
     if(a.Complete){census.Remove(a);FinishRejection(a,now);done=true;}
    }
    if(done||now-censusSaved>TimeSpan.FromMinutes(1))SaveCensus();
@@ -98,7 +106,7 @@ namespace BNBIntelligence {
   // ---- Records
   internal RejectionSummary RejectionNow(){
    var mine=rejections.Where(r=>r.Engine==ObservationResearch.CurrentEngine&&r.Rules==Rejections.Version).ToArray();var known=new HashSet<string>(mine.Select(r=>r.Key),StringComparer.OrdinalIgnoreCase);
-   var active=shadows.Where(a=>a.Trace!=null&&StudyRules.Current(a)).Concat(census).Select(a=>ObservationResearch.Key(a.Address,a.Pair,a.Dex)).Distinct(StringComparer.OrdinalIgnoreCase).Where(k=>!known.Contains(k)).ToArray();known.UnionWith(active);
+   var active=shadows.Where(a=>a.Trace!=null&&StudyRules.Current(a)).Concat(census.Where(a=>a.Experiment!=RefusalFunnel.DrawExperiment)).Select(a=>ObservationResearch.Key(a.Address,a.Pair,a.Dex)).Distinct(StringComparer.OrdinalIgnoreCase).Where(k=>!known.Contains(k)).ToArray();known.UnionWith(active);
    return RejectionSummary.Of(mine,coverage.Count(c=>c.Value.Refused&&!known.Contains(c.Key)),active.Length);
   }
   int UsedPlaces(){return Places(shadows.Where(StudyRules.Current).ToArray(),60);}

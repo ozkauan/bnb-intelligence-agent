@@ -36,6 +36,8 @@ namespace BNBIntelligence {
   internal static void DexUse(out long sent,out long bad){var rows=DiagnosticsLog.ApiRows().Where(r=>r.Provider==Dex).ToArray();sent=rows.Sum(r=>(long)r.Sent);bad=rows.Sum(r=>(long)r.HttpErrors+r.Timeouts+r.NoAnswer);}
   // The pause of a source after HTTP 429 and the ten minutes after it.
   internal static bool Pressed(DateTime now){var pause=Limit("https://"+Dex+"/tokens");lock(pause)return pause.Until!=DateTime.MinValue&&now<pause.Until.AddMinutes(SpareQuota.TroubleMinutes);}
+  // The pause itself, without the ten minutes after it.
+  internal static bool DexPaused(DateTime now){var pause=Limit("https://"+Dex+"/tokens");lock(pause)return pause.Until!=DateTime.MinValue&&now<pause.Until;}
   sealed class SpareClient:TimedClient {protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(uri);r.ConnectionGroupName="estudo";r.Timeout=6000;return r;}}
   // One request of an experiment, at most 30 contracts. It has its own connection and its own record, and a limit answered to it does not start the pause that
   // the positions share. The clock and the health of the source do not learn from it.
