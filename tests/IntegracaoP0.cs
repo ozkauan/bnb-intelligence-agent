@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
@@ -42,7 +44,7 @@ namespace BNBIntelligence {
   }
   static string P0Book(MainForm f){var inv=System.Globalization.CultureInfo.InvariantCulture;return f.books[W].Cash.ToString("R",inv)+"|"+string.Join(";",f.books[W].Positions.Select(p=>p.Symbol+p.Qty.ToString("R",inv)+p.Cost.ToString("R",inv)+p.PeakPnl.ToString("R",inv)))+"|"+string.Join(";",f.books[W].History.Select(h=>h.Symbol+(h.Pnl??0).ToString("R",inv)+h.Thesis));}
 
-  static Dictionary<string,Action> JointP0(FakeNet net){return new Dictionary<string,Action>{{"p0 conjunto motor igual",()=>P0SameEngine(net)},{"p0 conjunto sem futuro",()=>P0NoFuture(net)},{"p0 conjunto acesso proprio",()=>P0OwnAccess(net)},{"p0 conjunto reinicio",()=>P0Restart(net)}};}
+  static Dictionary<string,Action> JointP0(FakeNet net){return new Dictionary<string,Action>{{"p0 conjunto motor igual",()=>P0SameEngine(net)},{"p0 conjunto sem futuro",()=>P0NoFuture(net)},{"p0 conjunto acesso proprio",()=>P0OwnAccess(net)},{"p0 conjunto rug pelo acesso",()=>P0RugThroughAccess(net)},{"p0 conjunto reinicio",()=>P0Restart(net)}};}
 
   static void P0SameEngine(FakeNet net){
    string off=null;
@@ -80,6 +82,37 @@ namespace BNBIntelligence {
    }finally{net.Spare=null;P0Clean();}
    Func<string,bool> own=h=>h.Contains("48.club")||h.Contains("blockmachine")||h.Contains("pocket");foreach(var h in counts[1].Keys)Check(own(h)||counts[0].ContainsKey(h),"nenhuma fonte nova para o motor: "+h);Check(!counts[1].Keys.Any(h=>h.Contains("j7")),"J7 desconectado");
    Check(nodes.Calls<=25*4+10,"dentro da reserva inicial dos nos: "+nodes.Calls);
+  }
+  // Nodes that speak like the real ones, in front of the pool of the tests of front A.
+  sealed class RugNode{public RugPool P;public long Head=100000,Lag;public int Items;public string Refuse;readonly JavaScriptSerializer js=new JavaScriptSerializer();
+  static string H(long n){return "0x"+n.ToString("x");}static string Hash(long n){return "0x"+n.ToString("x").PadLeft(64,'0');}DateTime At(long n){return DateTime.UtcNow.AddSeconds(-(Head-n)*.45);}
+  public string Reply(string host,string sent,HttpListenerResponse r){var calls=((object[])js.DeserializeObject(sent)).Cast<Dictionary<string,object>>().ToArray();lock(this)Items+=calls.Length;long head=Head-(host.Contains("blockmachine")?Lag:0);
+   return "["+string.Join(",",calls.Select(c=>{string m=(string)c["method"];var a=(object[])c["params"];Func<object,long> num=x=>(string)x=="latest"?head:Convert.ToInt64(((string)x).Substring(2),16);Func<object,string> ok=vv=>"{\"id\":"+c["id"]+",\"result\":"+js.Serialize(vv)+"}";
+    if(m=="eth_getBlockByNumber"){long n=num(a[0]);return ok(n>head?null:new Dictionary<string,object>{{"number",H(n)},{"hash",Hash(n)},{"parentHash",Hash(n-1)},{"timestamp",H((long)(At(n)-new DateTime(1970,1,1)).TotalSeconds)}});}
+    if(m=="eth_getLogs"){var f=(Dictionary<string,object>)a[0];long from=num(f["fromBlock"]),to=num(f["toBlock"]);object tp;f.TryGetValue("topics",out tp);var tops=tp==null?null:((System.Collections.IEnumerable)tp).Cast<object>().Select(o=>o is string||o==null?o:(object)((System.Collections.IEnumerable)o).Cast<string>().ToArray()).ToArray();P.Chain.Head=Head;P.Chain.LogSpan=99999;
+     return ok(P.Chain.Logs(new LogRequest{Study="x",Address=(string)f["address"],From=from,To=to,Topics=tops}).Rows.Select(e=>new Dictionary<string,object>{{"address",e.Address},{"data",e.Data},{"topics",e.Topics},{"blockNumber",H(e.Block)},{"blockHash",Hash(e.Block)},{"logIndex",H(e.Index)},{"transactionHash",e.Tx}}).ToArray());}
+    long at=m=="eth_getTransactionReceipt"||m=="eth_getTransactionByHash"?head:num(a[a.Length-1]);if(at>head)return "{\"id\":"+c["id"]+",\"error\":{\"code\":-32001,\"message\":\"block not found\"}}";
+    var v=P.Chain.Answer(new ChainAsk{Method=m,Args=a},at);return v==null&&m=="eth_call"?"{\"id\":"+c["id"]+",\"error\":{\"code\":3,\"message\":\"execution reverted\"}}":ok(v);}))+"]";}}
+  // The studies of front A through the access of front C: the audit of a position, and then the liquidity that leaves while the price of the source stays.
+  static void P0RugThroughAccess(FakeNet net){
+   int wait=SpareAccess.Wait;
+   foreach(bool v3 in new[]{false,true})try{
+    var p=new RugPool{V3=v3,Quote=RugPool.Wbnb,Paid=100};string dev=RugPool.Who(1);
+    if(v3){p.Start(98999);p.Position(99000,1,dev,700,-1000,1000);p.Position(99010,2,LpReader.Dead,300,-1000,1000);}else{p.Launch(99000,dev,1000);p.Send(99010,dev,LpReader.Uncx,400);p.Uncx(400,DateTime.UtcNow.AddDays(-1),DateTime.UtcNow.AddDays(9),dev);}
+    for(int i=0;i<30;i++)p.Swap(99100+i*20,i%3!=0,1,RugPool.Who(i));
+    var node=new RugNode{P=p,Lag=5};SpareAccess.Wait=1;net.Spare=node.Reply;double t=0;ReadingBoard.Reset();PoolReader.Reset();SwapReader.Reset();SpareChain.Now=new SpareAccess(()=>true,null,()=>t);RugUse(Studies.Liquidity,Studies.Sales,Studies.Emergency);
+    using(var lab=new RugLab(NewFolder())){
+     lab.Held.Add(new HeldPool{Asset=p.Key,Qty=100});Action step=()=>{t+=1;node.Head+=2;lab.Quote(.06,120000);lab.Step();};
+     lab.Study.Hear(new Moment{Kind=MomentKind.Entry,Address=p.Ca,Pair=p.Pair,Dex="pancakeswap",Token=new Token{Address=p.Ca,Pair=p.Pair,Dex="pancakeswap",Age=9,Creator=dev,LP=null}});
+     int first=0;while(first<400&&!(ReadingBoard.Get(p.Key,"lp_livre_pct")!=null&&ReadingBoard.Get(p.Key,"vendas_reais_n")!=null)){step();first++;}
+     var free=ReadingBoard.Get(p.Key,"lp_livre_pct");Check(first<120&&free!=null&&free.Has,"auditoria completa dentro da cota: "+first+" s");Check(Math.Abs(free.Value.Value-(v3?70:60))<1,"LP livre: "+free.Value);Check(ReadingBoard.Get(p.Key,v3?"lp_queimada_pct":"lp_bloqueada_pct").Value>(v3?29:39),"LP presa");
+     Check(ReadingBoard.Get(p.Key,"vendas_reais_n").Value==10,"vendas reais: "+ReadingBoard.Get(p.Key,"vendas_reais_n").Value);
+     for(int i=0;i<60;i++)step();int before=node.Items;
+     if(v3)p.Leave(node.Head-3,1,dev,700,700,-1000,1000);else p.Remove(node.Head-3,dev,600);p.Paid*=.0001;t+=1;lab.Quote(.06,15,Photo.Unsure,"Shadow");lab.Step();
+     int late=0;for(;late<15&&!lab.Study.Cases.Any(c=>c.Confirmations==2);late++){t+=1;node.Head+=2;lab.Step();}
+     var x=lab.Study.Cases.Single();Check(x.Verdict==CollapseCase.Confirmed&&x.Confirmations==2&&late<10,"colapso confirmado por dois operadores em "+late+" s");Check(node.Items-before<60,"custo da confirmacao: "+(node.Items-before)+" perguntas");
+    }
+   }finally{net.Spare=null;SpareAccess.Wait=wait;P0Clean();}
   }
   static void P0Restart(FakeNet net){
    string dir=NewFolder();string was=null;int rows=0;
