@@ -14,7 +14,7 @@ namespace BNBIntelligence {
  // changed, cut or taken away is found. All the writing is done by one background task: the screen and the engine only leave the event in a queue.
  public sealed class HistoryStore {
   // One file. Rows and Bytes cover only complete lines.
-  public sealed class Segment {public string Name="",FirstHash="",LastHash="",From="",To="";public long Bytes,Rows,FirstSeq,LastSeq;public bool Packed;public List<string> Cohorts=new List<string>(),Builds=new List<string>();}
+  public sealed class Segment {public string Name="",FirstHash="",LastHash="",From="",To="";public long Bytes,Rows,FirstSeq,LastSeq,PackedBytes;public bool Packed;public List<string> Cohorts=new List<string>(),Builds=new List<string>();}
   // A place in the journal. Everything up to Seq is before it. Ready waits for what was in the queue.
   public sealed class Cut {internal readonly TaskCompletionSource<bool> Done=new TaskCompletionSource<bool>();public long Seq;public string Hash="";internal Dictionary<string,long> Sizes=new Dictionary<string,long>();public bool Ready(int ms=30000){return Done.Task.Wait(ms)&&Done.Task.Result;}}
   readonly object gate=new object(),files=new object();readonly string dir;readonly Queue<object> queue=new Queue<object>();bool working,loaded,failing;DateTime retryAt;
@@ -30,6 +30,11 @@ namespace BNBIntelligence {
   public long LastSeq{get{lock(gate)return seq;}}
   public int Files{get{lock(gate)return segments.Count;}}
   public HistoryStore(string folder){dir=folder;}
+  // One file for each day, for records that are many. Days that ended are compressed as soon as the next one begins, and when the program opens only the last
+  // days are read and checked: an older compressed day enters by its line in the index, which holds its size and its hashes.
+  readonly int recent;const string IndexFile="indice.json";public HistoryStore(string folder,int days){dir=folder;recent=Math.Max(1,days);}
+  // Room taken on the disk, compressed files included.
+  public long Disk(){long n=0;if(Directory.Exists(dir))foreach(var f in new DirectoryInfo(dir).GetFiles())try{n+=f.Length;}catch(FileNotFoundException){}return n;}
   public string Folder{get{return dir;}}
   public bool Loaded{get{lock(gate)return loaded;}}
   public long Rows{get{lock(gate)return rows;}}
@@ -64,11 +69,11 @@ namespace BNBIntelligence {
     Task.Delay(10100).ContinueWith(t=>{lock(gate)if(queue.Count>0)Wake();});}
   }
   string PathOf(string name){return Path.Combine(dir,name);}
-  static string Month(DateTime t){return "eventos-"+t.ToString("yyyyMM",CultureInfo.InvariantCulture)+".jsonl";}
+  string Month(DateTime t){return "eventos-"+t.ToString(recent>0?"yyyyMMdd":"yyyyMM",CultureInfo.InvariantCulture)+".jsonl";}
   void Append(List<HistoryEvent> batch){
    Directory.CreateDirectory(dir);
    // A clock that goes back never reopens an old month: the files stay in the order of the writing.
-   string name=Month(Clock());var s=segments.LastOrDefault();if(s==null||string.CompareOrdinal(name,s.Name)>0&&!s.Packed||s.Packed){if(s!=null&&string.CompareOrdinal(name,s.Name)<=0)name=Next(s.Name);s=new Segment{Name=name};}
+   string name=Month(Clock());bool opened=false;var s=segments.LastOrDefault();if(s==null||string.CompareOrdinal(name,s.Name)>0&&!s.Packed||s.Packed){if(s!=null&&string.CompareOrdinal(name,s.Name)<=0)name=Next(s.Name);s=new Segment{Name=name};}
    var text=new StringBuilder();var next=new List<HistoryEvent>();long number=seq;string hash=last,first="";int again=0;var fresh=new HashSet<string>(StringComparer.Ordinal);
    foreach(var e in batch){
     if(string.IsNullOrEmpty(e.Id))e.Id=History.Hash(e.Type+"|"+e.At+"|"+e.Run.Session+"|"+js.Serialize(e.Data));if(ids.Contains(e.Id)||!fresh.Add(e.Id)){again++;continue;}
@@ -83,12 +88,12 @@ namespace BNBIntelligence {
      f.Position=s.Bytes;try{f.Write(data,0,data.Length);f.Flush(true);}catch{try{f.SetLength(s.Bytes);}catch{}throw;}
     }
     lock(gate){
-     if(!segments.Contains(s)){s.FirstHash=first;s.FirstSeq=next[0].Seq;segments.Add(s);}s.Bytes+=data.Length;bytes+=data.Length;s.LastHash=last=hash;s.LastSeq=seq=number;foreach(var e in next){ids.Add(e.Id);Count(s,e);}rows+=next.Count;
+     if(!segments.Contains(s)){s.FirstHash=first;s.FirstSeq=next[0].Seq;segments.Add(s);opened=segments.Count>1;}s.Bytes+=data.Length;bytes+=data.Length;s.LastHash=last=hash;s.LastSeq=seq=number;foreach(var e in next){ids.Add(e.Id);Count(s,e);}rows+=next.Count;
     }
    }
-   lock(gate){repeated+=again;issue=null;failing=false;}if(Seen!=null)foreach(var e in next)Seen(e);
+   lock(gate){repeated+=again;issue=null;failing=false;}if(Seen!=null)foreach(var e in next)Seen(e);if(opened&&recent>0)PackClosed();
   }
-  static string Next(string name){int y=int.Parse(name.Substring(8,4),CultureInfo.InvariantCulture),m=int.Parse(name.Substring(12,2),CultureInfo.InvariantCulture);return Month(new DateTime(y,m,1).AddMonths(1));}
+  string Next(string name){if(recent>0)return Month(DateTime.ParseExact(name.Substring(8,8),"yyyyMMdd",CultureInfo.InvariantCulture).AddDays(1));int y=int.Parse(name.Substring(8,4),CultureInfo.InvariantCulture),m=int.Parse(name.Substring(12,2),CultureInfo.InvariantCulture);return Month(new DateTime(y,m,1).AddMonths(1));}
   static void Count(Segment s,HistoryEvent e){s.Rows++;if(e.At.Length>0){if(s.From==""||string.CompareOrdinal(e.At,s.From)<0)s.From=e.At;if(string.CompareOrdinal(e.At,s.To)>0)s.To=e.At;}if(!s.Cohorts.Contains(e.Run.Cohort??""))s.Cohorts.Add(e.Run.Cohort??"");if(!s.Builds.Contains(e.Run.Build??""))s.Builds.Add(e.Run.Build??"");}
 
   // ---- Reading
@@ -101,7 +106,7 @@ namespace BNBIntelligence {
   // An antivirus or a backup program may hold the file for a moment: that is not a failure of the disk.
   static FileStream OpenToWrite(string path){for(int k=0;;k++)try{return new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);}catch(IOException){if(k==9)throw;Task.Delay(100).Wait();}}
   static Stream OpenFile(string path){
-   if(File.Exists(path))return new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,65536);
+   if(File.Exists(path))try{return new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,65536);}catch(FileNotFoundException){} // compressed at this very moment
    return new GZipStream(new FileStream(path+".gz",FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,65536),CompressionMode.Decompress);
   }
   // Complete lines up to a size. The number of bytes of each line, with its end, comes with it.
@@ -114,9 +119,12 @@ namespace BNBIntelligence {
   // Reads and checks the whole journal. It runs once, in the background, when the program opens: about one second for each year.
   void Load(){
    lock(gate){segments.Clear();ids.Clear();problems.Clear();seq=rows=bytes=0;last="";}if(!Directory.Exists(dir))return;
-   var names=Directory.GetFiles(dir,"eventos-??????.jsonl").Select(Path.GetFileName).Concat(Directory.GetFiles(dir,"eventos-??????.jsonl.gz").Select(f=>Path.GetFileNameWithoutExtension(f))).Distinct().OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+   string mask=recent>0?"eventos-????????.jsonl":"eventos-??????.jsonl";var known=Index();
+   var names=Directory.GetFiles(dir,mask).Select(Path.GetFileName).Concat(Directory.GetFiles(dir,mask+".gz").Select(f=>Path.GetFileNameWithoutExtension(f))).Distinct().OrderBy(x=>x,StringComparer.Ordinal).ToArray();
    for(int k=0;k<names.Length;k++){
-    string name=names[k],path=PathOf(name);bool plain=File.Exists(path);var s=new Segment{Name=names[k],Packed=!plain};long number=0,bad=0,changed=0,holes=0;long total=0;
+    string name=names[k],path=PathOf(name);bool plain=File.Exists(path);Segment old;
+    if(!plain&&k<names.Length-recent&&known.TryGetValue(name,out old)&&old.PackedBytes==new FileInfo(path+".gz").Length){if(old.FirstSeq>seq+1)lock(gate)problems.Add(name+": faltam registros antes deste dia");last=old.LastHash;seq=Math.Max(seq,old.LastSeq);old.Packed=true;lock(gate){segments.Add(old);rows+=old.Rows;bytes+=old.Bytes;}continue;}
+    var s=new Segment{Name=names[k],Packed=!plain};long number=0,bad=0,changed=0,holes=0;long total=0;
     using(var f=OpenFile(path))foreach(var x in Lines(f,long.MaxValue,plain?(Action)null:()=>{lock(gate)problems.Add(name+": o arquivo compactado está danificado. O que foi lido antes do dano continua valendo");})){
      total+=x.Value;number++;var l=Split(x.Key);HistoryEvent e=null;if(l!=null&&l.Good)try{e=js.Deserialize<HistoryEvent>(l.Body);}catch(Exception){}
      if(l==null||e==null||e.Run==null||e.Data==null){if(l!=null&&!l.Good)changed++;else bad++;if(l!=null){last=l.Hash;}continue;}
@@ -135,7 +143,11 @@ namespace BNBIntelligence {
    foreach(var s in old)try{string path=PathOf(s.Name),gz=path+".gz",tmp=gz+".tmp";lock(files){
     string before;using(var i=File.OpenRead(path))before=Sum(i);using(var i=File.OpenRead(path))using(var o=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){using(var z=new GZipStream(o,CompressionMode.Compress,true))i.CopyTo(z,65536);o.Flush(true);}
     string after;using(var i=File.OpenRead(tmp))using(var z=new GZipStream(i,CompressionMode.Decompress))after=Sum(z);if(after!=before)throw new IOException("cópia diferente");if(File.Exists(gz))File.Delete(gz);File.Move(tmp,gz);File.Delete(path);}lock(gate)s.Packed=true;}catch(IOException){}catch(UnauthorizedAccessException){}
+   if(recent>0&&(old.Length>0||Files>1&&Index().Count<Files-1))SaveIndex();
   }
+  // The index only saves time: without it, or with a size that does not match, the day is read again.
+  Dictionary<string,Segment> Index(){try{if(recent>0&&File.Exists(PathOf(IndexFile)))return js.Deserialize<List<Segment>>(File.ReadAllText(PathOf(IndexFile))).ToDictionary(x=>x.Name,StringComparer.Ordinal);}catch(Exception){}return new Dictionary<string,Segment>();}
+  void SaveIndex(){try{Segment[] all;lock(gate)all=segments.Where(x=>x.Packed).ToArray();foreach(var x in all)x.PackedBytes=new FileInfo(PathOf(x.Name)+".gz").Length;string text;lock(gate)text=js.Serialize(all);string tmp=PathOf(IndexFile)+".tmp";File.WriteAllText(tmp,text);if(File.Exists(PathOf(IndexFile)))File.Delete(PathOf(IndexFile));File.Move(tmp,PathOf(IndexFile));}catch(IOException){}catch(UnauthorizedAccessException){}}
   static string Sum(Stream s){using(var h=System.Security.Cryptography.SHA256.Create())return Convert.ToBase64String(h.ComputeHash(s));}
   // Everything written before the call, file by file. One event is in memory at a time.
   public IEnumerable<HistoryEvent> Read(HistoryFilter filter=null,Cut upto=null,long after=0){

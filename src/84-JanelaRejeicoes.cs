@@ -84,7 +84,7 @@ namespace BNBIntelligence {
   bool CensusMeasures(Token t){DiagnosticsLog.Quote(t,"Shadow / acompanhamento leve");ledger.See(t,false);var engine=t.Photo;censusLedger.See(t);if(engine==Photo.Older||engine==Photo.Unsure)t.Photo=engine;return !QuoteLedger.Refused(t)&&!t.Frozen;}
   void AdvanceCensus(QuoteBatch batch){
    var usable=batch.Rows.Where(CensusMeasures).ToArray();var refused=new HashSet<string>(batch.Rows.Except(usable).Select(ObservationResearch.Key),StringComparer.OrdinalIgnoreCase);
-   var exact=ByPool(usable.Where(ObservationResearch.MarketQuote));var empties=EmptyPools(batch,usable);var now=DateTime.UtcNow;bool done=false;
+   var exact=ByPool(usable.Where(ObservationResearch.MarketQuote));var empties=EmptyPools(batch,usable);var now=DateTime.UtcNow;bool done=false;DataFollowed(exact,new HashSet<string>(batch.Requested.Except(batch.Failed,StringComparer.OrdinalIgnoreCase),StringComparer.OrdinalIgnoreCase),now,refused,empties);
    foreach(var a in census.ToArray()){
     string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t,none;exact.TryGetValue(key,out t);empties.TryGetValue(key,out none);
     Trace(a,t,none,batch.Requested.Contains(a.Address)&&!batch.Failed.Contains(a.Address)&&!refused.Contains(key),now);a.Apply(t,now);
