@@ -13,8 +13,10 @@ namespace BNBIntelligence {
   static void InZone(double hours,Action step){
    var zone=TimeZoneInfo.CreateCustomTimeZone("teste "+hours,TimeSpan.FromHours(hours),"teste","teste");const BindingFlags all=BindingFlags.Static|BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
    var data=typeof(TimeZoneInfo).GetField("s_cachedData",all).GetValue(null);var place=data.GetType().GetField("m_localTimeZone",all)??data.GetType().GetField("_localTimeZone",all);var before=TimeZoneInfo.Local;
-   try{place.SetValue(data,zone);var probe=new DateTime(2026,1,5,12,0,0,DateTimeKind.Unspecified);Check(TimeZoneInfo.Local.BaseUtcOffset==zone.BaseUtcOffset&&(probe-probe.ToUniversalTime()).TotalHours==hours,"o fuso do teste vale: "+hours+" "+(probe-probe.ToUniversalTime()).TotalHours);step();}
-   finally{place.SetValue(data,before);}
+   // .NET Framework keeps the difference used by DateTime.Now apart from the local zone. Both change together, as in a real computer.
+   var now=data.GetType().GetField("m_oneYearLocalFromUtc",all);object kept=now==null?null:now.GetValue(data);
+   try{place.SetValue(data,zone);if(now!=null)now.SetValue(data,now.FieldType.GetConstructors(all).Single(c=>c.GetParameters().Length==3).Invoke(new object[]{DateTime.UtcNow.Year,TimeSpan.FromHours(hours),null}));var probe=new DateTime(2026,1,5,12,0,0,DateTimeKind.Unspecified);Check(TimeZoneInfo.Local.BaseUtcOffset==zone.BaseUtcOffset&&(probe-probe.ToUniversalTime()).TotalHours==hours,"o fuso do teste vale: "+hours+" "+(probe-probe.ToUniversalTime()).TotalHours);Check(Math.Abs((DateTime.Now.ToUniversalTime()-DateTime.UtcNow).TotalSeconds)<5,"a hora local do teste segue o mesmo fuso: "+hours+" "+DateTime.Now.ToUniversalTime().ToString("o"));step();}
+   finally{place.SetValue(data,before);if(now!=null)now.SetValue(data,kept);}
   }
   // Everything the engine decides and everything that is saved, with each time as the number of hours until now. A time saved three hours off would appear here.
   string CaseTrace(string step){

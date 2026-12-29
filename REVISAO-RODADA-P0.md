@@ -9,10 +9,10 @@
 | PR | Conteúdo | Commit |
 |---|---|---|
 | [34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34) | **Integração final.** É o que deve ser revisado | O último do PR |
-| [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) | Contratos comuns, plano da nuvem e memória | `64df6bf`, `77be234` e a correção de fechamento |
-| [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) | Frente A, rug pull | `fdf34a8` |
-| [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) | Frente B, carteiras | `309bb96` |
-| [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `fbbe302` |
+| [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) | Contratos comuns, plano da nuvem e memória | `08c3ff1` |
+| [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) | Frente A, rug pull | `f7cd2b0` |
+| [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) | Frente B, carteiras | `906f1dd` |
+| [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) | Frente C, RPC, horários e Shadow | `7c7285f` |
 | [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) | Frente D, dados para aprendizado | `6e0c426` |
 
 Se for aprovada, entra por **um** merge do 34, depois de receber o número da build. Os outros são encerrados sem merge.
@@ -84,9 +84,9 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 
 | Verificação | Resultado |
 |---|---|
-| Suíte completa no Windows, neste PR | @WIN@ |
+| Suíte completa no Windows, neste PR | No commit final. O número está na [descrição do PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), porque só existe depois do último commit |
 | Suíte no Linux, em 12 partes, antes dos últimos ajustes de tela | 223 grupos, sem defeito do programa. Duas partes pararam por serem rodadas fora da raiz do repositório e passaram ao repetir |
-| Windows em cada PR | 29: 298.556 verificações. 30: 298.705. 31: 299.653. 32: @W32@. 33: @W33@. Nenhuma falha |
+| Windows em cada PR | 29 (`77be234`): 298.556 verificações. 30 (`6e0c426`): 298.705. 31 (`fdf34a8`): 299.653. 33 (`309bb96`): 313.271. Nenhuma falha. 32 (`fbbe302`): 319.492, com 1 grupo com falha, `horarios quarentena`, corrigido em `7c7285f`. Era a troca de fuso simulada pelo teste, que não alcançava `DateTime.Now` no .NET Framework. O programa não mudou por isso |
 | Testes existentes | Nenhum enfraquecido, pulado ou apagado |
 
 ### O que o pedido exigia
@@ -107,11 +107,11 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 | Shadow sem capacidade | `rpc rejeitados casos`, `rpc rejeitados ritmo` |
 | Memória, CPU, disco e requisições | `--consumo`, `p0 rug recursos`, `p0 carteiras custo`, `aprendizado consumo` |
 
-**Defeitos achados ao juntar:** o fechamento de um estudo com defeito podia derrubar o programa no Windows depois de a janela sumir (corrigido, com teste); e dois testes usavam o mesmo nome, o que impedia compilar o conjunto.
+**Defeitos achados ao juntar as frentes e no Windows:** o fechamento de um estudo com defeito podia derrubar o programa no Windows depois de a janela sumir (corrigido, com teste); dois testes usavam o mesmo nome, o que impedia compilar o conjunto; e a troca de fuso do teste de quarentena, descrita acima.
 
 ## 7. Comparação com a 526
 
-- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. @DEC@
+- **Decisões:** 84.076 linhas de `--decisoes` idênticas no Linux: 12.000 tokens em quatro carteiras, 20.000 contas de custo e 1.954 operações. A mesma comparação roda no Windows, contra a `main` compilada na hora, e o resultado está na descrição do PR 34.
 - **Com todos os estudos ligados** e uma cadeia simulada que mente, cai e recusa, as mesmas linhas. O acelerado do teste deixa os estudos fazerem poucas consultas nele, então o isolamento da rede é provado à parte, em `p0 conjunto acesso proprio`: nenhuma fonte do motor recebeu pedido novo.
 - **Código de decisão:** mudaram `13`, `14` e `15`, que leem a cadeia. O hash foi de `e40193a7311eaaef` para `10463bed6ef8e08c`, com prova registrada. A única diferença é que uma recusa definitiva chega ao motor cerca de 1,4 s antes, porque deixou de ser repetida.
 - **Atualização ensaiada** com o código publicado da 526 e dados fictícios: carteira, posição e histórico iguais; mesma coorte; trecho seguido e observação somada continuam. Com outros parâmetros, a coorte muda, como deve.
@@ -121,7 +121,13 @@ Se for aprovada, entra por **um** merge do 34, depois de receber o número da bu
 
 ## 8. Desempenho e armazenamento
 
-@CONS@
+Simulação de 120 ciclos com tempo acelerado, no Linux. Compara as três situações entre si e não mede um dia de uso. Os números do Windows estão na descrição do PR 34.
+
+| Situação | Ciclo médio | Pior ciclo | Processador | Memória a mais | Disco | Consultas |
+|---|---|---|---|---|---|---|
+| Tudo desligado | 1,38 ms | 83,7 ms | 2,1 s | 1,0 MB | 2 KB | 0 |
+| Como entregue | 1,47 ms | 49,2 ms | 2,3 s | 0,2 MB | 182 KB | 0 |
+| Tudo ligado | 1,72 ms | 50,6 ms | 2,7 s | 0,5 MB | 182 KB | 27 |
 
 Medidas de cada frente:
 
@@ -131,7 +137,7 @@ Medidas de cada frente:
 | Memória | Cerca de 2 MB com 360 amostras, mais até 20 MB de qualidade e rejeitados no limite | Até cerca de 24 MB do acesso, 14 MB de dossiês e 4 MB do vigia, nos limites |
 | Disco em `estudos-cadeia` | Estimativa de 1,3 MB por dia. Limites de 480 MB em dados e 48 MB em acesso | Mais 80 MB de dossiês, 11 MB de endereços e 20 MB de risco, no máximo |
 
-**Pacote:** 1.976.781 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 120 KB, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
+**Pacote:** 1.976.796 bytes dos 2.097.152 aceitos pelos atualizadores instalados. **Sobram cerca de 120 KB, o que comporta só mais uma frente do tamanho das desta rodada,** que usaram de 70 a 108 KB cada. A próxima rodada de código precisa tratar disso primeiro.
 
 ## 9. Riscos e limitações
 

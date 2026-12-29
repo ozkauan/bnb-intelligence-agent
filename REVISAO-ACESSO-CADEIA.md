@@ -35,7 +35,7 @@ O repositório é público. Os exemplos abaixo são fictícios, e dos diagnósti
 
 **Nenhuma recusa temporária conhecida deixou de ser repetida.** O teste `rpc causas` passa 40 textos temporários conhecidos (geth, erigon, reth, nethermind, besu e serviços públicos) por seis códigos, e a decisão de repetir é igual à da 526 em todos. Quatro textos são ambíguos, porque um balanceador também os usa quando chega a um servidor atrasado: "missing trie node", "state not available", "invalid block range" e "request blocked". O agente continua repetindo os quatro.
 
-**Quarentena, gravação e reabertura.** A prova da cadeia (`PoolProof`) não é gravada em arquivo: ao reabrir, o programa lê outra. Na memória, as comparações usam o instante e ignoram o fuso. O teste `horarios quarentena` percorre suspeita, quarentena com prova, reabertura, volta da liquidez e perda provada, no fuso de São Paulo e em outro, com a prova feita da forma antiga e da nova. As decisões e a carteira gravada são iguais. O mesmo cenário rodou sobre o código da 526, com saída idêntica.
+**Quarentena, gravação e reabertura.** A prova da cadeia (`PoolProof`) não é gravada em arquivo: ao reabrir, o programa lê outra. Na memória, as comparações usam o instante e ignoram o fuso. O teste `horarios quarentena` percorre suspeita, quarentena com prova, reabertura, volta da liquidez e perda provada, no fuso de São Paulo e em outro, com a prova feita da forma antiga e da nova. As decisões e a carteira gravada são iguais. O mesmo cenário rodou sobre o código da 526, com saída idêntica. A comparação troca cada hora pela distância até agora, em quartos de hora, e ignora identificadores aleatórios e durações medidas em milissegundos.
 
 ## 4. Acesso experimental
 
