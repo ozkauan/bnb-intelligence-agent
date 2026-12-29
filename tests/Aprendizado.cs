@@ -12,7 +12,7 @@ namespace BNBIntelligence {
   static partial void DataTests(Dictionary<string,Action> to,FakeNet net){
    to["aprendizado amostra"]=LearnSampleTest;to["aprendizado resultado"]=LearnOutcomeTest;to["aprendizado coleta"]=LearnKeeperTest;to["aprendizado retomada"]=LearnResumeTest;to["aprendizado arquivos por dia"]=LearnDaysTest;to["aprendizado divisao"]=LearnSplitTest;to["aprendizado futuro"]=LearnFutureTest;
    to["aprendizado exportacao"]=LearnExportTest;to["aprendizado relatorio"]=LearnReportTest;to["aprendizado janela"]=()=>LearnWindowTest(net);to["aprendizado consumo"]=LearnLoadTest;
-   to["aprendizado extremo"]=LearnExtremeTest;to["aprendizado corte congelado"]=LearnFrozenTest;to["aprendizado partes"]=LearnPartsTest;to["aprendizado falha de gravacao"]=LearnLostTest;to["aprendizado colapso na cadeia"]=LearnChainTest;ReviewTests(to);
+   to["aprendizado extremo"]=LearnExtremeTest;to["aprendizado corte congelado"]=LearnFrozenTest;to["aprendizado partes"]=LearnPartsTest;to["aprendizado falha de gravacao"]=LearnLostTest;to["aprendizado colapso na cadeia"]=LearnChainTest;ExportTests(to);ReviewTests(to);
   }
   static readonly DateTime L0=new DateTime(2026,1,5,12,0,0,DateTimeKind.Utc);static readonly RunContext LRun=new RunContext{Build="1",Engine="V1",Session="s",Config="c",Cohort="k"};static readonly LearnCosts LCosts=new LearnCosts{Amount=5,Gas=.02,Fee=.25,Slip=1,TakeProfit=30,Stop=15};
   static string LCa(int n){return "0xc"+n.ToString("x").PadLeft(39,'0');}

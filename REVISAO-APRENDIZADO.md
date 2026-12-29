@@ -40,7 +40,7 @@ Fora desses, há uma linha em `33` e uma em `84-JanelaRejeicoes`, para saber dos
 - Endereço comum a mais de 20 contratos é plataforma e não liga ninguém. Isso é decidido uma vez, no primeiro período em que ele aparece.
 - Peso = 1 / amostras do grupo incluídas na mesma parte. O que está fora pesa zero e não divide o peso de ninguém.
 
-**Exportação.** O botão acrescenta à pasta escolhida só o que é novo. São arquivos separados para amostras, resultados, indicadores, cobertura, divisão e dicionário, mais o manifesto e o relatório. Arquivo cortado ou de outra base faz tudo ser refeito, e o programa avisa. O pacote de diagnóstico leva só o relatório, sem amostras.
+**Exportação.** O botão acrescenta à pasta escolhida só o que é novo. São arquivos separados para amostras, resultados, indicadores, cobertura, divisão e dicionário, mais o manifesto e o relatório. Arquivo cortado ou de outra base faz tudo ser refeito, e o programa avisa. O pacote de diagnóstico leva só o relatório, sem amostras. Uma pasta é nova só quando não tem nenhum arquivo da exportação. A primeira exportação começa por um manifesto que diz isso.
 
 **Cortes congelados.** Sem congelar, os cortes andam com os dados. Ao começar um estudo, a exportação grava `cortes.json` na pasta, uma vez, e as próximas mantêm os mesmos cortes, mesmo quando refazem os arquivos. Ele leva um selo sobre o próprio conteúdo. Antes de mudar qualquer arquivo, a exportação confere as datas, o selo, os cortes do manifesto anterior e se há amostra congelada na hora exata de cada corte. Se algo não confere, ou se ele sumiu, está ilegível ou é de outros registros ou regra, nada é escrito e o programa explica. Amostra registrada depois do congelamento com hora anterior ao corte, por relógio atrasado, fica fora.
 
@@ -61,6 +61,44 @@ Apontamentos da revisão independente do commit 0fcc758. Todos os desta frente f
 | Item 7: retirada inferida ou comprovada | O colapso das cotações era gravado como `sim` | Parecia prova | `inferido` e `comprovado` em campos diferentes, com dicionário. `aprendizado colapso na cadeia` |
 
 **Prazo da confirmação, medido na sessão reproduzida (1.349 amostras):** com 5 minutos, 92 quedas extremas aos 30 minutos ficariam sem confirmação, e com 35 minutos, 88, porque a leitura seguinte só vem cerca de 90 minutos depois. Descartá-las esconderia os piores casos. Por isso o prazo vai até o fim do acompanhamento, com o estado parcial. Restaram 15 suspeitas aos 120 minutos, que ficam desconhecidas. Limite: entre as duas leituras ninguém viu o preço, e um estudo pode exigir só `observado`.
+
+## Integridade da exportação, depois da 527
+
+Itens D1 e D2 do roadmap. Implementado em branch, **não publicado**. Só `src/134-AprendizadoDados.cs` mudou, com o hash dos estudos. A regra continua D2 e o formato continua E2: uma pasta congelada pela 527 abre com os mesmos cortes, partes, grupos e pesos, e a 527 também abre a pasta depois.
+
+| Item | Evidência na 527 | Causa e impacto | Correção |
+|---|---|---|---|
+| D1: cortes coincidentes. **Confirmado** | Vinte amostras em três horários, doze delas às 22:00: a pasta foi congelada com os dois cortes às 22:00, e a exportação seguinte a recusou | Os cortes eram as horas das amostras em 60% e 80%, sem conferir se eram diferentes. O estudo nascia inutilizável | Escolha dos cortes, abaixo |
+| D2: manifesto lido como texto. **Confirmado** | Com `cortes.json` apagado e um espaço antes de `true`, a exportação seguiu, sem cortes congelados e sem aviso | A busca exigia um trecho exato. Sem o manifesto, a pasta era tratada como nova. O treino poderia mudar no meio do estudo | Conferência da pasta, abaixo |
+| Tabela aberta em outro programa. **Confirmado**, achado nesta revisão | A exportação falhava depois de já ter alterado outra tabela | Os arquivos eram abertos e cortados um a um | Todos são abertos antes de o primeiro mudar |
+
+**Escolha dos cortes.** Um corte é sempre a hora de uma amostra real, então amostras simultâneas nunca se separam.
+- Se 60% e 80% servem, nada muda. Servem quando cada parte começa mais de 125 minutos depois da anterior.
+- Se não servem, vale o par de horários que deixa mais amostras na menor parte, com o treino contado três para um.
+- Se nenhum par serve, não há divisão, e o relatório diz que faltam horários diferentes.
+- Só se congela com as três partes ocupadas. Antes de gravar, os cortes passam pela mesma conferência que a próxima exportação fará.
+
+**Conferência da pasta.** O manifesto e o `cortes.json` são lidos campo a campo, com qualquer espaço ou ordem. Campo ausente, repetido, de outro tipo ou contraditório invalida o arquivo. Nada muda na pasta antes do fim da conferência.
+
+| Situação da pasta | O que acontece |
+|---|---|
+| `cortes.json` íntegro, manifesto bom, ausente ou danificado | Continua com os mesmos cortes, e o manifesto é refeito |
+| Sem `cortes.json`, e o manifesto ou o relatório indica um estudo | Recusa |
+| Sem `cortes.json` e sem prova de que não havia estudo | Recusa |
+| Sem `cortes.json`, e o manifesto ou o relatório prova que não havia estudo | Continua, ou refaz e avisa |
+| Datas diferentes das do manifesto ou, sem ele, das partes da última divisão | Recusa |
+| Manifesto de outra base, de outra regra ou anterior ao congelamento | Recusa |
+
+**Testes:** `tests/IntegridadeExportacao.cs`, seis grupos: cortes coincidentes (com 150 sorteios de horários), reabertos, válidos, manifesto, manifesto ausente e exportação interrompida. No código da 527, cinco falham. O sexto passa nos dois, porque prova que os cortes que já serviam não mudaram.
+
+**Medidas no Linux:** dividir 50 mil amostras leva o mesmo tempo que na 527, cerca de 0,13 s. Na sessão real reproduzida, de 10,4 horas, a validação passou de nenhuma para 140 amostras.
+
+**Limites**
+1. Uma pasta que a 527 tenha congelado com cortes iguais continua recusada, porque nunca teve validação. É preciso escolher outra pasta.
+2. O selo não é assinatura. Quem refizer o selo com a hora de outra amostra real, e também refizer ou apagar o manifesto e o relatório, não é percebido.
+3. Sem o manifesto e sem o relatório, até uma pasta sem estudo é recusada. As amostras continuam no programa, e outra pasta resolve.
+4. Com poucos horários, as partes podem ficar longe de 60, 20 e 20. O relatório mostra o tamanho de cada uma, e quem estuda decide se basta.
+5. Queda durante a escrita das tabelas deixa a pasta incompleta até a próxima exportação, que a refaz.
 
 ## Hipóteses
 
