@@ -164,14 +164,20 @@ function Complete-Swap{
     [IO.File]::Delete($ready);Remove-Item -LiteralPath $swap -Recurse -Force -ErrorAction SilentlyContinue
 }
 function High-Text{if([IO.File]::Exists($high)){[IO.File]::ReadAllText($high).Trim()}else{''}}
-# Desfaz: volta o codigo, o programa e o numero que estavam em uso. O registro da troca so sai depois disso.
+# Desfaz: volta o codigo, o programa, o numero e a versao anterior guardada. O registro da troca so sai depois disso.
 function Undo-Swap{
-    $old=Join-Path $swap 'velho.cs';$oldExe=Join-Path $swap 'velho.exe'
+    $old=Join-Path $swap 'velho.cs';$oldExe=Join-Path $swap 'velho.exe';$kept=Join-Path $swap 'guardado.cs'
     if([IO.File]::Exists($ready)){
         $r=Read-Json $ready
         if((Hash-File $old) -ceq $r.velho -and (Hash-File $source) -cne $r.velho -and (@($r.cs,'') -ccontains (Hash-File $source))){Write-Atomic $source ([IO.File]::ReadAllBytes($old))}
         # Sem isto, a versao que nao entrou ficaria marcada como instalada e nunca mais seria oferecida.
         if($r.versao -gt 0 -and (High-Text) -ceq [string]$r.versao){if($r.maior){Write-Atomic $high ($utf8.GetBytes($r.maior))}else{[IO.File]::Delete($high)}}
+        # Sem isto, a versao em uso ficaria no lugar da anterior, e nao haveria mais para onde voltar.
+        if($r.versao -gt 0 -and (Hash-File $backup) -cne $r.guardado -and (@($r.velho,'') -ccontains (Hash-File $backup))){
+            if(!$r.guardado){[IO.File]::Delete($backup)}
+            elseif((Hash-File $kept) -ceq $r.guardado){Write-Atomic $backup ([IO.File]::ReadAllBytes($kept))}
+            else{Log 'A copia da versao anterior guardada nao confere, e nao foi devolvida.'}
+        }
         if($r.velho_exe -and (Hash-File $oldExe) -ceq $r.velho_exe -and (Hash-File $exe) -cne $r.velho_exe){Write-Atomic $exe ([IO.File]::ReadAllBytes($oldExe))}
         [IO.File]::Delete($ready)
     }
@@ -181,9 +187,10 @@ function Swap-Version([string]$code,[string]$program,[long]$version){
     if([IO.Directory]::Exists($swap)){Remove-Item -LiteralPath $swap -Recurse -Force}
     [IO.Directory]::CreateDirectory($swap)|Out-Null
     try{
-        $pairs=@(@($code,'novo.cs'),@($program,'novo.exe'),@($source,'velho.cs'));if([IO.File]::Exists($exe)){$pairs+=,@($exe,'velho.exe')}
+        $pairs=@(@($code,'novo.cs'),@($program,'novo.exe'),@($source,'velho.cs'));if([IO.File]::Exists($exe)){$pairs+=,@($exe,'velho.exe')};if([IO.File]::Exists($backup)){$pairs+=,@($backup,'guardado.cs')}
         foreach($pair in $pairs){Write-Safe (Join-Path $swap $pair[1]) ([IO.File]::ReadAllBytes($pair[0]))}
-        $r=@{versao=$version;cs=(Hash-File $code);exe=(Hash-File $program);velho=(Hash-File $source);velho_exe=(Hash-File $exe);maior=(High-Text)}
+        $r=@{versao=$version;cs=(Hash-File $code);exe=(Hash-File $program);velho=(Hash-File $source);velho_exe=(Hash-File $exe);maior=(High-Text);guardado=(Hash-File $backup)}
+        if((Hash-File (Join-Path $swap 'guardado.cs')) -cne $r.guardado){throw 'A copia da versao anterior guardada nao confere.'}
         Write-Atomic $ready (To-Bytes $r)
         Complete-Swap
     }catch{
@@ -220,7 +227,7 @@ function Update-FromChannel([string]$stage){
     $version=[long]$m.version
     if($version -le $current){Log ""Sem atualizacao nova (versao mais alta registrada: $current)."";return $false}
     $free=[long]::MaxValue;try{$free=(New-Object IO.DriveInfo([IO.Path]::GetPathRoot($root))).AvailableFreeSpace}catch{} # pasta de rede nao informa
-    if($free -lt 6*[long]$m.size+$Folga){throw 'Espaco em disco insuficiente para atualizar com seguranca.'}
+    if($free -lt 7*[long]$m.size+$Folga){throw 'Espaco em disco insuficiente para atualizar com seguranca.'}
     if($format -eq 2){
         $zip=Join-Path $stage 'codigo.gz'
         if(!(Download ($base+'v2/codigo-'+$version+'.gz') $zip ([long]$m.gzip_size) $PrazoPacote)){throw 'Pacote ausente no canal.'}
