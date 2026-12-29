@@ -21,7 +21,7 @@ namespace BNBIntelligence {
  public sealed class LpMove {public long Block;public string Tx;public bool Out;public double Units;}
  public sealed class LpLedger {
   public const int MostOwners=400,MostMoves=400,MostPositions=16;
-  public string Asset,Format;public long From,To;public bool Origin,Cut;public Dictionary<string,double> Owners=new Dictionary<string,double>();public List<string> Mints=new List<string>(),Positions=new List<string>();public List<LpMove> Moves=new List<LpMove>();public int Adds,Removes;public DateTime Touched;
+  public string Asset,Format;public long From,To,Late;public bool Origin,Cut;public Dictionary<string,double> Owners=new Dictionary<string,double>();public List<string> Mints=new List<string>(),Positions=new List<string>();public List<LpMove> Moves=new List<LpMove>();public int Adds,Removes;public DateTime Touched;
   [ScriptIgnore] public bool Started{get{return To>0;}}
  }
 
@@ -43,7 +43,7 @@ namespace BNBIntelligence {
   static readonly string[] Managers={"0x46a15b0b27311cedf172ab29e4f4766fbe7f4364","0x7b8a01b39d58278b5de7e48c8449c9f4f5170613"};
   // The free nodes answer about 9,500 blocks of events and 128 blocks of state, and count every question. So the balances come from the events of the LP,
   // and only the ones that decide the result are read again on the chain.
-  public const int Pieces=6,Each=20,MostBlocks=9000,MostChecked=4,MostCode=3,MostMints=6;public const double WorthCode=5;static readonly DateTime Epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
+  public const int Pieces=6,Each=20,MostBlocks=9000,MostChecked=4,MostCode=3,MostMints=6,NearHead=40;public const double WorthCode=5;static readonly DateTime Epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
   public static void Register(){string from="DefiLlama-Adapters";AddressBook.Add(AddressKind.Locker,PinkV1,"PinkLock v1",from+", projects/pinksale");AddressBook.Add(AddressKind.Locker,PinkV2,"PinkLock v2",from+", projects/pinksale");AddressBook.Add(AddressKind.Locker,Uncx,"UNCX (PancakeSwap V2)",from+", projects/unicrypt");foreach(var m in Managers)AddressBook.Add(AddressKind.Contract,m,"Posições V3",from+", projects/team-finance");}
 
   // Where the history of a pool should begin: a little before its creation when the age is known, and never more than a limit.
@@ -88,7 +88,8 @@ namespace BNBIntelligence {
 
   static LiquidityAudit ReadV2(LiquidityAudit x,PoolShape p,LpLedger l,string[] creators,StudyPriority priority){
    // With the whole history, who never received LP has none, and does not need a question.
-   bool whole=l.Origin&&!l.Cut&&l.To>=x.Block;Func<string,double> told=w=>{double u;return l.Owners.TryGetValue(w,out u)?u:0;};
+   // The events come from another node, which may be a few blocks behind. The sum of the balances tells below if something is missing.
+   bool whole=Full(x,l);Func<string,double> told=w=>{double u;return l.Owners.TryGetValue(w,out u)?u:0;};
    var who=new[]{Zero,Dead}.Concat(Lockers.Where(k=>!whole||told(k)>0)).Concat(creators.Where(c=>!whole||told(c)>0)).Concat(l.Owners.Where(o=>o.Value>0).OrderByDescending(o=>o.Value).Select(o=>o.Key).Where(o=>o!=Zero&&o!=Dead&&!Lockers.Contains(o)).Take(MostChecked)).Distinct().ToArray();
    var v=Ask(x,priority,x.Block,new[]{ChainAsk.Call(p.Pair,"0x18160ddd")}.Concat(who.Select(w=>ChainAsk.Call(p.Pair,"0x70a08231"+ChainWord.Pad(w)))).ToArray());if(v==null)return x;
    double? supply=ChainWord.Number(v[0]);if(!supply.HasValue)return Fail(x,AskIssue.Transient,"total de LP desconhecido");
@@ -98,11 +99,13 @@ namespace BNBIntelligence {
    for(int i=0;i<who.Length;i++){double? b=ChainWord.Number(v[1+i]);if(!b.HasValue)return Fail(x,AskIssue.Transient,"saldo de LP sem resposta");held[who[i]]=b.Value;}
    // Balances that do not fit in the total mean that the events do not tell the whole story: only what was read on the chain stays.
    if(held.Values.Sum()>x.Supply*1.000001){l.Cut=true;held=who.ToDictionary(w=>w,w=>held[w]);foreach(var k in Lockers.Concat(creators))if(!held.ContainsKey(k))return Fail(x,AskIssue.Transient,"os saldos de LP não fecham com o total");}
+   if(whole&&Math.Abs(held.Values.Sum()-x.Supply)>x.Supply*.001){l.Late=x.Block;foreach(var c in creators)if(!who.Contains(c))x.CreatorAsked=false;}
    x.Burned=held[Zero]+held[Dead];if(x.CreatorAsked)x.Creator=x.Pct(creators.Sum(c=>held[c]));if(!Locks(x,p,held,priority))return x;
    var owners=held.Where(h=>h.Value>0&&!Lockers.Contains(h.Key)&&h.Key!=Zero&&h.Key!=Dead).OrderByDescending(h=>h.Value).ToArray();
    if(!Owners(x,owners,priority))return x;x.Unknown=Math.Max(0,x.Supply-held.Values.Sum());if(x.Unknown<x.Supply*1e-9)x.Unknown=0;Moves(x,l,x.Supply);x.Ok=true;return x;
   }
-  static void Moves(LiquidityAudit x,LpLedger l,double now){x.Adds=l.Adds;x.Removes=l.Removes;x.Whole=l.Origin&&!l.Cut&&l.To>=x.Block;x.Removed=l.Removes==0&&l.To<x.Block?null:RemovedPct(l.Moves,now);}
+  static bool Full(LiquidityAudit x,LpLedger l){return l.Origin&&!l.Cut&&l.To>=x.Block-NearHead;}
+  static void Moves(LiquidityAudit x,LpLedger l,double now){x.Adds=l.Adds;x.Removes=l.Removes;x.Whole=Full(x,l)&&l.Late!=x.Block;x.Removed=l.Removes==0&&l.To<x.Block-NearHead?null:RemovedPct(l.Moves,now);}
   // A wallet can take its LP. A contract that nobody identified may be another locker, a farm or a disguise, so it is neither free nor locked.
   static bool Owners(LiquidityAudit x,KeyValuePair<string,double>[] owners,StudyPriority priority){
    if(owners.Length==0)return true;var big=owners.Where(o=>x.Pct(o.Value)>=WorthCode).Take(MostCode).ToArray();var code=big.Length==0?new object[0]:Ask(x,priority,x.Block,big.Select(o=>ChainAsk.Code(o.Key)).ToArray());if(code==null)return false;
