@@ -1,0 +1,33 @@
+# Testa o atualizador do Windows com pacotes ficticios, chave criada na hora e um servidor local. Nunca publica: sem segredos e token somente leitura.
+name: Verificar atualizador
+on:
+  pull_request:
+    paths: ['atualizador/**', 'tests/atualizador/**', 'downloads/**', 'src/140-*', 'src/141-*', juntar.ps1, '.github/workflows/verificar-atualizador.yml', '.github/workflows/publicar.yml']
+permissions:
+  contents: read
+concurrency:
+  group: bnb-atualizador-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  testar:
+    name: ${{ matrix.nome }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nome: Atualizador antigo, args: '-Grupo antigo'}
+          - {nome: Atualizador novo, args: '-Grupo novo'}
+          - {nome: Canal e publicacao, args: '-Grupo canal'}
+          - {nome: Disco cheio, args: '-Grupo disco'}
+          - {nome: Queda do processo, args: '-Grupo queda -Modo cai'}
+          - {nome: Queda no meio da escrita, args: '-Grupo queda -Modo meio'}
+          - {nome: Escrita que falha, args: '-Grupo queda -Modo falha'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testar
+        shell: powershell
+        run: .\tests\atualizador\Testar.ps1 ${{ matrix.args }}

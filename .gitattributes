@@ -1,0 +1,6 @@
+# Estes arquivos vao byte a byte para a pasta do usuario e sao conferidos por hash.
+atualizador/*.ps1 -text
+atualizador/*.cmd -text
+atualizador/*.txt -text
+tests/atualizador/Atualizador-1.ps1 -text
+downloads/*.zip binary

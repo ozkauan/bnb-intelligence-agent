@@ -1,0 +1,71 @@
+BNB INTELLIGENCE AGENT - ATUALIZADOR WINDOWS (PAPER ONLY)
+======================================================
+1. Feche o BNB Intelligence Agent.
+2. Extraia TODO o ZIP diretamente na pasta em que ja estao Agent.cs,
+   iniciar.cmd e BNB-Intelligence.exe. Nao extraia em uma subpasta.
+3. Execute Instalar.cmd uma unica vez. Ele guarda o iniciar.cmd anterior.
+4. Continue usando BNB-Intelligence.exe normalmente.
+   Sem canal online configurado, nada sera baixado. A versao atual funciona.
+   Nenhum dado de paper trading e apagado. Nao exige administrador.
+
+SE VOCE JA TEM O ATUALIZADOR
+============================
+Feche o agente, extraia o ZIP por cima da mesma pasta e execute
+Instalar.cmd. So os programas do atualizador mudam. Agent.cs, a pasta
+.atualizador (canal, chave publica, versao anterior) e seus dados ficam.
+O atualizador 2 recebe codigo de ate 16 MiB, contra 2 MiB do anterior.
+
+ATIVACAO DO CANAL ONLINE (UMA VEZ)
+=================================
+Crie um repositorio GitHub novo e PUBLICO, com branch main.
+Somente codigo original do bot sera publicado: NAO envie seu historico,
+chaves de carteira, seed phrase, dados da Axiom, .atualizador ou arquivos
+de configuracao. O codigo do bot ficara visivel publicamente.
+Conecte o GitHub ao ChatGPT se quiser que ele publique atualizacoes futuras.
+Diga o nome exato do repositorio (usuario/nome). O conteudo da pasta
+Repositorio deste ZIP e o modelo inicial a ser publicado na raiz do repo,
+inclusive a pasta oculta .github/workflows. Nao copie o ZIP inteiro para la.
+
+Execute Configurar-canal.cmd e informe usuario/nome. O programa gera
+uma chave RSA de PUBLICACAO (nao e uma chave de criptomoeda).
+Em GitHub > repositorio > Settings > Secrets and variables > Actions,
+crie um secret chamado BNB_RELEASE_SIGNING_KEY. Cole a chave gerada
+somente no campo do secret; depois confirme SALVEI no programa.
+Nao cole essa chave em chat, email, issues ou arquivos do repositorio.
+Se o historico ou sincronizacao do clipboard estiver ativo, desative-o
+antes de gerar a chave e limpe o historico depois.
+Nao compartilhe a chave; ela autoriza novas versoes do software.
+O atualizador grava somente a chave PUBLICA localmente. A chave privada
+fica no secret do repositorio e nao e usada pelo agente no dia a dia.
+
+O workflow "Publicar versao paper" compila, testa e assina o pacote
+quando Agent.cs ou release-version.txt mudar na branch main.
+Se o primeiro push ocorreu antes de cadastrar o secret, execute o
+workflow novamente na aba Actions (Run workflow) depois de configura-lo.
+A primeira versao online e 501 (V5 com teste silencioso, mesmo motor).
+Cada proxima versao precisa aumentar release-version.txt. O atualizador
+consulta a branch updates automaticamente a cada abertura do agente.
+Ele nao atualiza enquanto o agente estiver aberto.
+
+SEGURANCA E LIMITES
+==================
+- HTTPS, assinatura RSA-SHA256, SHA-256 do codigo, numero de versao
+  crescente, tamanho limitado, compilacao e teste silencioso.
+- Se o computador desligar durante a troca, a proxima abertura conclui a
+  troca ou volta a versao que funcionava.
+- A assinatura protege contra pacotes alterados; confie em quem controla
+  o repositorio e seu secret. Proteja a conta GitHub com 2FA e limite
+  acesso de escrita. O rotulo paper-only nao prova que um codigo e seguro;
+  revise mudancas e nao autorize funcionalidades de dinheiro real.
+- Se o canal falhar, tenta manter a versao local; se a compilacao local
+  falhar, preserva o ultimo executavel existente, quando disponivel.
+- Restaurar-versao.cmd recupera o codigo anterior a ultima atualizacao
+  aprovada, sem reinstalar a mesma versao rejeitada automaticamente.
+- Logs ficam na pasta .atualizador/log.txt. Historico de paper trading
+  permanece na pasta original do aplicativo em LocalAppData.
+- Para desativar a consulta ao canal, renomeie .atualizador/canal.json.
+  Para remover o atualizador, restaure iniciar-antes-do-updater.cmd como
+  iniciar.cmd. Nao apague o historico.
+- Nenhuma negociacao real, senha de carteira ou automacao de cliques.
+- O atualizador 2 e testado em Windows a cada mudanca, com pacotes
+  ficticios. O canal NAO vem conectado.
