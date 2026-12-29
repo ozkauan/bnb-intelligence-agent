@@ -1,6 +1,6 @@
 # Carteiras: bundles, insiders, snipers e criadores (rodada P0, frente B)
 
-Data: 28/12/2026. Base: PR 29 (contratos da rodada P0), sobre a build 526. Sem número de build.
+Data: 28/12/2026, com a rodada corretiva de 29/12/2026. Base: PR 29 (contratos da rodada P0), sobre a build 526. Sem número de build.
 
 **Resultado:** a infraestrutura está pronta, em observação e desligada por padrão. Nenhum número daqui compra, vende ou bloqueia. **Ela nunca consultou a rede real:** o ambiente de desenvolvimento não alcança os nós da BNB Chain. Tudo abaixo foi medido com dados sintéticos.
 
@@ -13,14 +13,44 @@ Data: 28/12/2026. Base: PR 29 (contratos da rodada P0), sobre a build 526. Sem n
 | Insiders | Ligação demonstrada com o criador, direta ou por uma carteira no meio, ou recebimento antes da primeira compra | `insider_carteiras_n`, `insider_pct`, `insider_pre_lancamento_n`, `insider_pre_lancamento_pct` |
 | Movimento durante a posição | O que entrou e saiu das carteiras ligadas desde a entrada, a cada 2 minutos | `ligadas_saida_pct`, `ligadas_vendas_n` |
 | Snipers | Compras nos primeiros 10 segundos, sem o criador | `sniper_n`, `sniper_inicial_pct`, `sniper_restante_pct`, `sniper_pressao_x`, `sniper_recorrentes_n` |
-| Criadores e financiadores | Memória por endereço, que continua entre sessões, com o destino dos tokens anteriores | `criador`, `criador_tokens_n`, `criador_colapsos_n`, `criador_abandonos_n`, `financiador`, `financiador_tokens_n` |
+| Criadores e financiadores | Memória por endereço, que continua entre sessões, com o destino dos tokens anteriores | `criador`, `criador_tokens_n`, `criador_colapsos_n`, `criador_esvaziados_n`, `criador_abandonos_n`, `financiador`, `financiador_tokens_n` |
 | Concentração real | Pool, queima, contratos, roteadores, corretoras, bloqueadores e plataformas ficam separados das carteiras | `concentracao_real_pct`, `concentracao_grupos_pct`, `concentracao_contratos_pct`, `concentracao_queima_pct` |
 
 Cada leitura leva fonte, bloco, hora em que foi conhecida, cobertura, confiança e limitação. O que não foi lido não tem número e diz o motivo.
 
 **O que nunca junta carteiras:** comprar no mesmo bloco, pagar o mesmo valor, receber BNB de uma corretora, de um contrato ou de um endereço com 10.000 transações ou mais, e receber menos de 0,01% da oferta de alguém. Essas coincidências ficam anotadas como fracas.
 
-Arquivos: `src/111` a `116` (108 KB) e `tests/CadeiaCarteiras.cs`. As opções são "Bundles, insiders e snipers" e "Criadores e financiadores", em Configurações. As duas precisam de "Acesso experimental à BNB Chain".
+Arquivos: `src/111` a `116` (113 KB) e `tests/CadeiaCarteiras.cs`. As opções são "Bundles, insiders e snipers" e "Criadores e financiadores", em Configurações. As duas precisam de "Acesso experimental à BNB Chain".
+
+## Rodada corretiva de 29/12/2026
+
+Resposta à revisão independente do ChatGPT sobre o commit `0fcc758`, na parte desta frente.
+
+| Apontamento | Conclusão | Evidência no código revisado | Correção |
+|---|---|---|---|
+| `Fates` grava colapso antes do segundo operador | **Confirmado** | Uma leitura com um só operador, confiança média, gravava `Collapsed` na memória e no arquivo | Só `colapso_confirmado_utc`, que existe depois que dois operadores diferentes concordam, vira prova. A memória recusa qualquer outro caminho |
+| `FateOf` mantém o pior desfecho mesmo se o segundo operador discordar | **Confirmado** | Depois da primeira resposta errada, "discordam", "não respondeu" e "negado" não mudavam mais nada | O provisório nunca entra, então não há o que desfazer. O que foi provado continua, mesmo se a liquidez voltar |
+| `ReadingBoard.Get` combinado com `q.At` atribui a evidência a um instante anterior | **Confirmado** | O colapso levava a hora da cotação, que pode ser anterior à confirmação | O colapso leva a hora da própria confirmação. Os outros desfechos levam a hora em que o programa aprendeu, com a hora da cotação à parte |
+
+Ao conferir esses três, apareceram outros defeitos do mesmo tipo, todos corrigidos:
+
+1. **"Queda forte" contava como colapso.** É metade da liquidez ou menos e pode ser uma venda grande. Não entra mais.
+2. **O que só a DEX Screener disse era somado ao que a cadeia confirmou.** `criador_colapsos_n` agora conta apenas colapsos com dois operadores. O resto está em `criador_esvaziados_n`. Se só há declaração da fonte, `criador_colapsos_n` fica desconhecida, porque zero seria um falso consolo.
+3. **A hora era cortada no segundo ao gravar**, e depois de reabrir o fato parecia conhecido até um segundo antes. Agora é gravada inteira.
+4. **O dossiê levava a hora do começo da leitura**, não a do fim, segundos ou minutos depois. Vale para as leituras gravadas e para os endereços da memória.
+5. **A prova podia sair da memória por falta de espaço** depois de seis mudanças de desfecho. Agora saem as repetições.
+6. **O colapso só era aprendido se chegasse outra cotação.** Um pool morto pode não ter outra. Agora a prova é procurada sem cotação.
+7. **Mudança do relógio do computador** podia criar abandono ou esvaziamento falso. As esperas usam o contador da sessão. Relógio que volta para antes da entrada dava zero vendas das carteiras ligadas, e agora dá desconhecido.
+
+**Instantes guardados em cada desfecho:** quando ficou conhecido, hora da cotação, hora do bloco lido, primeira evidência e número de operadores. O bloco lido mostra que a queda já tinha acontecido. Não é o bloco da retirada.
+
+**Dados já gravados:** um colapso antigo sem o número de operadores volta a desconhecido ao abrir, sem apagar a linha e sem contar como dano. Leituras de dossiês das regras B1 não são restauradas. As regras agora são B2.
+
+**Como foi testado:** o grupo novo "p0 carteiras colapso" cobre primeiro operador errado, segundo discordante, segundo sem resposta, impossibilidade de verificar, negação, queda forte, programa fechado entre as respostas, dois operadores concordantes, recuperação posterior e repetição depois de reabrir. No código revisado, 20 das 25 conferências desse cenário falham. No corrigido, todas passam.
+
+**Dois testes antigos foram corrigidos porque descreviam o defeito:** um esperava colapso com uma leitura sem segundo operador, e outro esperava zero vendas com o relógio atrasado. O segundo agora exige "desconhecido". O primeiro deu lugar ao grupo novo, que é mais rigoroso.
+
+**Pendente:** se o relógio do computador estiver muito adiantado na abertura, a memória esquece endereços vistos uma única vez, como se tivessem passado 30 dias. A cópia anterior do arquivo fica guardada. E um colapso confirmado enquanto este estudo está desligado só é aprendido se a leitura ainda estiver no quadro.
 
 ## Hipóteses
 
@@ -92,11 +122,11 @@ Pela documentação lida, o plano gratuito dá 10 milhões de unidades por mês,
 - Pools sem contrato próprio (V4 e Infinity) não têm a pressão dos snipers, porque o saldo do pool não é legível.
 - A assinatura do evento de criação da Four.meme é pública, mas não foi publicada por ela, e não foi conferida na rede.
 - A lista de corretoras tem só a Binance, de novembro de 2022, e parte dela mudou depois. O limite de 10.000 transações cobre o que a lista não tem.
-- A memória só conhece o que este programa viu. "Perdeu a liquidez" não diz quem a retirou.
+- A memória só conhece o que este programa viu. "Colapso de liquidez" não diz quem a retirou, e não prova retirada de LP.
 - Token antigo tem só a concentração, com as oito maiores carteiras da lista da GoPlus. O valor é um mínimo, e o máximo possível aparece junto.
 
 ## Testes
 
-14 grupos "p0 carteiras", 14.715 verificações, 13 s: grupos e falsos positivos, origem do BNB, insiders, snipers e vendas, concentração, alcance do nó, falhas de RPC, cota, memória, criações, fila, janela, reinício e custo. Nenhum teste existente foi alterado.
+15 grupos "p0 carteiras": grupos e falsos positivos, origem do BNB, insiders, snipers e vendas, concentração, alcance do nó, falhas de RPC, cota, memória, criações, fila, janela, colapso, reinício e custo.
 
 No Linux, a suíte completa passou sem falhas, e `--decisoes` deu as mesmas 84.076 linhas da 526. O hash de decisão continua `e40193a7311eaaef`. O resultado do Windows fica no PR.

@@ -51,9 +51,9 @@ namespace BNBIntelligence {
  // The study inside the program, off until Kauan turns it on. It listens to what the program did, reads the chain through the spare access and writes in the board.
  public partial class MainForm {
   readonly WalletQueue walletQueue=new WalletQueue();readonly Dictionary<string,ChainDossier> walletActive=new Dictionary<string,ChainDossier>(StringComparer.Ordinal);readonly Dictionary<string,int> walletStates=new Dictionary<string,int>();readonly FateWatch fateWatch=new FateWatch();
-  struct QuoteNote {public string Address,Key;public AssetKey Asset;public double? Liquidity,Volume,Trades;public bool Frozen;public DateTime At;}struct CreatorNote {public AssetKey Asset;public string Creator;}
+  struct QuoteNote {public string Address,Key;public AssetKey Asset;public double? Liquidity,Volume,Trades;public bool Frozen;public DateTime At;public double Clock;}struct CreatorNote {public AssetKey Asset;public string Creator;}
   readonly List<QuoteNote> walletQuotes=new List<QuoteNote>();readonly List<CreatorNote> walletCreators=new List<CreatorNote>();readonly Dictionary<string,DateTime> walletPast=new Dictionary<string,DateTime>(StringComparer.Ordinal);readonly Dictionary<string,long> walletNext=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
-  AddressMemory walletMemory;bool walletBusy,walletReady,walletHearing;DateTime walletSaved,walletLaunch;internal Task walletTask;int walletRequests,walletFaults,walletLaunches,walletLost;string walletGap,walletFolder;double walletMs;
+  static readonly Stopwatch walletClock=Stopwatch.StartNew();AddressMemory walletMemory;bool walletBusy,walletReady,walletHearing;DateTime walletSaved,walletLaunch;internal Task walletTask;int walletRequests,walletFaults,walletLaunches,walletLost;string walletGap,walletFolder;double walletMs;
   bool WalletOn{get{return Studies.On(Studies.Buyers)||Studies.On(Studies.Creators);}}
   internal const long WalletBytes=80L*1024*1024;const string WalletFiles="dossies-*.ndjson";
 
@@ -67,7 +67,7 @@ namespace BNBIntelligence {
   // Runs inside the program: it only takes notes.
   void HearWallets(Moment m){
    if(!PublicApi.IsAddress(m.Address))return;var t=m.Token;
-   if(m.Kind==MomentKind.Quote){if(t==null||!Studies.On(Studies.Creators))return;lock(walletQuotes)if(walletQuotes.Count<3000)walletQuotes.Add(new QuoteNote{Address=m.Address,Asset=AssetKey.Of(t),Liquidity=t.Liquidity,Volume=t.Volume,Trades=t.Buys+t.Sells,Frozen=t.Frozen,At=t.Seen});else walletLost++;return;}
+   if(m.Kind==MomentKind.Quote){if(t==null||!Studies.On(Studies.Creators))return;lock(walletQuotes)if(walletQuotes.Count<3000)walletQuotes.Add(new QuoteNote{Address=m.Address,Asset=AssetKey.Of(t),Liquidity=t.Liquidity,Volume=t.Volume,Trades=t.Buys+t.Sells,Frozen=t.Frozen,At=t.Seen,Clock=walletClock.Elapsed.TotalSeconds});else walletLost++;return;}
    if(m.Kind==MomentKind.Order||m.Kind==MomentKind.Exit||t==null||!string.Equals(t.Pair,m.Pair,StringComparison.OrdinalIgnoreCase))return;var asset=AssetKey.Of(t);string creator=t.RecentSecurity&&PublicApi.IsAddress(t.Creator)?t.Creator:"";
    if(Studies.On(Studies.Creators)&&creator!="")lock(walletCreators)if(walletCreators.Count<1000)walletCreators.Add(new CreatorNote{Asset=asset,Creator=creator});
    if(!Studies.On(Studies.Buyers)||!PoolIdentity.Executable(t))return;bool entry=m.Kind==MomentKind.Entry;if(!entry&&walletQueue.Knows(asset.ToString()))return;
@@ -77,9 +77,9 @@ namespace BNBIntelligence {
   async Task WalletWork(DateTime now){
    var clock=Stopwatch.StartNew();
    try{
-    if(!walletReady){walletFolder=StudyFolder("carteiras");string folderNow=walletFolder;var opened=await Task.Run(()=>{var m=new AddressMemory(folderNow,now);var past=WalletRecords(folderNow,now.AddHours(-WalletQueue.KeepHours));PruneWallets(folderNow,now);return new{Memory=m,Past=past,Next=ReadNext(folderNow)};});if(closing)return;walletMemory=opened.Memory;foreach(var r in opened.Past)RestoreWallet(r,now);foreach(var x in opened.Next)walletNext[x.Key]=x.Value;if(walletMemory.Damaged>0)Log("Memória de endereços: "+walletMemory.Damaged+" linhas danificadas foram ignoradas.");if(walletMemory.Fault!=null)Log("Memória de endereços sem gravação: "+walletMemory.Fault+". O arquivo foi preservado.");HeldWallets(now);walletReady=true;}
+    if(!walletReady){walletFolder=StudyFolder("carteiras");string folderNow=walletFolder;var opened=await Task.Run(()=>{var m=new AddressMemory(folderNow,now);var past=WalletRecords(folderNow,now.AddHours(-WalletQueue.KeepHours));PruneWallets(folderNow,now);return new{Memory=m,Past=past,Next=ReadNext(folderNow)};});if(closing)return;walletMemory=opened.Memory;foreach(var r in opened.Past)RestoreWallet(r,now);foreach(var x in opened.Next)walletNext[x.Key]=x.Value;if(walletMemory.Damaged>0)Log("Memória de endereços: "+walletMemory.Damaged+" linhas danificadas foram ignoradas.");if(walletMemory.Unproven>0)Log("Memória de endereços: "+walletMemory.Unproven+" colapsos antigos sem dois operadores voltaram a desconhecido.");if(walletMemory.Fault!=null)Log("Memória de endereços sem gravação: "+walletMemory.Fault+". O arquivo foi preservado.");HeldWallets(now);walletReady=true;}
     QuoteNote[] quotes;CreatorNote[] creators;lock(walletQuotes){quotes=walletQuotes.ToArray();walletQuotes.Clear();}lock(walletCreators){creators=walletCreators.ToArray();walletCreators.Clear();}
-    var memory=walletMemory;if(quotes.Length+creators.Length>0)await Task.Run(()=>{Fates(memory,quotes);foreach(var c in creators){memory.Add(c.Creator,AddressRole.Creator,c.Asset.Address,0,"GoPlus",now);WalletPast(c.Asset,c.Creator,null,null,now);}});
+    var memory=walletMemory;await Task.Run(()=>{Fates(memory,quotes,now);foreach(var c in creators){memory.Add(c.Creator,AddressRole.Creator,c.Asset.Address,0,"GoPlus",now);WalletPast(c.Asset,c.Creator,null,null,now);}});
     if(closing)return;var chain=SpareChain.Now;string refusal=chain.Refusal(ChainCollector.Study);
     if(refusal==null){
      if(Studies.On(Studies.Creators)&&now-walletLaunch>=TimeSpan.FromMinutes(5)){walletLaunch=now;await ReadLaunches(chain,now);if(closing)return;}
@@ -116,6 +116,7 @@ namespace BNBIntelligence {
 
   // In a background task. The memory is asked before it learns from this dossier, so a token never counts itself.
   void Publish(ChainDossier d,DateTime? entry,DateTime now,bool record){
+   now=Later(now); // the reading took seconds, and nothing of it was known when it began
    var f=d.Facts;var rows=ChainReadings.Of(d);var memory=walletMemory;bool first=d.Follows==0;
    if(Studies.On(Studies.Creators)){
     var mine=f.Funding.Where(x=>MultiEvidence.AddressEquals(x.Wallet,f.Creator)&&ChainPlaces.People(ChainPlaces.Of(x.Funder,f))&&!Busy(f,x.Funder)).OrderByDescending(x=>x.Block).FirstOrDefault();var snipers=d.Report==null||d.Report.Missing!=null?null:d.Report.Wallets.Where(w=>w.Sniper).Select(w=>w.Address).ToArray();
@@ -124,7 +125,7 @@ namespace BNBIntelligence {
    }
    if(entry.HasValue)rows.AddRange(ChainReadings.SinceEntry(d,entry.Value));foreach(var r in rows)ReadingBoard.Put(d.Of.Asset,r);
    if(first||record)DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,first?"leitura":"acompanhamento"));if(first)GroupsLog(d);
-   if(record)SaveWallet(new WalletRecord{At=History.Text(now),Ca=f.Token,Pair=f.Pair,Dex=d.Of.Asset.Dex,Symbol=d.Of.Symbol,State=StateName(d.State),Why=d.Why,Reason=d.Of.Why,Requests=d.Questions,Moves=f.Moves.Count+f.Later.Count,Follows=d.Follows,Rows=rows.Select(r=>{var x=r.Copy();x.KnownAt=now;return x;}).ToList()});
+   now=Later(now);if(record)SaveWallet(new WalletRecord{At=History.Text(now),Ca=f.Token,Pair=f.Pair,Dex=d.Of.Asset.Dex,Symbol=d.Of.Symbol,State=StateName(d.State),Why=d.Why,Reason=d.Of.Why,Requests=d.Questions,Moves=f.Moves.Count+f.Later.Count,Follows=d.Follows,Rows=rows.Select(r=>{var x=r.Copy();x.KnownAt=now;return x;}).ToList()});
   }
   static bool Busy(ChainFacts f,string a){long n;return f.Nonces.TryGetValue(a,out n)&&n>=ChainAnalysis.ServiceNonce;}
   static void GroupsLog(ChainDossier d){
@@ -136,14 +137,16 @@ namespace BNBIntelligence {
    if(ReadingBoard.Get(asset,"criador")!=null)return; // the dossier knows more than the source
    foreach(var r in ChainReadings.Past(walletMemory,asset.Address,creator,snipers,funder,now))ReadingBoard.Put(asset,r);
   }
-  void Fates(AddressMemory memory,QuoteNote[] quotes){
-   foreach(var q in quotes)if(memory.Follows(q.Address)){
-    var proof=ReadingBoard.Get(q.Asset,"liquidez_colapso");if(proof!=null&&proof.State==ReadingState.Proven&&(proof.Text=="colapso confirmado"||proof.Text=="queda forte confirmada"))memory.Fate(q.Address,TokenFate.Collapsed,"BNB Chain",q.At);
-    var fate=fateWatch.See(q.Asset.ToString(),q.Liquidity,q.Volume,q.Trades,q.Frozen,q.At);if(fate!=TokenFate.Unknown)memory.Fate(q.Address,fate,"DEX Screener",q.At);}
+  // The program learned something at the end of a reading, never at the beginning of the step that asked for it.
+  static DateTime Later(DateTime now){var t=DateTime.UtcNow;return t>now?t:now;}
+  // What the source declares is known now, and the hour of the quote is kept apart. The proof of a collapse has its own hour, and it is looked for without a quote: a dead pool may never have another.
+  void Fates(AddressMemory memory,QuoteNote[] quotes,DateTime now){
+   foreach(var q in quotes)if(memory.Follows(q.Address)){var fate=fateWatch.See(q.Asset.ToString(),q.Liquidity,q.Volume,q.Trades,q.Frozen,q.At,q.Clock);if(fate!=TokenFate.Unknown)memory.Fate(q.Address,fate,"DEX Screener",Later(now),q.At);}
+   if(Studies.On(Studies.Creators))foreach(var x in ReadingBoard.Everywhere(AddressMemory.Proof))if(memory.Follows(x.Key.Address))memory.Collapse(x.Key.Address,x.Value,ReadingBoard.Get(x.Key,AddressMemory.FirstSign));
   }
   async Task ReadLaunches(ISpareChain chain,DateTime now){
    var next=new Dictionary<string,long>(walletNext,StringComparer.OrdinalIgnoreCase);string gap=null;int asked=0;string to=walletFolder;var memory=walletMemory;
-   var made=await Task.Run(()=>{var rows=ChainCollector.Launches(chain,next,out gap,out asked);foreach(var x in rows)memory.Add(x.Creator,AddressRole.Creator,x.Token,x.Block,x.Place,now);try{File.WriteAllLines(Path.Combine(to,"criacoes.txt"),next.Select(x=>x.Key+" "+x.Value.ToString(CultureInfo.InvariantCulture)).ToArray());}catch(IOException){}return rows.Count;});
+   var made=await Task.Run(()=>{var rows=ChainCollector.Launches(chain,next,out gap,out asked);var known=Later(now);foreach(var x in rows)memory.Add(x.Creator,AddressRole.Creator,x.Token,x.Block,x.Place,known);try{File.WriteAllLines(Path.Combine(to,"criacoes.txt"),next.Select(x=>x.Key+" "+x.Value.ToString(CultureInfo.InvariantCulture)).ToArray());}catch(IOException){}return rows.Count;});
    foreach(var x in next)walletNext[x.Key]=x.Value;Spent(2*asked,now);walletLaunches+=made;if(gap!=null)walletGap=gap;DiagnosticsLog.Write("estudo_criacoes","criacoes,consultas,lacuna",made,asked,gap);
   }
   static Dictionary<string,long> ReadNext(string at){var d=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);string path=Path.Combine(at,"criacoes.txt");try{if(File.Exists(path))foreach(var l in File.ReadAllLines(path)){var x=l.Split(' ');long v;if(x.Length==2&&PublicApi.IsAddress(x[0])&&long.TryParse(x[1],NumberStyles.None,CultureInfo.InvariantCulture,out v))d[x[0]]=v;}}catch(IOException){}return d;}
@@ -158,10 +161,10 @@ namespace BNBIntelligence {
   }
   // Oldest days leave first. The file of today never leaves.
   internal static void PruneWallets(string at,DateTime now,long limit=WalletBytes){var all=new DirectoryInfo(at).GetFiles(WalletFiles).OrderByDescending(f=>f.Name,StringComparer.Ordinal).ToArray();long sum=0;for(int i=0;i<all.Length;i++){sum+=all[i].Length;if(i>0&&(sum>limit||now-all[i].LastWriteTimeUtc>TimeSpan.FromDays(30)))all[i].Delete();}}
-  // After a restart the finished readings come back with the moment in which they were known. Nothing is asked again for them.
+  // After a restart the finished readings of the same rules come back with the moment in which they were known. Nothing is asked again for them.
   void RestoreWallet(WalletRecord r,DateTime now){
    var asset=new AssetKey(r.Ca,r.Pair,r.Dex);var at=History.Time(r.At);walletQueue.Learned(asset.ToString(),at);if(now-at>TimeSpan.FromHours(2))return;
-   foreach(var x in r.Rows){x.KnownAt=at;if(x.BlockAt.HasValue)x.BlockAt=DateTime.SpecifyKind(x.BlockAt.Value,DateTimeKind.Utc);var newer=ReadingBoard.Get(asset,x.Key);if(StudyReading.Flaw(x)==null&&(newer==null||newer.KnownAt<at))ReadingBoard.Put(asset,x);}
+   foreach(var x in r.Rows){x.KnownAt=at;if(x.BlockAt.HasValue)x.BlockAt=DateTime.SpecifyKind(x.BlockAt.Value,DateTimeKind.Utc);var newer=ReadingBoard.Get(asset,x.Key);if(StudyReading.Flaw(x)==null&&x.Rules==ChainAnalysis.Version&&(newer==null||newer.KnownAt<at))ReadingBoard.Put(asset,x);}
   }
 
   partial void WalletReport(List<StudyReport> to){to.Add(new StudyReport{Front="B",Title="Carteiras, criadores e grupos",Text=WalletText()});}
@@ -173,7 +176,7 @@ namespace BNBIntelligence {
    b.AppendLine("  sem leitura por falta de vaga "+walletQueue.NoRoom+"   por espera acima de "+WalletQueue.WaitMinutes+" min "+walletQueue.Expired);b.AppendLine("Perguntas feitas ao acesso: "+walletRequests+", na última hora "+walletQueue.LastHour(DateTime.UtcNow)+" de "+WalletQueue.HourQuestions+"   carteiras em acompanhamento: "+walletActive.Values.Sum(d=>d.Watch.Count)+" de "+walletActive.Count+" tokens");
    if(walletGap!=null)b.AppendLine("Última lacuna: "+walletGap);if(walletLost+walletFaults>0)b.AppendLine("Cotações não anotadas: "+walletLost+"   falhas do estudo: "+walletFaults);
    var m=walletMemory;if(m!=null){b.AppendLine("\nMEMÓRIA DE ENDEREÇOS   desde "+m.Since.ToLocalTime().ToString("dd/MM/yyyy")+(m.Fault!=null?"   gravação com falha: "+m.Fault:""));b.AppendLine("Criadores "+m.Count(AddressRole.Creator)+"   financiadores "+m.Count(AddressRole.Funder)+"   compradores dos primeiros segundos "+m.Count(AddressRole.Sniper)+"   criações vistas nas plataformas nesta sessão "+walletLaunches);
-    var again=m.Repeated(AddressRole.Creator,2,15);b.AppendLine("\nCriadores com mais de um token"+(again.Length==0?": nenhum ainda.":""));foreach(var x in again){var fates=x.Value.Select(c=>m.FateOf(c,DateTime.UtcNow)).ToArray();b.AppendLine("  "+x.Key+"   "+x.Value.Length+" tokens   perderam a liquidez "+fates.Count(f=>f>=TokenFate.Drained)+"   abandonados "+fates.Count(f=>f==TokenFate.Abandoned)+"   desfecho desconhecido "+fates.Count(f=>f==TokenFate.Unknown));}}
+    var again=m.Repeated(AddressRole.Creator,2,15);b.AppendLine("\nCriadores com mais de um token"+(again.Length==0?": nenhum ainda.":""));foreach(var x in again){var fates=x.Value.Select(c=>m.FateOf(c,DateTime.UtcNow)).ToArray();b.AppendLine("  "+x.Key+"   "+x.Value.Length+" tokens   perderam a liquidez "+fates.Count(f=>f==TokenFate.Collapsed)+" (dois operadores)   esvaziados segundo a fonte "+fates.Count(f=>f==TokenFate.Drained)+"   abandonados "+fates.Count(f=>f==TokenFate.Abandoned)+"   desfecho desconhecido "+fates.Count(f=>f==TokenFate.Unknown));}}
    b.AppendLine("\nLimites: o nó gratuito guarda cerca de 70 minutos de eventos, então só tokens novos têm os primeiros compradores.\nA origem do BNB de cada carteira exige uma chave gratuita da NodeReal. Sem ela, fica desconhecida.\nGrupo, insider e sniper são hipóteses. Comprar no mesmo bloco ou receber da mesma corretora não liga duas carteiras.");
    return b.ToString();
   }

@@ -59,7 +59,7 @@ namespace BNBIntelligence {
 
  // ---- Conclusions. Pure functions of the facts: the same facts always give the same report.
  public static class ChainAnalysis {
-  public const string Version="B1";
+  public const string Version="B2";
   public const double BlockSeconds=.45;          // docs.bnbchain.org, since January 2026. The logs do not bring the time of the block, so seconds are estimated
   public const int SniperSeconds=10,EarlySeconds=60,JointBlocks=10;
   public const long ServiceNonce=10000;          // an address with this many transactions serves many people: exchange, relayer, shared wallet

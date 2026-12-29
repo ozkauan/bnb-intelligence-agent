@@ -50,7 +50,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static partial void WalletTests(Dictionary<string,Action> to,FakeNet net){
    to["p0 carteiras grupos"]=WalletGroups;to["p0 carteiras origem do BNB"]=WalletFunding;to["p0 carteiras insiders"]=WalletInsiders;to["p0 carteiras snipers e vendas"]=WalletSnipers;to["p0 carteiras concentracao"]=WalletShares;to["p0 carteiras alcance do no"]=WalletReach;
-   to["p0 carteiras falhas"]=WalletFailures;to["p0 carteiras cota"]=WalletQuota;to["p0 carteiras memoria"]=WalletMemoryTest;to["p0 carteiras criacoes"]=WalletLaunches;to["p0 carteiras fila"]=WalletQueueTest;to["p0 carteiras janela"]=()=>WalletWindow(net);to["p0 carteiras reinicio"]=()=>WalletRestart(net);to["p0 carteiras custo"]=WalletCost;
+   to["p0 carteiras falhas"]=WalletFailures;to["p0 carteiras cota"]=WalletQuota;to["p0 carteiras memoria"]=WalletMemoryTest;to["p0 carteiras criacoes"]=WalletLaunches;to["p0 carteiras fila"]=WalletQueueTest;to["p0 carteiras janela"]=()=>WalletWindow(net);to["p0 carteiras colapso"]=()=>WalletCollapse(net);to["p0 carteiras reinicio"]=()=>WalletRestart(net);to["p0 carteiras custo"]=WalletCost;
   }
   static string Wa(int n){return WalletWorld.A(n);}
   static ChainDossier Read(WalletWorld w,Action<ChainCandidate> also=null){
@@ -132,7 +132,7 @@ namespace BNBIntelligence {
    w=pack();w.Deposit(b+200,Wa(1),5000000);w.Deposit(b+202,Wa(2),5000000);t=Told(Read(w));Is(t,"vendas_coordenadas_n",0,"deposito nao e venda");w.Deaf=true;t=Told(Read(w));Is(t,"vendas_coordenadas_n",1,"sem as trocas");Check(t["vendas_coordenadas_n"].Limits.Contains("depósito de liquidez")&&t["vendas_coordenadas_n"].Trust==Trust.Low,"a duvida e dita");
    // Followed later: only what is new is read, and the sales of the group after the first reading count.
    w=pack();d=Read(w);Is(Told(d),"vendas_coordenadas_n",0,"antes");var entry=w.Chain.At(w.Chain.Head);long head=w.Chain.Head;w.Chain.Head+=1000;w.Sell(head+500,Wa(1),10000000);w.Sell(head+503,Wa(2),20000000);int calls=w.Calls;Check(ChainCollector.Follow(w,d,StudyPriority.Position,w.Chain.At(w.Chain.Head)),"acompanhamento");t=Told(d);Is(t,"vendas_coordenadas_n",1,"depois");Is(t,"bundle_restante_pct",1,"depois");Check(w.Calls-calls<=4,"poucas consultas: "+(w.Calls-calls));
-   var since=ChainReadings.SinceEntry(d,entry).ToDictionary(r=>r.Key);foreach(var r in since.Values)Check(StudyReading.Flaw(r)==null,"leitura valida");Check(Close(since["ligadas_saida_pct"].Value.Value,3)&&since["ligadas_vendas_n"].Value==2,"saida das ligadas desde a entrada");Check(ChainReadings.SinceEntry(d,w.Chain.At(w.Chain.Head)).All(r=>r.Value==0),"o que veio antes da entrada nao conta");Check(ChainReadings.SinceEntry(d,w.Chain.At(w.Chain.Head).AddHours(9)).All(r=>r.Value==0),"relogio adiantado nao inventa saida");
+   var since=ChainReadings.SinceEntry(d,entry).ToDictionary(r=>r.Key);foreach(var r in since.Values)Check(StudyReading.Flaw(r)==null,"leitura valida");Check(Close(since["ligadas_saida_pct"].Value.Value,3)&&since["ligadas_vendas_n"].Value==2,"saida das ligadas desde a entrada");Check(ChainReadings.SinceEntry(d,w.Chain.At(w.Chain.Head)).All(r=>r.Value==0),"o que veio antes da entrada nao conta");Check(ChainReadings.SinceEntry(d,w.Chain.At(w.Chain.Head).AddHours(9)).All(r=>!r.Has&&r.Value==null&&r.Why.Contains("relógio")),"relogio antes da entrada: desconhecido, nem saida nem zero");
    // A new reading that fails keeps the last one as it was.
    var before=d.Facts.Balances.Count;w.Chain.Fail=AskIssue.Transient;Check(!ChainCollector.Follow(w,d,StudyPriority.Position,w.Chain.At(w.Chain.Head))&&d.Facts.Balances.Count==before&&d.Follows==1,"falha nao apaga o que se sabia");
    // An older node answers with a block from the past: it is not used.
@@ -209,7 +209,7 @@ namespace BNBIntelligence {
     Check(!m.Add("0x8894e0a0c962cb723c1976a4421c95949be2d4e3",AddressRole.Funder,Wa(101),1,"x",t0)&&!m.Add("abc",AddressRole.Creator,Wa(101),1,"x",t0),"servico conhecido nao vira pessoa");Check(!m.Fate(Wa(555),TokenFate.Drained,"x",t0)&&m.Fate(Wa(101),TokenFate.Active,"DEX Screener",t0.AddMinutes(5))&&m.Fate(Wa(101),TokenFate.Drained,"DEX Screener",t0.AddHours(3))&&m.Fate(Wa(101),TokenFate.Active,"DEX Screener",t0.AddHours(4)),"desfechos so de quem interessa");m.Save();
     // The question is about a moment: what came later does not exist for it.
     Func<DateTime,Dictionary<string,StudyReading>> ask=at=>{var rows=ChainReadings.Past(m,Wa(103),Wa(1),null,null,at);foreach(var r in rows)Check(StudyReading.Flaw(r)==null,"leitura valida: "+r.Key);return rows.ToDictionary(r=>r.Key);};
-    var q=ask(t0.AddMinutes(30));Is(q,"criador_tokens_n",1,"aos 30 min");Is(q,"criador_colapsos_n",0,"aos 30 min");q=ask(t0.AddHours(5));Is(q,"criador_tokens_n",2,"as 5 h");Is(q,"criador_colapsos_n",1,"encher de novo nao apaga o colapso");Check(q["criador_colapsos_n"].Coverage==.5&&q["criador_tokens_n"].State==ReadingState.Estimated&&q["criador_tokens_n"].Limits.Contains("Só conhece"),"cobertura dos desfechos");
+    var q=ask(t0.AddMinutes(30));Is(q,"criador_tokens_n",1,"aos 30 min");Is(q,"criador_colapsos_n",0,"aos 30 min");q=ask(t0.AddHours(5));Is(q,"criador_tokens_n",2,"as 5 h");Is(q,"criador_esvaziados_n",1,"encher de novo nao apaga o que a fonte disse");Is(q,"criador_colapsos_n",null,"a fonte sozinha nao prova colapso, e zero seria falso consolo");Check(q["criador_colapsos_n"].Why.Contains("sem confirmação de dois operadores")&&q["criador_esvaziados_n"].Coverage==.5&&q["criador_tokens_n"].State==ReadingState.Estimated&&q["criador_tokens_n"].Limits.Contains("Só conhece"),"cobertura dos desfechos");
     q=ChainReadings.Past(m,Wa(102),Wa(1),null,null,t0.AddMinutes(-1)).ToDictionary(r=>r.Key);Is(q,"criador_tokens_n",0,"antes de tudo");Is(ChainReadings.Past(m,Wa(101),Wa(1),null,null,t0.AddHours(2)).ToDictionary(r=>r.Key),"criador_colapsos_n",null,"token anterior com desfecho desconhecido");Is(ChainReadings.Past(m,Wa(103),"",null,null,t0).ToDictionary(r=>r.Key),"criador_tokens_n",null,"sem criador");
     // Restart: the same memory. A line cut by a crash and a strange line are ignored, and the rest stays.
     var back=new AddressMemory(dir,t0.AddDays(1));Check(back.Rows==2&&back.Damaged==0&&back.FateOf(Wa(101),t0.AddDays(1))==TokenFate.Drained&&back.Since==t0,"reabriu igual");File.AppendAllText(path,"lixo\n{\"v\":1,\"t\":\"e\",\"a\":\"0xab");back=new AddressMemory(dir,t0.AddDays(1));Check(back.Rows==2&&back.Damaged==2&&back.Fault==null,"linhas danificadas");Check(File.Exists(path+".bak"),"o arquivo anterior fica guardado");back.Add(Wa(2),AddressRole.Creator,Wa(104),1,"x",t0.AddDays(1));back.Save();Check(new AddressMemory(dir,t0.AddDays(1)).Rows==3,"grava depois da recuperacao");
@@ -219,6 +219,7 @@ namespace BNBIntelligence {
     using(new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){var shut=new AddressMemory(dir,t0);if(shut.Fault!=null){shut.Add(Wa(3),AddressRole.Creator,Wa(105),1,"x",t0);shut.Save();}}Check(new AddressMemory(dir,t0.AddDays(1)).Rows==3,"arquivo em uso preservado");
     // Forgetting: one appearance leaves after 30 days, who came back stays.
     back=new AddressMemory(dir,t0.AddDays(40));Check(back.Tokens(Wa(1),AddressRole.Creator,t0.AddDays(40),null).Length==2&&back.Tokens(Wa(2),AddressRole.Creator,t0.AddDays(40),null).Length==0,"quem reaparece fica");
+    WalletProof(t0);
     // A factory is not one person.
     m=new AddressMemory(null,t0);for(int i=0;i<AddressMemory.ManyTokens+1;i++)m.Add(Wa(7),AddressRole.Creator,Wa(1000+i),1,"x",t0);q=ask(t0);Check(ChainReadings.Past(m,Wa(103),Wa(7),null,null,t0).Where(r=>r.Key.StartsWith("criador_",StringComparison.Ordinal)).All(r=>!r.Has&&r.Why.Contains("fábrica")),"fabrica de tokens");
     // Who is always among the first ones, and who paid for other creators.
@@ -230,6 +231,67 @@ namespace BNBIntelligence {
    var watch=new FateWatch();var now=t0;Func<double?,double?,double?,bool,int,TokenFate> see=(liq,vol,n,frozen,sec)=>{now=now.AddSeconds(sec);return watch.See("a",liq,vol,n,frozen,now);};
    Check(see(20000,100,5,false,0)==TokenFate.Active&&see(100,100,5,false,30)==TokenFate.Unknown&&see(20000,100,5,false,30)==TokenFate.Unknown,"uma leitura vazia nao basta");Check(see(100,100,5,false,30)==TokenFate.Unknown&&see(null,null,null,false,30)==TokenFate.Unknown&&see(100,100,5,false,30)==TokenFate.Unknown&&see(100,100,5,false,40)==TokenFate.Drained&&see(100,100,5,false,40)==TokenFate.Unknown,"esvaziado em tres leituras, dito uma vez");
    watch=new FateWatch();now=t0;for(int i=0;i<4;i++)Check(see(5000,0,0,false,600)==TokenFate.Unknown,"quieto ainda");Check(see(5000,0,0,false,600)==TokenFate.Abandoned,"30 minutos sem negocios");Check(see(5000,50,2,false,60)==TokenFate.Active,"voltou");watch=new FateWatch();for(int i=0;i<9;i++)Check(see(5000,null,null,false,600)==TokenFate.Unknown&&see(5000,0,0,true,600)==TokenFate.Unknown,"dado ausente ou copia parada nao e abandono");Check(new FateWatch().See("b",3,1,1,false,t0)==TokenFate.Active,"pool que sempre foi pequeno nao foi esvaziado");
+  }
+
+  // What the study of the collapse writes when the second operator agreed.
+  static StudyReading Proof2(DateTime known,DateTime? block,long number=77){return new StudyReading{Key="colapso_confirmado_utc",State=ReadingState.Proven,Trust=Trust.High,Text=History.Text(known),KnownAt=known,Block=number,BlockAt=block,Source="no 1 + no 2"};}
+  static void WalletProof(DateTime t0){
+   string dir=NewFolder(),path=Path.Combine(dir,AddressMemory.FileName),token=Wa(101);
+   try{
+    var known=t0.AddMinutes(9).AddTicks(1234567);var m=new AddressMemory(dir,t0);m.Add(Wa(1),AddressRole.Creator,token,10,"BNB Chain",t0);
+    // Only the definitive indicator, whole, is a proof.
+    Check(!m.Fate(token,TokenFate.Collapsed,"BNB Chain",known),"colapso nao entra sem prova");Check(!m.Collapse(token,null),"sem leitura");
+    var bad=Proof2(known,null);bad.State=ReadingState.Estimated;Check(!m.Collapse(token,bad),"estimado nao prova");bad=Proof2(known,null);bad.Block=null;Check(!m.Collapse(token,bad),"sem bloco nao prova");bad=Proof2(known,null);bad.Key="liquidez_colapso";bad.Text="colapso confirmado";Check(!m.Collapse(token,bad),"o estado atual nao e a prova");
+    var first=new StudyReading{Key="colapso_primeira_evidencia_utc",State=ReadingState.Estimated,Text=History.Text(known.AddSeconds(-7)),Limits="um operador",Source="no 1"};Check(m.Collapse(token,Proof2(known,known.AddSeconds(-3)),first)&&!m.Collapse(token,Proof2(known,known.AddSeconds(-3)),first)&&!m.Collapse(token,Proof2(known.AddHours(1),null)),"a mesma prova entra uma vez");m.Save();
+    // The four times are kept apart and come back whole, to the tick: a line cut to the second would be known before it was.
+    foreach(var x in new[]{m,new AddressMemory(dir,t0.AddDays(1))}){var e=x.Ends(token).Single();Check(e.Known==known&&e.First==known.AddSeconds(-7)&&e.Happened==known.AddSeconds(-3)&&e.Asked==null&&e.Block==77&&e.Operators==2,"instantes separados");Check(x.FateOf(token,known.AddTicks(-1))==TokenFate.Unknown&&x.FateOf(token,known)==TokenFate.Collapsed,"nada antes do instante em que ficou conhecido");}
+    // The source goes on talking. The proof is never the line that leaves for lack of room.
+    for(int i=0;i<30;i++)m.Fate(token,i%3==0?TokenFate.Active:i%3==1?TokenFate.Drained:TokenFate.Abandoned,"DEX Screener",known.AddMinutes(1+i),known.AddMinutes(i));Check(m.Ends(token).Length==6&&m.FateOf(token,known.AddDays(1))==TokenFate.Collapsed&&m.FateOf(token,known)==TokenFate.Collapsed&&m.Ends(token).Any(e=>e.Fate==TokenFate.Drained&&e.Known-e.Asked==TimeSpan.FromMinutes(1)),"a prova fica");
+    // A line of the first version of this round, written after one operator: it does not become a proof, and it is not damage.
+    File.WriteAllText(path,"{\"v\":1,\"t\":\"e\",\"a\":\""+Wa(1)+"\",\"c\":\""+token+"\",\"r\":\"Creator\",\"b\":10,\"k\":\"2026-01-05T12:00:00Z\",\"s\":\"x\"}\n{\"v\":1,\"t\":\"d\",\"c\":\""+token+"\",\"f\":\"Collapsed\",\"k\":\"2026-01-05T12:00:00Z\",\"s\":\"BNB Chain\"}\n");
+    m=new AddressMemory(dir,t0.AddDays(1));Check(m.Unproven==1&&m.Damaged==0&&m.Rows==1&&m.FateOf(token,DateTime.MaxValue)==TokenFate.Unknown,"linha provisoria antiga volta a desconhecido");Check(m.Collapse(token,Proof2(known,null)),"e a prova ainda pode entrar depois");m.Save();m=new AddressMemory(dir,t0.AddDays(1));Check(m.FateOf(token,DateTime.MaxValue)==TokenFate.Collapsed&&m.Ends(token).Single().Happened==null,"hora do bloco desconhecida continua desconhecida");
+   }finally{Directory.Delete(dir,true);}
+   // The clock of the computer was moved between two quotes. The waits are of the counter: no time passed.
+   var watch=new FateWatch();double sec=1;for(int i=0;i<9;i++)Check(watch.See("a",5000,0,0,false,t0.AddHours(i),sec+=5)==TokenFate.Unknown,"relogio adiantado nao cria abandono");Check(watch.See("a",5000,0,0,false,t0.AddHours(-3),sec+=1800)==TokenFate.Abandoned,"relogio atrasado nao trava a observacao");
+   watch=new FateWatch();watch.See("a",5000,1,1,false,t0,1);for(int i=1;i<5;i++)Check(watch.See("a",1,1,1,false,t0.AddHours(i),1+i*10)==TokenFate.Unknown,"nem esvaziamento");
+  }
+
+  // The study of the collapse speaks, the memory of the creators listens. Only two operators that agree may teach it.
+  static void WalletCollapse(FakeNet net){
+   var w=Scene();var key=new AssetKey(CA,PoolA,Dex);string dir=NewFolder(),path=Path.Combine(dir,"estudos-cadeia","carteiras",AddressMemory.FileName);string other=Wa(900);WalletSetup(w);w.Chain.Off="sem rede";
+   Action<string,ReadingState,string,Trust> say=(k,how,text,trust)=>{bool has=how!=ReadingState.Unknown&&how!=ReadingState.Failed;ReadingBoard.Put(key,new StudyReading{Key=k,State=how,Text=has?text:null,Why=has?null:text,Source="no 1",Limits="um operador",Trust=trust,Block=has?(long?)5:null});};
+   Func<MainForm,double?> falls=f=>ChainReadings.Past(f.walletMemory,other,Wa(1),null,null,DateTime.UtcNow.AddSeconds(1)).Single(r=>r.Key=="criador_colapsos_n").Value;
+   Action<MainForm,Token> quote=(f,t)=>{System.Threading.Thread.Sleep(20);t.Seen=t.Seen.AddSeconds(1);f.HearWallets(new Moment{Kind=MomentKind.Quote,Token=t,Address=CA,Pair=PoolA,Dex=Dex});Steps(f,DateTime.UtcNow,1);};
+   try{
+    using(var f=OpenWallets(dir)){
+     Steps(f,DateTime.UtcNow,1);f.walletMemory.Add(Wa(1),AddressRole.Creator,CA,1,"BNB Chain",DateTime.UtcNow);var t=Safe(Quote(PoolA,1));var began=DateTime.UtcNow;t.Seen=began.AddHours(-1);
+     // The quote is of one hour ago and the program learns now: a question about the hour of the quote finds nothing.
+     quote(f,t);Check(f.walletMemory.FateOf(CA,DateTime.UtcNow)==TokenFate.Active&&f.walletMemory.FateOf(CA,began.AddTicks(-1))==TokenFate.Unknown,"o desfecho fica com a hora em que foi conhecido, nao com a da cotacao");
+     Action<string> clean=what=>{quote(f,t);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)==TokenFate.Active&&falls(f)==0,what);f.walletMemory.Save();Check(!File.ReadAllText(path).Contains("Collapsed"),what+", nem no arquivo");};
+     say("liquidez_colapso",ReadingState.Unknown,"suspeita em verificação",Trust.None);clean("suspeita");
+     // As the reviewed version wrote it after the first answer, and as it is written now.
+     say("liquidez_colapso",ReadingState.Proven,"colapso confirmado",Trust.Medium);clean("primeiro operador, forma antiga");
+     say("liquidez_colapso",ReadingState.Estimated,"queda vista por um operador",Trust.Low);say("colapso_primeira_evidencia_utc",ReadingState.Estimated,History.Text(DateTime.UtcNow),Trust.Low);clean("primeiro operador errado");
+     say("liquidez_colapso",ReadingState.Estimated,"operadores discordam",Trust.Low);clean("segundo operador discorda");
+     say("liquidez_colapso",ReadingState.Estimated,"confirmação incompleta",Trust.Low);clean("segundo operador nao respondeu");
+     say("liquidez_colapso",ReadingState.Failed,"sem resposta",Trust.None);clean("impossivel verificar");
+     say("liquidez_colapso",ReadingState.Proven,"negado pela cadeia",Trust.High);clean("negado");
+     say("liquidez_colapso",ReadingState.Proven,"queda forte confirmada",Trust.High);clean("queda forte pode ser uma venda grande");
+     say("liquidez_colapso",ReadingState.Estimated,"queda vista por um operador",Trust.Low);clean("fechado entre as duas respostas");f.CloseChainStudies();
+    }
+    ReadingBoard.Reset();Moments.Reset();DateTime known;
+    using(var f=OpenWallets(dir)){
+     Steps(f,DateTime.UtcNow,1);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)==TokenFate.Active,"reaberto antes da segunda resposta: continua sem prova");
+     // The second operator agrees. The pool is dead and no other quote arrives.
+     ReadingBoard.Put(key,Proof2(DateTime.UtcNow,DateTime.UtcNow.AddSeconds(-4)));known=ReadingBoard.Get(key,"colapso_confirmado_utc").KnownAt;Steps(f,DateTime.UtcNow,2);
+     Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)==TokenFate.Collapsed&&falls(f)==1,"dois operadores concordam, sem cotacao nova");Check(f.walletMemory.FateOf(CA,known)==TokenFate.Collapsed&&f.walletMemory.FateOf(CA,known.AddTicks(-1))==TokenFate.Active,"conhecido no instante da confirmacao, nunca antes");
+     // The liquidity comes back, and a later suspicion is denied: what was proved happened anyway.
+     var t=Safe(Quote(PoolA,1));say("liquidez_colapso",ReadingState.Proven,"negado pela cadeia",Trust.High);quote(f,t);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)==TokenFate.Collapsed,"a recuperacao posterior nao apaga");f.CloseChainStudies();
+    }
+    // Opened again, the other study writes the same proof with the same hour: one fact, one line.
+    ReadingBoard.Reset();Moments.Reset();ReadingBoard.Put(key,Proof2(known,null));using(var f=OpenWallets(dir)){Steps(f,DateTime.UtcNow,3);Check(f.walletMemory.FateOf(CA,known)==TokenFate.Collapsed&&f.walletMemory.FateOf(CA,known.AddTicks(-1))==TokenFate.Active,"a mesma hora depois de reabrir");f.CloseChainStudies();}
+    Check(File.ReadAllLines(path).Count(l=>l.Contains("Collapsed"))==1,"um fato, uma linha");
+   }finally{WalletReset();}
   }
 
   static void WalletLaunches(){
@@ -279,9 +341,6 @@ namespace BNBIntelligence {
       // The group sells while the position is open.
       long head=w.Chain.Head;w.Chain.Head+=200;w.Sell(head+100,Wa(1),20000000);w.Sell(head+103,Wa(2),20000000);Steps(f,at.AddSeconds(200),2);Check(ReadingBoard.Get(key,"vendas_coordenadas_n").Value==1&&ReadingBoard.Get(key,"bundle_restante_pct").Value==0&&ReadingBoard.Get(key,"ligadas_saida_pct").Value>0,"vendas durante a posicao");Check(State(f)==first,"e nada foi vendido por isso");
       string text=f.WalletText();Check(text.Contains("completos 1")&&text.Contains("Criadores 2")&&!text.Contains("Desligado"),"relatorio: "+text);string stage=NewFolder();f.WalletExport(stage);string sum=File.ReadAllText(Path.Combine(stage,"carteiras-resumo.txt"));Check(sum.Contains("completos 1")&&!sum.Contains(Wa(1)),"exporta o resumo");Directory.Delete(stage,true);
-      // Another study confirmed on the chain that the liquidity left: the memory of the creator learns it. A suspicion that was not confirmed teaches nothing.
-      Action<string,ReadingState> fall=(say,how)=>{var r=new StudyReading{Key="liquidez_colapso",State=how,Text=how==ReadingState.Unknown?null:say,Why=how==ReadingState.Unknown?say:null,Source="BNB Chain",Block=1};ReadingBoard.Put(key,r);t.Seen=t.Seen.AddSeconds(1);f.TrackQuotes(new[]{t},"Monitor");f.HearWallets(new Moment{Kind=MomentKind.Quote,Token=t,Address=CA,Pair=PoolA,Dex=Dex});Steps(f,at.AddSeconds(500),1);};
-      fall("suspeita em verificação",ReadingState.Unknown);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)!=TokenFate.Collapsed,"suspeita nao e colapso");fall("negado pela cadeia",ReadingState.Proven);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)!=TokenFate.Collapsed,"negado nao e colapso");fall("colapso confirmado",ReadingState.Proven);Check(f.walletMemory.FateOf(CA,DateTime.MaxValue)==TokenFate.Collapsed,"colapso confirmado na cadeia");
       // Turned off with the program open: it stops at once.
       Studies.Use(null);int calls=w.Calls;Steps(f,at.AddSeconds(900),2);f.TrackQuotes(new[]{t},"Monitor");Check(w.Calls==calls&&!Moments.Listeners.Any(x=>x.Study=="carteiras"),"desligou na hora");
      }
@@ -299,8 +358,8 @@ namespace BNBIntelligence {
     WalletSetup(w);var at=DateTime.UtcNow;using(var f=OpenWallets(dir)){Steps(f,at,1);f.book=f.books[W];var t=Safe(Quote(PoolA,1));t.Age=8;f.tokens[CA]=t;f.TrackQuotes(new[]{t},"Monitor");f.CaptureDecision(t,W,"teste");Steps(f,at.AddSeconds(1),2);Check(ReadingBoard.Get(key,"sniper_n").Value==3,"lido");f.CloseChainStudies();}
     Check(File.Exists(Path.Combine(mine,AddressMemory.FileName)),"memoria gravada ao fechar");
     // A crash cut the last line. The program opens again without the network: the readings come back, with the moment in which they were known.
-    string day=Directory.GetFiles(mine,"dossies-*.ndjson").Single();File.AppendAllText(day,"{\"At\":\"2026");ReadingBoard.Reset();Moments.Reset();w.Chain.Off="sem rede";int calls=w.Calls;
-    using(var f=OpenWallets(dir)){Steps(f,at.AddSeconds(200),1);var r=ReadingBoard.Get(key,"sniper_n");Check(r!=null&&r.Value==3&&r.KnownAt<=at.AddSeconds(60)&&ReadingBoard.At(key,at.AddMinutes(-5)).Count==0,"voltou com a hora original");Check(w.Calls==calls&&f.walletMemory.Tokens(w.Creator,AddressRole.Creator,at.AddDays(1),null).Length==1,"sem consultar de novo, e com a memoria");
+    string day=Directory.GetFiles(mine,"dossies-*.ndjson").Single();var js=new System.Web.Script.Serialization.JavaScriptSerializer();Func<string,string,StudyReading> line=(k,rules)=>new StudyReading{Key=k,Value=1,State=ReadingState.Estimated,Source="x",Limits="x",Rules=rules};File.AppendAllText(day,js.Serialize(new WalletRecord{At=History.Text(DateTime.UtcNow),Ca=key.Address,Pair=key.Pair,Dex=key.Dex,Rows=new List<StudyReading>{line("regra_antiga","B1"),line("regra_atual",ChainAnalysis.Version)}})+"\n{\"At\":\"2026");ReadingBoard.Reset();Moments.Reset();w.Chain.Off="sem rede";int calls=w.Calls;
+    using(var f=OpenWallets(dir)){Steps(f,at.AddSeconds(200),1);var r=ReadingBoard.Get(key,"sniper_n");Check(r!=null&&r.Value==3&&r.KnownAt<=at.AddSeconds(60)&&ReadingBoard.At(key,at.AddMinutes(-5)).Count==0,"voltou com a hora original");Check(ReadingBoard.Get(key,"regra_antiga")==null&&ReadingBoard.Get(key,"regra_atual")!=null,"leitura de outra versao das regras nao volta");Check(w.Calls==calls&&f.walletMemory.Tokens(w.Creator,AddressRole.Creator,at.AddDays(1),null).Length==1,"sem consultar de novo, e com a memoria");
      var t=Safe(Quote(PoolA,1));t.Age=8;f.tokens[CA]=t;f.book=f.books[W];f.CaptureDecision(t,W,"teste");Check(f.walletQueue.Waiting==0,"o que ja foi lido nao volta para a fila");}
     // Interrupted in the middle of a dossier: nothing half written, and the next session reads it again.
     w=Scene();w.SleepMs=40;WalletSetup(w);string other=NewFolder();var g=OpenWallets(other);Steps(g,at,1);var q=Safe(Quote(PoolA,1));q.Age=8;g.book=g.books[W];g.tokens[CA]=q;g.TrackQuotes(new[]{q},"Monitor");g.CaptureDecision(q,W,"teste");g.WalletTick(at.AddSeconds(50));Check(g.walletBusy,"lendo");g.closing=true;var running=g.walletTask;g.CloseChainStudies();Wait(running);g.Dispose();Check(ReadingBoard.Get(key,"sniper_n")==null&&Directory.GetFiles(Path.Combine(other,"estudos-cadeia","carteiras"),"dossies-*").Length==0,"dossie interrompido nao e publicado nem gravado");
