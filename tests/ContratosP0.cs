@@ -47,7 +47,7 @@ namespace BNBIntelligence {
     Check(ReadingBoard.At(a,t0.AddSeconds(59)).Single().Value==40&&ReadingBoard.At(a,t0.AddSeconds(60)).Single().Value==0,"cada momento ve so o que ja era conhecido, e ninguem data no futuro");Check(Throws(()=>ReadingBoard.At(a,new DateTime(2026,1,5))),"momento sem fuso recusado");
     var got=ReadingBoard.Get(a,"lp_queimada_pct");got.Value=99;Check(ReadingBoard.Get(a,"lp_queimada_pct").Value==0,"quem le nao muda o quadro");
     for(int i=0;i<ReadingBoard.Assets+50;i++)ReadingBoard.Put(new AssetKey("0x"+i.ToString("x").PadLeft(40,'0'),"",""),burned(1));Check(ReadingBoard.Count==ReadingBoard.Assets&&ReadingBoard.Get(a,"lp_queimada_pct")==null,"memoria com limite, sai o mais antigo");
-    var rows=IndicatorRows(new[]{burned(40),StudyReading.Missing("bundle_pct","sem chave")});Check(rows.Count==2,"linhas da tela");
+    var rows=IndicatorRows(new[]{burned(40),StudyReading.Missing("bundle_pct","sem chave")});Check(rows.Count==2,"linhas da tela");Check(Title("lp_livre_pct")=="LP livre (%)"&&Title("vendas_reais_n")=="Vendas reais"&&Title("risco_rug")=="Risco rug"&&Title("cotacao_idade_s")=="Cotacao idade (s)","nomes para leitura");
    }finally{ReadingBoard.Now=old;ReadingBoard.Reset();}
   }
   static void P0Moments(FakeNet net){

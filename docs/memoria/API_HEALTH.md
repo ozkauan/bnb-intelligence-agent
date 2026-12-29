@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 27/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 28/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -13,6 +13,7 @@ Atualizado em 27/12/2026. Limites e preços mudam: confira a página oficial ant
 | RPC PublicNode | Contrato, holders e transferências | Não | Sem entrada |
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
+| `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -35,12 +36,18 @@ Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](.
 - **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.
 - **GoPlus sem campos de segurança** costuma ser token novo demais. O bloqueio é intencional.
-- **`eth_getLogs` com erro −32602** é, muito provavelmente, nó atrasado em relação ao bloco pedido. A 524 tenta de novo até 3 vezes e grava a mensagem. A 521 não grava.
+- **O erro −32602 tem quatro causas:** bloco que ainda não chegou, período que o nó não guarda, resposta grande demais e pergunta errada. O texto diz qual. A partir da rodada P0, só o que pode passar é repetido, e `rpc_issues.csv` grava a causa.
+- **Nós diferentes respondem de alturas diferentes.** −32001 e bloco nulo querem dizer que aquele servidor ainda não tem o bloco.
+- **Lista vazia de eventos não prova que nada aconteceu.** Há nó que responde vazio para um período que ele não guarda.
 - **Linhas idênticas em `api_health` são legítimas:** consultas iguais feitas no mesmo instante. Não provam gravação repetida (PR 23).
 - **HTTP 200 vazio não é sucesso.** Conta como "sem conteúdo".
 - **`owner()` e `paused()` ausentes** são normais em muitos contratos.
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.
 - **Os nós oficiais da BNB Chain não aceitam `eth_getLogs`.** Não substituem o PublicNode nas transferências.
+
+## O que falta para os estudos de cadeia
+
+Sem chave, os nós guardam cerca de 9.500 blocos de eventos, uns 70 minutos. A origem do BNB de cada carteira e o histórico longo exigem uma conta gratuita na NodeReal (MegaNode), **não criada**. Cota, pausas e passos em [REVISAO-ACESSO-CADEIA](../../REVISAO-ACESSO-CADEIA.md) e [REVISAO-CARTEIRAS](../../REVISAO-CARTEIRAS.md).
 
 ## Proteções existentes
 

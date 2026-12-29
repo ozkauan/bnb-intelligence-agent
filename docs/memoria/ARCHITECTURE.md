@@ -74,6 +74,8 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Testes.exe --so "522,interface"` | Só os grupos com esses prefixos |
 | `Testes.exe --longo` | Versão demorada, com muitos reinícios |
 | `Testes.exe --decisoes saida.txt` | Decisões com entradas fixas, para comparar duas versões |
+| `Testes.exe --decisoes-estudos saida.txt` | A mesma comparação com todos os estudos ligados e uma cadeia que falha |
+| `Testes.exe --consumo 120` | Tela, CPU, memória e disco dos estudos em 120 minutos simulados |
 | `Testes.exe --capturas pasta` | Imagens das telas com dados fictícios |
 | `Testes.exe --desempenho` | Tempos de tela e de ciclo |
 
@@ -86,6 +88,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
+| `ContratosP0`, `RiscoRug*`, `CadeiaCarteiras`, `Rpc*`, `HorariosCadeia`, `Aprendizado`, `IntegracaoP0` | Estudos da rodada P0, por frente e em conjunto |
 
 **No Linux** dá para compilar com Mono (`mcs -langversion:5`) e rodar com `xvfb-run`. É preciso um stub de `System.Windows.Automation`, que não está no repositório. A prova que vale é a do Windows.
 

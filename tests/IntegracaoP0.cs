@@ -44,6 +44,15 @@ namespace BNBIntelligence {
   }
   static string P0Book(MainForm f){var inv=System.Globalization.CultureInfo.InvariantCulture;return f.books[W].Cash.ToString("R",inv)+"|"+string.Join(";",f.books[W].Positions.Select(p=>p.Symbol+p.Qty.ToString("R",inv)+p.Cost.ToString("R",inv)+p.PeakPnl.ToString("R",inv)))+"|"+string.Join(";",f.books[W].History.Select(h=>h.Symbol+(h.Pnl??0).ToString("R",inv)+h.Thesis));}
 
+  // Invented readings of the four natures, for the pictures of the screens.
+  static void P0Screen(MainForm f){
+   f.Go("Investigador");f.evidencePages.Index=5;var t=f.tokens.Values.First(x=>PublicApi.IsAddress(x.Address));var a=AssetKey.Of(t);
+   foreach(var i in new[]{
+    new StudyReading{Key="risco_rug",State=ReadingState.Estimated,Text="liquidez pode ser retirada",Source="BNB Chain",Block=1,Coverage=.8,Trust=Trust.Medium,Limits="É uma classificação em teste. Nenhuma classe diz que um token é seguro."},
+    new StudyReading{Key="lp_livre_pct",State=ReadingState.Proven,Value=62,Source="BNB Chain",Block=1,Coverage=1,Trust=Trust.High},new StudyReading{Key="lp_bloqueada_declarada_pct",State=ReadingState.Declared,Value=30,Source="GoPlus",Limits="Declarado pela fonte, sem conferência na cadeia."},
+    StudyReading.Missing("financiador","Exige um índice com chave, que não foi configurado."),new StudyReading{Key="bundle_pct",State=ReadingState.Estimated,Value=18.4,Source="BNB Chain",Block=1,Coverage=.6,Trust=Trust.Low,Limits="Estimativa por ligação demonstrada entre carteiras."}})ReadingBoard.Put(a,i);
+   f.RenderIndicators(t);
+  }
   static Dictionary<string,Action> JointP0(FakeNet net){return new Dictionary<string,Action>{{"p0 conjunto motor igual",()=>P0SameEngine(net)},{"p0 conjunto sem futuro",()=>P0NoFuture(net)},{"p0 conjunto acesso proprio",()=>P0OwnAccess(net)},{"p0 conjunto rug pelo acesso",()=>P0RugThroughAccess(net)},{"p0 conjunto reinicio",()=>P0Restart(net)}};}
 
   static void P0SameEngine(FakeNet net){

@@ -45,11 +45,14 @@ Iniciada pelo Kauan em 28/12/2026, sobre a 526: segurança on-chain, prevenção
 
 | Frente | Conteúdo | Situação |
 |---|---|---|
-| Contratos, plano e integração | Formatos comuns ([CONTRACTS](CONTRACTS.md)), [plano da nuvem](CLOUD.md), memória, testes conjuntos e relatório | [PR 29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29), em andamento |
-| A | Prevenção de rug pulls | Em andamento |
-| B | Inteligência on-chain | Em andamento |
-| C | RPC, horários, cotações e cobertura do Shadow | Em andamento |
-| D | Base de dados para aprendizado, sem treino | Em andamento |
+| Integração final | Junta tudo, com testes conjuntos. Relatório em [REVISAO-RODADA-P0](../../REVISAO-RODADA-P0.md) | [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), aguardando revisão |
+| Contratos e plano | Formatos comuns ([CONTRACTS](CONTRACTS.md)), [plano da nuvem](CLOUD.md) e memória | [PR 29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29), aguardando revisão |
+| A | Prevenção de rug pulls | [PR 31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31), aguardando revisão |
+| B | Inteligência on-chain | [PR 33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33), aguardando revisão |
+| C | RPC, horários, cotações e cobertura do Shadow | [PR 32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32), aguardando revisão |
+| D | Base de dados para aprendizado, sem treino | [PR 30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30), aguardando revisão |
+
+Se for aprovada, entra por **um** merge do PR 34, e os outros são encerrados sem merge. Falta dar o número da build.
 
 ## Outros pull requests abertos
 
@@ -70,6 +73,10 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
+| Publicar a rodada P0 | Kauan | Revisão independente do PR 34 |
+| Ligar os estudos de cadeia na rede real | Kauan | Publicação e acompanhamento das primeiras horas |
+| Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
+| Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |
 | Usar a leitura da BNB Chain em vendas | Kauan | Ligar o estudo da frente B e juntar dados reais. Seria motor novo |
 | Usar uma conta do J7 em um primeiro teste real | Kauan | Autorização. Ver [ROADMAP](../../ROADMAP.md#propostas-futuras), P8 |

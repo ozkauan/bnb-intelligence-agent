@@ -17,6 +17,19 @@ Atualizado em 28/12/2026. Resume causa e correção. A prova completa está no r
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
+## Corrigidos na rodada P0, ainda não publicados
+
+| Defeito | Causa raiz | Teste |
+|---|---|---|
+| `pool_reserve.csv` com a hora do bloco três horas adiantada | Hora sem fuso tratada como local. Só o registro errava: o motor comparava o instante certo | `horarios fusos`, `horarios quarentena` |
+| O agente repetia consultas que voltariam recusadas | −32602 tem quatro causas diferentes, e todas eram repetidas | `rpc causas`, `rpc agente` |
+| Rejeitados sem vaga ou interrompidos sumiam das contas | Não entravam em nenhum denominador | `rpc rejeitados casos` |
+| Shadow seguia com lotes de 30 depois de um limite da fonte | Sem pausa nem retomada gradual | `rpc rejeitados no programa` |
+
+**Aberto, espera autorização:** bloco ausente dentro de um lote é aceito como leitura parcial. A correção (`StrictBlocks`) existe, está desligada e exige coorte nova.
+
+Defeitos que só existiram durante a rodada estão nos relatórios de cada frente.
+
 ## Corrigidos na 524
 
 | Defeito | Causa raiz | Teste |

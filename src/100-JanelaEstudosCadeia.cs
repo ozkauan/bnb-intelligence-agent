@@ -43,11 +43,16 @@ namespace BNBIntelligence {
   void ShowChainStudy(){var r=chainTexts.FirstOrDefault(x=>x.Title==Convert.ToString(chainStudyPick.SelectedItem));SetText(chainStudyText,r==null?"Nenhum estudo tem relatório ainda. As opções ficam em Configurações.":r.Text);}
 
   // ---- Investigator: every indicator of the token, with where it came from
-  Control BuildIndicators(){indicatorGrid=G("Indicador","Valor","Natureza","Fonte","Conhecido","Cobertura","Confiança","Limitação ou motivo").Widths(150,130,120,130,80,65,65,260);indicatorGrid.Empty="Nenhum indicador para este token. Os estudos ficam em Configurações e vêm desligados.";return Frame(indicatorGrid);}
+  Control BuildIndicators(){indicatorGrid=G("Indicador","Valor","Natureza","Fonte","Conhecido","Cobertura","Confiança","Limitação ou motivo").Widths(175,125,155,85,75,70,75,198);indicatorGrid.Empty="Nenhum indicador para este token. Os estudos ficam em Configurações e vêm desligados.";return Frame(indicatorGrid);}
   void RenderIndicators(Token t){if(indicatorGrid!=null)indicatorGrid.Sync(t==null||!PublicApi.IsAddress(t.Address)?new List<GridRow>():IndicatorRows(ReadingBoard.At(AssetKey.Of(t),DateTime.UtcNow)));}
+  // The name that a person reads. The key stays in the files.
+  internal static string Title(string key){
+   foreach(var x in new[]{"_pct| (%)","_usd| (US$)","_min| (min)","_utc|","_n|","_s| (s)","_x|"}){int cut=x.IndexOf('|');if(key.EndsWith(x.Substring(0,cut),StringComparison.Ordinal)){key=key.Substring(0,key.Length-cut)+x.Substring(cut+1);break;}}
+   key=key.Replace('_',' ');return key.StartsWith("lp ",StringComparison.Ordinal)?"LP "+key.Substring(3):char.ToUpperInvariant(key[0])+key.Substring(1);
+  }
   internal static List<GridRow> IndicatorRows(IEnumerable<StudyReading> all){
    return all.Select(i=>{string note=i.Has?i.Limits??"":i.Why;string value=!i.Has?Fmt.None:i.Text!=null?Names.Human(i.Text):i.Key.EndsWith("_pct",StringComparison.Ordinal)?Fmt.Pct(i.Value,1):i.Value.Value.ToString("#,0.##");
-    var row=new GridRow(i.Key,i.Key.Replace('_',' '),value,i.StateName,i.Source??Fmt.None,Fmt.Ago(i.KnownAt),i.Coverage.HasValue?Fmt.Pct(i.Coverage*100,0):Fmt.None,i.TrustName,note).Tint(2,i.State==ReadingState.Proven?Theme.Cyan:i.Has?Theme.Text2:Theme.Text3).Tint(7,Theme.Text2);
+    var row=new GridRow(i.Key,Title(i.Key),value,i.StateName,i.Source??Fmt.None,Fmt.Ago(i.KnownAt),i.Coverage.HasValue?Fmt.Pct(i.Coverage*100,0):Fmt.None,i.TrustName,note).Tint(2,i.State==ReadingState.Proven?Theme.Cyan:i.Has?Theme.Text2:Theme.Text3).Tint(7,Theme.Text2);
     if(!i.Has)row.Tint(1,Theme.Text3);if(note.Length>40)row.Tip(7,note);return row;}).ToList();
   }
  }
