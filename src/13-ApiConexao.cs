@@ -30,6 +30,8 @@ namespace BNBIntelligence {
    if(code==-32601||code==-32600||code==-32700||Says(text,"specify an address|request blocked|method .*(not |un)(found|supported|available|allowed)|invalid argument|unmarshal|missing value|hex string|odd length|invalid block range|unauthorized|forbidden"))return RpcCause.Invalid;
    if(code==-32001||Says(text,"not (yet )?available"))return RpcCause.Behind;return code==-32602||code==null&&text==""?RpcCause.Unclear:RpcCause.Other;
   }
+  // Words that some nodes also use for a block that is only late, or that a balancer gives when it reached another server. The agent goes on asking again, as before.
+  public static bool MayPass(string text){text=text??"";return Says(text,"missing trie node|state .*not available|invalid block range|request blocked")&&!Says(text,"archive|histor|pruned");}
   // The same question will be refused again, however many times it is asked.
   public static bool Permanent(RpcCause c){return c==RpcCause.Archive||c==RpcCause.TooMany||c==RpcCause.Range||c==RpcCause.Invalid;}
   public static string Name(RpcCause c){switch(c){case RpcCause.Behind:return "bloco ainda indisponivel";case RpcCause.Archive:return "periodo fora do que o no guarda";case RpcCause.TooMany:return "resposta grande demais";case RpcCause.Range:return "intervalo de blocos grande demais";case RpcCause.Limit:return "limite de consultas";case RpcCause.Invalid:return "consulta invalida ou nao oferecida";case RpcCause.Reverted:return "o contrato recusou a chamada";case RpcCause.Unclear:return "recusa sem explicacao";default:return "outra recusa";}}
@@ -41,7 +43,7 @@ namespace BNBIntelligence {
   public RpcCause Cause{get{return RpcCauses.Of(Code,Text);}}
   // Asking the same thing again can solve it: the node does not have the block yet. -32602 is what the public address of BSC answers in that case for a range of blocks.
   // A refusal that would come again is not repeated. The one that the node did not explain still is, as before.
-  public bool Behind{get{return (Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase)||PublicApi.StrictBlocks&&Cause==RpcCause.Behind)&&!RpcCauses.Permanent(Cause);}}
+  public bool Behind{get{return (Code==-32602||Text!=null&&Regex.IsMatch(Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",RegexOptions.IgnoreCase)||PublicApi.StrictBlocks&&Cause==RpcCause.Behind)&&(!RpcCauses.Permanent(Cause)||RpcCauses.MayPass(Text));}}
   public static RpcException Of(int? code,string text){text=Regex.Replace(text??"","0x[0-9a-fA-F]{16,}","{id}");text=Regex.Replace(text,@"\s+"," ").Trim();return new RpcException(code,text.Length>160?text.Substring(0,160):text);}
  }
  public static partial class PublicApi {

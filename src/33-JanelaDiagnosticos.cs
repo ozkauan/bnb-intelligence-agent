@@ -61,7 +61,7 @@ namespace BNBIntelligence {
   }
   void TryShadow(string name,Token t,string reason,string test=null){
    if(string.IsNullOrEmpty(reason)||PortfolioRules.Already(books.ContainsKey(name)?books[name]:book,t.Address))return; // a token already bought is not a refusal, whatever rule answered first
-   Covers(t,reason);
+   Covers(t,reason);FunnelRefused(t,reason,OutsideSample(t,reason));
    if(shadowFault||string.IsNullOrEmpty(reason)||reason=="Ja operado neste livro"||reason.Contains("Market cap acima")||reason.Contains("idade maxima")||!PoolIdentity.Executable(t)||!ObservationResearch.MarketQuote(t)||!Fresh(t)||DateTime.UtcNow-t.Seen>TimeSpan.FromSeconds(60)||t.Opportunity<20)return;
    string experiment=test??(reason=="Sem setup da estrategia selecionada"?StudyRules.Variant(t):"");string key=ObservationResearch.Key(t);var existing=shadows.FirstOrDefault(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key);if(existing!=null){if(existing.RelatedProfiles==null)existing.RelatedProfiles=new Dictionary<string,string>();if(!existing.RelatedProfiles.ContainsKey(name))existing.RelatedProfiles[name]=reason;RefusedBy(existing,name,t);return;}if(shadowCompleted.Any(x=>StudyRules.Current(x)&&(x.Experiment??"")==experiment&&ObservationResearch.Key(x.Address,x.Pair,x.Dex)==key&&DateTime.UtcNow-x.Started<TimeSpan.FromMinutes(130)))return;
    bool near=test!=null||reason=="Sem setup da estrategia selecionada"||reason.StartsWith("Cotacao: aguardando fonte")||reason.StartsWith("Candles adiados")||reason=="Aguardando evidencias BSC";
@@ -78,14 +78,14 @@ namespace BNBIntelligence {
   static bool Released(ShadowStudy a){return a.Trace!=null&&a.Trace.Drained.HasValue;}
   int Places(ShadowStudy[] all,int limit){var list=all.Where(x=>!Released(x)).ToArray();int old=list.Count(x=>shadowOld.Contains(x.Id??""));return list.Length-old+Math.Min(old,limit/2);}
   string[] ShadowIds(DateTime now){
-   if(shadowFault)return new string[0];var ids=shadows.Where(a=>!a.Complete&&Rejections.Due(a,now)&&now<=a.Started.AddMinutes(125)&&now>=a.RetryAt&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).Take(30).Select(g=>g.Key).ToArray();
+   if(shadowFault)return new string[0];int room=ShadowRoom(now);shadowPass=now;var ids=shadows.Where(a=>!a.Complete&&Rejections.Due(a,now)&&now<=a.Started.AddMinutes(125)&&now>=a.RetryAt&&now-a.LastAttempt>=TimeSpan.FromSeconds(30)).GroupBy(a=>a.Address,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Min(a=>a.LastAttempt)).Take(room).Select(g=>g.Key).ToArray();
    var set=new HashSet<string>(ids,StringComparer.OrdinalIgnoreCase);foreach(var a in shadows.Where(a=>set.Contains(a.Address)))a.LastAttempt=now;return ids;
   }
   void AdvanceShadows(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused=null,Dictionary<string,Token> empties=null){
    if(shadowFault)return;bool changed=false;
    foreach(var a in shadows.ToArray()){
     string key=ObservationResearch.Key(a.Address,a.Pair,a.Dex);Token t;exact.TryGetValue(key,out t);
-    Token none=null;if(empties!=null)empties.TryGetValue(key,out none);Trace(a,t,none,requested.Contains(a.Address)&&(refused==null||!refused.Contains(key)),now);
+    Token none=null;if(empties!=null)empties.TryGetValue(key,out none);FunnelRead(a,t??none,refused!=null&&refused.Contains(key),requested.Contains(a.Address),now);Trace(a,t,none,requested.Contains(a.Address)&&(refused==null||!refused.Contains(key)),now);
     if(t==null&&refused!=null&&refused.Contains(key)){if(now-a.LastQuote>TimeSpan.FromSeconds(90)&&!a.Gap)changed=a.Gap=true;} // the pair answered, with a quote that cannot be used: ask again at the normal pace
     else if(requested.Contains(a.Address)&&t==null&&now>=a.RetryAt){a.MissingStreak++;a.RetryAt=now.AddSeconds(Math.Min(180,15*Math.Pow(2,Math.Min(4,a.MissingStreak))));if(now-a.LastQuote>TimeSpan.FromSeconds(90))a.Gap=true;changed=true;DiagnosticsLog.Write("shadow_gaps","id,perfil,ca,par,motivo",a.Id,a.Profile,a.Address,a.Pair,"Cotacao exata ausente; recuo progressivo");}
     else if(t!=null&&a.MissingStreak>0){a.MissingStreak=0;a.RetryAt=DateTime.MinValue;changed=true;DiagnosticsLog.Write("shadow_pair_recovery","id,perfil,ca,par,resultado",a.Id,a.Profile,a.Address,a.Pair,"Cotacao recuperada");}

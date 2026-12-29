@@ -24,8 +24,9 @@ namespace BNBIntelligence {
   void Refill(double now){if(double.IsNaN(at)){at=raised=now;return;}if(now>at)room=Math.Min(Burst,room+(now-at)*Rate/60);at=now;}
   public bool Paused(double now){return now<Until;}
   public double Room(double now){Refill(now);return room;}
-  public string Refusal(double now,int cost,StudyPriority p){
-   if(Paused(now))return Why;Refill(now);double keep=Keep(p);return room>=Math.Min(cost,Burst-keep)+keep?null:"sem cota agora";
+  // rest = what the same reading will still ask. Without the room for all of it, the newest block is not asked either: it would be spent for nothing.
+  public string Refusal(double now,int cost,StudyPriority p,int rest=0){
+   if(Paused(now))return Why;Refill(now);double keep=Keep(p);return room>=(rest>0?Math.Min(cost+rest,Burst-keep):Math.Min(cost,Burst-keep-1))+keep?null:"sem cota agora";
   }
   public void Take(double now,int cost){Refill(now);room-=cost;}
   public void Good(double now){fails=0;if(now-trouble<60||now-raised<60)return;raised=now;Rate=Math.Min(Max,Rate+Step);rest=FailRest;}
@@ -125,11 +126,11 @@ namespace BNBIntelligence {
   public DateTime Day=DateTime.MinValue;public int Today; // questions of this day, kept between two openings of the program
   int UsedBy(string study,double now){Queue<KeyValuePair<double,int>> q;if(!used.TryGetValue(study,out q))return 0;while(q.Count>0&&now-q.Peek().Key>60)q.Dequeue();return q.Sum(x=>x.Value);}
   // Null = this request may be sent, and its cost was already taken.
-  string Enter(SpareNode n,string study,StudyPriority p,int cost,out AskIssue issue){
+  string Enter(SpareNode n,string study,StudyPriority p,int cost,int rest,out AskIssue issue){
    lock(gate){
     double now=clock();issue=AskIssue.Busy;string why=null;var day=DateTime.UtcNow.Date;if(day>Day){Day=day;Today=0;}study=study??"?";
     if(Stopped!=null)why=Stopped;else if(Yield!=null&&p!=StudyPriority.Emergency)why=Yield;else if(Today+cost>PerDay)why="limite diário das consultas experimentais";
-    else if(running>=Parallel+(p==StudyPriority.Emergency?1:0))why="outras consultas em andamento";else if(n.Budget.Paused(now)){why=n.Budget.Why;issue=AskIssue.Limited;}else why=n.Budget.Refusal(now,cost,p);
+    else if(running>=Parallel+(p==StudyPriority.Emergency?1:0))why="outras consultas em andamento";else if(n.Budget.Paused(now)){why=n.Budget.Why;issue=AskIssue.Limited;}else why=n.Budget.Refusal(now,cost,p,rest);
     // A study that already used much more than another one waits for the other, which was refused a moment ago.
     if(why==null&&p>=StudyPriority.Normal){int mine=UsedBy(study,now);foreach(var h in hungry.ToArray()){if(now-h.Value>60){hungry.Remove(h.Key);continue;}if(h.Key!=study&&mine+cost>UsedBy(h.Key,now)+SpareBudget.Burst){why="a vez é de outro estudo";break;}}}
     if(why!=null){if(issue==AskIssue.Busy&&hungry.Count<100)hungry[study]=now;return why;}
@@ -138,8 +139,8 @@ namespace BNBIntelligence {
   }
   sealed class Sent {public PublicApi.SpareReply Reply;public AskIssue Issue;public string Why;public RpcCause? Cause;}
   static AskIssue IssueOf(RpcCause c){return c==RpcCause.Behind?AskIssue.NotYet:c==RpcCause.Archive?AskIssue.Unsupported:c==RpcCause.Limit?AskIssue.Limited:c==RpcCause.Unclear||c==RpcCause.Other?AskIssue.Transient:AskIssue.BadRequest;}
-  Sent Send(SpareNode n,string study,StudyPriority p,ChainAsk[] asks){
-   var x=new Sent();x.Why=Enter(n,study,p,asks.Length,out x.Issue);if(x.Why!=null){Count(n,study,m=>m.Refused++);return x;}x.Issue=AskIssue.None;var sw=Stopwatch.StartNew();
+  Sent Send(SpareNode n,string study,StudyPriority p,ChainAsk[] asks,int rest=0){
+   var x=new Sent();x.Why=Enter(n,study,p,asks.Length,rest,out x.Issue);if(x.Why!=null){Count(n,study,m=>m.Refused++);return x;}x.Issue=AskIssue.None;var sw=Stopwatch.StartNew();
    try{x.Reply=PublicApi.SpareBatch(n.Url,asks);var bad=x.Reply.Errors.FirstOrDefault(e=>e!=null&&e.Cause!=RpcCause.Reverted);if(bad!=null)Tell(n,study,asks,bad.Code,bad.Cause,bad.Text);lock(gate)n.Budget.Good(clock());}
    catch(PublicApi.SpareLimited e){x.Issue=AskIssue.Limited;x.Cause=RpcCause.Limit;x.Why=RpcCauses.Name(RpcCause.Limit);lock(gate)n.Budget.Limited(clock(),e.Wait);Tell(n,study,asks,null,RpcCause.Limit,e.Message);}
    catch(RpcException e){x.Cause=e.Cause;x.Issue=IssueOf(e.Cause);x.Why=RpcCauses.Name(e.Cause);if(x.Issue==AskIssue.Transient)lock(gate)n.Budget.Failed(clock());Tell(n,study,asks,e.Code,e.Cause,e.Text);}
@@ -162,9 +163,9 @@ namespace BNBIntelligence {
   static string Hex(long n){return "0x"+n.ToString("x",CultureInfo.InvariantCulture);}
   static ChainAsk BlockAsk(object n){return new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{n,false}};}
   // The groups are load balanced: two answers may come from two servers. The newest number is only a starting point, and each reading proves its own block.
-  SpareHead HeadOf(SpareNode n,string study,StudyPriority p,ChainResult to){
+  SpareHead HeadOf(SpareNode n,string study,StudyPriority p,ChainResult to,int rest){
    lock(gate)if(n.Head!=null&&clock()-n.HeadAt<=HeadSeconds)return n.Head;
-   var x=Send(n,study,p,new[]{BlockAsk("latest")});if(x.Reply==null){to.Issue=x.Issue;to.Why=x.Why;return null;}
+   var x=Send(n,study,p,new[]{BlockAsk("latest")},rest);if(x.Reply==null){to.Issue=x.Issue;to.Why=x.Why;return null;}
    var h=PublicApi.SpareBlock(x.Reply.Values[0]);if(h==null){to.Issue=AskIssue.Transient;to.Why="bloco mais novo sem conteúdo";return null;}h.Stamp=StampOf(x.Reply,h.At);
    lock(gate){n.HeadAge=h.Stamp.Age;n.Top=Math.Max(n.Top,h.Number);n.Head=h;n.HeadAt=clock();if(h.Stamp.Age>StaleSeconds){n.Head=null;n.Budget.Failed(clock());}}
    if(h.Stamp.Age>StaleSeconds){to.Issue=AskIssue.Transient;to.Why="nó atrasado "+h.Stamp.Age.Value.ToString("0",CultureInfo.InvariantCulture)+" s";Tell(n,study,new[]{BlockAsk("latest")},null,null,to.Why);return null;}
@@ -193,7 +194,7 @@ namespace BNBIntelligence {
   }
   ChainAnswer ReadFrom(SpareNode n,ChainRequest q){
    var r=new ChainAnswer();bool pinned=q.Asks.Any(a=>OfBlock.Contains(a.Method));SpareHead head=null;string prefix=n.Host+"|";
-   if(pinned){if(!q.Block.HasValue){head=HeadOf(n,q.Study,q.Priority,r);if(head==null)return r;}else{var k=Known(prefix+"bloco|"+q.Block.Value);if(k!=null)head=(SpareHead)k.Value;}r.Block=head!=null?head.Number:q.Block;}
+   if(pinned){if(!q.Block.HasValue){head=HeadOf(n,q.Study,q.Priority,r,q.Asks.Length+1);if(head==null)return r;}else{var k=Known(prefix+"bloco|"+q.Block.Value);if(k!=null)head=(SpareHead)k.Value;}r.Block=head!=null?head.Number:q.Block;}
    for(int i=1;;i++){
     long at=r.Block??0;var keys=q.Asks.Select(a=>prefix+(OfBlock.Contains(a.Method)?Hex(at):"-")+"|"+a.Method+"|"+PublicApi.SpareJson(a.Args)).ToArray();var values=new object[keys.Length];var missing=new List<int>();ChainStamp oldest=null;
     for(int j=0;j<keys.Length;j++){bool of=OfBlock.Contains(q.Asks[j].Method);var k=of&&head==null?null:Known(keys[j],of?head.Hash:null);if(k==null)missing.Add(j);else{values[j]=k.Value;if(oldest==null||k.Stamp.ReceivedAt<oldest.ReceivedAt)oldest=k.Stamp;}}
@@ -227,7 +228,7 @@ namespace BNBIntelligence {
   ChainLogs LogsAny(LogRequest q){
    ChainLogs best=null;
    foreach(var n in nodes.Where(n=>n.Logs)){
-    var r=new ChainLogs();var head=HeadOf(n,q.Study,q.Priority,r);if(head!=null){if(q.From>head.Number)Fail(r,AskIssue.NotYet,RpcCauses.Name(RpcCause.Behind));else if(n.Depth>0&&q.From<head.Number-n.Depth)Fail(r,AskIssue.Unsupported,"início fora do período que as fontes sem chave guardam");else LogsFrom(n,q,head,r);}
+    var r=new ChainLogs();var head=HeadOf(n,q.Study,q.Priority,r,2);if(head!=null){if(q.From>head.Number)Fail(r,AskIssue.NotYet,RpcCauses.Name(RpcCause.Behind));else if(n.Depth>0&&q.From<head.Number-n.Depth)Fail(r,AskIssue.Unsupported,"início fora do período que as fontes sem chave guardam");else LogsFrom(n,q,head,r);}
     r.Node=n.Host;if(r.Ok)return r;if(best==null||best.Issue==AskIssue.Unsupported&&r.Issue!=AskIssue.Busy)best=r;if(!TryNext(r.Issue)||q.Priority==StudyPriority.Background&&r.Issue==AskIssue.Busy)return r;
    }return best??Fail(new ChainLogs(),AskIssue.Unsupported,"nenhuma fonte sem chave responde eventos");
   }

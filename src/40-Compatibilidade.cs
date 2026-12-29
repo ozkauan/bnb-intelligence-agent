@@ -23,7 +23,7 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94"}};
   // Parts of this build. Update with: Testes.exe --contrato
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,"7841804d0b32522c"},{Counting,"18823eeb06489e39"},{Study,"3af547ae953f8f17"}};
+   {Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"17b75c26b5ece73c"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
@@ -34,8 +34,8 @@ namespace BNBIntelligence {
   public sealed class Proof {public string Part,From,To,Evidence;}
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
-   new Proof{Part=Decision,From="e40193a7311eaaef",To="7841804d0b32522c",Evidence="13, 14 e 15: a recusa que voltaria igual deixa de ser repetida, e os registros ganham a causa e as horas do bloco. O motor recebe a mesma leitura (teste \"rpc agente\"). Comparacao com a build 526: 84.076 linhas de decisao iguais."},
-   new Proof{Part=Decision,From="cc1dafadfd4059be",To="7841804d0b32522c",Evidence="as duas mudancas acima, juntas: as mesmas 84.076 linhas de decisao na build 525, na 526 e aqui."},
+   new Proof{Part=Decision,From="e40193a7311eaaef",To="10463bed6ef8e08c",Evidence="13, 14 e 15: a recusa que voltaria igual deixa de ser repetida, e os registros ganham a causa e as horas do bloco. O motor recebe a mesma leitura e, na recusa que voltaria igual, a mesma falha cerca de 1,4 s antes (testes \"rpc agente\" e \"rpc causas\"). A prova da cadeia nao e gravada, e a quarentena com gravacao, reabertura e fuso de Sao Paulo tem a mesma saida no codigo da 526 (\"horarios quarentena\"). Comparacao com a build 526: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From="cc1dafadfd4059be",To="10463bed6ef8e08c",Evidence="as duas mudancas acima, juntas: as mesmas 84.076 linhas de decisao na build 525, na 526 e aqui."},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 

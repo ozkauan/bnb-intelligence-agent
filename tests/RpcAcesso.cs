@@ -45,7 +45,7 @@ namespace BNBIntelligence {
  }
  public partial class MainForm {
   static partial void AccessTests(Dictionary<string,Action> to,FakeNet net){
-   to["rpc causas"]=RpcCausesTest;to["rpc agente"]=()=>RpcAgent(net);to["rpc cota"]=RpcBudget;to["rpc leitura"]=()=>RpcRead(net);to["rpc eventos"]=()=>RpcLogs(net);to["rpc falhas"]=()=>RpcFaults(net);to["rpc isolamento"]=()=>RpcApart(net);HoursTests(to,net);
+   to["rpc causas"]=RpcCausesTest;to["rpc agente"]=()=>RpcAgent(net);to["rpc cota"]=RpcBudget;to["rpc pedido inteiro"]=()=>RpcWhole(net);to["rpc leitura"]=()=>RpcRead(net);to["rpc eventos"]=()=>RpcLogs(net);to["rpc falhas"]=()=>RpcFaults(net);to["rpc isolamento"]=()=>RpcApart(net);HoursTests(to,net);QualityTests(to,net);
   }
   // ---- Why a node refused
   static void RpcCausesTest(){
@@ -55,7 +55,11 @@ namespace BNBIntelligence {
     Tuple.Create(3,"execution reverted",RpcCause.Reverted),Tuple.Create(-32601,"the method eth_x does not exist/is not available",RpcCause.Invalid),Tuple.Create(-32000,"required historical state unavailable (reexec=128)",RpcCause.Archive),Tuple.Create(-32005,"block range limit exceeded",RpcCause.Range),Tuple.Create(-32603,"internal error",RpcCause.Other),Tuple.Create(-32008,"Response is too big",RpcCause.TooMany)};
    foreach(var c in cases)Check(RpcCauses.Of(c.Item1,c.Item2)==c.Item3,"causa de "+c.Item1+" "+c.Item2+": "+RpcCauses.Of(c.Item1,c.Item2));
    // The rule of build 526, written again here: what was not repeated still is not, and what stopped being repeated is only what would be refused again.
-   foreach(var c in cases){var e=RpcException.Of(c.Item1,c.Item2);bool old=e.Code==-32602||System.Text.RegularExpressions.Regex.IsMatch(e.Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",System.Text.RegularExpressions.RegexOptions.IgnoreCase);Check(e.Behind==(old&&!RpcCauses.Permanent(e.Cause)),"repeticao de "+c.Item2+" "+e.Behind);}
+   foreach(var c in cases){var e=RpcException.Of(c.Item1,c.Item2);bool old=e.Code==-32602||System.Text.RegularExpressions.Regex.IsMatch(e.Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",System.Text.RegularExpressions.RegexOptions.IgnoreCase);Check(e.Behind==(old&&(!RpcCauses.Permanent(e.Cause)||RpcCauses.MayPass(e.Text))),"repeticao de "+c.Item2+" "+e.Behind);}
+   // Refusals that go away by themselves, in the words of the nodes of BSC and Ethereum (geth, erigon, reth, nethermind, besu and the public services). With any code, they are repeated exactly as in build 526.
+   foreach(var text in new[]{"","Invalid params","invalid params","header not found","header for hash not found","unknown block","Unknown block","block not found","Block not found: 0x10","block range extends beyond current head block","fromBlock is beyond head","block is beyond current head","requested block is not yet available","the block is not available","block not available yet","cannot query unfinalized data","after last accepted block","no state available for block 0x10","state for block 0x10 is not available","missing trie node aa (path ) state 0x1 is not available, not found","invalid block range params","Request blocked",
+    "Block with such an ID is pending","One of the blocks specified in filter (fromBlock, toBlock or blockHash) cannot be found.","Resource not found","request timed out","execution aborted (timeout = 5s)","query timeout exceeded","internal error","Internal server error","service temporarily unavailable","upstream connect error","no available server","node is syncing","try again later","rate limit exceeded","limit exceeded","too many requests","daily request count exceeded, request rate limited","capacity exceeded"})
+    foreach(int code in new[]{-32602,-32001,-32000,-32603,-32005,-32016}){var e=RpcException.Of(code,text);bool old=code==-32602||System.Text.RegularExpressions.Regex.IsMatch(e.Text,"header not found|unknown block|block not found|beyond (current )?head|not (yet )?available",System.Text.RegularExpressions.RegexOptions.IgnoreCase);Check(e.Behind==old&&(!RpcCauses.Permanent(e.Cause)||RpcCauses.MayPass(e.Text)),"recusa temporaria "+code+" \""+text+"\" continua como na 526: "+e.Cause);}
    Check(RpcException.Of(-32602,"").Behind&&RpcException.Of(-32602,"Invalid params").Behind,"recusa sem explicacao continua sendo repetida");
   }
   // ---- The agent receives the same readings as in build 526
@@ -87,6 +91,17 @@ namespace BNBIntelligence {
   }
   static SpareAccess Access(FakeNet net,FakeNodes nodes,Func<bool> on=null){SpareAccess.Wait=1;PublicApi.SpareTimeout=1500;net.Spare=nodes.Reply;return new SpareAccess(on??(()=>true));}
   static ChainAsk Balance(string who){return new ChainAsk{Method="eth_getBalance",Args=new object[]{who}};}
+  // A full reading, with the newest block and the largest number of questions, has to fit in a full budget for every priority. Without room, not even the block is asked.
+  static void RpcWhole(FakeNet net){
+   try{
+    foreach(StudyPriority p in Enum.GetValues(typeof(StudyPriority)))foreach(int size in new[]{1,8,9,14,15,SpareAccess.MaxAsks}){
+     var f=new FakeNodes();var a=Access(net,f);var q=new ChainRequest{Study="x",Priority=p,Asks=Enumerable.Range(1,size).Select(i=>Balance("0x"+i.ToString("x").PadLeft(40,'0'))).ToArray()};var x=a.Read(q);Check(x.Ok&&x.Values.Length==size,"cota cheia atende "+size+" perguntas com prioridade "+p+": "+x.Why);
+     f=new FakeNodes();Access(net,f);a=new SpareAccess(()=>true,null,()=>5);foreach(var n in a.Nodes)n.Budget.Take(5,SpareBudget.Burst);x=a.Read(q);Check(!x.Ok&&x.Issue==AskIssue.Busy&&f.Calls==0&&a.Today==0,"sem vaga para a leitura inteira, nenhuma pergunta e gasta: "+f.Calls);
+    }
+    // The same question in a loop: with the pace of the start it is answered within three minutes, and refusals cost nothing.
+    var b=new SpareBudget(35);double t=0;b.Refusal(t,1,StudyPriority.Emergency);b.Take(t,SpareBudget.Burst);while(b.Refusal(t,1,StudyPriority.Background,21)!=null&&t<600)t+=3;b.Take(t,1);Check(t<=105&&b.Refusal(t,21,StudyPriority.Background)==null,"o pedido grande de segundo plano chega a vez: "+t+" s");
+   }finally{net.Spare=null;SpareAccess.Wait=700;PublicApi.SpareTimeout=8000;}
+  }
   static void RpcRead(FakeNet net){
    try{
     var f=new FakeNodes();bool on=false;var a=Access(net,f,()=>on);Func<ChainAsk[],long?,ChainAnswer> read=(asks,block)=>a.Read(new ChainRequest{Study="x",Asks=asks,Block=block});

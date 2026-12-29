@@ -76,7 +76,7 @@ O pacote do atualizador aceita 2.097.152 bytes. A 526 usa 1.604.286. A soma dos 
 
 - **A:** `lp_formato`, `lp_bloqueada_pct`, `lp_queimada_pct`, `lp_livre_pct`, `lp_maior_dono_pct`, `lp_criador_pct`, `lp_bloqueador`, `lp_desbloqueio_utc`, `lp_removida_pct`, `lp_remocoes_n`, `lp_adicoes_n`, `compras_reais_n`, `vendas_reais_n`, `vendedores_distintos_n`, `vendas_reais_usd`, `ultima_venda_min`, `maior_vendedor_pct`, `vendas_concentradas`, `liquidez_colapso`, `saida_possivel`, `risco_rug`, `risco_rug_evidencias`, `risco_rug_suspeitas`, `risco_rug_ausencias`.
 - **B:** `bundle_grupos_n`, `bundle_pct`, `bundle_mesma_tx_n`, `vendas_coordenadas_n`, `insider_carteiras_n`, `insider_pct`, `insider_pre_lancamento_n`, `sniper_n`, `sniper_inicial_pct`, `sniper_restante_pct`, `sniper_recorrentes_n`, `criador_tokens_n`, `criador_colapsos_n`, `criador_abandonos_n`, `financiador`, `financiador_tokens_n`, `concentracao_real_pct`, `concentracao_grupos_pct`.
-- **C:** `cotacao_idade_s`, `cotacao_congelada`, `cotacao_divergencia_pct`, `cotacao_fora_de_ordem`, `liquidez_idade_s`, `no_atraso_blocos_n`.
+- **C:** `cotacao_idade_s`, `cotacao_congelada`, `cotacao_divergencia_pct`, `cotacao_fora_de_ordem`, `liquidez_idade_s`. O atraso de cada nó é do nó, e não do token: fica em `cadeia_fontes.csv`, coluna `atraso_blocos`.
 
 Nome novo pode ser criado: siga o padrão e acrescente aqui no mesmo PR. D grava o que encontrar no quadro, sem lista fixa.
 

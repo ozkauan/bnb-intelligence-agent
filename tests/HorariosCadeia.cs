@@ -3,19 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 
 namespace BNBIntelligence {
  public partial class MainForm {
-  // Runs a step as if the computer were in another time zone. It proves that the zone really changed, so it can never pass without testing anything.
-  static void InZone(double hours,Action step){
-   var zone=TimeZoneInfo.CreateCustomTimeZone("teste "+hours,TimeSpan.FromHours(hours),"teste","teste");const BindingFlags all=BindingFlags.Static|BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
-   var data=typeof(TimeZoneInfo).GetField("s_cachedData",all).GetValue(null);var place=data.GetType().GetField("m_localTimeZone",all)??data.GetType().GetField("_localTimeZone",all);var before=TimeZoneInfo.Local;
-   try{place.SetValue(data,zone);var probe=new DateTime(2026,1,5,12,0,0,DateTimeKind.Unspecified);Check(TimeZoneInfo.Local.BaseUtcOffset==zone.BaseUtcOffset&&(probe-probe.ToUniversalTime()).TotalHours==hours,"o fuso do teste vale: "+hours+" "+(probe-probe.ToUniversalTime()).TotalHours);step();}
-   finally{place.SetValue(data,before);}
-  }
   static DateTime CellTime(string cell){return DateTime.Parse(cell.Trim('"'),CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal);}
-  static void HoursTests(Dictionary<string,Action> to,FakeNet net){to["horarios fusos"]=()=>HoursZones(net);to["horarios relogio"]=()=>HoursClock(net);}
+  static void HoursTests(Dictionary<string,Action> to,FakeNet net){to["horarios fusos"]=()=>HoursZones(net);to["horarios relogio"]=()=>HoursClock(net);to["horarios quarentena"]=()=>HoursCase(net);}
   static readonly double[] Zones={-3,5.5,14,-8,0};
   static void HoursZones(FakeNet net){
    var noon=new DateTime(2026,1,5,12,0,0,DateTimeKind.Unspecified);
