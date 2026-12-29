@@ -4,7 +4,7 @@ foreach($modo in $Modo.Split(',')){
     Caso "atualizacao interrompida em cada escrita ($modo)" {
         for($k=1;$k -lt 60;$k++){
             $p=Instalar 600;$c=Canal;Publicar $c 601 (Programa 601);Rodar $p;Estado $p 601 601 600 "preparo $k";Publicar $c 602 (Programa 602)
-            Sabotar $p $k $modo;Rodar $p;if(!(Test-Path -LiteralPath "$p\.atualizador\sabotado.txt")){break}
+            Sabotar $p $k $modo;Rodar $p 'iniciar.cmd' ($modo -eq 'falha');if(!(Test-Path -LiteralPath "$p\.atualizador\sabotado.txt")){break}
             $onde=[IO.Path]::GetFileName([IO.File]::ReadAllText("$p\.atualizador\sabotado.txt")) -replace '\.[0-9a-f]{32}','';$script:pontos++
             if($modo -eq 'falha'){Conferir ($script:codigo -eq 0) "$k ($onde): nao abriu";$v=Numero "$p\Agent.cs";Conferir ((Abertas $p)[-1] -eq [string]$v) "$k ($onde): abriu outra versao que a do codigo"}
             # Sem rede: a pasta precisa se recuperar sozinha.

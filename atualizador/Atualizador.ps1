@@ -157,15 +157,18 @@ function Complete-Swap{
         Write-Atomic $backup ([IO.File]::ReadAllBytes($old))
         Write-Atomic $high ($utf8.GetBytes([string]$r.versao))
     }
-    Remember-Build
+    try{Remember-Build}catch{} # sem ele, a proxima abertura so compila de novo
     [IO.File]::Delete($ready);Remove-Item -LiteralPath $swap -Recurse -Force -ErrorAction SilentlyContinue
 }
-# Desfaz: volta o codigo e o programa que estavam em uso. O registro da troca so sai depois disso.
+function High-Text{if([IO.File]::Exists($high)){[IO.File]::ReadAllText($high).Trim()}else{''}}
+# Desfaz: volta o codigo, o programa e o numero que estavam em uso. O registro da troca so sai depois disso.
 function Undo-Swap{
     $old=Join-Path $swap 'velho.cs';$oldExe=Join-Path $swap 'velho.exe'
     if([IO.File]::Exists($ready)){
         $r=Read-Json $ready
         if((Hash-File $old) -ceq $r.velho -and (Hash-File $source) -cne $r.velho -and (@($r.cs,'') -ccontains (Hash-File $source))){Write-Atomic $source ([IO.File]::ReadAllBytes($old))}
+        # Sem isto, a versao que nao entrou ficaria marcada como instalada e nunca mais seria oferecida.
+        if($r.versao -gt 0 -and (High-Text) -ceq [string]$r.versao){if($r.maior){Write-Atomic $high ($utf8.GetBytes($r.maior))}else{[IO.File]::Delete($high)}}
         if($r.velho_exe -and (Hash-File $oldExe) -ceq $r.velho_exe -and (Hash-File $exe) -cne $r.velho_exe){Write-Atomic $exe ([IO.File]::ReadAllBytes($oldExe))}
         [IO.File]::Delete($ready)
     }
@@ -177,7 +180,7 @@ function Swap-Version([string]$code,[string]$program,[long]$version){
     try{
         $pairs=@(@($code,'novo.cs'),@($program,'novo.exe'),@($source,'velho.cs'));if([IO.File]::Exists($exe)){$pairs+=,@($exe,'velho.exe')}
         foreach($pair in $pairs){Write-Safe (Join-Path $swap $pair[1]) ([IO.File]::ReadAllBytes($pair[0]))}
-        $r=@{versao=$version;cs=(Hash-File $code);exe=(Hash-File $program);velho=(Hash-File $source);velho_exe=(Hash-File $exe)}
+        $r=@{versao=$version;cs=(Hash-File $code);exe=(Hash-File $program);velho=(Hash-File $source);velho_exe=(Hash-File $exe);maior=(High-Text)}
         Write-Atomic $ready (To-Bytes $r)
         Complete-Swap
     }catch{

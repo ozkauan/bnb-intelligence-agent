@@ -42,13 +42,13 @@ function Instalar([long]$v,[string]$script=$novo){
     [IO.File]::WriteAllText("$p\dados\paper-ficticio.json",'{"Cash":295,"Positions":[{"Address":"0xficticio","Qty":2}],"Cohort":"V7.4-ficticia"}')
     return $p
 }
-function Rodar([string]$p,[string]$cmd='iniciar.cmd'){
+function Rodar([string]$p,[string]$cmd='iniciar.cmd',[bool]$abre=$true){
     $abriu=(Abertas $p).Count
     # Pelo arquivo .cmd, como o usuario faz. A entrada vazia responde ao "pause".
     $pi=New-Object Diagnostics.ProcessStartInfo($env:ComSpec,"/c `"`"$p\$cmd`" <nul >`"$p\saida.txt`" 2>&1`"");$pi.UseShellExecute=$false;$pi.WorkingDirectory=$env:RUNNER_TEMP
     $q=[Diagnostics.Process]::Start($pi);if(!$q.WaitForExit(300000)){$q.Kill();throw 'atualizador nao terminou'}
     $script:codigo=$q.ExitCode;$script:saida=[IO.File]::ReadAllText("$p\saida.txt")
-    if($cmd -eq 'iniciar.cmd' -and $script:codigo -eq 0){$fim=(Get-Date).AddSeconds(15);while((Abertas $p).Count -le $abriu -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}}
+    if($cmd -eq 'iniciar.cmd' -and $abre -and $script:codigo -eq 0){$fim=(Get-Date).AddSeconds(15);while((Abertas $p).Count -le $abriu -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}}
     $fim=(Get-Date).AddSeconds(15);while((Get-Process -Name BNB-Intelligence-App -ErrorAction SilentlyContinue) -and (Get-Date) -lt $fim){Start-Sleep -Milliseconds 100}
 }
 function Abertas([string]$p){if(Test-Path -LiteralPath "$p\abriu.txt"){return ,@([IO.File]::ReadAllLines("$p\abriu.txt"))}else{return ,@()}}

@@ -19,8 +19,8 @@ function Continua($antes,[string]$pasta){foreach($k in $antes.Keys){$a=$antes[$k
 # Abre pelo iniciar.cmd e fecha pelo X. Devolve quanto tempo levou ate a janela.
 function Abrir([string]$p,[string]$antes='',[string]$cmd='iniciar.cmd'){
     $t=[Diagnostics.Stopwatch]::StartNew();$pi=New-Object Diagnostics.ProcessStartInfo($env:ComSpec,"/c `"`"$p\$cmd`" <nul >`"$p\saida.txt`" 2>&1`"");$pi.UseShellExecute=$false
-    $q=[Diagnostics.Process]::Start($pi);if(!$q.WaitForExit(400000)){throw 'nao terminou'};$script:saida=[IO.File]::ReadAllText("$p\saida.txt");Write-Host "    $([int]$t.Elapsed.TotalSeconds) s: $((($script:saida -split "`n")|Where-Object{$_ -match '^20'}|Select-Object -Last 1).Trim())"
-    if($cmd -ne 'iniciar.cmd'){return}
+    $q=[Diagnostics.Process]::Start($pi);if(!$q.WaitForExit(400000)){throw 'nao terminou'};$script:saida=[IO.File]::ReadAllText("$p\saida.txt");Write-Host "    $([int]$t.Elapsed.TotalSeconds) s: $(($script:saida -split "`n")|Where-Object{$_ -match '^20'}|Select-Object -Last 1)"
+    if($cmd -eq 'Restaurar-atualizador.cmd'){return} # os outros abrem o programa no fim
     $fim=(Get-Date).AddSeconds(60);do{Start-Sleep -Milliseconds 300;$app=Get-Process -Name BNB-Intelligence-App -ErrorAction SilentlyContinue}while((!$app -or $app.MainWindowHandle -eq 0) -and (Get-Date) -lt $fim)
     Conferir ($null -ne $app -and $app.MainWindowHandle -ne 0) 'a janela nao abriu';if(!$app){return}
     Start-Sleep -Seconds 6;if($antes){& ([scriptblock]::Create($antes))}
