@@ -11,9 +11,9 @@ using System.Web.Script.Serialization;
 namespace BNBIntelligence {
  // Which markets are read, and in what order. It only keeps lists: no network, no disk, no window. Every candidate that is not read leaves a count and a reason.
  public sealed class WalletQueue {
-  public const int Limit=200,NewEverySeconds=45,WaitMinutes=10,MaxTries=4,Active=8,PositionSeconds=60,KeepHours=24;public static readonly int[] FollowMinutes={15,60};
-  readonly object gate=new object();readonly List<ChainCandidate> waiting=new List<ChainCandidate>();readonly Dictionary<string,DateTime> known=new Dictionary<string,DateTime>(StringComparer.Ordinal);DateTime lastNew;
-  public int Seen,NoRoom,Expired,GaveUp;
+  public const int Limit=200,NewEverySeconds=45,WaitMinutes=10,Active=8,PositionSeconds=120,KeepHours=24;public static readonly int[] FollowMinutes={15,60};
+  readonly object gate=new object();readonly List<ChainCandidate> waiting=new List<ChainCandidate>();readonly Dictionary<string,DateTime> known=new Dictionary<string,DateTime>(StringComparer.Ordinal);readonly HashSet<string> skipped=new HashSet<string>(StringComparer.Ordinal);DateTime lastNew;ChainCandidate reading;
+  public int Seen,NoRoom,Expired;
   public int Waiting{get{lock(gate)return waiting.Count;}}
   static int Rank(ChainCandidate c){return c.Priority==StudyPriority.Position?3:c.Why=="aprovado"?2:Near(c)?1:0;}
   // A pool older than what the free nodes keep can only have its concentration read.
@@ -21,22 +21,26 @@ namespace BNBIntelligence {
   public bool Offer(ChainCandidate c,DateTime now){
    string key=c.Asset.ToString();
    lock(gate){
-    var old=waiting.FirstOrDefault(x=>x.Asset.ToString()==key);if(old!=null){if(Rank(c)>Rank(old)){old.Priority=c.Priority;old.Why=c.Why;old.EntryAt=c.EntryAt??old.EntryAt;old.NotBefore=DateTime.MinValue;}return false;}
+    var old=reading!=null&&reading.Asset.ToString()==key?reading:waiting.FirstOrDefault(x=>x.Asset.ToString()==key);if(old!=null){if(Rank(c)>Rank(old)){old.Priority=c.Priority;old.Why=c.Why;old.EntryAt=c.EntryAt??old.EntryAt;old.NotBefore=DateTime.MinValue;}return false;}
     DateTime at;if(known.TryGetValue(key,out at)&&(now-at<TimeSpan.FromHours(KeepHours)&&c.Priority!=StudyPriority.Position||now-at<TimeSpan.FromMinutes(10)))return false;
-    Seen++;if(waiting.Count>=Limit){var worst=waiting.OrderBy(Rank).ThenBy(x=>x.At).First();if(Rank(worst)>=Rank(c)){NoRoom++;return false;}waiting.Remove(worst);NoRoom++;}waiting.Add(c);return true;
+    // The engine judges the same token many times. One that lost its turn is counted once and comes back only with a better reason.
+    if(skipped.Contains(key)){if(Rank(c)<2)return false;skipped.Remove(key);}else Seen++;
+    if(waiting.Count>=Limit){var worst=waiting.OrderBy(Rank).ThenBy(x=>x.At).First();NoRoom++;if(Rank(worst)>=Rank(c)){Skip(c);return false;}waiting.Remove(worst);Skip(worst);}waiting.Add(c);return true;
    }
   }
-  public bool Knows(string key){lock(gate)return known.ContainsKey(key)||waiting.Any(x=>x.Asset.ToString()==key);}
-  public void Learned(string key,DateTime at){lock(gate){known[key]=at;if(known.Count>5000)foreach(var k in known.OrderBy(x=>x.Value).Select(x=>x.Key).Take(500).ToArray())known.Remove(k);}}
+  void Skip(ChainCandidate c){if(skipped.Count>20000)skipped.Clear();skipped.Add(c.Asset.ToString());}
+  public bool Knows(string key){lock(gate)return known.ContainsKey(key)||reading!=null&&reading.Asset.ToString()==key||waiting.Any(x=>x.Asset.ToString()==key);}
+  public void Learned(string key,DateTime at){lock(gate){reading=null;known[key]=at;if(known.Count>5000)foreach(var k in known.OrderBy(x=>x.Value).Select(x=>x.Key).Take(500).ToArray())known.Remove(k);}}
   public ChainCandidate Next(DateTime now){
    lock(gate){
-    foreach(var x in waiting.Where(x=>x.Priority!=StudyPriority.Position&&now-x.At>TimeSpan.FromMinutes(WaitMinutes)).ToArray()){waiting.Remove(x);Expired++;}
-    var c=waiting.Where(x=>x.NotBefore<=now&&(x.Priority==StudyPriority.Position||now-lastNew>=TimeSpan.FromSeconds(NewEverySeconds))).OrderByDescending(Rank).ThenByDescending(x=>x.At).FirstOrDefault();
-    if(c==null)return null;waiting.Remove(c);if(c.Priority!=StudyPriority.Position)lastNew=now;return c;
+    foreach(var x in waiting.Where(x=>x.Priority!=StudyPriority.Position&&x.Progress==null&&now-x.At>TimeSpan.FromMinutes(WaitMinutes)).ToArray()){waiting.Remove(x);Skip(x);Expired++;}
+    // One dossier that began ends before another begins, unless a position needs one.
+    bool begun=waiting.Any(x=>x.Progress!=null&&x.Priority!=StudyPriority.Position);var c=waiting.Where(x=>x.NotBefore<=now&&(x.Priority==StudyPriority.Position||x.Progress!=null||!begun&&now-lastNew>=TimeSpan.FromSeconds(NewEverySeconds))).OrderByDescending(x=>x.Priority==StudyPriority.Position).ThenByDescending(x=>x.Progress!=null).ThenByDescending(Rank).ThenByDescending(x=>x.At).FirstOrDefault();
+    if(c==null)return null;waiting.Remove(c);reading=c;if(c.Priority!=StudyPriority.Position&&c.Progress==null)lastNew=now;return c;
    }
   }
-  // False = it will not be tried again.
-  public bool Again(ChainCandidate c,DateTime now){lock(gate){if(++c.Tries>=MaxTries){GaveUp++;return false;}c.NotBefore=now.AddSeconds(15*Math.Pow(2,c.Tries));c.At=now;waiting.Add(c);return true;}}
+  // It goes on from where it stopped. A lack of room is asked again soon; a fault waits more each time. The collector itself gives up after some minutes.
+  public void Again(ChainCandidate c,bool quiet,DateTime now){lock(gate){reading=null;c.NotBefore=now.AddSeconds(quiet?10:Math.Min(120,15*Math.Pow(2,c.Faults++)));waiting.Add(c);}}
  }
 
  public sealed class WalletRecord {public string At="",Ca="",Pair="",Dex="",Symbol="",State="",Why="",Reason="";public int Requests,Moves,Follows;public List<StudyReading> Rows=new List<StudyReading>();}
@@ -89,12 +93,12 @@ namespace BNBIntelligence {
    var held=WalletPositions();foreach(var k in walletActive.Keys.Where(k=>!held.ContainsKey(k)&&walletActive[k].Follows>=WalletQueue.FollowMinutes.Length).ToArray())walletActive.Remove(k);
    var due=walletActive.Where(x=>x.Value.NextFollow<=now).OrderByDescending(x=>held.ContainsKey(x.Key)).ThenBy(x=>x.Value.NextFollow).Select(x=>x.Value).FirstOrDefault();
    if(due!=null){
-    string key=due.Of.Asset.ToString();DateTime entry;bool position=held.TryGetValue(key,out entry);int before=due.Requests;bool ok=await Task.Run(()=>ChainCollector.Follow(chain,due,position?StudyPriority.Position:StudyPriority.Background,now));walletRequests+=due.Requests-before;if(closing)return;
-    due.NextFollow=position?now.AddSeconds(WalletQueue.PositionSeconds*(ok?1:2)):!ok?now.AddMinutes(2):due.Follows<WalletQueue.FollowMinutes.Length?due.Of.At.AddMinutes(WalletQueue.FollowMinutes[due.Follows]):DateTime.MaxValue;
+    string key=due.Of.Asset.ToString();DateTime entry;bool position=held.TryGetValue(key,out entry);int before=due.Questions;bool ok=await Task.Run(()=>ChainCollector.Follow(chain,due,position?StudyPriority.Position:StudyPriority.Background,now));walletRequests+=due.Questions-before;if(closing)return;
+    due.NextFollow=!ok?now.AddSeconds(due.Quiet?15:120):position?now.AddSeconds(WalletQueue.PositionSeconds):due.Follows<WalletQueue.FollowMinutes.Length?due.Of.At.AddMinutes(WalletQueue.FollowMinutes[due.Follows]):DateTime.MaxValue;
     if(ok)await Task.Run(()=>Publish(due,position?(DateTime?)entry:null,now,due.Follows%10==1));return;
    }
-   var c=walletQueue.Next(now);if(c==null)return;var d=await Task.Run(()=>ChainCollector.Collect(chain,c,now));walletRequests+=d.Requests;if(closing)return;
-   if(d.State==DossierState.Retry&&walletQueue.Again(c,now)){DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,"nova tentativa"));return;}
+   var c=walletQueue.Next(now);if(c==null)return;int asked=c.Progress==null?0:c.Progress.Questions;var d=await Task.Run(()=>ChainCollector.Collect(chain,c,now));walletRequests+=d.Questions-asked;if(closing)return;
+   if(d.State==DossierState.Retry){if(!d.Quiet)DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,"espera"));walletQueue.Again(c,d.Quiet,now);return;}
    string asset=c.Asset.ToString();walletQueue.Learned(asset,now);int n;walletStates.TryGetValue(d.State.ToString(),out n);walletStates[d.State.ToString()]=n+1;DateTime opened;bool open=held.TryGetValue(asset,out opened);
    if(d.State==DossierState.Done||d.State==DossierState.Partial){
     if(walletActive.Count>=WalletQueue.Active){var old=walletActive.Where(x=>!held.ContainsKey(x.Key)).OrderBy(x=>x.Value.Of.At).Select(x=>x.Key).FirstOrDefault();if(old!=null)walletActive.Remove(old);}
@@ -103,7 +107,7 @@ namespace BNBIntelligence {
    await Task.Run(()=>Publish(d,open?(DateTime?)opened:null,now,true));
   }
   const string WalletHeader="evento,ca,par,token,origem,estado,motivo,consultas,transferencias,inicio,bloco_de,bloco_ate,bloco_saldos,grupos,insiders,snipers,assinantes_lidos,trocas_lidas,origem_bnb_lida,acompanhamentos";
-  static object[] WalletCells(ChainDossier d,string what){var f=d.Facts;var r=d.Report;return new object[]{what,f.Token,f.Pair,d.Of.Symbol,d.Of.Why,StateName(d.State),d.Why,d.Requests,f.Moves.Count+f.Later.Count,f.Start==ChainStart.Launch?"criação":f.Start==ChainStart.PoolOpening?"abertura do pool":"não vista",f.From,f.To,f.Head,r==null?null:(int?)r.Groups.Count,r==null?null:(int?)r.Insiders.Count,r==null||r.Missing!=null?null:(int?)r.Snipers,r==null?null:(int?)r.SignersRead,f.SwapsRead,f.FundingRead,d.Follows};}
+  static object[] WalletCells(ChainDossier d,string what){var f=d.Facts;var r=d.Report;return new object[]{what,f.Token,f.Pair,d.Of.Symbol,d.Of.Why,StateName(d.State),d.Why,d.Questions,f.Moves.Count+f.Later.Count,f.Start==ChainStart.Launch?"criação":f.Start==ChainStart.PoolOpening?"abertura do pool":"não vista",f.From,f.To,f.Head,r==null?null:(int?)r.Groups.Count,r==null?null:(int?)r.Insiders.Count,r==null||r.Missing!=null?null:(int?)r.Snipers,r==null?null:(int?)r.SignersRead,f.SwapsRead,f.FundingRead,d.Follows};}
   internal static string StateName(DossierState s){switch(s){case DossierState.Done:return "completo";case DossierState.Partial:return "parcial";case DossierState.OutOfReach:return "fora do alcance do nó";case DossierState.Retry:return "sem resposta";default:return "falhou";}}
 
   // In a background task. The memory is asked before it learns from this dossier, so a token never counts itself.
@@ -116,7 +120,7 @@ namespace BNBIntelligence {
    }
    if(entry.HasValue)rows.AddRange(ChainReadings.SinceEntry(d,entry.Value));foreach(var r in rows)ReadingBoard.Put(d.Of.Asset,r);
    if(first||record)DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,first?"leitura":"acompanhamento"));if(first)GroupsLog(d);
-   if(record)SaveWallet(new WalletRecord{At=History.Text(now),Ca=f.Token,Pair=f.Pair,Dex=d.Of.Asset.Dex,Symbol=d.Of.Symbol,State=StateName(d.State),Why=d.Why,Reason=d.Of.Why,Requests=d.Requests,Moves=f.Moves.Count+f.Later.Count,Follows=d.Follows,Rows=rows.Select(r=>{var x=r.Copy();x.KnownAt=now;return x;}).ToList()});
+   if(record)SaveWallet(new WalletRecord{At=History.Text(now),Ca=f.Token,Pair=f.Pair,Dex=d.Of.Asset.Dex,Symbol=d.Of.Symbol,State=StateName(d.State),Why=d.Why,Reason=d.Of.Why,Requests=d.Questions,Moves=f.Moves.Count+f.Later.Count,Follows=d.Follows,Rows=rows.Select(r=>{var x=r.Copy();x.KnownAt=now;return x;}).ToList()});
   }
   static bool Busy(ChainFacts f,string a){long n;return f.Nonces.TryGetValue(a,out n)&&n>=ChainAnalysis.ServiceNonce;}
   static void GroupsLog(ChainDossier d){
@@ -130,7 +134,7 @@ namespace BNBIntelligence {
   }
   void Fates(AddressMemory memory,QuoteNote[] quotes){
    foreach(var q in quotes)if(memory.Follows(q.Address)){
-    var proof=ReadingBoard.Get(q.Asset,"liquidez_colapso");if(proof!=null&&proof.State==ReadingState.Proven&&proof.Value>=1)memory.Fate(q.Address,TokenFate.Collapsed,"BNB Chain",q.At);
+    var proof=ReadingBoard.Get(q.Asset,"liquidez_colapso");if(proof!=null&&proof.State==ReadingState.Proven&&(proof.Text=="colapso confirmado"||proof.Text=="queda forte confirmada"))memory.Fate(q.Address,TokenFate.Collapsed,"BNB Chain",q.At);
     var fate=fateWatch.See(q.Asset.ToString(),q.Liquidity,q.Volume,q.Trades,q.Frozen,q.At);if(fate!=TokenFate.Unknown)memory.Fate(q.Address,fate,"DEX Screener",q.At);}
   }
   async Task ReadLaunches(ISpareChain chain,DateTime now){
@@ -162,17 +166,14 @@ namespace BNBIntelligence {
    if(!WalletOn){b.AppendLine("Desligado. Ligue em Configurações: \"Bundles, insiders e snipers\" e \"Criadores e financiadores\".\nA leitura da cadeia também precisa de \"Acesso experimental à BNB Chain\".");return b.ToString();}
    string wait=SpareChain.Now.Refusal(ChainCollector.Study);b.AppendLine("Acesso à cadeia: "+(wait??"disponível"));Func<DossierState,int> n=s=>{int v;walletStates.TryGetValue(s.ToString(),out v);return v;};int read=walletStates.Values.Sum();
    b.AppendLine("Mercados vistos nesta sessão: "+walletQueue.Seen+"   lidos "+read+"   na fila "+walletQueue.Waiting);b.AppendLine("  completos "+n(DossierState.Done)+"   parciais "+n(DossierState.Partial)+"   fora do alcance do nó "+n(DossierState.OutOfReach)+"   falharam "+(n(DossierState.Failed)+n(DossierState.Retry)));
-   b.AppendLine("  sem leitura por falta de vaga "+walletQueue.NoRoom+"   por espera acima de "+WalletQueue.WaitMinutes+" min "+walletQueue.Expired);b.AppendLine("Consultas pedidas ao acesso: "+walletRequests+"   carteiras em acompanhamento: "+walletActive.Values.Sum(d=>d.Watch.Count)+" de "+walletActive.Count+" tokens");
+   b.AppendLine("  sem leitura por falta de vaga "+walletQueue.NoRoom+"   por espera acima de "+WalletQueue.WaitMinutes+" min "+walletQueue.Expired);b.AppendLine("Perguntas feitas ao acesso: "+walletRequests+"   carteiras em acompanhamento: "+walletActive.Values.Sum(d=>d.Watch.Count)+" de "+walletActive.Count+" tokens");
    if(walletGap!=null)b.AppendLine("Última lacuna: "+walletGap);if(walletLost+walletFaults>0)b.AppendLine("Cotações não anotadas: "+walletLost+"   falhas do estudo: "+walletFaults);
    var m=walletMemory;if(m!=null){b.AppendLine("\nMEMÓRIA DE ENDEREÇOS   desde "+m.Since.ToLocalTime().ToString("dd/MM/yyyy")+(m.Fault!=null?"   gravação com falha: "+m.Fault:""));b.AppendLine("Criadores "+m.Count(AddressRole.Creator)+"   financiadores "+m.Count(AddressRole.Funder)+"   compradores dos primeiros segundos "+m.Count(AddressRole.Sniper)+"   criações vistas nas plataformas nesta sessão "+walletLaunches);
     var again=m.Repeated(AddressRole.Creator,2,15);b.AppendLine("\nCriadores com mais de um token"+(again.Length==0?": nenhum ainda.":""));foreach(var x in again){var fates=x.Value.Select(c=>m.FateOf(c,DateTime.UtcNow)).ToArray();b.AppendLine("  "+x.Key+"   "+x.Value.Length+" tokens   perderam a liquidez "+fates.Count(f=>f>=TokenFate.Drained)+"   abandonados "+fates.Count(f=>f==TokenFate.Abandoned)+"   desfecho desconhecido "+fates.Count(f=>f==TokenFate.Unknown));}}
-   b.AppendLine("\nLimites: o nó gratuito guarda cerca de 75 minutos de eventos, então só tokens novos têm os primeiros compradores.\nA origem do BNB de cada carteira exige uma chave gratuita da NodeReal. Sem ela, fica desconhecida.\nGrupo, insider e sniper são hipóteses. Comprar no mesmo bloco ou receber da mesma corretora não liga duas carteiras.");
+   b.AppendLine("\nLimites: o nó gratuito guarda cerca de 70 minutos de eventos, então só tokens novos têm os primeiros compradores.\nA origem do BNB de cada carteira exige uma chave gratuita da NodeReal. Sem ela, fica desconhecida.\nGrupo, insider e sniper são hipóteses. Comprar no mesmo bloco ou receber da mesma corretora não liga duas carteiras.");
    return b.ToString();
   }
-  // Only numbers by token. The addresses of the wallets stay in the computer, except in the logs of the session.
-  partial void WalletExport(string stage){
-   if(walletFolder==null)return;File.WriteAllText(Path.Combine(stage,"carteiras-resumo.txt"),WalletText(),new UTF8Encoding(true));var keys=new List<string>();var rows=WalletRecords(walletFolder,DateTime.UtcNow.AddDays(-7));foreach(var k in rows.SelectMany(r=>r.Rows).Select(x=>x.Key).Where(k=>k!="criador"&&k!="financiador").Distinct().OrderBy(k=>k,StringComparer.Ordinal))keys.Add(k);
-   using(var w=new StreamWriter(Path.Combine(stage,"carteiras-dossies.csv"),false,new UTF8Encoding(true))){w.WriteLine("conhecido_utc,ca,par,token,origem,estado,motivo,consultas,transferencias,acompanhamentos"+string.Concat(keys.Select(k=>","+k)));foreach(var r in rows)w.WriteLine(string.Join(",",new object[]{r.At,r.Ca,r.Pair,r.Symbol,r.Reason,r.State,r.Why,r.Requests,r.Moves,r.Follows}.Concat(keys.Select(k=>{var x=r.Rows.FirstOrDefault(y=>y.Key==k);return x==null||!x.Has?(object)null:x.Value;})).Select(DiagnosticsLog.Cell)));}
-  }
+  // Only the summary. The indicators of each token are already in the logs of the session.
+  partial void WalletExport(string stage){if(walletFolder!=null)File.WriteAllText(Path.Combine(stage,"carteiras-resumo.txt"),WalletText(),new UTF8Encoding(true));}
  }
 }

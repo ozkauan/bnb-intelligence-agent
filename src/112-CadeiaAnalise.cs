@@ -17,7 +17,9 @@ namespace BNBIntelligence {
   public bool Whole;          // every transfer between From and To was read
   public bool SwapsRead;      // the trades of the pool in the same blocks were read. False = a deposit of liquidity may look like a sale
   public bool FundingRead;    // the source of the BNB was asked. False = unknown, never "no common source"
-  public long Head;           // block of the balances. After To, only what left the watched wallets was read
+  public long Head;           // the last block known. Later = after To: every transfer (LaterAll), and then only those of the Watched wallets
+  public long BalancesAt;     // block of Balances
+  public bool LaterAll;public HashSet<string> Watched; // Watched is null until the first visit after the dossier
   public bool BadLedger;      // the balances of the contract do not follow its transfers
   public double? Supply;      // raw units, read on the contract
   public double? InPool;public HashSet<string> Venues=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -25,7 +27,7 @@ namespace BNBIntelligence {
   public Dictionary<string,ChainSigner> Signers=new Dictionary<string,ChainSigner>(StringComparer.OrdinalIgnoreCase);public List<ChainFunding> Funding=new List<ChainFunding>();
   public Dictionary<string,bool> Code=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);        // true = contract
   public Dictionary<string,long> Nonces=new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);      // transactions already sent by the address
-  public Dictionary<string,double> Balances=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);// raw units, read on the contract at block Head
+  public Dictionary<string,double> Balances=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);// raw units, read on the contract at BalancesAt
  }
 
  public enum LinkKind {SameTx,SameSigner,Transfer,SameFunder,Funding,SameBlock,SameValue}
@@ -34,7 +36,7 @@ namespace BNBIntelligence {
   public static string Name(LinkKind k){switch(k){case LinkKind.SameTx:return "compra na mesma transação";case LinkKind.SameSigner:return "mesmo assinante";case LinkKind.Transfer:return "transferência direta do token";case LinkKind.SameFunder:return "mesma origem de BNB";case LinkKind.Funding:return "BNB enviado de uma para a outra";case LinkKind.SameBlock:return "compra no mesmo bloco";default:return "valor repetido";}}
  }
  public sealed class ChainWallet {
-  public string Address="";public Party Kind;public long? FirstBuy;public double? Seconds;public double Bought,EarlyBought,Sold,Received,Sent,Prelaunch;public double? Held;public bool HeldRead;public int Buys,Sells;public List<long> SellBlocks=new List<long>();
+  public string Address="";public Party Kind;public long? FirstBuy;public double? Seconds;public double Bought,EarlyBought,Sold,Received,Sent,Prelaunch;public double? Held;public int Buys,Sells;public List<long> SellBlocks=new List<long>();
   public bool Sniper;
  }
  public sealed class ChainGroup {
@@ -43,7 +45,7 @@ namespace BNBIntelligence {
  }
  public sealed class ChainInsider {public string Address="";public List<string> Reasons=new List<string>();public int Hops;public double? PrelaunchPct,HeldPct,SoldPct;public string Confidence="baixa";}
  public sealed class ChainShares {
-  public double Pool,Burn,Locker,Launchpad,Exchange,Router,Contract,Unclassified,Wallets;public double Total;public double? TopWallets,TopEntities,LargestGroup;public int Listed,Entities,People;public bool Whole;
+  public double Pool,Burn,Locker,Launchpad,Exchange,Router,Contract,Unclassified,Wallets;public double Total;public double? TopWallets,Most,TopEntities,LargestGroup;public int Listed,Entities,People;public bool Whole;
   public double Unknown{get{return Math.Max(0,100-Total);}}
  }
 
@@ -65,6 +67,7 @@ namespace BNBIntelligence {
   public const int AirdropRecipients=30;         // a creator that sent the token to this many wallets distributed it. The recipients are not one group
   public const double PeerShare=.1;              // in one transaction, a recipient of less than this part of the largest one is a fee or a tax
 
+  public const double DustShare=1e-4;            // anyone can send a little of the token to anyone. Less than 0.01% of the supply links nobody
   public static double Seconds(long from,long to){return (to-from)*BlockSeconds;}
   static double? Pct(double raw,double? supply){return supply>0?(double?)(100*raw/supply.Value):null;}
   static double? Sum(IEnumerable<double?> v){double s=0;foreach(var x in v){if(!x.HasValue)return null;s+=x.Value;}return s;}
@@ -79,7 +82,7 @@ namespace BNBIntelligence {
    var ledger=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
    // The same event may come twice, in two overlapping questions.
    var moves=f.Moves.Concat(f.Later).Where(m=>m.Amount>0).GroupBy(m=>m.Tx+"|"+m.Index,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).OrderBy(m=>m.Block).ThenBy(m=>m.Index).ToArray();
-   foreach(var m in moves.Where(m=>m.Block<=f.To)){double v;ledger.TryGetValue(m.From,out v);ledger[m.From]=v-m.Amount;ledger.TryGetValue(m.To,out v);ledger[m.To]=v+m.Amount;}
+   long full=f.LaterAll?Math.Max(f.To,f.BalancesAt):f.To;foreach(var m in moves.Where(m=>m.Block<=full)){double v;ledger.TryGetValue(m.From,out v);ledger[m.From]=v-m.Amount;ledger.TryGetValue(m.To,out v);ledger[m.To]=v+m.Amount;}
    var txs=moves.GroupBy(m=>m.Tx,StringComparer.OrdinalIgnoreCase).Select(g=>new Deal(g.ToArray(),person,venue,f)).ToArray();
    var firstBuy=txs.Where(t=>t.Buyers.Count>0).Select(t=>(long?)t.Block).DefaultIfEmpty(null).Min();
    if(f.Start==ChainStart.Unknown)r.Missing="a criação do token e a abertura do pool ficaram fora dos blocos lidos";else if(!f.Whole)r.Missing="faltam blocos no intervalo lido";else if(!firstBuy.HasValue)r.Missing="nenhuma compra no intervalo lido";
@@ -91,9 +94,12 @@ namespace BNBIntelligence {
     foreach(var m in t.Plain){if(person(m.To)){var w=of(m.To);w.Received+=m.Amount;if(r.StartBlock.HasValue&&f.Start==ChainStart.Launch&&(m.Block<r.StartBlock||m.Block==r.StartBlock&&!t.Traded&&m.Index<FirstIndex(txs,r.StartBlock.Value)))w.Prelaunch+=m.Amount;}if(person(m.From))of(m.From).Sent+=m.Amount;}
    }
    // Every transfer since the creation gives every balance, unless the contract changes balances without a transfer.
-   bool rebuilt=f.Start==ChainStart.Launch&&f.Whole&&!f.BadLedger&&f.Supply>0,now=rebuilt&&f.To>=f.Head;
+   bool rebuilt=f.Start==ChainStart.Launch&&f.Whole&&!f.BadLedger&&f.Supply>0,now=rebuilt&&full>=f.Head;var after=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+   foreach(var m in moves.Where(m=>m.Block>(rebuilt?full:f.BalancesAt))){double v;after.TryGetValue(m.From,out v);after[m.From]=v-m.Amount;after.TryGetValue(m.To,out v);after[m.To]=v+m.Amount;}
    foreach(var w in wallets.Values){
-    double v;if(f.Balances.TryGetValue(w.Address,out v)){w.Held=v;w.HeldRead=true;}else if(now&&ledger.TryGetValue(w.Address,out v)&&v>-1e-9*f.Supply)w.Held=Math.Max(0,v);
+    double v,more;after.TryGetValue(w.Address,out more);bool same=f.BalancesAt>=f.Head,seen=now||f.Watched!=null&&f.Watched.Contains(w.Address);
+    // Its own ledger when it is whole, or else the balance of the contract with what the wallet moved since. A contract that breaks its ledger is only believed when asked.
+    if(rebuilt&&seen&&ledger.TryGetValue(w.Address,out v)&&v+more>-1e-9*f.Supply)w.Held=Math.Max(0,v+more);else if(!rebuilt&&f.Balances.TryGetValue(w.Address,out v)&&(same||seen&&!f.BadLedger))w.Held=Math.Max(0,v+more);
     if(w.FirstBuy.HasValue&&r.StartBlock.HasValue){w.Seconds=Seconds(r.StartBlock.Value,w.FirstBuy.Value);w.Sniper=w.Seconds<=SniperSeconds&&!MultiEvidence.AddressEquals(w.Address,f.Creator);}
    }
    r.Wallets=wallets.Values.OrderBy(w=>w.FirstBuy??long.MaxValue).ThenBy(w=>w.Address,StringComparer.OrdinalIgnoreCase).ToList();
@@ -111,8 +117,8 @@ namespace BNBIntelligence {
    public string Tx;public long Block;public int Index;public bool Traded;public Dictionary<string,double> Buyers=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase),Sellers=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);public List<ChainMove> Plain=new List<ChainMove>();
    public Deal(ChainMove[] rows,Func<string,bool> person,Func<string,bool> venue,ChainFacts f){
     Tx=rows[0].Tx;Block=rows[0].Block;Index=rows.Min(m=>m.Index);bool curve=rows.Any(m=>ChainPlaces.Of(m.From,f)==Party.Launchpad||ChainPlaces.Of(m.To,f)==Party.Launchpad),touched=rows.Any(m=>venue(m.From)||venue(m.To));
-    // A deposit or a withdrawal of liquidity also moves the token between a wallet and the pool. With the Swap events read, only a transaction with one is a trade.
-    Traded=touched&&(curve||!f.SwapsRead||f.Swaps.Contains(Tx));if(!Traded){Plain.AddRange(rows);if(touched)Plain.RemoveAll(m=>venue(m.From)||venue(m.To));return;}
+    // A deposit or a withdrawal of liquidity also moves the token between a wallet and the pool. With the Swap events read, only a transaction with one is a trade. After To they were not read.
+    Traded=touched&&(curve||!f.SwapsRead||Block>f.To||f.Swaps.Contains(Tx));if(!Traded){Plain.AddRange(rows);if(touched)Plain.RemoveAll(m=>venue(m.From)||venue(m.To));return;}
     var net=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);foreach(var m in rows){double v;net.TryGetValue(m.From,out v);net[m.From]=v-m.Amount;net.TryGetValue(m.To,out v);net[m.To]=v+m.Amount;}
     double size=rows.Max(m=>m.Amount);bool gives=rows.Any(m=>venue(m.From)),takes=rows.Any(m=>venue(m.To)&&!Zero(m.From));
     foreach(var n in net){if(!person(n.Key)||Math.Abs(n.Value)<=1e-9*size)continue;if(n.Value>0&&gives)Buyers[n.Key]=n.Value;else if(n.Value<0&&takes)Sellers[n.Key]=-n.Value;}
@@ -124,7 +130,7 @@ namespace BNBIntelligence {
    var early=txs.Where(t=>t.Buyers.Count>0&&Early(f,r,t.Block)).ToArray();var buyers=r.Wallets.Where(w=>w.EarlyBought>0).ToArray();
    r.EarlyBuyers=buyers.Length;r.EarlyPct=Pct(buyers.Sum(w=>w.EarlyBought),f.Supply);r.PeakBlockBuyers=early.GroupBy(t=>t.Block).Select(g=>g.SelectMany(t=>t.Buyers.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Count()).DefaultIfEmpty(0).Max();r.MultiBuyerTx=early.Count(t=>t.Buyers.Count>1);r.EarlyTx=early.Length;
    foreach(var t in early){ChainSigner s;if(!f.Signers.TryGetValue(t.Tx,out s))continue;r.SignersRead++;if(s.Nonce<=NewNonce)r.NewWallets++;}
-   var snipers=r.Wallets.Where(w=>w.Sniper).ToArray();r.Snipers=snipers.Length;r.SniperPct=Pct(snipers.Sum(w=>w.EarlyBought),f.Supply);r.SniperHeldPct=Sum(snipers.Select(w=>w.Held.HasValue?Pct(Math.Min(w.Held.Value,w.Bought),f.Supply):null));
+   var snipers=r.Wallets.Where(w=>w.Sniper).ToArray();r.Snipers=snipers.Length;r.SniperPct=Pct(snipers.Sum(w=>w.EarlyBought),f.Supply);r.SniperHeldPct=Sum(snipers.Select(w=>w.Held.HasValue?Pct(Math.Min(w.Held.Value,w.EarlyBought),f.Supply):null));
    foreach(var g in early.GroupBy(t=>t.Block)){var names=g.SelectMany(t=>t.Buyers.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();for(int i=1;i<names.Length;i++)r.Weak.Add(new ChainLink{Kind=LinkKind.SameBlock,A=names[0],B=names[i],Proof="bloco "+g.Key,Weak=true});}
    // The same amount paid by different wallets. Round amounts are the buttons of the trading sites, so they are counted apart from the rest and never join wallets.
    foreach(var g in early.Where(t=>t.Buyers.Count==1).Select(t=>{ChainSigner s;f.Signers.TryGetValue(t.Tx,out s);return new{Who=t.Buyers.Keys.First(),Paid=s==null?null:s.Paid};}).Where(x=>x.Paid>0).GroupBy(x=>Math.Round(x.Paid.Value,6))){
@@ -146,7 +152,7 @@ namespace BNBIntelligence {
     if(s!=null&&!relayed)foreach(var n in names)if(!MultiEvidence.AddressEquals(n,s.From))links.Add(new ChainLink{Kind=LinkKind.SameSigner,A=s.From,B=n,Proof=t.Tx});
    }
    bool airdrop=Recipients(f,txs,person)>=AirdropRecipients;
-   foreach(var m in txs.SelectMany(t=>t.Plain).Where(m=>person(m.From)&&person(m.To)&&!Zero(m.From)))links.Add(new ChainLink{Kind=LinkKind.Transfer,A=m.From,B=m.To,Proof=m.Tx,Weak=Serves(f,m.From,person)||Serves(f,m.To,person)||airdrop&&MultiEvidence.AddressEquals(m.From,f.Creator)});
+   foreach(var m in txs.SelectMany(t=>t.Plain).Where(m=>person(m.From)&&person(m.To)&&!Zero(m.From)))links.Add(new ChainLink{Kind=LinkKind.Transfer,A=m.From,B=m.To,Proof=m.Tx,Weak=m.Amount<DustShare*f.Supply||Serves(f,m.From,person)||Serves(f,m.To,person)||airdrop&&MultiEvidence.AddressEquals(m.From,f.Creator)});
    var paid=f.Funding.Where(x=>wallets.ContainsKey(x.Wallet)||MultiEvidence.AddressEquals(x.Wallet,f.Creator)).ToArray();
    foreach(var x in paid.Where(x=>wallets.ContainsKey(x.Funder)||MultiEvidence.AddressEquals(x.Funder,f.Creator)))links.Add(new ChainLink{Kind=LinkKind.Funding,A=x.Funder,B=x.Wallet,Proof=x.Tx,Weak=Serves(f,x.Funder,person)});
    foreach(var g in paid.GroupBy(x=>x.Funder,StringComparer.OrdinalIgnoreCase)){var names=g.Select(x=>x.Wallet).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();bool weak=Serves(f,g.Key,person)||!Known(f,g.Key);for(int i=1;i<names.Length;i++)links.Add(new ChainLink{Kind=LinkKind.SameFunder,A=names[0],B=names[i],Proof=g.Key,Weak=weak});}
@@ -156,7 +162,7 @@ namespace BNBIntelligence {
    var strong=links.Where(l=>!l.Weak).ToArray();foreach(var l in strong){string a=root(l.A),b=root(l.B);if(!MultiEvidence.AddressEquals(a,b))parent[b]=a;}
    foreach(var g in parent.Keys.ToArray().GroupBy(a=>root(a),StringComparer.OrdinalIgnoreCase)){
     var group=new ChainGroup{Members=g.OrderBy(a=>a,StringComparer.OrdinalIgnoreCase).ToList()};if(group.Members.Count<2)continue;var set=new HashSet<string>(group.Members,StringComparer.OrdinalIgnoreCase);group.Links=strong.Where(l=>set.Contains(l.A)).ToList();group.WithCreator=set.Contains(f.Creator??"");
-    var mine=group.Members.Where(wallets.ContainsKey).Select(a=>wallets[a]).ToArray();group.EarlyBuyers=mine.Count(w=>w.EarlyBought>0);group.BoughtPct=Pct(mine.Sum(w=>w.Bought),f.Supply);group.HeldPct=Sum(mine.Select(w=>w.Held.HasValue?Pct(w.Held.Value,f.Supply):null));group.JointSales=Joint(mine);
+    var mine=group.Members.Where(wallets.ContainsKey).Select(a=>wallets[a]).ToArray();group.EarlyBuyers=mine.Count(w=>w.EarlyBought>0);group.BoughtPct=Pct(mine.Sum(w=>w.EarlyBought),f.Supply);group.HeldPct=Sum(mine.Select(w=>w.Held.HasValue?Pct(w.Held.Value,f.Supply):null));group.JointSales=Joint(mine);
     int ways=group.Links.Select(l=>l.Kind).Distinct().Count();bool sameTx=group.Links.Any(l=>l.Kind==LinkKind.SameTx);group.Confidence=sameTx&&ways>1?"alta":sameTx||ways>1?"média":"baixa";r.Groups.Add(group);
    }
    r.Groups=r.Groups.OrderByDescending(g=>g.BoughtPct??0).ThenByDescending(g=>g.Members.Count).ThenBy(g=>g.Members[0],StringComparer.OrdinalIgnoreCase).ToList();r.JointSales=r.Groups.Sum(g=>g.JointSales);r.Airdrop=airdrop;r.CreatorRecipients=Recipients(f,txs,person);
@@ -191,8 +197,8 @@ namespace BNBIntelligence {
    foreach(var h in holders){s.Total+=h.Pct;switch(ChainPlaces.Of(h.Address,f)){case Party.Pool:s.Pool+=h.Pct;break;case Party.Burn:s.Burn+=h.Pct;break;case Party.Launchpad:s.Launchpad+=h.Pct;break;case Party.Exchange:s.Exchange+=h.Pct;break;case Party.Router:s.Router+=h.Pct;break;case Party.Contract:s.Contract+=h.Pct;break;case Party.Locker:s.Locker+=h.Pct;break;case Party.Unclassified:s.Unclassified+=h.Pct;people.Add(h);break;default:s.Wallets+=h.Pct;people.Add(h);break;}}
    var owner=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);int n=0;foreach(var g in groups){n++;foreach(var m in g.Members)owner[m]=n;}
    var entities=people.GroupBy(h=>{int g;return owner.TryGetValue(h.Address,out g)?"grupo "+g:h.Address.ToLowerInvariant();}).Select(g=>new{Group=g.Key.StartsWith("grupo ",StringComparison.Ordinal),Pct=g.Sum(h=>h.Pct)}).OrderByDescending(x=>x.Pct).ToArray();
-   // A part of the list without ten wallets would look less concentrated than the token is.
-   if(whole||people.Count>=10){s.TopWallets=people.OrderByDescending(h=>h.Pct).Take(10).Sum(h=>h.Pct);s.TopEntities=entities.Take(10).Sum(x=>x.Pct);}s.Entities=entities.Length;s.People=people.Count;s.LargestGroup=entities.Where(x=>x.Group).Select(x=>(double?)x.Pct).DefaultIfEmpty(null).Max();return s;
+   // Less than ten wallets in the list: the sum is only the least that it can be, and Most is the most.
+   if(whole||people.Count>=5){s.TopWallets=people.OrderByDescending(h=>h.Pct).Take(10).Sum(h=>h.Pct);s.TopEntities=entities.Take(10).Sum(x=>x.Pct);if(!whole&&people.Count<10)s.Most=Math.Min(100,s.TopWallets.Value+(10-people.Count)*people.Min(h=>h.Pct));}s.Entities=entities.Length;s.People=people.Count;s.LargestGroup=entities.Where(x=>x.Group).Select(x=>(double?)x.Pct).DefaultIfEmpty(null).Max();return s;
   }
  }
 }

@@ -47,7 +47,7 @@ namespace BNBIntelligence {
   bool Put(FateSeen x){List<FateSeen> l;if(!fates.TryGetValue(x.Token,out l))fates[x.Token]=l=new List<FateSeen>();if(l.Count>0&&l[l.Count-1].Fate==x.Fate)return false;l.Add(x);while(l.Count>6)l.RemoveAt(1);return true;}
   void Prune(DateTime now){
    foreach(var a in seen.Keys.ToArray()){var l=seen[a];if(l.Count<2)l.RemoveAll(x=>now-x.Known>TimeSpan.FromDays(KeepDays));if(l.Count==0)seen.Remove(a);}
-   Rows=seen.Values.Sum(l=>l.Count);if(Rows>MaxRows)foreach(var a in seen.OrderBy(x=>x.Value.Count>1).ThenBy(x=>x.Value.Max(y=>y.Known)).Select(x=>x.Key).ToArray()){if(Rows<=MaxRows*9/10)break;Rows-=seen[a].Count;seen.Remove(a);}
+   Rows=seen.Values.Sum(l=>l.Count);if(Rows>=MaxRows)foreach(var a in seen.OrderBy(x=>x.Value.Count>1).ThenBy(x=>x.Value.Max(y=>y.Known)).Select(x=>x.Key).ToArray()){if(Rows<=MaxRows*9/10)break;Rows-=seen[a].Count;seen.Remove(a);}
    tokens.Clear();foreach(var x in seen.Values.SelectMany(l=>l))if(x.Role==AddressRole.Creator)tokens.Add(x.Token);
    foreach(var c in fates.Keys.ToArray())if(!tokens.Contains(c))fates.Remove(c);if(fates.Count>MaxFates)foreach(var c in fates.OrderBy(x=>x.Value.Max(y=>y.Known)).Select(x=>x.Key).Take(fates.Count-MaxFates).ToArray())fates.Remove(c);
   }
