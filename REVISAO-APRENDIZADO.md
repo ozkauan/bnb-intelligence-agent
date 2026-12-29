@@ -1,6 +1,6 @@
 # Base de dados para aprendizado (Frente D da rodada P0)
 
-Escrito em 28/12/2026. Situação: **implementado em branch, não publicado**. Base: contratos compartilhados da rodada (`docs/memoria/CONTRACTS.md`), sobre a 526.
+Atualizado em 29/12/2026, com a [rodada corretiva](#rodada-corretiva-de-29122026). Situação: **implementado em branch, não publicado**. Base: contratos compartilhados da rodada (`docs/memoria/CONTRACTS.md`), sobre a 526.
 
 O programa passa a guardar o que sabia no momento de cada oportunidade, rejeição, aprovação e entrada, e, em outro registro, o que aconteceu depois. **Nenhum modelo é treinado nem usado, e nada disto participa de compra ou venda.** A coleta vem ligada porque não faz nenhuma consulta: ela só escuta o que o programa já recebe. Pode ser desligada em Configurações.
 
@@ -8,7 +8,7 @@ O programa passa a guardar o que sabia no momento de cada oportunidade, rejeiç�
 
 | Parte | Arquivo |
 |---|---|
-| Esquema S1: 53 campos, com fonte, unidade e natureza (observado, calculado ou estimado) | `src/131-AprendizadoAmostra.cs` |
+| Esquema S2: 53 campos, com fonte, unidade e natureza (observado, calculado ou estimado) | `src/131-AprendizadoAmostra.cs` |
 | Resultados em 5, 15, 30, 60 e 120 minutos | `src/132-AprendizadoResultado.cs` |
 | Coleta, limites, retomada e contagem do que ficou de fora | `src/133-AprendizadoColeta.cs` |
 | Conferência, divisão por tempo, exportação e relatório de prontidão | `src/134-AprendizadoDados.cs` |
@@ -29,14 +29,37 @@ Fora desses, há uma linha em `33` e uma em `84-JanelaRejeicoes`, para saber dos
 - O estado é **observado**, **parcial** (houve mais de 90 segundos sem preço) ou **desconhecido**, com o motivo.
 - Imposto desconhecido não dá líquido. O valor sem imposto fica em outro campo, como teto.
 - **Colapso** é liquidez de até 10% da inicial em duas leituras seguidas, com ao menos 10 segundos, mesmo com o preço parado. É repetição da mesma fonte, e não prova na blockchain. Uma leitura só é suspeita.
-- Preço dez vezes maior ou quase zero espera uma segunda leitura. Se o preço e a liquidez somem juntos, a perda conta: descartá-la esconderia os piores casos.
+- Preço dez vezes maior ou quase zero é só **suspeita** até uma segunda leitura, ao menos 10 segundos depois, concordar: até duas vezes de diferença na alta, perda de 90% ou mais na queda. Sem isso não há retorno. Confirmado depois de 5 minutos, o resultado é parcial. O valor é o da primeira leitura, e as duas horas ficam registradas.
+- `colapso` diz **inferido**: vem das cotações. `colapso_cadeia` diz **comprovado** só com a leitura `colapso_confirmado_utc` da Frente A, que exige dois operadores de acordo. Suspeita, um operador, divergência ou falha nunca viram resultado; como característica, mantêm o próprio nome e estado.
 - Mudança do relógio acima de 30 segundos encerra o que estava aberto, com o motivo.
 
-**Divisão (D1).** 60% treino, 20% validação e 20% teste, pela hora, nunca por sorteio. O mesmo contrato, criador ou financiador fica em uma parte só. Endereço comum a mais de 20 contratos é tratado como plataforma e não liga ninguém. A amostra cujo resultado atravessa o corte sai. Os cortes ficam no manifesto, para um estudo poder guardar os seus.
+**Divisão (D2).** 60% treino, 20% validação e 20% teste, pela hora, nunca por sorteio. A amostra cujo resultado atravessa o corte sai. Contra vazamento entre partes:
+- O mesmo contrato, criador ou financiador forma um grupo, e o grupo fica na parte em que começou. O que ele fez depois sai.
+- Os períodos são lidos em ordem, e cada um só conhece a si e aos anteriores. Uma ligação descoberta depois não junta, não move e não repesa amostras antigas: só exclui a nova.
+- Endereço comum a mais de 20 contratos é plataforma e não liga ninguém. Isso é decidido uma vez, no primeiro período em que ele aparece.
+- Peso = 1 / amostras do grupo incluídas na mesma parte. O que está fora pesa zero e não divide o peso de ninguém.
 
 **Exportação.** O botão acrescenta à pasta escolhida só o que é novo. São arquivos separados para amostras, resultados, indicadores, cobertura, divisão e dicionário, mais o manifesto e o relatório. Arquivo cortado ou de outra base faz tudo ser refeito, e o programa avisa. O pacote de diagnóstico leva só o relatório, sem amostras.
 
-**Relatório de prontidão.** Descreve quantidade, resultados, cobertura, ausências, vieses e limites. Ele nunca declara que há dados suficientes, e não mostra os resultados da parte de teste.
+**Cortes congelados.** Sem congelar, os cortes andam com os dados. Ao começar um estudo, a exportação grava `cortes.json` na pasta, uma vez, e as próximas mantêm os mesmos cortes, mesmo quando refazem os arquivos. Se ele sumir, estiver ilegível ou for de outros registros ou regra, nada é escrito e o programa explica. Amostra registrada depois do congelamento com hora anterior ao corte, por relógio atrasado, fica fora.
+
+**Relatório de prontidão.** Descreve quantidade, resultados, cobertura, ausências, vieses e limites. Separa resultados do treino, resultados da validação, excluídas (só quantidade e motivo), reservadas para o teste (só quantidade) e uma descrição geral da medição, sem retornos. Ele nunca declara que há dados suficientes.
+
+## Rodada corretiva de 29/12/2026
+
+Apontamentos da revisão independente do commit 0fcc758. Todos os desta frente foram **confirmados**, e nenhum afeta compra ou venda.
+
+| Apontamento | Evidência no código revisado | Causa e impacto | Correção e teste |
+|---|---|---|---|
+| Item 2: preço extremo isolado fecha o horizonte | Preço de 20 vezes no fechamento: `observado`, bruto +1900% nos cinco horizontes | O horizonte fechava antes da segunda leitura. Um erro da fonte viraria o melhor retorno da base | O horizonte espera, inclusive ao reiniciar. `aprendizado extremo` |
+| Item 3: amostra excluída muda o peso | Peso no treino cai de 1 para 0,5 com uma amostra futura, que ficou fora | O peso contava o grupo inteiro, e grupos e plataformas usavam todos os dados | Divisão D2. O teste que esperava 0,5 agora exige 1. `aprendizado divisao` e `corte congelado` |
+| Item 4: relatório inclui excluídas | Quatro amostras que atravessam o corte levam os 5% melhores a +677% | O filtro só tirava a parte de teste | Seções separadas. `aprendizado partes`: extremos só em excluídas e teste não mudam o relatório |
+| Item 7: resultado perdido | Leitura do código: o acompanhamento saía antes de `Store.Add`, cuja resposta era ignorada | Fila cheia, após longa falha do disco, perderia o resultado sem aviso | Sai só depois de aceito, e tenta de novo. `aprendizado falha de gravacao` |
+| Item 7: contagem perdida | Idem: os contadores eram zerados sem conferir, e uma queda perdia a hora | A cobertura esconderia buracos | Zera só depois de aceita. Volta do andamento após uma queda, sem repetir |
+| Item 7: exportação sem cortes fixos | A exportação sempre recalculava os cortes | Um estudo longo misturaria divisões | `cortes.json`. `aprendizado corte congelado` |
+| Item 7: retirada inferida ou comprovada | O colapso das cotações era gravado como `sim` | Parecia prova | `inferido` e `comprovado` em campos diferentes, com dicionário. `aprendizado colapso na cadeia` |
+
+**Prazo da confirmação, medido na sessão reproduzida (1.349 amostras):** com 5 minutos, 92 quedas extremas aos 30 minutos ficariam sem confirmação, e com 35 minutos, 88, porque a leitura seguinte só vem cerca de 90 minutos depois. Descartá-las esconderia os piores casos. Por isso o prazo vai até o fim do acompanhamento, com o estado parcial. Restaram 15 suspeitas aos 120 minutos, que ficam desconhecidas. Limite: entre as duas leituras ninguém viu o preço, e um estudo pode exigir só `observado`.
 
 ## Hipóteses
 
@@ -61,11 +84,11 @@ Medido no Linux, com uma sessão real de 10,4 horas reproduzida no próprio cole
 | Disco | 5,7 MB em 10,4 horas, ou 0,6 MB compactado. Estimativa de 1,3 MB por dia, mais quando os outros estudos estiverem ligados |
 | Limite | 480 MB. Ao chegar nele, a coleta para e avisa. Nada é apagado |
 | Leitura para o relatório | Cerca de 0,6 ms por registro, em segundo plano, com pausa proporcional ao tamanho |
-| Código | 74 KB dos 90 KB reservados |
+| Código | 89 KB dos 90 KB reservados |
 
 ## Testes
 
-`tests/Aprendizado.cs`, com dados inventados, em onze grupos: amostra, resultado, coleta, retomada, arquivos por dia, divisão, futuro, exportação, relatório, janela e consumo. Cobrem API indisponível, relógio incorreto, queda durante a coleta, estado ilegível, linha cortada, dia apagado, colapso com preço congelado, LP sem informação, falta de vaga e características sem futuro. Para rodar: `Testes.exe --so aprendizado`. Para preparar os arquivos fora do programa: `Testes.exe --aprendizado <cópia da pasta> <destino>`.
+`tests/Aprendizado.cs`, com dados inventados, em dezesseis grupos: os onze da primeira entrega e, desta rodada, preço extremo, corte congelado, partes, falha de gravação e colapso na cadeia. Cobrem API indisponível, relógio incorreto, queda durante a coleta, estado ilegível, linha cortada, dia apagado, colapso com preço congelado, LP sem informação, falta de vaga e características sem futuro. Para rodar: `Testes.exe --so aprendizado`. Para preparar os arquivos fora do programa: `Testes.exe --aprendizado <cópia da pasta> <destino> [congelar]`.
 
 ## Limites
 
@@ -77,4 +100,6 @@ Medido no Linux, com uma sessão real de 10,4 horas reproduzida no próprio cole
 6. Bundles, insiders, snipers, LP real e histórico de criadores aparecem só quando as frentes A e B os colocam no quadro.
 7. Contratos sem criador conhecido contam como independentes, embora possam estar ligados.
 8. Com meses de dados, o relatório leva minutos para ser refeito.
-9. Voltar à 526 não apaga nada: ela apenas ignora a pasta `estudos-cadeia/dados`.
+9. A prova na cadeia só existe com o estudo da Frente A ligado, e ele vem desligado. Vazio não quer dizer que não houve retirada.
+10. Se o programa cair com o disco em falha, o que esperava na memória volta do último andamento gravado, com lacuna.
+11. Voltar à 526 não apaga nada: ela apenas ignora a pasta `estudos-cadeia/dados`.

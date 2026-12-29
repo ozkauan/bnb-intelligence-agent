@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   readonly object gate=new object(),files=new object();readonly string dir;readonly Queue<object> queue=new Queue<object>();bool working,loaded,failing;DateTime retryAt;
   readonly List<Segment> segments=new List<Segment>();readonly HashSet<string> ids=new HashSet<string>(StringComparer.Ordinal);readonly JavaScriptSerializer js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};
   readonly List<string> problems=new List<string>();long seq,bytes,rows,repeated,lost;string last="",issue;
-  public const int QueueLimit=200000;internal static Func<string,bool> Broken; // only the tests set it: the disk refuses this file
+  public const int QueueLimit=200000;internal int Limit=QueueLimit;internal static Func<string,bool> Broken; // only the tests set it: the disk refuses this file
   internal Func<DateTime> Clock=()=>DateTime.UtcNow;
   // Called by the background task for every stored event, first the ones already in the files and then the new ones.
   internal Action<HistoryEvent> Seen;
@@ -47,7 +47,7 @@ namespace BNBIntelligence {
 
   // ---- Writing
   // The same Id is stored once. False only when the queue is full, after a very long failure of the disk.
-  public bool Add(HistoryEvent e){lock(gate){if(queue.Count>=QueueLimit){lost++;return false;}queue.Enqueue(e);Wake();return true;}}
+  public bool Add(HistoryEvent e){lock(gate){if(queue.Count>=Limit){lost++;return false;}queue.Enqueue(e);Wake();return true;}}
   // Work that must see every earlier event stored, in the same order as the events.
   public void After(Action<HistoryStore> work){lock(gate){queue.Enqueue(work);Wake();}}
   public Cut Mark(){var c=new Cut();lock(gate){queue.Enqueue(c);Wake();}return c;}

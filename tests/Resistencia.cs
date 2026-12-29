@@ -403,7 +403,7 @@ namespace BNBIntelligence {
    if(args.Length>=3&&args[0]=="--rejeicoes")return MainForm.OldRejections(args[1],args[2],args.Length>3?args[3]:null);
    if(args.Length>0&&args[0]=="--contrato")return MainForm.ContractTool(args.Length>1?args[1]:"src");
    if(args.Length>2&&args[0]=="--historico")return MainForm.HistoryTool(args[1],args.Skip(2).ToArray());
-   if(args.Length==3&&args[0]=="--aprendizado")return MainForm.LearnTool(args[1],args[2]);
+   if((args.Length==3||args.Length==4&&args[3]=="congelar")&&args[0]=="--aprendizado")return MainForm.LearnTool(args[1],args[2],args.Length==4);
    if(args.Length==4&&args[0]=="--novidades")return MainForm.NewsTool(args[1],args[2],args[3]);
    if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
