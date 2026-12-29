@@ -72,7 +72,7 @@ namespace BNBIntelligence {
   // The limits of the free nodes (front C): 20 questions in one request, 128 blocks of state and 9,500 blocks of events. Every item of a request counts.
   sealed class RugLimits:ISpareChain {
    public FakeChain Chain;public int Questions;public string Refusal(string s){return Chain.Refusal(s);}
-   public ChainAnswer Read(ChainRequest r){Check(r.Asks!=null&&r.Asks.Length>0&&r.Asks.Length<=20&&r.Study!=null,"pedido dentro do limite de 20 perguntas");Questions+=r.Asks.Length;if(r.Block<Chain.Head-128)return new ChainAnswer{Issue=AskIssue.Unsupported,Why="estado antigo demais"};return Chain.Read(r);}
+   public ChainAnswer Read(ChainRequest r){Check(r.Asks!=null&&r.Asks.Length>0&&r.Asks.Length<=20&&r.Study!=null,"pedido dentro do limite de 20 perguntas");Questions+=r.Asks.Length;if(r.Block<Chain.Head-128)return new ChainAnswer{Issue=AskIssue.Unsupported,Why="estado antigo demais"};var x=Chain.Read(r);if(r.Asks.All(k=>k.Method.StartsWith("eth_getTransaction",StringComparison.Ordinal)))x.Block=null;return x;}
    public ChainLogs Logs(LogRequest r){Questions++;if(r.From<Chain.Head-9500)return new ChainLogs{Issue=AskIssue.Unsupported,Why="eventos antigos demais"};return Chain.Logs(r);}
   }
   static int Asked{get{return ((RugLimits)SpareChain.Now).Questions;}}

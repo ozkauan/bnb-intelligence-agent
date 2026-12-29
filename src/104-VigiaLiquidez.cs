@@ -12,7 +12,7 @@ namespace BNBIntelligence {
  public sealed class CollapseCase {
   public const string Open="em verificação",Confirmed="colapso confirmado",Strong="queda forte confirmada",Denied="negado pela cadeia",Unclear="inconclusivo",Unverified="sem confirmação";
   public string Id,Address,Pair,Dex,Kind,Flow,Source,Verdict=Open,Why,Cause,Nodes,EngineReason,Exit="desconhecida",ExitWhy;public DateTime Suspected;public DateTime? Closed;public bool Held,Refused,PriceStopped,Resumed,Recovered,Announced;
-  public double? Price,Liquidity,RefPrice,RefLiquidity,ChainLiquidity,FirstReadS,ConfirmS,EngineS,EventS,ExitValue,ExitBefore;public long? Block;public DateTime? BlockAt;public int Attempts,Confirmations;public double NextTry;
+  public double? Price,Liquidity,RefPrice,RefLiquidity,ChainLiquidity,FirstReadS,ConfirmS,EngineS,EventS,ExitValue,ExitBefore;public long? Block;public DateTime? BlockAt;public int Attempts,Confirmations,OriginTries;public double NextTry;
   internal double Clock; // the counter of this session. Not saved: another session has another counter
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex);}}
   [ScriptIgnore] public bool Real{get{return Verdict==Confirmed||Verdict==Strong;}}
@@ -65,7 +65,7 @@ namespace BNBIntelligence {
  public sealed class PoolState {public AskIssue Issue;public string Why,Node;public long? Block;public ChainStamp Stamp;public double? Tokens,Paid,Unit,Liquidity,Root;public bool Ok{get{return Issue==AskIssue.None;}}}
 
  public static class CollapseCheck {
-  public const double LateSeconds=15,Fee=.0025,Gas=.06;static readonly double[] Waits={2,3,5,10,20,40};public const int MostAttempts=6;
+  public const double LateSeconds=15,Fee=.0025,Gas=.06;static readonly double[] Waits={2,3,5,10,20,40};public const int MostAttempts=6,OriginMost=3;public const double OriginWait=10;
   public static double Wait(int attempt){return Waits[Math.Min(Waits.Length-1,Math.Max(0,attempt-1))];}
   public static PoolState Read(AssetKey a,StudyPriority priority,bool other){
    var p=PoolReader.Of(a,Studies.Emergency,priority);var s=new PoolState();if(!p.Ok){s.Issue=p.Issue!=null?AskIssue.Unsupported:p.Fault;s.Why=p.Reason;return s;}
@@ -101,10 +101,12 @@ namespace BNBIntelligence {
    c.Exit=share>=.5?"possível no bloco lido":share<.1?"não":"só em parte";c.ExitWhy="conta sobre as reservas do bloco, sem o imposto do token e sem garantia de que a ordem entraria";
   }
   // When the LP left, by its own event. Seconds between that block and the first suspicion, both by the clock of the network.
+  // It is asked some seconds later, because the node of the events may still not have that block.
+  public static bool WantsOrigin(CollapseCase c){return c.Announced&&c.Real&&!c.EventS.HasValue&&c.OriginTries<OriginMost;}
   public static void Origin(CollapseCase c,StudyPriority priority){
-   var p=PoolReader.Of(c.Asset,Studies.Emergency,priority);if(!p.Ok||!c.Block.HasValue||!c.BlockAt.HasValue)return;long back=(long)(300/BlockPace.Seconds);
-   var r=SpareChain.Now.Logs(new LogRequest{Study=Studies.Emergency,Address=p.Pair,Priority=priority,From=Math.Max(1,c.Block.Value-back),To=c.Block.Value,Topics=new object[]{p.Concentrated?SwapCodec.BurnV3:SwapCodec.BurnV2}});if(!r.Ok||!r.Complete)return;
-   var e=r.Rows.LastOrDefault(x=>!p.Concentrated||ChainWord.Number(x.Data)>0);if(e==null)return;var shift=r.Stamp==null?TimeSpan.Zero:r.Stamp.AdjustedAt-r.Stamp.ReceivedAt;
+   c.OriginTries++;   var p=PoolReader.Of(c.Asset,Studies.Emergency,priority);if(!p.Ok||!c.Block.HasValue||!c.BlockAt.HasValue)return;long back=(long)(300/BlockPace.Seconds);
+   var r=SpareChain.Now.Logs(new LogRequest{Study=Studies.Emergency,Address=p.Pair,Priority=priority,From=Math.Max(1,c.Block.Value-back),To=c.Block.Value,Topics=new object[]{p.Concentrated?SwapCodec.BurnV3:SwapCodec.BurnV2}});if(!r.Ok)return;
+   var e=r.Rows.LastOrDefault(x=>!p.Concentrated||ChainWord.Number(x.Data)>0);if(e==null){if(r.Complete)c.OriginTries=OriginMost;return;}var shift=r.Stamp==null?TimeSpan.Zero:r.Stamp.AdjustedAt-r.Stamp.ReceivedAt;
    c.EventS=(c.Suspected+shift-c.BlockAt.Value.AddSeconds(-(c.Block.Value-e.Block)*BlockPace.Seconds)).TotalSeconds;
   }
   public static StudyReading Reading(CollapseCase c){

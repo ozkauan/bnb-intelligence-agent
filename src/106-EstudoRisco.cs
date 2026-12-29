@@ -62,7 +62,7 @@ namespace BNBIntelligence {
     }
     foreach(var c in watch.Missing(held.Values.Select(h=>h.Asset),Now(),now))if(!Running(c.Asset))Begin(c);
     // A position is followed until the engine leaves it, to measure how long that took. The others end with the verdict.
-    foreach(var c in state.Cases.Where(c=>c.Closed==null&&c.Announced&&(!c.Held||!c.Real||c.EngineReason!=null||now-c.Clock>ExitWait)).ToArray()){c.Closed=Now();dirty=true;watch.Rest(c.Asset,now);Tell("Encerrado",c);}
+    foreach(var c in state.Cases.Where(c=>c.Closed==null&&c.Announced&&(!CollapseCheck.WantsOrigin(c)||now-c.Clock>ExitWait)&&(!c.Held||!c.Real||c.EngineReason!=null||now-c.Clock>ExitWait)).ToArray()){c.Closed=Now();dirty=true;watch.Rest(c.Asset,now);Tell("Encerrado",c);}
    }
   }
   bool Running(AssetKey a){return state.Cases.Any(c=>c.Closed==null&&c.Asset.Equals(a));}
@@ -72,6 +72,7 @@ namespace BNBIntelligence {
   Task NextAlarm(double now){
    CollapseCase c;lock(gate)c=state.Cases.Where(x=>x.Closed==null&&!x.Announced&&x.NextTry<=now).OrderBy(x=>!x.Held).ThenBy(x=>x.NextTry).FirstOrDefault();
    if(c==null){
+    CollapseCase late;lock(gate)late=state.Cases.FirstOrDefault(x=>x.Closed==null&&CollapseCheck.WantsOrigin(x)&&x.NextTry<=now);if(late!=null)return Task.Run(()=>{try{CollapseCheck.Origin(late,StudyPriority.Normal);}catch(Exception){}lock(gate){late.NextTry=Clock()+CollapseCheck.OriginWait*3;dirty=true;if(late.EventS.HasValue)Tell("Hora da retirada",late);}});
     // What never changes in the pool of a position is read before it is needed, so that a suspicion costs one question and not ten.
     var cold=held.Values.Select(x=>x.Asset).FirstOrDefault(x=>!PoolReader.Knows(x));if(cold==null||now<nextShape||SpareChain.Now.Refusal(Studies.Emergency)!=null)return null;nextShape=now+60;return Task.Run(()=>{try{PoolReader.Of(cold,Studies.Emergency,StudyPriority.Position);}catch(Exception){}});
    }
@@ -80,8 +81,8 @@ namespace BNBIntelligence {
    HeldPool h;double qty=held.TryGetValue(c.Asset.ToString(),out h)&&h.Qty>0?h.Qty:c.RefPrice>0?Entry/c.RefPrice.Value:0;var priority=c.Held?StudyPriority.Emergency:StudyPriority.Normal;bool other=c.Confirmations>0;Alarms++;
    return Task.Run(()=>{
     PoolState s;string full=SpareChain.Now.Refusal(Studies.Emergency);try{s=full!=null?new PoolState{Issue=AskIssue.Busy,Why="sem vaga: "+full}:CollapseCheck.Read(c.Asset,priority,other);}catch(Exception e){s=new PoolState{Issue=AskIssue.Transient,Why=e.GetType().Name};}
-    bool end;lock(gate)end=CollapseCheck.Apply(c,s,Clock(),qty);if(end&&c.Real)try{CollapseCheck.Origin(c,priority);}catch(Exception){}
-    lock(gate){dirty=true;Tell(end?"Conclusão":c.Confirmations>0?"Primeiro operador":"Sem resposta",c);if(end||c.Confirmations==1){Put(c.Asset,CollapseCheck.Reading(c));if(c.Real)Put(c.Asset,Way(c));Classify(c.Asset);}if(end)c.Announced=true;}
+    bool end;lock(gate)end=CollapseCheck.Apply(c,s,Clock(),qty);
+    lock(gate){dirty=true;Tell(end?"Conclusão":c.Confirmations>0?"Primeiro operador":"Sem resposta",c);if(end||c.Confirmations==1){Put(c.Asset,CollapseCheck.Reading(c));if(c.Real)Put(c.Asset,Way(c));Classify(c.Asset);}if(end){c.Announced=true;c.NextTry=Clock()+CollapseCheck.OriginWait;}}
    });
   }
   static StudyReading Way(CollapseCase c){return c.Exit=="desconhecida"?new StudyReading{Key="saida_possivel",State=ReadingState.Unknown,Why=c.ExitWhy??"não calculada",Source="BNB Chain",Rules=LiquidityWatch.Rules}:new StudyReading{Key="saida_possivel",State=ReadingState.Estimated,Text=c.Exit,Source="BNB Chain",Block=c.Block,BlockAt=c.BlockAt,Trust=Trust.Low,Limits=c.ExitWhy,Rules=LiquidityWatch.Rules};}

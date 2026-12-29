@@ -58,7 +58,7 @@ namespace BNBIntelligence {
   static LiquidityAudit Fail(LiquidityAudit x,AskIssue issue,string why){x.Issue=issue==AskIssue.None?AskIssue.Transient:issue;x.Reason=why??"falha na consulta";x.Ok=false;return x;}
   // Every reading after the first one is about the same block, so that the parts add up.
   static object[] Ask(LiquidityAudit x,StudyPriority priority,long? block,params ChainAsk[] asks){
-   var all=new List<object>();for(int i=0;i<asks.Length;i+=Each){var some=asks.Skip(i).Take(Each).ToArray();var r=SpareChain.Now.Read(new ChainRequest{Study=Studies.Liquidity,Priority=priority,Block=block,Asks=some});if(!r.Ok||!r.Block.HasValue){Fail(x,r.Issue,r.Why);return null;}BlockPace.See(r);if(!block.HasValue){block=x.Block=r.Block.Value;x.Stamp=r.Stamp;}for(int j=0;j<some.Length;j++)all.Add(PoolReader.At(r.Values,j));}
+   var all=new List<object>();for(int i=0;i<asks.Length;i+=Each){var some=asks.Skip(i).Take(Each).ToArray();var r=SpareChain.Now.Read(new ChainRequest{Study=Studies.Liquidity,Priority=priority,Block=block,Asks=some});if(!r.Ok||!block.HasValue&&!r.Block.HasValue){Fail(x,r.Issue,r.Why);return null;}BlockPace.See(r);if(!block.HasValue){block=x.Block=r.Block.Value;x.Stamp=r.Stamp;}for(int j=0;j<some.Length;j++)all.Add(PoolReader.At(r.Values,j));}
    return all.ToArray();
   }
   static bool History(LiquidityAudit x,PoolShape p,LpLedger l,StudyPriority priority,double? age){
