@@ -161,6 +161,8 @@ namespace BNBIntelligence {
   static void LearnWindowTest(FakeNet net){
    string data=NewFolder();Moments.Reset();ReadingBoard.Reset();Studies.Use(null);
    try{
+    // Before the permanent history opens there is no version nor cohort to write: the collection waits, and closing then is not a failure.
+    using(var f=Open(NewFolder())){var t=Safe(Quote(PoolA,1));f.tokens[CA]=t;f.learning.Store.Flush();f.CaptureDecision(t,W,"cedo demais");f.ChainStudiesTick(DateTime.UtcNow);f.CloseChainStudies();Check(f.journal==null&&!f.logs.Text.Contains("falha isolada"),"sem historico, nada falha: "+f.logs.Text);}
     using(var f=Open(data)){
      Check(f.learning!=null&&f.learning.Store.Flush()&&Moments.Listeners.Any(x=>x.Study=="dados"),"coleta ligada desde o inicio, sem consulta");f.HealthHeartbeat("Inicio");f.book=f.books[W];int hits;lock(net.Hits)hits=net.Hits.Values.Sum();
      var t=Safe(Quote(PoolA,1));f.tokens[CA]=t;f.TrackQuotes(new[]{t},"Monitor");ReadingBoard.Put(AssetKey.Of(t),new StudyReading{Key="lp_queimada_pct",State=ReadingState.Proven,Value=0,Source="BNB Chain",Block=5,Trust=Trust.High});

@@ -40,9 +40,9 @@ namespace BNBIntelligence {
    if(learning==null||learning.Active==0)return;Guard("Estudos: dados",()=>{if(empties!=null)foreach(var e in empties.Values)learning.See(e,true,now);learning.Answered(requested,pool=>exact.ContainsKey(pool)||refused!=null&&refused.Contains(pool)||empties!=null&&empties.ContainsKey(pool));});
   }
   partial void DataTick(DateTime now){
-   if(learning==null)return;var w=Stopwatch.StartNew();var run=journal.Now;
-   // Samples first: a quote that arrived after the decision belongs to its future.
-   if(!learning.Ready(now)){if(learnQuotes.Count>5000)learnQuotes.Clear();if(learnJudged.Count>0)learning.Miss("o registro ainda estava abrindo",learnJudged.Count);learnJudged.Clear();learnBought.RemoveAll(h=>now-h.At>TimeSpan.FromMinutes(1));return;}
+   if(learning==null)return;var w=Stopwatch.StartNew();var run=journal==null?null:journal.Now;
+   // The version and the cohort come from the permanent history, which opens first. Samples before quotes: a quote that arrived after the decision belongs to its future.
+   if(run==null||!learning.Ready(now)){if(learnQuotes.Count>5000)learnQuotes.Clear();if(learnJudged.Count>0)learning.Miss("o registro ainda estava abrindo",learnJudged.Count);learnJudged.Clear();learnBought.RemoveAll(h=>now-h.At>TimeSpan.FromMinutes(1));return;}
    if(learnJudged.Count>0||learnBought.Count>0){var costs=LearnCostsNow();
     foreach(var h in learnJudged.Values)Sampled(h,h.Choices.Any(c=>c.Decision=="aprovada")?LearnSample.Approved:LearnSample.Refused,costs,run);
     foreach(var h in learnBought){foreach(var c in h.Choices){Book b;if(c.Wallet!=null&&books.TryGetValue(c.Wallet,out b)){var p=b.Positions.LastOrDefault(x=>string.Equals(x.Address,h.Token.Address,StringComparison.OrdinalIgnoreCase));if(p!=null)c.Position=p.PositionId;}}Sampled(h,LearnSample.Bought,costs,run);}
@@ -56,7 +56,7 @@ namespace BNBIntelligence {
   }
   void Sampled(Heard h,string kind,LearnCosts costs,RunContext run){learning.Take(h.Token,h.At,kind,h.Choices,costs,run,()=>PublicApi.IsAddress(h.Token.Address)?ReadingBoard.At(AssetKey.Of(h.Token),h.At):new List<StudyReading>());}
   partial void DataClose(){
-   if(learnEar!=null&&Moments.Listeners.Any(x=>x.Study=="dados"&&x.Hear==learnEar))Moments.Silence("dados");if(learning!=null)learning.Close(DateTime.UtcNow,journal.Now);learning=null;
+   if(learnEar!=null&&Moments.Listeners.Any(x=>x.Study=="dados"&&x.Hear==learnEar))Moments.Silence("dados");if(learning!=null&&journal!=null)learning.Close(DateTime.UtcNow,journal.Now);learning=null;
   }
 
   // ---- Report and files. The reading of the disk is slow with months of records, so it never happens in the thread of the window.
