@@ -80,6 +80,8 @@ namespace BNBIntelligence {
    Transfer="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",MintV2="0x4c209b5fc8ad50758f13e2e1088ba56a560dff690a1c6fef26394f4c03821c4f",BurnV2="0xdccd412f0b1252819cb1fd330b93224ca42612892bb3f4f789976e6d81936496",
    MintV3="0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde",BurnV3="0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c",StartV3="0x98636036cb66a9c19a37435efc1e90142190214e8abeb821bdba3f2990dd4c95",Increase="0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f";
   public static bool Is(ChainLog e,string topic){return e!=null&&e.Topics!=null&&e.Topics.Length>0&&string.Equals(e.Topics[0],topic,StringComparison.OrdinalIgnoreCase);}
+  // A V3 trade so small that one side is zero. It is well formed and has no direction.
+  public static bool Nothing(PoolShape p,ChainLog e){return p.Concentrated&&ChainWord.Count(e.Data)>=5&&(ChainWord.Signed(e.Data,0)==0||ChainWord.Signed(e.Data,1)==0);}
   // One trade, or null when the event is not a trade of this pool that can be told apart: another contract, a malformed line, or both sides moving the same way.
   public static SwapFact Read(PoolShape p,ChainLog e,double? unit){
    if(p==null||!p.Ok||e==null||!string.Equals(e.Address,p.Pair,StringComparison.OrdinalIgnoreCase))return null;double token,paid;
@@ -109,7 +111,7 @@ namespace BNBIntelligence {
    for(int i=0;i<Pieces&&b.To<to;i++){
     var part=SpareChain.Now.Logs(new LogRequest{Study=study,Address=p.Pair,Priority=priority,From=b.To+1,To=to,Topics=new object[]{p.Concentrated?new[]{SwapCodec.SwapV3,SwapCodec.SwapPancakeV3}:new[]{SwapCodec.SwapV2}}});
     if(!part.Ok||part.To<=b.To){b.Issue=part.Ok?AskIssue.Transient:part.Issue;b.Why=part.Why??"leitura sem avanço";break;}
-    foreach(var e in part.Rows)if(seen.Add(e.Tx+"|"+e.Index)){var x=SwapCodec.Read(p,e,unit);if(x!=null)rows.Add(x);}b.To=part.To;
+    foreach(var e in part.Rows)if(seen.Add(e.Tx+"|"+e.Index)){var x=SwapCodec.Read(p,e,unit);if(x!=null)rows.Add(x);else if(!SwapCodec.Nothing(p,e))b.Illegible++;}b.To=part.To;
    }
    b.Complete=b.To>=to;if(!b.Complete&&b.Why==null)b.Why="intervalo maior que uma leitura; continue do bloco "+(b.To+1);
    b.Rows=rows.OrderBy(x=>x.Block).ThenBy(x=>x.Index).ToArray();Senders(b.Rows,study,priority,most,sales);return b;

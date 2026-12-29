@@ -48,7 +48,7 @@ namespace BNBIntelligence {
   public void Launch(long block,string who,double units){Supply=units;Event(Pair,block,Tx(block,900),Words(1000),SwapCodec.Transfer,A(LpReader.Zero),A(LpReader.Zero));Own(LpReader.Zero,1000/Unit);LpMove(block,0,LpReader.Zero,who,units);Own(who,units);Event(Pair,block,Tx(block,900),Words(1,1),SwapCodec.MintV2,A(who));}
   public void Add(long block,string who,double units){Supply+=units;LpMove(block,0,LpReader.Zero,who,units);Own(who,units);Event(Pair,block,Tx(block,900),Words(1,1),SwapCodec.MintV2,A(who));}
   public void Send(long block,string from,string to,double units){LpMove(block,1,from,to,units);Own(from,-units);Own(to,units);}
-  public void Remove(long block,string who,double units){double left=1-units/Supply;LpMove(block,2,who,Pair,units);LpMove(block,2,Pair,LpReader.Zero,units);Own(who,-units);Event(Pair,block,Tx(block,902),Words(1,1),SwapCodec.BurnV2,A(who),A(who));Supply-=units;Tokens*=left;Paid*=left;if(left<1e-12){Supply=1000/Unit;Tokens=Paid=1000/Unit;}}
+  public void Remove(long block,string who,double units){double left=1-units/Supply;LpMove(block,2,who,Pair,units);LpMove(block,2,Pair,LpReader.Zero,units);Own(who,-units);Event(Pair,block,Tx(block,902),Words(Tokens*(1-left)*Unit,Paid*(1-left)*Unit),SwapCodec.BurnV2,A(who),A(who));Supply-=units;Tokens*=left;Paid*=left;if(left<1e-12){Supply=1000/Unit;Tokens=Paid=1000/Unit;}}
   // Two locks, in the format of each locker.
   public void Uncx(double units,DateTime made,DateTime until,string owner){More[LpReader.Uncx+"0x1f2a1d2f"+ChainWord.Pad(Pair)]=Words(1);More[LpReader.Uncx+"0xccebfa3f"+ChainWord.Pad(Pair)+ChainWord.Pad(0)]=Words(Unix(made),units*Unit,units*Unit,Unix(until),7)+ChainWord.Pad(owner);}
   public static double Unix(DateTime d){return Math.Floor((d-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds);}
@@ -67,7 +67,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static partial void RiskTests(Dictionary<string,Action> to,FakeNet net){
    to["p0 rug trocas"]=RugSwaps;to["p0 rug trocas falhas"]=RugSwapFaults;to["p0 rug lp v2"]=RugLpV2;to["p0 rug lp bloqueio"]=RugLocks;to["p0 rug lp v3"]=RugLpV3;to["p0 rug lp falhas"]=RugLpFaults;
-   to["p0 rug vendas"]=RugSales;to["p0 rug vigia"]=RugWatch;to["p0 rug confirmacao"]=RugConfirm;to["p0 rug classes"]=RugClasses;to["p0 rug estudo"]=()=>RugStudy(net);to["p0 rug reinicio"]=RugRestart;to["p0 rug recursos"]=RugCost;
+   to["p0 rug vendas"]=RugSales;to["p0 rug vigia"]=RugWatch;to["p0 rug confirmacao"]=RugConfirm;to["p0 rug operadores"]=RugOperators;to["p0 rug vendas cobertura"]=RugSalesCover;to["p0 rug classes"]=RugClasses;to["p0 rug estudo"]=()=>RugStudy(net);to["p0 rug reinicio"]=RugRestart;to["p0 rug recursos"]=RugCost;
   }
   // The limits of the free nodes (front C): 20 questions in one request, 128 blocks of state and 9,500 blocks of events. Every item of a request counts.
   sealed class RugLimits:ISpareChain {

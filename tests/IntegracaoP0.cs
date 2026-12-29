@@ -169,10 +169,18 @@ namespace BNBIntelligence {
       f.risk.Clock=()=>t;var token=Safe(Quote(asset.Pair,1));token.Address=token.Permission.Address=asset.Address;token.Creator=RugPool.Who(1);f.tokens[asset.Address]=token;f.book=f.books[W];step();f.CaptureDecision(token,W,"antes");step();step();Check(f.walletMemory!=null&&f.walletMemory.Follows(asset.Address),note+"a memória acompanha o token");
       for(int i=0;i<5;i++){quote(100000,Photo.New);t+=9;step();}look(false,"em paz");
       chain.First=c.First;chain.Second="fora";Thread.Sleep(20);quote(15,Photo.Unsure);step();Thread.Sleep(20);quote(15,Photo.Unsure);step();look(false,"só o primeiro operador respondeu");
-      if(c.Restart){Check(f.risk.Cases.Single().Confirmations<2,note+"o segundo ainda não respondeu");f.closing=true;f.CloseChainStudies();f.Dispose();P0Clean();f=OpenStudies(dir,true,chain);f.risk.Clock=()=>t;chain.Second=c.Later;step();}else chain.Second=c.Second;
+      if(c.Restart){Check(f.risk.Cases.Single().Confirmations<2,note+"o segundo ainda não respondeu");f.closing=true;f.CloseChainStudies();f.Dispose();P0Clean();f=OpenStudies(dir,true,chain);t=f.risk.Clock();f.risk.Clock=()=>t;chain.Second=c.Later;step();}else chain.Second=c.Second;
       for(int i=0;i<120&&!f.risk.Cases.Last().Announced;i++)step();step();Check(f.risk.Cases.Last().Announced,note+"o caso terminou");
-      // Another quote, because the memory of front B reads the board when a quote arrives.
-      Thread.Sleep(20);quote(90000,Photo.New);step();step();look(c.Fact,"no fim");
+      Thread.Sleep(20);step();step();look(c.Fact,"no fim");
+      var proof=ReadingBoard.Get(asset,AddressMemory.Proof);var sign=ReadingBoard.Get(asset,AddressMemory.FirstSign);Check((proof!=null)==c.Fact,note+"a prova só existe com dois operadores");Check((sign!=null)==(c.First=="sumiu"),note+"primeira evidência");
+      // Each hour is its own: the first evidence, the confirmation, and the memory never knows it before the confirmation.
+      if(c.Fact){
+       var end=f.walletMemory.Ends(asset.Address).Single(x=>x.Fate==TokenFate.Collapsed);Check(sign!=null&&History.Time(sign.Text)<proof.KnownAt&&end.Known==proof.KnownAt&&end.First<end.Known&&end.Operators==2,note+"horas da evidência e da confirmação: "+(sign==null?"sem evidência":History.Text(sign.KnownAt))+" | "+History.Text(proof.KnownAt)+" | "+History.Text(end.Known)+" | "+(end.First.HasValue?History.Text(end.First.Value):"sem a primeira")+" | "+end.Operators);
+       Check(f.walletMemory.FateOf(asset.Address,proof.KnownAt.AddMilliseconds(-1))!=TokenFate.Collapsed,note+"antes da confirmação ninguém sabia");var then=ReadingBoard.At(asset,proof.KnownAt.AddMilliseconds(-1)).FirstOrDefault(x=>x.Key=="liquidez_colapso");Check((then==null?c.Restart:then.State!=ReadingState.Proven&&then.Operators==1),note+"o quadro de antes da confirmação não a mostra");
+      }
+      // The liquidity comes back in the source. What two operators proved stays in the memory, and the class says how the pool is now.
+      quote(90000,Photo.New);step();step();if(!c.Fact)look(false,"depois da volta");
+      else{var risk=ReadingBoard.Get(asset,"risco_rug");Check(ReadingBoard.Get(asset,"colapso_recuperado_utc")!=null&&risk.Text!=RugRisk.Collapsed&&f.walletMemory.FateOf(asset.Address,DateTime.UtcNow.AddMilliseconds(40))==TokenFate.Collapsed&&ReadingBoard.Get(asset,AddressMemory.Proof).KnownAt==proof.KnownAt,note+"recuperação posterior: "+risk.Text);}
       Thread.Sleep(40);token=token.Copy();token.Seen=token.SecuritySeen=DateTime.UtcNow;f.tokens[asset.Address]=token;f.TrackQuotes(new[]{token},"Monitor");f.book=f.books[W];Check(f.BuyCore(token,5,"teste",null,"Momentum"),note+"nenhum estudo impede o motor");
       var sample=P0Samples(f).Last(e=>e.Text("momento")==LearnSample.Bought);var kept=((System.Collections.IEnumerable)sample["estudos"]).Cast<Dictionary<string,object>>().ToDictionary(x=>(string)x["nome"]);Dictionary<string,object> row;object text=null;bool told=kept.TryGetValue("liquidez_colapso",out row)&&row.TryGetValue("texto",out text)&&(string)text==CollapseCase.Confirmed;Check(told==c.Fact,note+"amostra de aprendizado: "+text);
       // And the memory says the same after it is read again from the disk.
