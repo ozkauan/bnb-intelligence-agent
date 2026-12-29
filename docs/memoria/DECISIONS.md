@@ -1,6 +1,6 @@
 # Decisões
 
-Atualizado em 27/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+Atualizado em 28/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
 
 ## Do projeto
 
@@ -35,7 +35,7 @@ Tomadas pelo Kauan. Só ele muda.
 | T8 | O Shadow nunca alimenta compras nem saídas | Ele mede, e seus preços não seguem a regra do motor | Build 521 |
 | T9 | Laboratório, viabilidade, social e concorrentes só observam | Um sinal só vira regra depois de medido, com coorte nova | [EXPERIMENTS](EXPERIMENTS.md) |
 | T10 | Limites de estudos têm versão (S1, E1, R1) | Mudar um limite sem trocar a versão mistura amostras | Builds 522 e 523 |
-| T11 | Até a 525, a validação de 72 horas pertence a uma única build. O PR 23 troca isso por coorte | Outra versão tem outro comportamento | [REVISAO-521](../../REVISAO-521.md), seção 5 |
+| T11 | Até a 525, a validação de 72 horas pertence a uma única build. A 526 troca isso por coorte | Outra versão tem outro comportamento | [REVISAO-521](../../REVISAO-521.md), seção 5 |
 | T12 | Stop usa resultado líquido | Mede o que sobraria de fato. Os custos aproximam o stop | [STRATEGIES](STRATEGIES.md) |
 | T13 | Memória do projeto em Markdown no repositório, com links relativos | Funciona no GitHub, no Obsidian e em qualquer agente, sem dependência | Este conjunto |
 | T14 | `CLAUDE.md` só importa `AGENTS.md` | Uma fonte de regras para todos. [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) lê `AGENTS.md`, e o [Claude Code](https://code.claude.com/docs/en/memory) aceita o import | |

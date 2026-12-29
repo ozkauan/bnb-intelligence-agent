@@ -4,8 +4,8 @@ Atualizado em 28/12/2026. O número da build diz **quando** algo saiu. O motor (
 
 | Build | Publicada | Motor | O que trouxe | Referência |
 |---|---|---|---|---|
-| 526 | **Não publicada**, aguarda autorização | V7.4 | Histórico permanente, dois indicadores de validação, exportações conferidas, comparação entre versões e estudos desligados por padrão | [relatório](../../REVISAO-526.md) |
-| **525** | 27/12/2026 | V7.4 | PnL geral compartilhável, abas de histórico e posições, cartão sobre o vídeo inteiro com áudio | [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
+| **526** | 28/12/2026 | V7.4 | Histórico permanente, dois indicadores de validação, exportações conferidas, comparação entre versões e estudos desligados por padrão | [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), `c0e001a`, [relatório](../../REVISAO-526.md) |
+| 525 | 27/12/2026 | V7.4 | PnL geral compartilhável, abas de histórico e posições, cartão sobre o vídeo inteiro com áudio | [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 | 524 | 27/12/2026 | **V7.4** | Integridade das cotações, quarentena de liquidez, narrativas, portfólio, relatórios automáticos, laboratório de estratégias e hora da rede | [PR 15](https://github.com/ozkauan/bnb-intelligence-agent/pull/15), `b8c8de2`, [relatório](../../REVISAO-INTEGRACAO.md) |
 | 522 e 523 | Dentro da 524 | V7.4 | Nunca saíram com número próprio | [522](../../REVISAO-522.md), [523](../../REVISAO-523.md) |
 | 521 | 27/12/2026 | V7.3 | Origem dos dados, funil, custos, diagnóstico e validação de 72 horas | [PR 8](https://github.com/ozkauan/bnb-intelligence-agent/pull/8), `1256e5a`, [relatório](../../REVISAO-521.md) |
@@ -17,6 +17,7 @@ Atualizado em 28/12/2026. O número da build diz **quando** algo saiu. O motor (
 
 - 516 e 517 não foram publicadas com número próprio.
 - O motor foi lido do código de cada commit. As datas são do commit na `main`, no horário de São Paulo.
+- A 526 não mudou o motor: decisões idênticas às da 525 em 84.076 linhas.
 - A 525 não mudou o motor: as alterações ficam em telas, cartão e vídeo.
 - Nenhuma build concluiu as 72 horas de validação. Ver [VALIDATION](VALIDATION.md).
 

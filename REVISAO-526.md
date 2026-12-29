@@ -1,6 +1,6 @@
-# Build 526: candidata à publicação
+# Build 526
 
-28/12/2026. **Não publicada.** Paper Mode. Espera a autorização explícita do Kauan. Base: `main` na build 525 (`0120187`).
+**Publicada em 28/12/2026**, pelo PR 27 (`c0e001a`), com autorização do Kauan. Paper Mode. Base: `main` na build 525 (`0120187`).
 
 ## 1. O que entra
 
@@ -15,7 +15,7 @@
 
 ## 2. Diferença para o commit aprovado
 
-O ChatGPT aprovou `f06ad6b`. **O programa difere dele em dois pontos, e o segundo ainda não foi revisado pelo ChatGPT:**
+O ChatGPT aprovou `f06ad6b`. **O programa difere dele em dois pontos. O ChatGPT aprovou os dois na auditoria final:**
 
 1. **Número da build,** em `src/19-JanelaEstado.cs`.
 2. **Correção de um defeito que o número 525 escondia** (`e235f87`, no PR 23), quase toda em `src/18-JanelaHistorico.cs`. Em `src/40-Compatibilidade.cs`, só a visibilidade de uma tabela mudou.
@@ -42,7 +42,7 @@ git diff f06ad6b -- src tests juntar.ps1 .github release-version.txt
 | Contrato de compatibilidade | Decisão `e40193a7311eaaef`, contagem `18823eeb06489e39`, estudo `012cf2bfe8837a00`. Iguais aos de `f06ad6b`: o número da build não entra no hash |
 | Decisões contra a 525 | 84.076 linhas idênticas |
 | Suíte completa no Windows e no Linux | O resultado do commit final fica na descrição do PR |
-| Tamanho do pacote | 1.601.771 bytes. O limite do atualizador é 2.097.152 |
+| Tamanho do pacote | 1.604.286 bytes, conferido no canal `updates`. O limite do atualizador é 2.097.152 |
 
 **Migração.** O código publicado da 525 gravou pastas fictícias, e a 526 abriu cópias delas:
 
