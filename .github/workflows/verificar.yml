@@ -58,6 +58,10 @@ jobs:
           & "$t\Testes.exe" --decisoes-estudos "$t\d-com.txt"; if($LASTEXITCODE -ne 0){throw 'Decisoes com estudos falharam'}
           if((Get-FileHash "$t\d-sem.txt").Hash -ne (Get-FileHash "$t\d-com.txt").Hash){throw 'Os estudos mudaram uma decisao'}
           Write-Host "Decisoes iguais com e sem os estudos: $((Get-Content "$t\d-sem.txt").Count) linhas"
+          # Com as opcoes experimentais do motor ligadas, as regras e as contas sao as mesmas: so a linha da chave, que separa a coorte, pode mudar.
+          & "$t\Testes.exe" --decisoes-motor "$t\d-motor.txt"; if($LASTEXITCODE -ne 0){throw 'Decisoes com o motor experimental falharam'}
+          $dif=@(Compare-Object (Get-Content "$t\d-sem.txt") (Get-Content "$t\d-motor.txt")); if(@($dif|Where-Object{$_.InputObject -notlike 'CHAVE *'}).Count -ne 0){throw 'O motor experimental mudou uma regra ou uma conta'}; if($dif.Count -ne 2){throw 'O motor experimental nao abriu outra coorte'}
+          Write-Host 'Motor experimental ligado: so a chave da coorte muda'
           & "$t\Testes.exe" --consumo 120 | Tee-Object "$t\interface\consumo.txt"; if($LASTEXITCODE -ne 0){throw 'Medicao de consumo falhou'}
           # A versao publicada, compilada aqui, com as mesmas entradas. So informa: uma versao com regras novas pode ser diferente de proposito.
           git fetch --quiet --depth=1 origin main; git worktree add --quiet "$t\main" FETCH_HEAD
