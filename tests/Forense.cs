@@ -142,7 +142,7 @@ namespace BNBIntelligence {
   static void ForensicWait(MainForm f){var w=Stopwatch.StartNew();while(f.forensic!=null&&f.forensic.Working&&w.ElapsedMilliseconds<8000){Thread.Sleep(5);Application.DoEvents();}}
   static void ForensicWindow(FakeNet net){
    string off=null;foreach(bool on in new[]{false,true})try{
-    string dir=NewFolder();using(var f=OpenStudies(dir,on,new HostileChain(),on)){
+    string dir=NewFolder();SpareWeb.Now=new HostileWeb();using(var f=OpenStudies(dir,on,new HostileChain(),on)){ // the web of the other fronts is simulated, so every hit counted below would be of the engine
      int hits;lock(net.Hits)hits=net.Hits.Values.Sum();string got=P0Session(f,120);ForensicWait(f);lock(net.Hits)Check(net.Hits.Values.Sum()==hits,"nenhum pedido novo as fontes do motor");
      if(!on){off=got;Check(f.forensic==null&&!Moments.Listeners.Any(x=>x.Study=="forense")&&!Directory.Exists(Path.Combine(dir,"estudos-cadeia","forense")),"desligado, nao ouve, nao calcula e nao cria pasta");Check(!f.ChainReports().Any(x=>x.Front=="P1-F"),"desligado, nao ha relatorio");}
      else{
