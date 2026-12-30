@@ -22,7 +22,7 @@ namespace BNBIntelligence {
   string CaseTrace(string step){
    var p=books[W].Positions.FirstOrDefault();var x=p==null?null:SuspectPool(p);string risk="";InBook(W,()=>risk=RiskStop()??"livre");
    string line=step+"|"+books[W].Positions.Count+"|"+books[W].History.Count+"|"+(x!=null)+"|"+(p!=null&&Isolated(p))+"|"+(p!=null&&Drained(p)!=null)+"|"+(p!=null&&MarkValue(p).HasValue)+"|"+risk+"|"+(x==null?"":PoolState(x)+" "+x.Count+" "+x.BackCount)+"|"+Math.Round(books[W].Cash,6);
-   return line+"|"+Regex.Replace(Regex.Replace(js.Serialize(books[W]),@"\\/Date\((-?\d+)\)\\/",m=>"h"+Math.Round((new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(double.Parse(m.Groups[1].Value))-DateTime.UtcNow).TotalHours*4)/4),"[0-9a-f]{32}|\"(SuspectMinutes|Revision)\":[0-9.]+|\"MinutesHeld\":0[.][0-9E-]+|\"[A-Za-z]*AgeMs\":[0-9]{1,4}([.][0-9E-]+)?(?=[,}])","")+"\n";
+   return line+"|"+Regex.Replace(Regex.Replace(js.Serialize(books[W]),@"\\/Date\((-?\d+)\)\\/",m=>"h"+Math.Round((new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddMilliseconds(double.Parse(m.Groups[1].Value))-DateTime.UtcNow).TotalHours*4)/4),"[0-9a-f]{32}|\"(SuspectMinutes|Revision)\":[0-9.]+|\"MinutesHeld\":0[.][0-9E-]+|(?<=[{])\"M\":0([.]0[0-9])?(?=,\"P\")|\"[A-Za-z]*AgeMs\":[0-9]{1,4}([.][0-9E-]+)?(?=[,}])","")+"\n";
   }
   // before = the proof as build 526 made it, with the same instant and no time zone.
   static string CaseRun(FakeNet net,bool before){
