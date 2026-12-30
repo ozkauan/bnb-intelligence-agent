@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 30/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -29,31 +29,11 @@ Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se
 
 ## Rodada estrutural
 
-Pedida pelo Kauan em 27/12/2026 e **encerrada com a publicação da 526**. Motor, estratégias, stops, alvos, critérios e a entrada de US$ 5 não mudaram, e o J7 segue desconectado.
-
-| Frente | Conteúdo | PR | Situação |
-|---|---|---|---|
-| A, prioridade máxima | Histórico permanente, marcadores de versão, continuidade da validação, tela e exportações. Define os contratos de dados | [23](https://github.com/ozkauan/bnb-intelligence-agent/pull/23) | Publicada na 526, até `e235f87`. Nunca usada em atualização real |
-| B, prioridade máxima | Cotações congeladas ou divergentes e proteção das saídas, só em Shadow | [24](https://github.com/ozkauan/bnb-intelligence-agent/pull/24) | Publicada na 526 (`9bae264`). Experimental e desligada por padrão. Nunca rodou com a rede real no programa |
-| C, prioridade alta | Auditoria das rejeições, comparação de versões, relatório de evolução e capacidade de entrada | [18](https://github.com/ozkauan/bnb-intelligence-agent/pull/18) | Publicada na 526 (`2b79b3d`). As consultas a mais vêm desligadas. Regras de rejeição R3. Nunca rodou com fontes reais |
-| D, prioridade alta | Esta memória | [20](https://github.com/ozkauan/bnb-intelligence-agent/pull/20) | Publicada com a 526. Só documentos |
-
-O ChatGPT fez quatro auditorias. A última aprovou o PR 27, com a correção `e235f87`. O Kauan autorizou a publicação em 28/12/2026. As evidências estão em [REVISAO-526](../../REVISAO-526.md) e [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md). Os PRs 23, 18, 24, 20 e 26 foram encerrados sem merge, porque o conteúdo saiu pelo 27.
+Encerrada com a publicação da 526: histórico permanente e continuidade da validação (PR 23), proteção das saídas em Shadow (PR 24), auditoria das rejeições e comparação de versões (PR 18) e esta memória (PR 20). O motor não mudou. As consultas a mais vêm desligadas e nunca rodaram na rede real. Os PRs foram encerrados sem merge, porque o conteúdo saiu pelo 27. Evidências em [REVISAO-526](../../REVISAO-526.md) e [REVISAO-RODADA-ESTRUTURAL](../../REVISAO-RODADA-ESTRUTURAL.md).
 
 ## Rodada P0
 
-Iniciada pelo Kauan em 28/12/2026 e **encerrada com a publicação da 527**: segurança on-chain, prevenção de rug pulls e base de dados para aprendizado. **Tudo só mede.** Motor, parâmetros, coorte e a entrada de US$ 5 não mudaram.
-
-| Frente | Conteúdo | PR |
-|---|---|---|
-| Integração final | Tudo junto, com testes conjuntos. [Relatório](../../REVISAO-RODADA-P0.md) | [34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), o único mesclado |
-| Contratos e plano | [CONTRACTS](CONTRACTS.md), [plano da nuvem](CLOUD.md) e memória | [29](https://github.com/ozkauan/bnb-intelligence-agent/pull/29) |
-| A | Prevenção de rug pulls | [31](https://github.com/ozkauan/bnb-intelligence-agent/pull/31) |
-| B | Inteligência on-chain | [33](https://github.com/ozkauan/bnb-intelligence-agent/pull/33) |
-| C | RPC, horários, cotações e cobertura do Shadow | [32](https://github.com/ozkauan/bnb-intelligence-agent/pull/32) |
-| D | Base de dados para aprendizado, sem treino | [30](https://github.com/ozkauan/bnb-intelligence-agent/pull/30) |
-
-O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicação em 29/12/2026. Depois do commit aprovado, só mudaram o número da build e documentos. Os PRs 29 a 33 são encerrados sem merge, porque o conteúdo sai pelo 34.
+Encerrada com a publicação da 527, pelo [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34): segurança on-chain, prevenção de rug pulls, RPC e base para aprendizado. **Tudo só mede.** Os PRs 29 a 33 foram encerrados sem merge. [Relatório](../../REVISAO-RODADA-P0.md).
 
 **Ligada por padrão:** só a coleta passiva para aprendizado, sem consulta à rede. **Desligadas:** todas as consultas novas e `StrictBlocks`. A ativação gradual está em [REVISAO-527](../../REVISAO-527.md#7-como-ligar-os-estudos-aos-poucos). **Nenhuma consulta nova rodou ainda com a rede real.**
 
@@ -68,6 +48,18 @@ Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMA
 | B e C (D1 e D2) | Cortes temporais e integridade da pasta exportada | [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) |
 
 **A próxima versão publicada precisa ser esta, com até 2.097.152 bytes.** Ela leva o atualizador novo a quem tem o antigo. Enquanto isso não acontecer, o limite de 2 MiB continua valendo.
+
+## Rodada P1
+
+Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência experimental. **Implementada e integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), em rascunho. Aguarda revisão independente.** Não autoriza merge, publicação nem instalação, e não tem número de build. As 13 opções vêm desligadas. Decisões idênticas às da 527, e o hash da decisão não mudou. Nada rodou na rede real.
+
+| Frente | Conteúdo | PR |
+|---|---|---|
+| H, integração | Tudo junto e testes conjuntos. [Relatório](../../REVISAO-RODADA-P1.md) | [46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), o único a mesclar |
+| Base | [CONTRACTS-P1](CONTRACTS-P1.md) | [38](https://github.com/ozkauan/bnb-intelligence-agent/pull/38) |
+| A a G | [Cotações](../../REVISAO-P1-COTACOES-SAIDAS.md), [scanner](../../REVISAO-P1-SCANNER.md), [operações](../../REVISAO-P1-OPERACOES.md), [execução](../../REVISAO-P1-EXECUCAO.md), [redes](../../REVISAO-P1-REDES.md), [forense](../../REVISAO-P1-FORENSE.md) e [modelos](../../REVISAO-P1-APRENDIZADO.md) | 42, 40, 45, 39, 44, 41 e 43 |
+
+**O código passa de 2 MiB.** Só pode ser publicada depois da versão de transição do PR 37.
 
 ## Outros pull requests abertos
 
@@ -88,8 +80,10 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 | Decisão | De quem | O que falta |
 |---|---|---|
 | Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
-| Próxima rodada | Kauan | Escolher entre D4, D5 e D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
-| Ligar os estudos de cadeia na rede real | Kauan | Instalar a 527 e acompanhar as primeiras horas |
+| Revisar e aceitar a rodada P1 | ChatGPT e Kauan | [Seção 15](../../REVISAO-RODADA-P1.md#15-pendências-para-revisão-independente) do relatório |
+| Corrigir no motor a pausa única do 429 e a renovação do scanner | Kauan | Confirmados na P1. Mudam decisões e pedem coorte nova |
+| Rodada depois da P1 | Kauan | D4 a D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
+| Ligar os estudos na rede real | Kauan | Instalar a versão e seguir a ativação gradual de cada relatório |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
 | Ligar `StrictBlocks` | Kauan | Muda a rapidez da prova de pool vazio. Exige coorte nova |
 | Publicar os PRs 16, 17, 19 e 22 | Kauan | Revisão independente |

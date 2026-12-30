@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 29/12/2026, sobre a build 527.
+Atualizado em 30/12/2026, sobre a build 527 e as rodadas ainda não publicadas.
 
 ## Visão geral
 
@@ -60,6 +60,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `97`, `98` | Laboratório de estratégias |
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
 | `140` a `142` | Atualizador novo embutido e a troca dele. `140` é gerado por `atualizador/embutir.ps1` |
+| `136` a `139`, `150` a `229` | Rodada P1, ainda não publicada: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
@@ -101,6 +102,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
 | `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |
+| `ContratosP1`, `IntegracaoP1` e os de cada frente | Rodada P1. Grupos `p1 `. Os `p1 conjunto` ligam tudo ao mesmo tempo |
 | `ContratosP0`, `RiscoRug*`, `CadeiaCarteiras`, `Rpc*`, `HorariosCadeia`, `Aprendizado`, `IntegracaoP0` | Estudos da rodada P0, por frente e em conjunto |
 
 **No Linux** dá para compilar com Mono (`mcs -langversion:5`) e rodar com `xvfb-run`. É preciso um stub de `System.Windows.Automation`, que não está no repositório. A prova que vale é a do Windows.
@@ -116,6 +118,8 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 - **Registros abertos** exigem `FileShare.ReadWrite` na leitura.
 - **O servidor de teste do Windows recusa** trechos de endereço acima de 260 caracteres.
 - **Grupos de teste dividem um processo**, então estado estático vaza de um para outro.
+- **Ouvinte de registro roda na thread de quem gravou.** Copie e saia em menos de 1 ms. Regras em [CONTRACTS-P1](CONTRACTS-P1.md#peças-novas).
+- **Teste que conta pedidos** precisa isolar os outros estudos, porque eles dividem o mesmo acesso web.
 - **Um push cancela a verificação em curso** do mesmo PR.
 - **`Atualizador.ps1` é só ASCII e sem CR.** O PowerShell 5.1 lê o arquivo sem BOM. Existe em três cópias (pasta, `src/140` e ZIP), e testes comparam as três.
 - **`csc` está nos dois workflows.** Alterar `publicar.yml` na `main` inicia uma publicação.

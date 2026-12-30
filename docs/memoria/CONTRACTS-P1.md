@@ -1,6 +1,6 @@
 # Contratos da rodada P1
 
-Atualizado em 30/12/2026. Situação: **em andamento**, sem merge nem publicação. As [regras da P0](CONTRACTS.md#regras-de-todos) continuam valendo todas. Aqui está só o que é novo. O código está em `src/200*`, `src/201-AcessoWeb.cs` e `src/150-Redes.cs`.
+Atualizado em 30/12/2026. Situação: **integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), em revisão**, sem merge nem publicação. [Relatório](../../REVISAO-RODADA-P1.md). As [regras da P0](CONTRACTS.md#regras-de-todos) continuam valendo todas. Aqui está só o que é novo. O código está em `src/200*`, `src/201-AcessoWeb.cs` e `src/150-Redes.cs`.
 
 ## Base e entrega
 
@@ -19,7 +19,7 @@ Atualizado em 30/12/2026. Situação: **em andamento**, sem merge nem publicaç�
 | D, execução | `src/170` a `179` | `Exec` | `Execucao*.cs` | `execucao`, 50 MB | nenhum |
 | E, redes | `src/150` a `159` | `Net` | `Multichain*.cs` | `redes/<rede>`, 60 MB por rede | nenhum |
 | F, forense | `src/210` a `219` | `Forensic` | `Forense*.cs` | `forense`, 100 MB | `101` a `119` |
-| G, modelos | `src/136` a `139`, `220` a `229` | `Model` | `Modelos*.cs` | `modelos`, 200 MB | `131` a `135` |
+| G, modelos | `src/136` a `139`, `220` a `229` | `Model` | `Modelos*.cs` | `modelos`, 100 MB | `131` a `135` |
 | H, integração | `src/200` a `209` | | `ContratosP1.cs`, `IntegracaoP1.cs` | | todos os outros |
 
 - Código de cada frente: até cerca de 150 KB. O autoteste precisa continuar abaixo de 20 s.
