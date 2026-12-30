@@ -79,7 +79,7 @@ Para repetir: `Testes.exe --cotacoes <pasta> 1000`, cerca de 15 s.
 
 - 12 grupos novos, `p1 cotacoes …`: períodos sem preço, dúvidas, candles, alarmes falsos, filas, pausa compartilhada, troca de pool, outra fonte, acesso web, mesma carteira, arquivo e telas, e simulação.
 - Em 4.000 séries de candles boas, nenhum alarme falso. Em 4.000 erros plantados de casas decimais, todos achados.
-- Suíte completa no Linux, em seis partes: um grupo antigo, `526 marcadores e operacoes`, falhou uma vez. Não repetiu em 11 execuções, 6 com este código e 5 com a base. A causa não foi provada, e o grupo não usa o código desta frente.
+- Suíte completa no Linux, em seis partes: um grupo antigo, `526 marcadores e operacoes`, falhou uma vez. **Causa confirmada, no teste:** ele lia o histórico antes de gravados os eventos que a leitura das sessões antigas põe na fila. Com um atraso forçado, o teste antigo falha sempre do mesmo jeito e o corrigido passa. O programa não mudou.
 - `--decisoes` e `--decisoes-estudos`: 84.076 linhas idênticas às da 527. O código da parte de decisão continua `10463bed6ef8e08c`.
 - O resultado do Windows está no pull request.
 

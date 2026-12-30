@@ -208,7 +208,8 @@ namespace BNBIntelligence {
    string ca=Hash(901),cb=Hash(902),cc=Hash(903);Func<string,MainForm> open=x=>{DiagnosticsLog.Close();DiagnosticsLog.Init(log);return Open(dir);};
    using(var f=open("1")){
     var b=f.books[W];b.History.Add(Deal(ca,"UM",true,now.AddHours(-29),5));b.History.Add(Deal(ca,"UM",false,now.AddHours(-19),2,.2));b.History.Add(Deal(cc,"FORA",true,now.AddHours(-60),5));b.Positions.Add(new Position{Address=ca,Symbol="UM",EntryPair=Hash(77),EntryDex="pancakeswap",Cost=3,InitialCost=5,Qty=1,Created=now.AddHours(-29),Engine=engine});
-    f.HealthHeartbeat("Inicio");Check(f.journal!=null&&f.journal.Store.Flush(),"historico aberto");var h=f.journal;var marks=h.Marks;var last=marks.Last();
+    // Two waits: the first ends when the old sessions were read, and the second when the events that this reading put in the queue are stored.
+    f.HealthHeartbeat("Inicio");Check(f.journal!=null&&f.journal.Store.Flush()&&f.journal.Store.Flush(),"historico aberto");var h=f.journal;var marks=h.Marks;var last=marks.Last();
     Check(marks.Length==3&&marks.Take(2).All(m=>m.Origin==History.FromLogs&&!m.Equity.HasValue)&&marks[0].Before.Build=="521"&&marks[0].After.Build=="525"&&marks[0].Impact=="nova coorte"&&marks[1].Reason.Contains("parâmetros")&&marks[1].Changes.Contains("take_profit_percent: 25 → 40"),"mudancas antigas reconstruidas dos registros: "+string.Join(" / ",marks.Select(m=>m.Reason+"="+m.Impact+" "+m.Changes)));
     Check(last.Before.Build=="525"&&last.Before.Session==s3&&last.After.Build==BuildNumber&&last.Open.Count==1&&last.Cash.HasValue&&last.Origin==History.Live&&last.Justification.Length>20,"marcador desta abertura");
     // The number of the build does not decide. The proof does: same decisions, same parameters.

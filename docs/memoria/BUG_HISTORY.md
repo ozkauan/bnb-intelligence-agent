@@ -11,10 +11,10 @@ Atualizado em 30/12/2026. Resume causa e correção. A prova completa está no r
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. Filas separadas prontas em `src/162`, sem uso: exigem autorização e coorte nova |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | Causa provável de 79 HTTP 429 em 26 h. `src/12` é arquivo de decisão: exige autorização |
-| O grupo de teste `526 marcadores e operacoes` falhou uma vez e não repetiu em 11 execuções | Testes | Causa não provada |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+| O grupo de teste `526 marcadores e operacoes` falhava às vezes com a máquina ocupada | Testes | **Corrigido** na rodada P1. O teste lia as marcas antes de gravados os eventos que a leitura das sessões antigas põe na fila. Provado com um atraso forçado |
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
