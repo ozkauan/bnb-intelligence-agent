@@ -27,7 +27,7 @@ namespace BNBIntelligence {
   // A good answer of the sources of each front, for the hostile sources above. Null = this address is not mine. Written by the front in its own tests.
   static partial void QuoteWeb(List<Func<WebAsk,string>> to);static partial void ScoutWeb(List<Func<WebAsk,string>> to);static partial void NetWeb(List<Func<WebAsk,string>> to);
   internal static void WebSamples(List<Func<WebAsk,string>> to){QuoteWeb(to);ScoutWeb(to);NetWeb(to);}
-  static Dictionary<string,Action> JointP1(FakeNet net){return new Dictionary<string,Action>{{"p1 conjunto motor igual",()=>P1SameEngine(net)},{"p1 conjunto disco e reinicio",()=>P1Disk(net)},{"p1 conjunto relogio",()=>P1Clock(net)}};}
+  static Dictionary<string,Action> JointP1(FakeNet net){return new Dictionary<string,Action>{{"p1 conjunto motor igual",()=>P1SameEngine(net)},{"p1 conjunto disco e reinicio",()=>P1Disk(net)},{"p1 conjunto relogio",()=>P1Clock(net)},{"p1 conjunto uma rede fora",()=>P1OneDown(net)},{"p1 conjunto operacao",()=>P1OneOperation(net)},{"p1 conjunto limite de 5 GB",()=>P1Limit(net)},{"p1 conjunto abas",P1Tabs}};}
 
   static MainForm OpenRound(string dir,bool on,HostileWeb web){SpareWeb.Now=web;return OpenStudies(dir,on,new HostileChain(),true);}
   static string P1Out(){return string.Join(", ",Moments.Listeners.Where(x=>x.Out).Select(x=>x.Study).Concat(LogTaps.Listeners.Concat(MarketFeed.Listeners).Where(x=>x.Out).Select(x=>x.Study)));}
@@ -74,6 +74,53 @@ namespace BNBIntelligence {
      Check(P0Book(f)==got,"o salto do relogio nos estudos nao mexe na carteira");Check(P1Out()=="","nenhum estudo parou com o relogio errado: "+P1Out());f.ChainReports();f.closing=true;
     }
    }finally{P1Clean();}
+  }
+  // The sources of one network never answer. The other two go on, the engine is the same, and nobody stops.
+  static void P1OneDown(FakeNet net){
+   string same=null;foreach(string down in new[]{null,Chains.Bsc,Chains.Solana,Chains.Ethereum})try{
+    string dir=NewFolder();var web=new HostileWeb(7){DownChain=down};using(var f=OpenRound(dir,true,web)){
+     // A pool that only the chain showed, so the candidate of the scanner also asks.
+     var now=DateTime.UtcNow;f.ChainStudiesTick(now);if(f.scout!=null)f.scout.OnChain(new NewPool{CA="0xd"+new string('7',39),Pair="0xe"+new string('7',39),Quote=FakeNet.Wbnb,Block=1},now.AddSeconds(-30),now);
+     string got=P0Session(f,60);P1Steps(f,2.5);Check(P0Book(f)==got&&(same==null||got==same),"carteira igual sem a rede "+(down??"(nenhuma)"));same=got;Check(P1Out()=="","nenhum estudo parou sem "+down+": "+P1Out());
+     foreach(string c in new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum})Check(web.ByChain.ContainsKey(c)&&web.ByChain[c]>0,"a rede "+c+" segue sendo perguntada sem "+down);Check(f.scout.All.Any(c=>FoundCase.Is(c.Asked)),"o candidato perguntou pelo pool novo");
+     f.ChainReports();f.closing=true;
+    }
+   }finally{P1Clean();}
+  }
+  // The window of one operation reads what fronts A and D really write, and not rows made for its own tests.
+  static void P1OneOperation(FakeNet net){
+   net.ResetChain();net.Pools.Clear();var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
+   try{
+    string dir=NewFolder();SpareWeb.Now=new HostileWeb(5);DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"registros"));
+    using(var f=OpenStudies(dir,true,new HostileChain(),true)){
+     f.HealthHeartbeat("Inicio");f.ChainStudiesTick(DateTime.UtcNow);P1Steps(f,.3);var p=f.Hold(W);string id=p.PositionId;for(int i=0;i<3;i++){pool.Price=1+i*.02;pool.Buys++;f.Pass();f.ChainStudiesTick(DateTime.UtcNow);Thread.Sleep(20);}
+     // The clock of the studies walks 40 seconds without a quote, and then the price returns.
+     f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(20));f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(40));DiagnosticsLog.Api("estudo P1 Gecko solana","/x","","HTTP 503",5,0,true);
+     pool.Price=1.03;pool.Buys++;f.Pass();f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(41));pool.Price=.5;pool.Buys++;f.Pass();Check(f.books[W].Positions.Count==0,"vendeu");
+     f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(42));f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(90));DiagnosticsLog.Flush();string book=P0Book(f);
+     var c=f.ReadCase(f.CaseOf(W,Ledger.Build(f.books[W]).Single()));Check(c.Id==id&&c.Logs,"operacao lida");
+     var gap=c.Events.Where(e=>e.Title=="Sem preço confiável").ToArray();Check(gap.Length>0&&c.Caused&&gap[0].Text.Contains("causa: "),"periodo sem preco, escrito pela frente A: "+string.Join(" / ",c.Events.Select(e=>e.Title)));
+     Check(c.Simulated.Count==1&&c.Simulated[0].Nature==Basis.Estimate&&!c.Simulated[0].Text.Contains("Não confere"),"custos escritos pela frente D: "+string.Join(" / ",c.Simulated.Select(e=>e.Title+": "+e.Text)));
+     Check(!c.Events.Any(e=>e.Text!=null&&e.Text.Contains("estudo P1")),"a falha de uma fonte dos estudos nao entra na historia da operacao");
+     var o=ExecBook.Of(id);Check(o!=null&&Math.Abs(o.Result.Engine-CaseAnalysis.Reconcile(c).Net.Value)<.005,"o calculo refeito e o caixa dao o mesmo resultado");
+     Check(!CaseAnalysis.Causes(c).Any(x=>x==null)&&P0Book(f)==book,"investigar nao mexe na carteira");f.closing=true;
+    }
+   }finally{P1Clean();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(NewFolder(),"registros"));}
+  }
+  // Settings of an installation with 5 GB of detailed records. The round neither changes the limit nor loses it when an option is turned on.
+  static void P1Limit(FakeNet net){
+   long was=DiagnosticsLog.Quota;try{
+    string dir=NewFolder(),file=Path.Combine(dir,"interface-v1.json");File.WriteAllText(file,"{\"LogsGb\":5,\"Studies\":{\"coleta\":true}}");
+    using(var f=Open(dir)){f.HealthHeartbeat("Inicio");Check(f.Prefs.LogsGb==5&&DiagnosticsLog.Quota==5L*DiagnosticsLog.Limit,"5 GB lidos do arquivo antigo");Check(StudiesP1.All.All(s=>!Studies.On(s.Key)),"as opcoes novas nascem desligadas");f.Prefs.Studies[StudiesP1.Prices]=true;Studies.Use(f.Prefs.Studies);f.SavePrefs();f.SavePrefsNow();P0Session(f,20);f.closing=true;}
+    P1Clean();DiagnosticsLog.Quota=was;using(var f=Open(dir)){f.HealthHeartbeat("Inicio");Check(f.Prefs.LogsGb==5&&DiagnosticsLog.Quota==5L*DiagnosticsLog.Limit&&Studies.On(StudiesP1.Prices)&&Studies.On(Studies.Collection),"5 GB e as opcoes continuam depois de reabrir");f.closing=true;}
+   }finally{DiagnosticsLog.Quota=was;P1Clean();}
+  }
+  // Every tab of the laboratory can be reached in the smallest screen, and in one line where there is room.
+  static void P1Tabs(){
+   try{foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1920,H=1080,D=1.5},new{W=1920,H=1080,D=1.0}})using(var f=Window(s.W,s.H,s.D,20)){
+    f.Show();Application.DoEvents();f.Go("Laboratório",12);foreach(var bar in new[]{f.labPages.Tabs,f.roundSections.Tabs}){for(int i=0;i<4;i++){bar.Refresh();Application.DoEvents();}var boxes=bar.Areas.Select(a=>a.Box).ToArray();Check(boxes.Length==bar.Items.Count&&boxes.All(b=>b.Right<=bar.Width&&b.Bottom<=bar.Height),"abas ao alcance em "+s.W+" a "+s.D+": "+string.Join(" ",boxes.Select(b=>b.Right+"/"+b.Bottom))+" em "+bar.Width+"x"+bar.Height);}
+    Check(s.D>1||s.W<1900||f.labPages.Tabs.Height==Theme.S(34),"uma linha so onde cabe");for(int i=0;i<f.roundPages.Count;i++){f.roundSections.Index=i;Application.DoEvents();Fits(f,"experimentos "+f.roundPages[i].Title+" "+s.W);}f.closing=true;
+   }}finally{Theme.Scale=1;P1Clean();}
   }
  }
 }

@@ -139,17 +139,19 @@ namespace BNBIntelligence {
   public static string Plain(string text){return new string((text??"").Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray());}
  }
 
- // Underlined tabs for the sections of a page.
+ // Underlined tabs for the sections of a page. When they do not fit in one line, the ones that are left go to a second line.
  public sealed class SectionTabs:Surface {
   public readonly List<string> Items=new List<string>();int index;public Action<int> Picked;public Func<int,string> Badge;
   public SectionTabs(params string[] names){Items.AddRange(names);Height=Theme.S(34);Dock=DockStyle.Top;BackColor=Theme.Bg;}
   public int Index{get{return index;}set{if(value==index)return;index=value;Invalidate();if(Picked!=null)Picked(value);}}
   protected override void Render(Graphics g){
-   int x=0;for(int i=0;i<Items.Count;i++){int n=i;string badge=Badge==null?null:Badge(i);int w=Draw.Width(Items[i],Theme.Ui(13,true)),b=badge==null?0:Draw.Width(badge,Theme.Ui(11))+Theme.S(6);var box=new Rectangle(x,0,w+b+Theme.S(20),Height-1);
-    Draw.Text(g,Items[i],Theme.Ui(13,true),new Rectangle(x+Theme.S(10),0,w+2,Height-2),i==index?Theme.Text:Hot("t"+i)?Theme.Text:Theme.Text2);
-    if(badge!=null)Draw.Text(g,badge,Theme.Ui(11),new Rectangle(x+Theme.S(16)+w,0,b,Height-2),Theme.Text3);
-    if(i==index)Draw.Fill(g,new Rectangle(x+Theme.S(10),Height-Theme.S(2),w+b,Theme.S(2)),Theme.Gold);
+   int x=0,y=0,line=Theme.S(34);for(int i=0;i<Items.Count;i++){int n=i;string badge=Badge==null?null:Badge(i);int w=Draw.Width(Items[i],Theme.Ui(13,true)),b=badge==null?0:Draw.Width(badge,Theme.Ui(11))+Theme.S(6);if(x>0&&x+w+b+Theme.S(20)>Width){x=0;y+=line;}var box=new Rectangle(x,y,w+b+Theme.S(20),line-1);
+    Draw.Text(g,Items[i],Theme.Ui(13,true),new Rectangle(x+Theme.S(10),y,w+2,line-2),i==index?Theme.Text:Hot("t"+i)?Theme.Text:Theme.Text2);
+    if(badge!=null)Draw.Text(g,badge,Theme.Ui(11),new Rectangle(x+Theme.S(16)+w,y,b,line-2),Theme.Text3);
+    if(i==index)Draw.Fill(g,new Rectangle(x+Theme.S(10),y+line-Theme.S(2),w+b,Theme.S(2)),Theme.Gold);
     Hit(box,"t"+i,()=>Index=n);x+=box.Width;}
+   // A picture may not change the size of its own control, so the size changes right after it.
+   if(y+line!=Height&&IsHandleCreated&&Width>0)BeginInvoke((Action)(()=>{Height=y+line;}));
    Draw.LineH(g,0,Height-1,Width,Theme.Border);
   }
  }

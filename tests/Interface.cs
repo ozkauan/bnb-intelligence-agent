@@ -88,6 +88,7 @@ namespace BNBIntelligence {
    one("17b-qualidade-rejeicoes",1920,1080,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});one("17c-qualidade-rejeicoes-1366",1366,768,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});
    one("17d-evolucao",1920,1080,1,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});one("17e-evolucao-1366",1366,768,1,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});one("17i-filtros-1366",1366,768,1,f=>{f.DemoRejections();f.Go("Laboratório",10);});one("17f-tamanho",1920,1080,1,f=>{f.DemoEvolution(12,8);f.Go("Laboratório",9);});one("17g-tamanho-1366",1366,768,1,f=>{f.DemoEvolution(12,8);f.Go("Laboratório",9);});one("17h-evolucao-150",2560,1440,1.5f,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});
    one("70-dados-aprendizado-1366",1366,768,1,f=>{f.DemoLearning();f.Go("Laboratório",11);});Captures524(one);Captures524b(folder,only,one);Captures524d(folder,only);Captures524c(one);CapturesLab524(one);
+   for(int i=0;i<6;i++)foreach(int w in new[]{1366,1920}){int n=i;one("71-experimentos-"+n+"-"+w,w,w==1366?768:1080,1,f=>{f.Go("Laboratório",12);f.roundSections.Index=n;f.RenderRound();});}
    CapturesCase(folder,only);
    Theme.Scale=1;
   }
