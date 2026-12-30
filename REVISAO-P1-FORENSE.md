@@ -119,7 +119,7 @@ Medido no Linux, com dados inventados no limite de casos.
 | Disco | 23 MB com 7.300 casos. Limite de 8.000 casos e 60 dias |
 | Registros | Cerca de 55 leituras por pool acompanhado |
 | Consultas | Nenhuma para os sinais. Família de código: uma pergunta por contrato, até 120 por hora, pela cota dos estudos |
-| Código | 62 KB |
+| Código | 61 KB |
 
 ## Conferido
 
