@@ -31,6 +31,7 @@ namespace BNBIntelligence {
    group("Saídas","Resultado líquido, depois de todos os custos.",new object[]{"Take profit",autoTP,"%","Stop loss",autoSL,"%","Distância do trailing",trailGap,"pp"});
    group("Risco por carteira","Ao atingir um limite, novas entradas param. As saídas continuam.",new object[]{"Exposição máxima",exposure,"US$","Drawdown máximo",ddLimit,"%","Perda diária máxima",dailyLoss,"US$","Perdas seguidas no dia",lossStreak,""});
    group("Distribuição do token","Bloqueiam a compra quando ultrapassados.",new object[]{"Top holders, máximo",agentTop,"%","Criador, máximo",agentDev,"%"});
+   list.Controls.Add(EngineOptions());
    var note2=L("Alterar qualquer valor desta tela pausa o Auto Paper e separa as novas amostras das anteriores. Os filtros do Pulse e do Descobrir são só visuais e não mudam nada aqui.");note2.MaximumSize=new Size(Theme.S(900),0);
    return Stack(list,Strip(B("Limites por perfil",ConfigureProfiles,Tone.Quiet,"sliders-horizontal"),B("Prazos por setup",EditDurations,Tone.Quiet,"clock"),B("Cenários de estresse",ConfigureDesk,Tone.Quiet,"activity")),Strip(note2)).Also(p=>{p.BackColor=Theme.Panel;p.Padding=Theme.Pad(12,4,12,0);foreach(Control c in p.Controls)c.BackColor=Theme.Panel;});
   }
@@ -66,7 +67,7 @@ namespace BNBIntelligence {
   }
   void RenderAgentState(){
    if(statePanel==null)return;var now=DateTime.UtcNow;string next=!autoScan.Checked?"scanner pausado":scanRunning?"em andamento":cycleStarted==DateTime.MinValue?"em instantes":"em "+Math.Max(0,30-(int)((now-cycleStarted).TotalSeconds)%30)+" s";
-   statePanel.Set(shell.Agent,riskStops,Names.Label(ChosenMode())+"   Sessão "+Fmt.Span(now-sessionStarted)+"   Ciclos "+completedCycles+"   Último "+(lastSuccessfulCycle==DateTime.MinValue?"nenhum":Fmt.Ago(lastSuccessfulCycle))+"   Próximo "+next+(cycleGap>45?"   Intervalo anterior "+Math.Round(cycleGap)+" s":""));
+   statePanel.Set(shell.Agent,riskStops,Names.Label(ChosenMode())+(EngineLab.Any?"   Motor experimental":"")+"   Sessão "+Fmt.Span(now-sessionStarted)+"   Ciclos "+completedCycles+"   Último "+(lastSuccessfulCycle==DateTime.MinValue?"nenhum":Fmt.Ago(lastSuccessfulCycle))+"   Próximo "+next+(cycleGap>45?"   Intervalo anterior "+Math.Round(cycleGap)+" s":""));
    bool on=autoPaper.Checked;startButton.Set(on?"Pausar agente":"Iniciar Auto Paper",on?Tone.Quiet:Tone.Gold,on?"pause":"play");
    if(agentPages.Index==0){timeline.Invalidate();RenderRisk();}
   }

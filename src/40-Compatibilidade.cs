@@ -16,14 +16,16 @@ namespace BNBIntelligence {
   // validacao = how the valid time is counted. estudo = Shadow, laboratories and social studies. registro = logs, history and exports. interface = what is only shown.
   public const string Decision="decisao",Counting="validacao",Study="estudo",Record="registro",Interface="interface";
   public static readonly Dictionary<string,string> Files=new Dictionary<string,string>{
-   {Decision,"03 04 05 06 07 08 10 12 13 14 15 16 17 19 20 22 23 24 25 26 27 28 29 30 34 37 42 45 70 71 73 77 78 79 84-RelogioMundial"},
+   {Decision,"03 04 05 06 07 08 10 12 13 14 15 16 17 19 20 22 23 24 25 26 27 28 29 30 34 37 42 45 70 71 73 77 78 79 84-RelogioMundial 162 182 183 184 185 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259"},
    {Counting,"75"},
-   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 69 80 81 83-Rejeicoes 84-CotaExperimental 84-JanelaRejeicoes 85 86 87 88 97 98 100 101 102 103 104 105 106 107 108 109 111 112 113 114 115 116 117 118 119 121 122 123 124 125 126 127 128 129 131 132 133 134 135 136 137 138 139 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287 288 289 290 291 292 293 294 295 296 297 298 299"},
+   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 69 80 81 83-Rejeicoes 84-CotaExperimental 84-JanelaRejeicoes 85 86 87 88 97 98 100 101 102 103 104 105 106 107 108 109 111 112 113 114 115 116 117 118 119 121 122 123 124 125 126 127 128 129 131 132 133 134 135 136 137 138 139 150 151 152 153 154 155 156 157 158 159 160 161 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287 288 289 290 291 292 293 294 295 296 297 298 299"},
    {Record,"01 18 32 40 72 74 83-RastroTela 90 95 96 99"},
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
+  // The decision code of round P1.1. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
+  internal const string Round="810e517c523e055c";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"fa9ccd8bd20b6070"}};
+   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"a889619a7512e42d"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
@@ -32,10 +34,14 @@ namespace BNBIntelligence {
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
+  const string Later="rodada P1.1: as correcoes que mudam decisoes ficam em EngineLab, desligadas, e desligadas nao entram na chave. Com tudo desligado, as mesmas 84.076 linhas de decisao da build 527. Ligada, cada opcao muda a chave e abre outra coorte.";
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
    new Proof{Part=Decision,From="e40193a7311eaaef",To="10463bed6ef8e08c",Evidence="13, 14 e 15: a recusa que voltaria igual deixa de ser repetida, e os registros ganham a causa e as horas do bloco. O motor recebe a mesma leitura e, na recusa que voltaria igual, a mesma falha cerca de 1,4 s antes (testes \"rpc agente\" e \"rpc causas\"). A prova da cadeia nao e gravada, e a quarentena com gravacao, reabertura e fuso de Sao Paulo tem a mesma saida no codigo da 526 (\"horarios quarentena\"). Comparacao com a build 526: 84.076 linhas de decisao iguais."},
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="10463bed6ef8e08c",Evidence="as duas mudancas acima, juntas: as mesmas 84.076 linhas de decisao na build 525, na 526 e aqui."},
+   new Proof{Part=Decision,From="cc1dafadfd4059be",To=Round,Evidence=Later},
+   new Proof{Part=Decision,From="e40193a7311eaaef",To=Round,Evidence=Later},
+   new Proof{Part=Decision,From="10463bed6ef8e08c",To=Round,Evidence=Later},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 

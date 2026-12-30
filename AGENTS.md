@@ -12,6 +12,7 @@ Este arquivo é carregado em toda sessão, então é curto. **Leia primeiro o [e
 | Assumir o projeto ou passar adiante | [HANDOFF](docs/memoria/HANDOFF.md) |
 | Escrever um estudo de cadeia, risco ou dados | [CONTRACTS](docs/memoria/CONTRACTS.md) |
 | Trabalhar na rodada P1 (cotações, scanner, execução, redes, modelos) | [CONTRACTS-P1](docs/memoria/CONTRACTS-P1.md) |
+| Trabalhar na rodada P1.1 (integridade financeira, saídas, scanner, custos, prontidão) | [CONTRACTS-P11](docs/memoria/CONTRACTS-P11.md) |
 | Mexer no código | [ARCHITECTURE](docs/memoria/ARCHITECTURE.md) |
 | O que cada versão publicada trouxe | [BUILDS](docs/memoria/BUILDS.md) |
 | Validação de 72 horas, coortes e compatibilidade | [VALIDATION](docs/memoria/VALIDATION.md) |
