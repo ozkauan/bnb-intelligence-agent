@@ -3,35 +3,51 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace BNBIntelligence {
- // Who asks first when several parts of the program share one provider. EXPERIMENTAL: only the tests and the simulation use it. The engine keeps one pause for
- // everybody (LimitPause), and changing that changes when a position is evaluated, which is a new cohort.
- // It cannot make a provider answer: when the limit is the one of the address on the internet, only another source has a price. It prevents the limit, and says who waits.
+ // Who asks first when several parts of the program share one provider. EXPERIMENTAL and off (EngineLab.ExitQueues): with it off none of this runs, and the engine keeps one pause
+ // for everybody (LimitPause). With it on, a position may be evaluated at a moment in which the engine of today would be silent, so it is another cohort.
+ // It cannot make a provider answer: when the limit is the one of the address on the internet, only another source has a price. It keeps the exits from paying for a
+ // limit that was given to somebody else, keeps a place for them in every minute, and says who waits.
  public enum LaneUse {Exit,Order,Scanner,Study,Network}
  public sealed class ProviderLanes {
-  public const string Version="F1";const int Uses=5,ExitWait=5,ExitLongest=30,OtherWait=30,OtherLongest=600;
-  // How much of the minute each use may take in the total. The exits may take all of it, and nobody else reaches the part of who comes before.
-  static readonly double[] Share={1,.8,.6,.4,.3};
-  sealed class Lane {public DateTime Until;public int Hits;public bool Busy,Probe;}
-  readonly Lane[] lanes=Enumerable.Range(0,Uses).Select(x=>new Lane()).ToArray();readonly Queue<DateTime> sent=new Queue<DateTime>();readonly object gate=new object();
-  public readonly int PerMinute;public readonly long[] Sent=new long[Uses],Refused=new long[Uses];
-  public ProviderLanes(int perMinute){if(perMinute<1)throw new ArgumentException("limite por minuto");PerMinute=perMinute;}
-  public int Room(LaneUse use){return Math.Max(1,(int)Math.Floor(PerMinute*Share[(int)use]));}
-  // Null = it may ask now, and the place is taken: the answer has to come back in Done. One request at a time for each use, so a slow answer holds nobody else.
+  public const string Version="F2";const int Uses=5,ExitWait=5,ExitLongest=30,OtherWait=30,OtherLongest=600,Longest=900,ExitTogether=3,OtherTogether=4;
+  public const string Busy="as consultas anteriores ainda não voltaram",Paused="pausa depois de um limite",ExitsFirst="as saídas voltam primeiro",NoRoom="a cota restante é de quem vem antes";
+  sealed class Lane {public DateTime Until;public int Hits,Flying;public bool Probe;public readonly Queue<DateTime> Sent=new Queue<DateTime>();}
+  readonly Lane[] lanes=Enumerable.Range(0,Uses).Select(x=>new Lane()).ToArray();readonly object gate=new object();readonly int[] keep=new int[Uses];DateTime stated;
+  public readonly int PerMinute;public readonly long[] Sent=new long[Uses],Refused=new long[Uses],Limits=new long[Uses];public DateTime LastLimit{get;private set;}
+  // perMinute = what the whole program may ask in any 60 seconds, or 0 when the provider has no number that applies here: then only the pauses are apart.
+  public ProviderLanes(int perMinute,int orders=0,int scanner=0,int studies=0){if(perMinute<0||orders<0||scanner<0||studies<0||perMinute>0&&orders+scanner+studies>perMinute)throw new ArgumentException("limite por minuto");PerMinute=perMinute;keep[1]=orders;keep[2]=scanner;keep[3]=studies;Need(0);}
+  // The places that nobody else may take, by the number of requests of one pass of the monitor: 12 passes a minute, and some more for the ones that failed.
+  // Without positions there is still a place, because the first one needs its price at once.
+  public void Need(int perPass){if(PerMinute==0)return;lock(gate)keep[0]=Math.Min(PerMinute-keep[1],perPass<=0?12:9+15*perPass);}
+  public int Reserve(LaneUse use){lock(gate)return keep[(int)use];}
+  int Used(DateTime now){int n=0;foreach(var l in lanes){while(l.Sent.Count>0&&(now-l.Sent.Peek()).TotalSeconds>=60)l.Sent.Dequeue();n+=l.Sent.Count;}return n;}
+  // One more place, when what is kept for the ones that come before is still there after it. So the sum never passes the limit, and each use always reaches its reserve.
+  bool Room(int use,DateTime now){if(PerMinute==0)return true;int n=Used(now);for(int i=0;i<use;i++)n+=Math.Max(0,keep[i]-lanes[i].Sent.Count);return n<PerMinute;}
+  // Null = it may ask now, and the place is taken: the answer has to come back in Done.
   public string Take(LaneUse use,DateTime now){
    lock(gate){
-    var l=lanes[(int)use];while(sent.Count>0&&(now-sent.Peek()).TotalSeconds>=60)sent.Dequeue();
-    string why=l.Busy?"a consulta anterior ainda não voltou":now<l.Until?"pausa depois de um limite":use!=LaneUse.Exit&&lanes[0].Probe?"as saídas voltam primeiro":sent.Count>=Room(use)?"a cota restante é de quem vem antes":null;
-    if(why!=null){Refused[(int)use]++;return why;}l.Busy=true;sent.Enqueue(now);Sent[(int)use]++;return null;
+    int me=(int)use;var l=lanes[me];bool exit=me==0;
+    // After a limit given to the exits, or after the first silence of their pause, one request goes ahead of all the others.
+    string why=l.Flying>=(l.Probe?1:PerMinute==0?int.MaxValue:exit?ExitTogether:OtherTogether)?Busy:now<l.Until?Paused:!exit&&lanes[0].Probe?ExitsFirst:!Room(me,now)?NoRoom:null;
+    if(why!=null){Refused[me]++;return why;}l.Flying++;l.Sent.Enqueue(now);Sent[me]++;return null;
    }
   }
-  // limited = HTTP 429. retry = the seconds of Retry-After, when the provider said it: it is always obeyed by who received it, the exits included.
-  // A limit given to a lower use silences the lower ones, never who comes before. The exits stop only for their own, for less time when nobody said how much.
+  // The same question, without taking the place.
+  public string Refusal(LaneUse use,DateTime now){lock(gate){int me=(int)use;return now<lanes[me].Until?Paused:me>0&&lanes[0].Probe?ExitsFirst:!Room(me,now)?NoRoom:null;}}
+  // A request that another part of the program already sent to the same provider. It takes a place, and asks no permission here.
+  public void Outside(LaneUse use,DateTime now){lock(gate)lanes[(int)use].Sent.Enqueue(now);}
+  // limited = HTTP 429. retry = the seconds of Retry-After, when the provider said it: who received it always obeys, the exits included.
+  // A limit given to one use silences it and the ones after it, never who comes before. The exits then find out by themselves, with one request: when the provider
+  // refuses them too, they wait until the last moment that it stated, even if it only said it to another use.
   public void Done(LaneUse use,DateTime now,bool limited,double? retry=null){
    lock(gate){
-    int me=(int)use;lanes[me].Busy=false;if(!limited){lanes[me].Hits=0;if(use==LaneUse.Exit)lanes[0].Probe=false;return;}
-    if(use==LaneUse.Exit)lanes[0].Probe=true;for(int i=me;i<Uses;i++){var l=lanes[i];l.Hits=Math.Min(10,l.Hits+1);bool exit=i==0;double wait=retry>0?Math.Min(retry.Value,3600):Math.Min(exit?ExitLongest:OtherLongest,(exit?ExitWait:OtherWait)*Math.Pow(2,l.Hits-1));var until=now.AddSeconds(wait);if(until>l.Until)l.Until=until;}
+    int me=(int)use;if(lanes[me].Flying>0)lanes[me].Flying--;if(!limited){if(now>=lanes[me].Until)lanes[me].Hits=0;if(me==0)lanes[0].Probe=false;return;}
+    LastLimit=now;Limits[me]++;if(retry>0){var said=now.AddSeconds(Math.Min(retry.Value,Longest));if(said>stated)stated=said;}if(me==0)lanes[0].Probe=true;
+    for(int i=me;i<Uses;i++){var l=lanes[i];bool exit=i==0;if(now>=l.Until)l.Hits=Math.Min(10,l.Hits+1);var until=now.AddSeconds(Math.Min(exit?ExitLongest:OtherLongest,(exit?ExitWait:OtherWait)*Math.Pow(2,Math.Max(0,l.Hits-1))));if(stated>now&&stated>until||retry>0)until=stated;if(until>l.Until)l.Until=until;}
    }
   }
   public DateTime Until(LaneUse use){lock(gate)return lanes[(int)use].Until;}
+  public bool Quiet(DateTime now){lock(gate)return lanes.Any(l=>now<l.Until);}
+  public int InMinute(LaneUse use,DateTime now){lock(gate){Used(now);return lanes[(int)use].Sent.Count;}}
  }
 }

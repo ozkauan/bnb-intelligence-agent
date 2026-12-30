@@ -61,7 +61,7 @@ namespace BNBIntelligence {
   static List<object> A(object o){var a=o as System.Collections.IEnumerable;return a==null||o is string||o is Dictionary<string,object>?new List<object>():a.Cast<object>().ToList();}
   // Set only by tests/, which send every request to a local server that fails on purpose. Always null in the published program.
   internal static Func<Uri,Uri> Route;
-  class TimedClient:WebClient{protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(Route==null?uri:Route(uri));r.Timeout=uri.Host=="api.honeypot.is"?6500:12000;var h=r as HttpWebRequest;if(h!=null){h.ReadWriteTimeout=r.Timeout;h.AllowAutoRedirect=false;}return r;}}
+  class TimedClient:WebClient{protected override WebRequest GetWebRequest(Uri uri){var r=base.GetWebRequest(Route==null?uri:Route(uri));r.Timeout=uri.Host=="api.honeypot.is"?6500:12000;var h=r as HttpWebRequest;if(h!=null){h.ReadWriteTimeout=r.Timeout;h.AllowAutoRedirect=false;if(Hurry(uri)){h.Timeout=h.ReadWriteTimeout=MonitorTimeout;h.ConnectionGroupName="saidas";}}return r;}}
   static double? RetryAfter(WebException ex){
    var response=ex.Response as HttpWebResponse;if(response==null||(int)response.StatusCode!=429)return null;
    double wait;var raw=response.Headers["Retry-After"];if(double.TryParse(raw,NumberStyles.Float,Inv,out wait))return double.IsNaN(wait)||double.IsInfinity(wait)?0:wait;
@@ -69,14 +69,16 @@ namespace BNBIntelligence {
   }
   // GeckoTerminal and Honeypot.is have their own budgets. Everyone else shares one pause per provider quota.
   static readonly Dictionary<string,LimitPause> Limits=new Dictionary<string,LimitPause>();
+  static string LimitKey(Uri u){return u.Host+(u.AbsolutePath.StartsWith("/token-profiles",StringComparison.Ordinal)||u.AbsolutePath.StartsWith("/token-boosts",StringComparison.Ordinal)?"|listas":"");}
   static LimitPause Limit(string url){
    var u=new Uri(url);if(u.Host=="api.geckoterminal.com"||u.Host=="api.honeypot.is")return null;
-   string key=u.Host+(u.AbsolutePath.StartsWith("/token-profiles",StringComparison.Ordinal)||u.AbsolutePath.StartsWith("/token-boosts",StringComparison.Ordinal)?"|listas":"");
+   string key=LimitKey(u);
    lock(Limits){LimitPause x;if(!Limits.TryGetValue(key,out x))Limits[key]=x=new LimitPause();return x;}
   }
-  internal static void ResetLimits(){lock(Limits)Limits.Clear();holderPause.Finish(DateTime.UtcNow,true);auditPause.Finish(DateTime.UtcNow,true);}
+  internal static void ResetLimits(){lock(Limits)Limits.Clear();ForgetLanes();holderPause.Finish(DateTime.UtcNow,true);auditPause.Finish(DateTime.UtcNow,true);}
   static T Limited<T>(string url,string endpoint,Func<T> call){
    var pause=Limit(url);if(pause==null)return call();
+   var at=new Uri(url);var lanes=LanesOf(LimitKey(at));if(lanes!=null)return InLane(lanes,pause,at,endpoint,call);
    if(!pause.Ready(DateTime.UtcNow)){DiagnosticsLog.Api(new Uri(url).Host,endpoint,"","Pausa 429 / sem HTTP",0,0,false);throw new Exception(new Uri(url).Host+": pausa apos limite de consultas");}
    try{var value=call();pause.Ok();return value;}catch(WebException ex){var wait=RetryAfter(ex);if(wait.HasValue)pause.Hit(DateTime.UtcNow,wait.Value);throw;}
   }

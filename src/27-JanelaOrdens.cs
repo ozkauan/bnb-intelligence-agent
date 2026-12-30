@@ -20,9 +20,9 @@ namespace BNBIntelligence {
   async Task ManualOrder(Func<Task> order){if(ordering)return;ordering=true;try{await order();}catch(Exception e){if(!closing){Log(e.Message);Say(Names.Human(e.Message),"Ordem simulada não executada");}}finally{ordering=false;}}
   // Null = the pair was not renewed by this call. The caller must refuse: an older stored quote is not a confirmation.
   async Task<Token> RefreshExact(string ca,string pair,string dex){
-   var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(new[]{ca}));if(closing)return null;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Ordem manual");
+   var batch=await Task.Run(()=>PublicApi.As(LaneUse.Order,()=>PublicApi.FetchQuoteBatch(new[]{ca})));if(closing)return null;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Ordem manual");
    var rows=answered.Where(x=>string.IsNullOrEmpty(pair)||ObservationResearch.SamePair(pair,dex,x)).ToArray();
-   if(rows.Length==0&&!string.IsNullOrEmpty(pair)){var row=await Task.Run(()=>PublicApi.ExactRow(ca,pair,dex));if(closing||row==null)return null;rows=new[]{row};TrackQuotes(rows,"Ordem manual");}
+   if(rows.Length==0&&!string.IsNullOrEmpty(pair)){var row=await Task.Run(()=>PublicApi.As(LaneUse.Order,()=>PublicApi.ExactRow(ca,pair,dex)));if(closing||row==null)return null;rows=new[]{row};TrackQuotes(rows,"Ordem manual");}
    var t=rows.Where(ObservationResearch.MarketQuote).OrderByDescending(x=>x.Liquidity).FirstOrDefault();if(t==null)return null;
    // The source answered, but with a price older than the one in use: the newer one stays, and only while it is still recent.
    if(QuoteLedger.Refused(t)){Token kept;return trackedQuotes.TryGetValue(ObservationResearch.Key(t),out kept)&&Timely(kept,12)?kept:null;}
@@ -31,7 +31,7 @@ namespace BNBIntelligence {
   void Unless(int stop){if(stop!=stops)throw new Exception("Ordem cancelada pela parada (F12). Nada foi simulado.");}
   async Task AuditManual(Token t){
    var copy=t.Copy();copy.FallbackSellTax=null;
-   var done=await Task.Run(()=>{PublicApi.AuditSecurity(copy);if(copy.NeedsAlternative&&ObservationResearch.MarketQuote(copy))PublicApi.AuditAlternative(copy);PublicApi.AuditPermissions(copy);return copy;});
+   var done=await Task.Run(()=>PublicApi.As(LaneUse.Order,()=>{PublicApi.AuditSecurity(copy);if(copy.NeedsAlternative&&ObservationResearch.MarketQuote(copy))PublicApi.AuditAlternative(copy);PublicApi.AuditPermissions(copy);return copy;}));
    if(!closing)ApplyAudit(done);
   }
   async Task Buy(){
