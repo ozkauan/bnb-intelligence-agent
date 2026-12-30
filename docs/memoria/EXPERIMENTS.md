@@ -103,6 +103,18 @@ Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REV
 | P1-E2 | O custo da rede inviabiliza operações de US$ 5 na Solana ou na Ethereum | Inconclusiva | Dias de leitura real do custo, somados à taxa do pool e ao impacto |
 | P1-E3 | As fontes gratuitas bastam para comparar as três redes | Inconclusiva | Cobertura real por rede. A amostra é só de projetos divulgados |
 
+### Rodada P1, investigação de cada operação
+
+Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVISAO-P1-OPERACOES](../../REVISAO-P1-OPERACOES.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| C1 | Os registros atuais bastam para reconstruir uma operação | Confirmada em parte: nove da 521 lidas, três com tudo o que as comparações pedem | Operações da 527 |
+| C2 | As perdas além do stop vêm de demora do programa | **Refutada nesses casos**: menos de 2 s do conteúdo novo até a venda. A queda já chegou maior que o limite | A hora em que a fonte mediu o preço não existe |
+| C3 | Um trailing da 521 vendeu por uma cópia antiga | Hipótese, um caso | Compatível com a cópia repetida, já corrigida |
+
+As comparações "E se" são só retrospectivas e nunca entram em decisão ou aprendizado.
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -125,6 +137,7 @@ Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REV
 | Laboratório › Segurança e dados | Preço das posições: períodos sem preço, dúvidas, troca de pool e tempos. Desligado | C1 | rodada P1 |
 | Laboratório › Experimentos › Modelos, desligado | Modelos treinados fora do motor contra regras simples, com abstenção e aviso de deterioração | A1 e R1 | Frente G da P1 |
 | Laboratório › Experimentos › Redes, desligado | Cobertura, custo e retorno bruto por rede. Cada rede tem a sua coorte, e elas não se somam | O1 | P1, frente E |
+| Investigar operação, no Portfólio, e Laboratório › Experimentos › Operações | Uma operação de cada vez: linha do tempo, caixa, causas, replay com futuro oculto. A gravação vem desligada | | Frente C da P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
