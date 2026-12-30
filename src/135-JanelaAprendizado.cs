@@ -37,7 +37,9 @@ namespace BNBIntelligence {
   const string ProvenCollapse="colapso_confirmado_utc"; // written by the study of the collapse only when two different operators agree
   LearnCosts LearnCostsNow(){return new LearnCosts{Amount=(double)amount.Value,Gas=(double)gas.Value,Fee=(double)fee.Value,Slip=(double)slip.Value,TakeProfit=(double)autoTP.Value,Stop=(double)autoSL.Value};}
   // What the periodic reading of the followed pools found, already judged: the quotes themselves were heard before.
+  partial void ForensicEmpties(Dictionary<string,Token> empties,DateTime now); // front F of round P1: a pool that lost everything never comes back as a quote
   void DataFollowed(Dictionary<string,Token> exact,HashSet<string> requested,DateTime now,HashSet<string> refused,Dictionary<string,Token> empties){
+   Guard("P1: forense",()=>ForensicEmpties(empties,now));
    if(learning==null||learning.Active==0||learning.Jumped(now))return;Guard("Estudos: dados",()=>{if(empties!=null)foreach(var e in empties.Values)learning.See(e,true,now);learning.Answered(requested,pool=>exact.ContainsKey(pool)||refused!=null&&refused.Contains(pool)||empties!=null&&empties.ContainsKey(pool),now);});
   }
   partial void DataTick(DateTime now){

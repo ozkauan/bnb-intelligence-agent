@@ -123,10 +123,11 @@ namespace BNBIntelligence {
     rows.AddRange(ChainReadings.Past(memory,f.Token,f.Creator,snipers,mine==null?null:mine.Funder,now));
     if(first){memory.Add(f.Creator,AddressRole.Creator,f.Token,f.From,d.CreatorSource,now);if(mine!=null)memory.Add(mine.Funder,AddressRole.Funder,f.Token,mine.Block,"NodeReal",now);foreach(var a in (snipers??new string[0]).Where(a=>!Busy(f,a)).Take(40))memory.Add(a,AddressRole.Sniper,f.Token,d.Report.StartBlock??0,"BNB Chain",now);if(d.Report!=null)foreach(var x in d.Report.Insiders.Take(20))memory.Add(x.Address,AddressRole.Linked,f.Token,f.From,"BNB Chain",now);}
    }
-   if(entry.HasValue)rows.AddRange(ChainReadings.SinceEntry(d,entry.Value));foreach(var r in rows)ReadingBoard.Put(d.Of.Asset,r);
+   if(entry.HasValue)rows.AddRange(ChainReadings.SinceEntry(d,entry.Value));ForensicWallets(d,rows);foreach(var r in rows)ReadingBoard.Put(d.Of.Asset,r);
    if(first||record)DiagnosticsLog.Write("estudo_carteiras",WalletHeader,WalletCells(d,first?"leitura":"acompanhamento"));if(first)GroupsLog(d);
    now=Later(now);if(record)SaveWallet(new WalletRecord{At=History.Text(now),Ca=f.Token,Pair=f.Pair,Dex=d.Of.Asset.Dex,Symbol=d.Of.Symbol,State=StateName(d.State),Why=d.Why,Reason=d.Of.Why,Requests=d.Questions,Moves=f.Moves.Count+f.Later.Count,Follows=d.Follows,Rows=rows.Select(r=>{var x=r.Copy();x.KnownAt=now;return x;}).ToList()});
   }
+  partial void ForensicWallets(ChainDossier d,List<StudyReading> rows); // front F of round P1, in the same background task
   static bool Busy(ChainFacts f,string a){long n;return f.Nonces.TryGetValue(a,out n)&&n>=ChainAnalysis.ServiceNonce;}
   static void GroupsLog(ChainDossier d){
    if(d.Report==null)return;int i=0;foreach(var g in d.Report.Groups.Take(20)){i++;DiagnosticsLog.Write("estudo_carteiras_grupos","ca,par,grupo,carteiras,compradoras_iniciais,ligacoes,confianca,com_criador,comprado_pct,restante_pct,vendas_juntas,enderecos",d.Facts.Token,d.Facts.Pair,i,g.Members.Count,g.EarlyBuyers,g.Why,g.Confidence,g.WithCreator,g.BoughtPct,g.HeldPct,g.JointSales,new FullText(string.Join(" ",g.Members.Take(30))));}

@@ -65,6 +65,22 @@ Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na red
 
 Relatório: [scanner](../../REVISAO-P1-SCANNER.md).
 
+### Rodada P1, sinais forenses
+
+Regras F1, medidas em 30/12/2026 sobre cotações gravadas da 521: 1.812 pools, com a última sessão separada para a validação. O colapso é o que a fonte mostrou, **sem prova na cadeia**. Nenhum sinal tem 30 grupos independentes de cada lado, e nenhum vira bloqueio.
+
+| # | Hipótese | Situação | Evidência |
+|---|---|---|---|
+| HF1 | A idade sozinha já explica quase tudo | Compatível: 96% dos pools com menos de 15 min e fim conhecido esvaziaram em duas horas | É a régua de todos os outros sinais |
+| HF2 | O mesmo valor inicial de 10 ou mais colapsos avisa | Inconclusiva, a mais promissora: 99%, 3 pontos acima da idade | 12 grupos |
+| HF3 | 20 compras e nenhuma venda avisam | Inconclusiva: 7 pontos acima da idade | Um só grupo. Ver H17 |
+| HF4 | Volume com cara de artificial antecipa o colapso | **Refutada** nas cotações: pior que avisar sempre | Nos dois períodos |
+| HF5 | Queda de liquidez que o preço não explica avisa antes | **Refutada** nas cotações: nenhum acerto em 1.432 quedas | Confirma a H16 |
+| HF6 | Risco por tempo de vida ou casos parecidos superam a idade | **Refutada** para pools novos: 0 a 1 ponto | |
+| HF7 | Criador, família de código, financiador e compradores em comum avisam | Não medida com dados reais | Ligar os estudos |
+
+Evidência: [sinais forenses](../../REVISAO-P1-FORENSE.md).
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -83,6 +99,7 @@ Relatório: [scanner](../../REVISAO-P1-SCANNER.md).
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
 | Laboratório › Experimentos › Scanner | Scanner atual contra o candidato, desligado | D1 | P1 |
 | Laboratório › Experimentos › Execução | Cada operação com o custo do agente e com o experimental, 12 cenários de US$ 5 a US$ 1.000 e risco somado das carteiras | X1 | Frente D da P1 |
+| Laboratório › Segurança e dados | Sinais forenses: cobertura, precisão, avisos falsos, recall e antecedência. Desligado | F1 | P1, frente F |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
