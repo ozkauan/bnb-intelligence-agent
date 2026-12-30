@@ -46,6 +46,8 @@ Ida e volta com preço parado e imposto zero, em % da entrada. "Agente" é o cá
 | Três carteiras compram e vendem juntas | −2,88 | −6,24 | −32,33 | −5,96 |
 | Terminal que cobra 1% por lado | −4,66 | −5,17 | −11,35 | −5,96 |
 
+Nos dois cenários em que o preço anda até a ordem entrar, o preço medido fica no lugar do desvio fixo. Por isso eles não se comparam direto com os outros.
+
 A retirada de liquidez parece leve em US$ 5 porque o cenário mantém o preço. Uma retirada real costuma vir com queda ou com o pool vazio.
 
 A tabela completa tem 1.440 linhas (5 mercados, 3 liquidezes, 12 cenários e 8 entradas). Para gerar: variável `BNB_EXECUCAO_CSV` com o caminho do arquivo e `Testes.exe --so "p1 execucao cenarios"`.
