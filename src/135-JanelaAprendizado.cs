@@ -67,7 +67,7 @@ namespace BNBIntelligence {
   // Months of records take minutes to read, so the pause grows with the time that the last reading took.
   bool LearnOld(TimeSpan age){return DateTime.UtcNow-learnTextAt>TimeSpan.FromMinutes(Math.Max(age.TotalMinutes,learnCost*60));}
   Task LearnRead(){
-   learnReading=true;learnTextAt=DateTime.UtcNow;var store=learning.Store;var w=Stopwatch.StartNew();var job=Task.Factory.StartNew(()=>{System.Threading.Thread.CurrentThread.Priority=System.Threading.ThreadPriority.BelowNormal;return LearnReport.Text(LearnSet.Read(store));},System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+   learnReading=true;learnTextAt=DateTime.UtcNow;var store=learning.Store;var w=Stopwatch.StartNew();var job=Task.Factory.StartNew(()=>{System.Threading.Thread.CurrentThread.Priority=System.Threading.ThreadPriority.BelowNormal;var d=ModelData.Read(store);ModelRead(d);return LearnReport.Text(d.Set);},System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
    return job.ContinueWith(t=>{learnCost=w.Elapsed.TotalMinutes;if(t.Status==TaskStatus.RanToCompletion)learnText=t.Result;else learnText=learnText??"O relatório não pôde ser feito: "+t.Exception.GetBaseException().Message;learnReading=false;},TaskScheduler.Default);
   }
   partial void DataReport(List<StudyReport> to){

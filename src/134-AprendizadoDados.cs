@@ -46,10 +46,10 @@ namespace BNBIntelligence {
    return Horizons.Select(h=>{var d=Of(all,h) as Dictionary<string,object>;var s=T(d,"estado");return new LearnOutcome{State=s==LearnHorizon.Observed?'o':s==LearnHorizon.Partial?'p':'d',Collapse=T(d,"colapso")==LearnTrack.Inferred,Lost=T(d,"saida")==LearnTrack.NoPool,Suspect=N(d,"suspeita_bruto").HasValue&&!N(d,"confirmado_min").HasValue,Doubt=T(d,"colapso")=="desconhecido"||T(d,"colapso")=="suspeita",Gross=f(d,"bruto"),Net=f(d,"liquido"),Max=f(d,"max"),Min=f(d,"min")};}).ToArray();
   }
   static string Same(string s){return string.IsNullOrEmpty(s)?null:string.Intern(s);}
-  public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0){
+  public static LearnSet Read(HistoryStore store,HistoryStore.Cut cut=null,DateTime? c1=null,DateTime? c2=null,long upTo=0,Action<HistoryEvent> also=null,long until=0){
    var d=new LearnSet{frozenSeq=upTo};var byId=new Dictionary<string,LearnRow>(StringComparer.Ordinal);cut=cut??store.Mark();
    // The numbers of the records follow one another from 1, also after a fall: a jump is a day or a line that was lost.
-   foreach(var e in store.Read(null,cut)){d.Take(e,byId);d.Gap|=e.Seq!=d.Seq+1;d.Seq=e.Seq;}d.Gap|=cut.Seq!=d.Seq;
+   foreach(var e in store.Read(null,cut)){if(until>0&&e.Seq>until)break;if(also!=null)also(e);d.Take(e,byId);d.Gap|=e.Seq!=d.Seq+1;d.Seq=e.Seq;}d.Gap|=cut.Seq!=d.Seq;
    d.Finish(store.LastSeq>=0?store.Problems:null,c1,c2);return d;
   }
   // Records already in memory, for the tests.
@@ -197,6 +197,12 @@ namespace BNBIntelligence {
    DateTime one=History.Time(f.Corte1),two=History.Time(f.Corte2);var had=d.Rows.Where(r=>r.Seq<=f.Seq&&r.At!=DateTime.MinValue).Select(r=>r.At).ToArray();
    if(had.Length==0||one<had.Min()||two>had.Max())throw Broken("os cortes estão fora do período das amostras congeladas");if(!had.Contains(one)||!had.Contains(two))throw Broken("não há amostra congelada na hora de um dos cortes");
   }
+  // The cuts of a study that already began, for who only reads. It passes through the same door as the export and writes nothing. Null = the folder has no frozen cuts.
+  public static Frozen Kept(HistoryStore store,HistoryStore.Cut cut,string folder,out string division){
+   Manifest old;string why;bool fresh;division=null;if(!cut.Ready())throw new IOException("Os registros não responderam.");var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};var head=store.Read(null,cut).FirstOrDefault();
+   return Folder(folder,head==null?"":head.Id,n=>{var e=n>0?store.Read(null,cut,n-1).FirstOrDefault():null;return e!=null&&e.Seq==n?e:null;},js,out old,out why,out fresh,out division);
+  }
+  public static void Conferred(Frozen f,string division,LearnSet d){Fits(f,d);if(division!=null)Same(f,division);}
   // Writes what is new since the last export to the same folder. A file that was cut, or that belongs to other records, makes it write everything again, and it says so.
   // freeze = keep from now on the cuts that this export finds.
   public static string Export(HistoryStore store,string to,out LearnSet set,bool freeze=false){
@@ -260,7 +266,7 @@ namespace BNBIntelligence {
   public static string Text(LearnSet d){
    var b=new StringBuilder();var good=d.Rows.Where(r=>r.Flaw==null).ToArray();var first=good.Where(r=>r.First).ToArray();var refused=good.Where(r=>r.Kind==LearnSample.Refused).ToArray();Action<string> title=s=>b.AppendLine().AppendLine(s),line=s=>b.AppendLine("  "+s);
    b.AppendLine("Base de dados para aprendizado, gerado em "+d.Made.ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture)+" UTC. Esquema "+LearnSchema.Version+", amostra "+LearnKeeper.Rule+", divisão "+LearnSet.Division+".");
-   b.AppendLine("Este relatório descreve os dados. Ele não declara que o sistema está pronto para aprendizado de máquina, e nenhuma quantidade sozinha bastaria para isso. Nenhum modelo é treinado nem usado.");if(good.Length==0){b.AppendLine().AppendLine(EmptyLine);foreach(var x in d.Flaws)line("Descartadas, "+x.Key+": "+x.Value);return b.ToString();}
+   b.AppendLine("Este relatório descreve os dados. Ele não declara que o sistema está pronto para aprendizado de máquina, e nenhuma quantidade sozinha bastaria para isso. Nenhum modelo participa de decisões.");if(good.Length==0){b.AppendLine().AppendLine(EmptyLine);foreach(var x in d.Flaws)line("Descartadas, "+x.Key+": "+x.Value);return b.ToString();}
    var days=good.Select(r=>r.At.Date).Distinct().Count();int hours=good.Select(r=>r.At.Hour).Distinct().Count();
    title("QUANTIDADE");line("Oportunidades únicas (um pool por 125 minutos): "+first.Length);line("Contratos: "+good.Select(r=>r.CA).Distinct().Count()+", grupos independentes: "+d.Groups);line("Entradas simuladas: "+good.Count(r=>r.Kind==LearnSample.Bought)+", aprovações: "+good.Count(r=>r.Kind==LearnSample.Approved)+". O resultado realizado de cada entrada está no histórico permanente, pela mesma posição");
    line("Rejeições registradas: "+refused.Length+", com resultado: "+refused.Count(r=>r.Outcomes!=null)+", com preço em 60 min: "+refused.Count(r=>r.Outcomes!=null&&r.Outcomes[3].State!='d'));line("Período: "+good[0].At.ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture)+" a "+good[good.Length-1].At.ToString("dd/MM/yyyy HH:mm",CultureInfo.InvariantCulture)+" UTC, "+days+(days==1?" dia":" dias")+" com amostras e "+hours+" das 24 horas do dia");

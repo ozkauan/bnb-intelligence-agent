@@ -35,7 +35,8 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 | H20 | Mesmo bloco ou mesma corretora bastam para ligar carteiras | **Refutada como regra** | Falsos positivos em teste |
 | H21 | Bundles, insiders ou snipers preveem prejuízo | Inconclusiva | Não há dado real |
 | H22 | Só escutar o que o programa recebe basta para todos os horizontes de aprendizado | **Refutada**: há preço em 27% dos casos aos 15 min e 26% aos 60 | Uma sessão. Melhorar exige consultas |
-| H23 | Já há dados para treinar um modelo | Inconclusiva | A base começa vazia. Ver o relatório de prontidão |
+| H23 | Já há dados para treinar um modelo confiável | **Refutada** na sessão medida: 2 dias, contra 14 exigidos, e nenhum criador ou família conhecido | Os mínimos do relatório de prontidão. Ver [REVISAO-P1-APRENDIZADO](../../REVISAO-P1-APRENDIZADO.md) |
+| H24 | Um modelo simples prevê o colapso da liquidez melhor que uma regra de um corte | Inconclusiva, com sinal a favor em uma sessão | Mais dias, criador e família conhecidos, e o teste ainda fechado. Não mede lucro |
 
 Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
@@ -112,6 +113,7 @@ Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
 | Laboratório › Experimentos › Execução | Cada operação com o custo do agente e com o experimental, 12 cenários de US$ 5 a US$ 1.000 e risco somado das carteiras | X1 | Frente D da P1 |
 | Laboratório › Segurança e dados | Sinais forenses: cobertura, precisão, avisos falsos, recall e antecedência. Desligado | F1 | P1, frente F |
 | Laboratório › Segurança e dados | Preço das posições: períodos sem preço, dúvidas, troca de pool e tempos. Desligado | C1 | rodada P1 |
+| Laboratório › Experimentos › Modelos, desligado | Modelos treinados fora do motor contra regras simples, com abstenção e aviso de deterioração | A1 e R1 | Frente G da P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
