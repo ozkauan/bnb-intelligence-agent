@@ -80,7 +80,7 @@ namespace BNBIntelligence {
   static void CaseMoney(){
    var lab=Lab_();var b=CaseAnalysis.Reconcile(lab.Read());Check(b.Verdict=="Reconciliado"&&Near(b.Net.Value,lab.Out.Net-5)&&Near(b.PriceEffect.Value,lab.Out.Gross-lab.In.Net)&&Near(b.PriceEffect.Value-b.Costs.Value,b.Net.Value),"resultado = efeito do preco menos custos: "+b.Why);
    Check(b.Lines.Any(l=>l.Item=="Quantidade"&&l.Value.Contains("0% dos"))&&b.Lines.Any(l=>l.Item=="Limite desta prova"),"quantidade confere, com o limite da prova escrito");
-   Func<Action<CaseLab>,CaseBook> change=a=>{var x=Lab_();a(x);return CaseAnalysis.Reconcile(x.Read());};
+   Func<Action<CaseLab>,OperationBook> change=a=>{var x=Lab_();a(x);return CaseAnalysis.Reconcile(x.Read());};
    Check(change(x=>x.Book.History[1].OutcomePnl+=.02).Verdict=="Divergente","resultado que nao fecha com o caixa");Check(change(x=>x.Book.History[1].Amount+=.02).Verdict=="Divergente","caixa diferente do registro e dos custos");Check(change(x=>x.Book.History[0].FillPrice=1.1).Verdict=="Divergente","quantidade que nao fecha");
    Check(change(x=>x.Book.History[1].OutcomePnl+=.004).Verdict=="Reconciliado","arredondamento de menos de meio centavo");
    var half=change(x=>{x.Book.History[0].Costs=null;x.Sheet.EntryCosts=null;});Check(half.Verdict=="Reconciliado"&&half.Why.Contains("Falta")&&!half.Costs.HasValue&&!half.PriceEffect.HasValue,"sem o custo da compra o caixa fecha, e os custos ficam desconhecidos");

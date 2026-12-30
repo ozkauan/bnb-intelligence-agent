@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace BNBIntelligence {
  public sealed class CaseLine {public string Item,Value,Ref;public Basis Nature;}
- public sealed class CaseBook {public string Verdict,Why;public Basis Nature;public double? Net,Costs,PriceEffect;public List<CaseLine> Lines=new List<CaseLine>();}
+ public sealed class OperationBook {public string Verdict,Why;public Basis Nature;public double? Net,Costs,PriceEffect;public List<CaseLine> Lines=new List<CaseLine>();}
  // How long the exit took, in seconds. First = when a flow of the engine received the content that ended the position. Before = the last valid reading that did not end it.
  // Returned = the same content had already been received, and the rules had evaluated another one after it: a copy that came back, or a price that repeated in every number.
  public sealed class CaseReaction {public double? Returned,FromContent,FromReading,Elsewhere,Beyond,Limit,LongestGap,GapTotal,LongestSame;public DateTime? First,Trigger;public string Rule;public int Gaps;}
@@ -22,8 +22,8 @@ namespace BNBIntelligence {
   static string Rule(string thesis){return MainForm.ExitGroup(thesis);}
 
   // ---- Money: what left and came back, checked in more than one way
-  public static CaseBook Reconcile(OperationCase c){
-   var r=new CaseBook();var wrong=new List<string>();var unknown=new List<string>();Action<string,string,bool?,string,string> check=(item,text,ok,problem,at)=>{r.Lines.Add(L(item,text,ok.HasValue?Basis.Fact:Basis.Missing,at));if(ok==false)wrong.Add(problem);if(ok==null)unknown.Add(problem);};
+  public static OperationBook Reconcile(OperationCase c){
+   var r=new OperationBook();var wrong=new List<string>();var unknown=new List<string>();Action<string,string,bool?,string,string> check=(item,text,ok,problem,at)=>{r.Lines.Add(L(item,text,ok.HasValue?Basis.Fact:Basis.Missing,at));if(ok==false)wrong.Add(problem);if(ok==null)unknown.Add(problem);};
    if(c.Cash.Count==0){r.Verdict="Sem movimento";r.Why="Nenhuma compra ou venda até este momento.";r.Nature=Basis.Missing;return r;}
    int n=0;double qty=0;foreach(var m in c.Cash){
     n++;string who=m.Buy?"Compra":m.Final?"Venda final":"Venda parcial";r.Lines.Add(L(n+". "+who,Hour(m.At)+": "+(m.Buy?"saíram ":"entraram ")+Exact(m.Amount)+(m.Before.HasValue?". Caixa de "+Exact(m.Before)+" para "+Exact(m.Before+m.Signed):""),Basis.Fact,m.Ref));
