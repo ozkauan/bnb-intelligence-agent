@@ -20,7 +20,7 @@ Todos em rascunho. **O PR 46 é o único candidato a merge.** Os outros existem 
 
 | Frente | PR | Commit integrado | Relatório |
 |---|---|---|---|
-| Base e contratos | [38](https://github.com/ozkauan/bnb-intelligence-agent/pull/38) | `b275527` | [CONTRACTS-P1](docs/memoria/CONTRACTS-P1.md) |
+| Base e contratos | [38](https://github.com/ozkauan/bnb-intelligence-agent/pull/38) | `accaadb` | [CONTRACTS-P1](docs/memoria/CONTRACTS-P1.md) |
 | A, cotações e saídas | [42](https://github.com/ozkauan/bnb-intelligence-agent/pull/42) | `39ab57d` | [Cotações](REVISAO-P1-COTACOES-SAIDAS.md) |
 | B, scanner | [40](https://github.com/ozkauan/bnb-intelligence-agent/pull/40) | `b911e42` | [Scanner](REVISAO-P1-SCANNER.md) |
 | C, operação e replay | [45](https://github.com/ozkauan/bnb-intelligence-agent/pull/45) | `8e809f5` | [Operações](REVISAO-P1-OPERACOES.md) |
@@ -66,6 +66,7 @@ Todos em rascunho. **O PR 46 é o único candidato a merge.** Os outros existem 
 | Falhas das fontes dos estudos entravam na história de uma operação do agente | A janela ignora o que é de estudo |
 | Duas frentes criaram uma classe com o mesmo nome | Renomeada |
 | A medida de consumo caía quando um arquivo era trocado no meio | O tamanho agora vem da própria listagem. Só teste |
+| Um teste da quarentena, da P0, falhava quando a máquina demorava mais de 0,3 s | O minuto do primeiro ponto passa a ser ignorado abaixo de 0,1, como os outros tempos de demora. Erro de 12 s ainda reprova. Só teste |
 | Dois grupos do teste do atualizador punham a P1 no canal de 2 MiB | Usam a versão do PR 37 como transição, que é o caminho real |
 
 **Refutados**
