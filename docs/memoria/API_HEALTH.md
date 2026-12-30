@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 28/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 30/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -28,7 +28,7 @@ Cerca de 9 horas da 521, só chamadas que saíram pela rede.
 | Honeypot.is | 0,8 | 6 | Não publicado | Desconhecida |
 | PublicNode | 3,4 | 21 | Não publica | Desconhecida |
 
-Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
+Não aumente o uso da GeckoTerminal: o limite sem chave é de cerca de 5 por minuto e varia, e o agente permite até 6. O scanner experimental da P1, desligado, não a consulta: usa até 3 pedidos por minuto ao DEX Screener, pela parte dos estudos, e 3 à cadeia. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
 
 ## Comportamentos que enganam
 
