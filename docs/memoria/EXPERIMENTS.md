@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -35,7 +35,8 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 | H20 | Mesmo bloco ou mesma corretora bastam para ligar carteiras | **Refutada como regra** | Falsos positivos em teste |
 | H21 | Bundles, insiders ou snipers preveem prejuízo | Inconclusiva | Não há dado real |
 | H22 | Só escutar o que o programa recebe basta para todos os horizontes de aprendizado | **Refutada**: há preço em 27% dos casos aos 15 min e 26% aos 60 | Uma sessão. Melhorar exige consultas |
-| H23 | Já há dados para treinar um modelo | Inconclusiva | A base começa vazia. Ver o relatório de prontidão |
+| H23 | Já há dados para treinar um modelo confiável | **Refutada** na sessão medida: 2 dias, contra 14 exigidos, e nenhum criador ou família conhecido | Os mínimos do relatório de prontidão. Ver [REVISAO-P1-APRENDIZADO](../../REVISAO-P1-APRENDIZADO.md) |
+| H24 | Um modelo simples prevê o colapso da liquidez melhor que uma regra de um corte | Inconclusiva, com sinal a favor em uma sessão | Mais dias, criador e família conhecidos, e o teste ainda fechado. Não mede lucro |
 
 Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
@@ -55,6 +56,7 @@ Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-C
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
+| Laboratório › Experimentos › Modelos, desligado | Modelos treinados fora do motor contra regras simples, com abstenção e aviso de deterioração | A1 e R1 | Frente G da P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
