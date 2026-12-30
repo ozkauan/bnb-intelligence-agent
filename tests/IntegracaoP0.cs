@@ -215,8 +215,7 @@ namespace BNBIntelligence {
       w.Restart();f.TrackQuotes(quotes,scan?"Scanner":"Monitor");if(scan)foreach(var t in quotes)f.CaptureDecision(t,W,"consumo");for(int k=0;k<5;k++)f.ChainStudiesTick(now.AddSeconds(k-4));cycle.Add(w.Elapsed.TotalMilliseconds);if(s%20==0){Thread.Sleep(5);Application.DoEvents();}
      }
      Thread.Sleep(1500);Application.DoEvents();f.ChainStudiesTick(now.AddMinutes(1));Thread.Sleep(1500);Application.DoEvents();double spent=(Process.GetCurrentProcess().TotalProcessorTime-cpu).TotalSeconds;long after=GC.GetTotalMemory(true);string studies=Path.Combine(dir,"estudos-cadeia");
-     long disk=Directory.Exists(studies)?Directory.GetFiles(studies,"*",SearchOption.AllDirectories).Sum(x=>{try{return new FileInfo(x).Length;}catch(FileNotFoundException){return 0;}}):0; // a temporary file may leave between the two questions
-     Console.WriteLine(mode+" | "+cycle.Count+" | "+cycle.Average().ToString("0.00")+" | "+cycle.Max().ToString("0.0")+" | "+spent.ToString("0.0")+" | "+((after-before)/1048576.0).ToString("0.0")+" | "+disk/1024+" | "+chain.Requests);
+     long disk=Directory.Exists(studies)?new DirectoryInfo(studies).GetFiles("*",SearchOption.AllDirectories).Sum(x=>x.Length):0;Console.WriteLine(mode+" | "+cycle.Count+" | "+cycle.Average().ToString("0.00")+" | "+cycle.Max().ToString("0.0")+" | "+spent.ToString("0.0")+" | "+((after-before)/1048576.0).ToString("0.0")+" | "+disk/1024+" | "+chain.Requests);
      foreach(var l in Moments.Listeners)Console.WriteLine("  "+l.Study+": "+l.Total+" momentos, "+l.Ms.ToString("0")+" ms no total, pior "+l.Longest.ToString("0.0")+" ms");foreach(var l in LogTaps.Listeners.Concat(MarketFeed.Listeners))Console.WriteLine("  "+l.Study+": "+l.Total+" registros, "+l.Ms.ToString("0")+" ms no total, pior "+l.Longest.ToString("0.0")+" ms");Console.WriteLine("  consultas web simuladas: "+((HostileWeb)SpareWeb.Now).Requests);f.closing=true;
     }
    }finally{P1Clean();}
