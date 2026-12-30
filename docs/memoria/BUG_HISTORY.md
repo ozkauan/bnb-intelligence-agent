@@ -1,6 +1,6 @@
 # Histórico de defeitos
 
-Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 30/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
@@ -8,6 +8,7 @@ Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no r
 |---|---|---|
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
+| O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando carteiras operam juntas. Ver [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |

@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 28/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 30/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -48,6 +48,16 @@ Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](.
 ## O que falta para os estudos de cadeia
 
 Sem chave, os nós guardam cerca de 9.500 blocos de eventos, uns 70 minutos. A origem do BNB de cada carteira e o histórico longo exigem uma conta gratuita na NodeReal (MegaNode), **não criada**. Cota, pausas e passos em [REVISAO-ACESSO-CADEIA](../../REVISAO-ACESSO-CADEIA.md) e [REVISAO-CARTEIRAS](../../REVISAO-CARTEIRAS.md).
+
+## Custos de rede e de pool
+
+Conferidos em 30/12/2026 e usados só pela execução simulada. A tabela com faixa, natureza e fonte está em `src/170-ExecucaoMercado.cs`.
+
+| Rede | Gas de uma troca | Taxa do pool |
+|---|---|---|
+| BNB Chain | Cerca de US$ 0,005: 0,05 gwei publicado, 200 mil unidades supostas | [PancakeSwap](https://docs.pancake.xyz/trade/pancake-exchange/trade) V2 0,25%, V3 0,01 a 1%. [Four.meme](https://four-meme.gitbook.io/four.meme/guide/how-it-works) 1% |
+| Ethereum | US$ 0,33 no dia, pelo [Etherscan](https://etherscan.io/gastracker) | [Uniswap](https://developers.uniswap.org/docs/protocols/protocol-fee/concepts/fees) V2 0,30%, V3 0,01 a 1% |
+| Solana | [0,000005 SOL por assinatura](https://solana.com/docs/core/fees/fee-structure), mais prioridade suposta e depósito de 0,00204 SOL, devolvido ao fechar a conta do token | [PumpSwap](https://blofin.com/academy/education/pumpfun/pumpswap-fee-tiers-explained) 1,25% a 0,30% |
 
 ## Proteções existentes
 

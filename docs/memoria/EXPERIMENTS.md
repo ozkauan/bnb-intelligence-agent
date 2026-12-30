@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -19,7 +19,7 @@ Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipó
 | H9 | O primeiro contrato de um nome é mais seguro | **Refutada como proteção** | A maioria dos primeiros também perdeu a liquidez |
 | H10 | O mais antigo ou de maior market cap dura mais | Inconclusiva | 30 disputas em dias diferentes. Havia 10 |
 | H11 | As rejeições do agente descartam oportunidades boas | Inconclusiva | Repetir em sessão nova. As regras foram escritas depois de ver os dados |
-| H12 | O gas configurado é alto demais | Inconclusiva | Comparar com transações reais equivalentes |
+| H12 | O gas configurado é alto demais | Provável na BNB Chain: a US$ 0,06, está cerca de 13 vezes acima da conta com o gas padrão publicado de 30/12/2026. O valor configurado não mudou | Comparar com transações reais equivalentes. Em rede cheia a diferença some |
 
 ### Rodada P0
 
@@ -37,7 +37,20 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 | H22 | Só escutar o que o programa recebe basta para todos os horizontes de aprendizado | **Refutada**: há preço em 27% dos casos aos 15 min e 26% aos 60 | Uma sessão. Melhorar exige consultas |
 | H23 | Já há dados para treinar um modelo | Inconclusiva | A base começa vazia. Ver o relatório de prontidão |
 
-Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
+### Rodada P1, execução simulada
+
+Regras X1, desligada por padrão. Nada publicado. Relatório: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md).
+
+| Hipótese | Situação | O que falta |
+|---|---|---|
+| O cálculo atual é otimista em US$ 5 na BNB Chain | **Refutada nas premissas publicadas**: cobra 5,96% de ida e volta, contra 2,72% na conta com gas e taxa da rede | Transação real, e saber se haveria taxa de terminal |
+| O mesmo custo serve para outras redes | **Refutada**: 16,76% na Ethereum em US$ 5 | |
+| O desvio fixo de 1% representa o preço da execução | Inconclusiva, com sinal contra em uma de três operações | 30 operações com preço medido na mesma coorte |
+| Várias carteiras no mesmo pool não se afetam | **Refutada na conta**: de 3,25% para 6,24% com três entradas de US$ 100 | Casos reais |
+
+Custo mais exato não é vantagem estatística: H1 continua não comprovada.
+
+Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
 ## Laboratórios
 
@@ -55,6 +68,7 @@ Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-C
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
+| Laboratório › Experimentos › Execução | Cada operação com o custo do agente e com o experimental, 12 cenários de US$ 5 a US$ 1.000 e risco somado das carteiras | X1 | Frente D da P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
