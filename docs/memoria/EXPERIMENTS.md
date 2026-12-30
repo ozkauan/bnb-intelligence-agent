@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -39,6 +39,18 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 
 Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
+### Rodada P1, investigação de cada operação
+
+Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVISAO-P1-OPERACOES](../../REVISAO-P1-OPERACOES.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| C1 | Os registros atuais bastam para reconstruir uma operação | Confirmada em parte: nove da 521 lidas, três com tudo o que as comparações pedem | Operações da 527 |
+| C2 | As perdas além do stop vêm de demora do programa | **Refutada nesses casos**: menos de 2 s do conteúdo novo até a venda. A queda já chegou maior que o limite | A hora em que a fonte mediu o preço não existe |
+| C3 | Um trailing da 521 vendeu por uma cópia antiga | Hipótese, um caso | Compatível com a cópia repetida, já corrigida |
+
+As comparações "E se" são só retrospectivas e nunca entram em decisão ou aprendizado.
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -55,6 +67,7 @@ Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-C
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
+| Investigar operação, no Portfólio, e Laboratório › Experimentos › Operações | Uma operação de cada vez: linha do tempo, caixa, causas, replay com futuro oculto. A gravação vem desligada | | Frente C da P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
