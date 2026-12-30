@@ -15,3 +15,9 @@ function Multiplicar([string]$de,[string]$para,[int]$vezes){
     for($k=2;$k -le $vezes;$k++){$null=$sb.Append($corpo.Replace('namespace BNBIntelligence ',"namespace BNBIntelligence$k ").Replace('static void Main(string[] args)','static void Principal(string[] args)').Replace('BuildNumber="','BuildNumber=""+"')).Append("`n")}
     [IO.File]::WriteAllText($para,$sb.ToString(),$utf8)
 }
+# O canal antigo so aceita 2 MiB. Quando o codigo deste PR passa disso, quem ocupa o lugar da transicao nele e a versao do PR 37.
+function PastaTransicao([string]$atual,[string]$m){
+    if((Get-Item $atual).Length -le 2097152){return $repo}
+    if(!(Test-Path -LiteralPath "$m\wtransicao")){git -C $repo worktree add --quiet --detach "$m\wtransicao" aae37fc|Out-Null;if($LASTEXITCODE -ne 0){throw 'git'}}
+    return "$m\wtransicao"
+}

@@ -1,14 +1,14 @@
-# O codigo de verdade: 526 e 527 publicadas, o atualizador antigo, a versao deste PR como transicao e o atualizador novo acima de 2 MiB.
+# O codigo de verdade: 526 e 527 publicadas, o atualizador antigo, a transicao (este PR, ou o PR 37 se este ja passou de 2 MiB) e o atualizador novo acima de 2 MiB.
 # Os dados sao ficticios. O programa abre a janela, com a rede cortada pelo firewall, e e fechado como o usuario faz.
 . (Join-Path $PSScriptRoot 'Codigo.ps1')
 . (Join-Path $PSScriptRoot 'Ajuda-real.ps1')
 $velhas=@{526='c0e001a';527='09ec19d'}
 $m=Join-Path $base 'versoes';[IO.Directory]::CreateDirectory($m)|Out-Null
 foreach($v in 526,527){git -C $repo worktree add --quiet --detach "$m\w$v" $velhas[$v];if($LASTEXITCODE -ne 0){throw 'git'};Juntar "$m\w$v" "$m\$v.cs"}
-Juntar $repo "$m\900.cs" 900;Multiplicar "$m\900.cs" "$m\901.cs" 2;[IO.File]::WriteAllText("$m\901.cs",[IO.File]::ReadAllText("$m\901.cs",$utf8).Replace('BuildNumber="900"','BuildNumber="901"'),$utf8)
-Write-Host "526: $((Get-Item "$m\526.cs").Length) bytes, 527: $((Get-Item "$m\527.cs").Length), esta versao: $((Get-Item "$m\900.cs").Length), versao grande: $((Get-Item "$m\901.cs").Length)"
+Juntar $repo "$m\atual.cs" 901;$t=PastaTransicao "$m\atual.cs" $m;Juntar $t "$m\900.cs" 900;Multiplicar "$m\atual.cs" "$m\901.cs" 2
+Write-Host "526: $((Get-Item "$m\526.cs").Length) bytes, 527: $((Get-Item "$m\527.cs").Length), esta versao: $((Get-Item "$m\atual.cs").Length), transicao: $((Get-Item "$m\900.cs").Length), versao grande: $((Get-Item "$m\901.cs").Length)"
 foreach($v in 526,527){Csc "$m\passo$v.exe" 'Passo' @("$m\$v.cs","$m\w$v\tests\*.cs","$PSScriptRoot\Passo.cs")}
-Csc "$m\passo900.exe" 'Passo' @("$m\900.cs","$repo\tests\*.cs","$PSScriptRoot\Passo.cs");Csc "$m\testes.exe" 'Resistencia' @("$m\900.cs","$repo\tests\*.cs")
+Csc "$m\passo900.exe" 'Passo' @("$m\900.cs","$t\tests\*.cs","$PSScriptRoot\Passo.cs");Csc "$m\testes.exe" 'Resistencia' @("$m\900.cs","$t\tests\*.cs")
 
 foreach($v in 526,527){Caso "build $v, atualizador antigo, transicao, troca do atualizador, codigo de 4 MB e volta" {
     $p=Instalar $v $antigo;Copy-Item "$m\$v.cs" "$p\Agent.cs" -Force;foreach($d in 'Inbound','Outbound'){$null=New-NetFirewallRule -DisplayName "teste $v $d" -Direction $d -Program "$p\BNB-Intelligence-App.exe" -Action Block}
