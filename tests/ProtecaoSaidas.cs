@@ -13,7 +13,7 @@ namespace BNBIntelligence {
  sealed class FallCase {
   public double Depth,Seconds;public bool Back,Trail;public string Fault="";
   // Seconds since the fall began in which a source does not answer, or repeats itself.
-  public double DexDown,ChainDown,Frozen;
+  public double DexDown,ChainDown,Frozen;public double Hold; // Hold = seconds after the fall, when the default is short
  }
  // One market, seen in the same way by every policy.
  sealed class FallWorld {
@@ -22,7 +22,7 @@ namespace BNBIntelligence {
   sealed class Copy {public double Made,Until,From;public bool Bad,Served;}
   readonly Dictionary<string,Copy> copies=new Dictionary<string,Copy>(StringComparer.Ordinal);readonly Dictionary<string,Random> dice=new Dictionary<string,Random>(StringComparer.Ordinal);
   public FallWorld(FallCase c,int seed){
-   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+Math.Max(End,c.Frozen+60);MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
+   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+Math.Max(Math.Max(End,c.Frozen+60),c.Hold);MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
    // Trades about every 4 seconds, each leaving the price less than 1% from the reference.
    var t=new List<double>{0};var n=new List<double>{1};double x=0,now=0;while(now<Horizon){now+=-4*Math.Log(1-r.NextDouble());x=x*.8+(r.NextDouble()-.5)*.012;t.Add(now);n.Add(Math.Exp(x));}at=t.ToArray();noise=n.ToArray();
   }

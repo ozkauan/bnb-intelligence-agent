@@ -10,9 +10,13 @@ Atualizado em 30/12/2026. Resume causa e correção. A prova completa está no r
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
 | A página de pools novos só é baixada a cada 180 a 240 s, com ciclo de 30 s. É por ela que 99% dos pools são descobertos | Desde a 510 | **Confirmado** na P1. Causa: resposta da memória (120 s) reinicia a espera de 90 s. Sem correção no motor: muda a coorte e espera autorização. Teste `p1 descoberta renovacao do scanner atual`. [Relatório](../../REVISAO-P1-SCANNER.md#3-o-defeito-da-renovação) |
 | O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando carteiras operam juntas. Ver [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) |
+| Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. Filas separadas prontas em `src/162`, sem uso: exigem autorização e coorte nova |
+| Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
+| O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | Causa provável de 79 HTTP 429 em 26 h. `src/12` é arquivo de decisão: exige autorização |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+| O grupo de teste `526 marcadores e operacoes` falhava às vezes com a máquina ocupada | Testes | **Corrigido** na rodada P1. O teste lia as marcas antes de gravados os eventos que a leitura das sessões antigas põe na fila. Provado com um atraso forçado |
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
@@ -28,6 +32,8 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
+
+Rodada P1, no acesso web dos estudos (`src/201`): a soma das redes passava da cota da fonte, `Retry-After` em data era ignorado e a cota da GeckoTerminal estava acima da documentada. Teste `p1 cotacoes acesso web`. Relatório: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
 
 ## Corrigidos na rodada P0, publicados na 527
 

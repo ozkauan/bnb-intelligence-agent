@@ -29,6 +29,9 @@ Cerca de 9 horas da 521, só chamadas que saíram pela rede.
 | PublicNode | 3,4 | 21 | Não publica | Desconhecida |
 
 Não aumente o uso da GeckoTerminal: o limite sem chave é de cerca de 5 por minuto e varia, e o agente permite até 6. O scanner experimental da P1, desligado, não a consulta: usa até 3 pedidos por minuto ao DEX Screener, pela parte dos estudos, e 3 à cadeia. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
+Em outra medida da 521, de cerca de 26 horas, o DEX Screener chegou a 36 por minuto sem nenhum HTTP 429, e a GeckoTerminal recusou 79 consultas. Latência p50, p95 e p99, em ms: DEX Screener 170, 227 e 396; PublicNode 143, 313 e 668; GoPlus 347, 736 e 1.006; GeckoTerminal 219, 430 e 531.
+
+Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minuto e varia com a carga](https://docs.coingecko.com/docs/keyless-public-api). O motor pode pedir 6, e os estudos ficam com 1. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
 
 ## Comportamentos que enganam
 
@@ -44,6 +47,9 @@ Não aumente o uso da GeckoTerminal: o limite sem chave é de cerca de 5 por min
 - **`owner()` e `paused()` ausentes** são normais em muitos contratos.
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.
 - **Os nós oficiais da BNB Chain não aceitam `eth_getLogs`.** Não substituem o PublicNode nas transferências.
+
+- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY).
+- **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
 
 ## O que falta para os estudos de cadeia
 
