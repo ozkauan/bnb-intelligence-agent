@@ -103,7 +103,7 @@ namespace BNBIntelligence {
     string at=Path.Combine(folder,OpenName),tmp=at+".tmp";File.WriteAllText(tmp,string.Join("\n",x.Open)+"\n",new UTF8Encoding(false));if(File.Exists(at))File.Replace(tmp,at,at+".bak");else File.Move(tmp,at);Fault=null;return true;
    }catch(Exception){Fault="disco";return false;}
   }
-  public void Return(Draft x){waiting.InsertRange(0,x.Ends);}
+  public void Return(Draft x){waiting.InsertRange(0,x.Ends);if(waiting.Count>MostClosed)waiting.RemoveRange(0,waiting.Count-MostClosed);}
   public long Disk(){return folder==null||!Directory.Exists(folder)?0:new DirectoryInfo(folder).GetFiles().Sum(f=>f.Length);}
  }
 }

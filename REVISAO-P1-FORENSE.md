@@ -107,6 +107,27 @@ Elas são publicadas na abertura do caso, aos 1, 5, 15, 30 e 60 minutos, e quand
 
 Em **Configurações**, ligue "Sinais forenses experimentais". Ele não faz consultas. "Famílias de contratos" também exige o primeiro e o "Acesso experimental à BNB Chain". O relatório aparece em **Laboratório › Segurança e dados** depois de ligar. Desligar interrompe o estudo na hora. Os dados ficam em `estudos-cadeia/forense`, separados do histórico: apagar essa pasta só zera o estudo. Reverter o PR não muda nenhum dado do agente.
 
+## Custo
+
+Medido no Linux, com dados inventados no limite de casos.
+
+| O quê | Valor |
+|---|---|
+| Na tela | 0,2 ms no pior caso para ouvir uma cotação. O resto roda em segundo plano |
+| Cada avaliação | 1 ms com as cotações gravadas, 19 ms com 7.300 casos na memória. No máximo uma a cada 30 s por pool |
+| Memória | 45 MB com 7.300 casos |
+| Disco | 23 MB com 7.300 casos. Limite de 8.000 casos e 60 dias |
+| Registros | Cerca de 55 leituras por pool acompanhado |
+| Consultas | Nenhuma para os sinais. Família de código: uma pergunta por contrato, até 120 por hora, pela cota dos estudos |
+| Código | 62 KB |
+
+## Conferido
+
+- `--decisoes`: 84.076 linhas idênticas às da base, com os estudos desligados e com todos ligados sobre uma cadeia que mente e cai.
+- 11 grupos novos de testes em `tests/Forense.cs`: código cortado ou malformado, limite e falha do nó, reinício, disco cheio, linha cortada, relógio que volta, leitura única, plataforma, abstenção, corte no tempo e recursos.
+- As assinaturas das funções são recalculadas no teste, e não copiadas de uma lista.
+- `Testes.exe --forense <pasta do diagnóstico> <saída> <data limite> [antes]` refaz as tabelas. Só saem totais.
+
 ## Limites
 
 - Nunca rodou com a rede real, e o leitor de código só foi testado com nós simulados.
