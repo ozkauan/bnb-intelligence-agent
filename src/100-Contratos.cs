@@ -10,11 +10,18 @@ namespace BNBIntelligence {
  // Nothing here is read by the engine: these types only carry what was already seen, and what a study asked with its own budget.
 
  // ---- Which market a reading belongs to. The chain is part of the key, so another chain can never share a sample with BNB Chain.
+ // An address of Solana keeps its letters as they are: there, upper and lower case are two different assets. BNB Chain keeps the same text that every file already has.
  public sealed class AssetKey {
-  public const string Bsc="bsc";public readonly string Chain,Address,Pair,Dex;
-  public AssetKey(string address,string pair,string dex,string chain=Bsc){if(!PublicApi.IsAddress(address)&&chain==Bsc)throw new ArgumentException("contrato invalido");Chain=chain;Address=(address??"").ToLowerInvariant();Pair=(pair??"").ToLowerInvariant();Dex=(dex??"").ToLowerInvariant();}
+  public const string Bsc=Chains.Bsc;public readonly string Chain,Address,Pair,Dex;
+  public AssetKey(string address,string pair,string dex,string chain=Bsc){
+   if(chain==Bsc){if(!PublicApi.IsAddress(address))throw new ArgumentException("contrato invalido");Address=address.ToLowerInvariant();Pair=(pair??"").ToLowerInvariant();}
+   else{if(Chains.Find(chain)==null)throw new ArgumentException("rede desconhecida");Address=Chains.Address(chain,address);if(Address==null)throw new ArgumentException("contrato invalido em "+chain);Pair=string.IsNullOrEmpty(pair)?"":Chains.Market(chain,pair);if(Pair==null)throw new ArgumentException("par invalido em "+chain);}
+   Chain=chain;Dex=(dex??"").ToLowerInvariant();
+  }
   public static AssetKey Of(Token t){return new AssetKey(t.Address,t.Pair,t.Dex);}
-  public override string ToString(){return Chain+"|"+ObservationResearch.Key(Address,Pair,Dex);}
+  // The asset alone, in any market of its network. It adds exposure and keeps the same asset out of two parts of a sample. The symbol is never an identity.
+  public string AssetId{get{return Chain+"|"+Address;}}
+  public override string ToString(){return AssetId+"|"+Pair+"|"+Dex;}
   public override bool Equals(object o){var k=o as AssetKey;return k!=null&&k.ToString()==ToString();}
   public override int GetHashCode(){return ToString().GetHashCode();}
  }
