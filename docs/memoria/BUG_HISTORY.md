@@ -29,6 +29,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | O atualizador antigo perde a versão anterior guardada se o computador cair no meio da troca | Grava o código novo antes do número da versão, sem registro da troca. Corrigido só no atualizador 2. Teste `defeito conhecido do antigo` |
 | Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
+| Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).

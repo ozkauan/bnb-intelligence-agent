@@ -14,6 +14,8 @@ Atualizado em 30/12/2026. Limites e preços mudam: confira a página oficial ant
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
+| `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
+| `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -50,6 +52,15 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 
 - **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY).
 - **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
+## Limites dos nós das outras redes
+
+Vistos em 12/2026. Os da Ethereum vêm de um [teste de terceiros](https://chainstack.com/learn/compare/free-ethereum-rpc/).
+
+| Nó | Limite | O que o programa usa |
+|---|---|---|
+| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção | Até 30 pedidos por minuto |
+| `eth.drpc.org` | 3 perguntas por pedido e 100 blocos de eventos | Até 30 pedidos por minuto |
+| `rpc.flashbots.net` | 200 `eth_call` em 5 minutos | Só reserva, até 4 pedidos por minuto |
 
 ## O que falta para os estudos de cadeia
 

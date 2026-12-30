@@ -93,6 +93,16 @@ Evidência: [sinais forenses](../../REVISAO-P1-FORENSE.md).
 
 Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
 
+### Rodada P1: redes
+
+Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REVISAO-P1-REDES](../../REVISAO-P1-REDES.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| P1-E1 | A queda de uma rede prejudica a observação das outras | **Refutada na simulação** | `p1 redes falhas` |
+| P1-E2 | O custo da rede inviabiliza operações de US$ 5 na Solana ou na Ethereum | Inconclusiva | Dias de leitura real do custo, somados à taxa do pool e ao impacto |
+| P1-E3 | As fontes gratuitas bastam para comparar as três redes | Inconclusiva | Cobertura real por rede. A amostra é só de projetos divulgados |
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -114,6 +124,7 @@ Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
 | Laboratório › Segurança e dados | Sinais forenses: cobertura, precisão, avisos falsos, recall e antecedência. Desligado | F1 | P1, frente F |
 | Laboratório › Segurança e dados | Preço das posições: períodos sem preço, dúvidas, troca de pool e tempos. Desligado | C1 | rodada P1 |
 | Laboratório › Experimentos › Modelos, desligado | Modelos treinados fora do motor contra regras simples, com abstenção e aviso de deterioração | A1 e R1 | Frente G da P1 |
+| Laboratório › Experimentos › Redes, desligado | Cobertura, custo e retorno bruto por rede. Cada rede tem a sua coorte, e elas não se somam | O1 | P1, frente E |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.
