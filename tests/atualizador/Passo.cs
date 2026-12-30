@@ -2,16 +2,24 @@ using System;using System.IO;using System.Linq;using System.Threading;using Syst
 namespace BNBIntelligence {
  // Compilado junto com o codigo de cada versao (526, 527 e a candidata) para gravar e reler a mesma pasta de dados ficticios.
  // Passo.exe <pasta> <segundos> <opcoes>: compra = abre uma posicao; gb5 = limite de 5 GB; morto = cai sem fechar; param = outro alvo
+ // estudos = liga todos os estudos que a versao conhece, com fontes simuladas que falham. Por reflexao, porque a 526 nao tem nenhum deles
  public partial class MainForm {
+  static void AllOn(MainForm f){
+   var all=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;Func<string,Type> type=n=>typeof(MainForm).Assembly.GetType("BNBIntelligence."+n);
+   foreach(var p in new[]{new[]{"SpareChain","MainForm+HostileChain"},new[]{"SpareWeb","HostileWeb"}})if(type(p[0])!=null){var made=type(p[1]).GetConstructors()[0];type(p[0]).GetField("Now",all).SetValue(null,made.Invoke(made.GetParameters().Select(x=>x.DefaultValue).ToArray()));}
+   var on=(System.Collections.Generic.Dictionary<string,bool>)typeof(UiPrefs).GetField("Studies").GetValue(f.Prefs);foreach(object s in (Array)type("Studies").GetField("All").GetValue(null))on[(string)s.GetType().GetField("Key").GetValue(s)]=true;
+   type("Studies").GetMethod("Use",all).Invoke(null,new object[]{on});f.SavePrefs();f.SavePrefsNow();
+  }
   internal static int Step(string data,int seconds,string opts){
    System.Net.WebRequest.DefaultWebProxy=null;System.Net.ServicePointManager.DefaultConnectionLimit=32;string log=Path.Combine(data,"diagnosticos-v57");Directory.CreateDirectory(data);
    using(var net=new FakeNet()){
     net.Reserve=1e18;net.Pools.Add(new FakePool{CA=CA,Pair=PoolA});DiagnosticsLog.Close();DiagnosticsLog.Init(log);PublicApi.ResetLimits();var f=new MainForm(true,data);
     if(opts.Contains("param"))f.autoTP.Value+=5;if(opts.Contains("gb5")){f.Prefs.LogsGb=5;f.SavePrefs();f.SavePrefsNow();}
+    if(opts.Contains("estudos"))AllOn(f);
     f.autoScan.Checked=f.exitSwitch.Checked=true;f.autoPaper.Checked=false;f.CaptureConfiguration();if(opts.Contains("compra")&&f.books[W].Positions.Count==0){f.Hold(W);f.SellCore(f.book.Positions[0],f.tokens[CA],.5,"venda parcial ficticia",true);}
     f.HealthHeartbeat("Inicio");var end=DateTime.UtcNow.AddSeconds(seconds);while(DateTime.UtcNow<end){Wait(f.Scan());f.Pass();f.HealthHeartbeat("Heartbeat");Thread.Sleep(3000);}
     f.SaveAll();var b=f.books[W];Func<double,string> n=x=>x.ToString("0.######",System.Globalization.CultureInfo.InvariantCulture);
-    Console.WriteLine("ESTADO build="+BuildNumber+" motor="+ObservationResearch.CurrentEngine+" caixa="+n(b.Cash)+" posicoes="+string.Join("+",b.Positions.Select(p=>p.Address.Substring(0,8)+":"+n(p.Qty)+":"+n(p.Cost)))+" operacoes="+b.History.Count+" trecho="+n(f.stability.Current==null?0:f.stability.Current.Length.TotalHours)+" coorte="+f.lastRun.Run.Cohort+" veredito="+f.updateVerdict.Change+" gb="+f.Prefs.LogsGb+" cota="+DiagnosticsLog.Quota/1073741824);
+    Console.WriteLine("ESTADO build="+BuildNumber+" motor="+ObservationResearch.CurrentEngine+" caixa="+n(b.Cash)+" posicoes="+string.Join("+",b.Positions.Select(p=>p.Address.Substring(0,8)+":"+n(p.Qty)+":"+n(p.Cost)))+" operacoes="+b.History.Count+" trecho="+n(f.stability.Current==null?0:f.stability.Current.Length.TotalHours)+" coorte="+f.lastRun.Run.Cohort+" veredito="+f.updateVerdict.Change+" gb="+f.Prefs.LogsGb+" cota="+DiagnosticsLog.Quota/1073741824+" pastas="+string.Join("+",Directory.Exists(Path.Combine(data,"estudos-cadeia"))?Directory.GetFileSystemEntries(Path.Combine(data,"estudos-cadeia")).Select(Path.GetFileName).OrderBy(x=>x).ToArray():new string[0]));
     Console.WriteLine("  "+f.stability.Verdict+" | "+f.stability.Observation);foreach(var s in f.stability.Data.Stops)Console.WriteLine("  parada: "+s.Reason+" "+s.Detail+" "+n(s.Hours));
     if(opts.Contains("morto")){f.SaveStability();Console.Out.Flush();DiagnosticsLog.Flush();Thread.Sleep(1500);System.Diagnostics.Process.GetCurrentProcess().Kill();}
     f.closing=true;f.HealthHeartbeat("Encerramento");f.SaveStability();DiagnosticsLog.Close();Thread.Sleep(1200);
