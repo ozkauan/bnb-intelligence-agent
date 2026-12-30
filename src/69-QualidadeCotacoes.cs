@@ -140,7 +140,7 @@ namespace BNBIntelligence {
   void StudyAlert(string what,string ca,string pair,string source,DateTime since,double seconds,double? a,double? b,string detail){DiagnosticsLog.Write("estudo_alertas","evento,ca,par,fonte,inicio_utc,duracao_s,valor_fonte,valor_cadeia,detalhe",what,ca,pair,source,since,seconds,a,b,detail);}
   // Every reading of the study passes here: it feeds the quality of its server.
   async Task<ChainReading> StudyRead(ChainPool pool,int node){
-   string url=PublicApi.GuardNode(node);var r=await Away(()=>PublicApi.GuardRead(pool,url));if(!r.Avoided)GuardReads++;
+   string url=PublicApi.GuardNode(node);var r=await Away(()=>PublicApi.GuardRead(pool,url));if(!r.Avoided)GuardReads++;if(!closing)ChainHeard(pool,r);
    string alert=Source(r.Node,EvidenceOrigin.Chain).Reading(r,DateTime.UtcNow);if(alert!=null&&!closing)StudyAlert(alert,pool.Address,pool.Pair,r.Node,DateTime.UtcNow,r.Age,null,r.Price,"bloco "+r.Block);return r;
   }
   // From time to time another server answers the same question. It is the only way to see a server that is late and does not know it.

@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -39,6 +39,17 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 
 Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
+## Rodada P1: cotações e saídas
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| A1 | A detecção de queda na BNB chega a 539 s no p95, como no estudo 27 | **Refutada** no arranjo atual: 41 s sem falhas e 56 s com 30% das consultas perdidas | 1.000 simulações por caso. Minutos só aparecem com fila única sem prioridade ou com a fonte parada |
+| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a própria fonte para |
+| A3 | Ler o pool na BNB Chain cobre a queda do DEX Screener | Apoiada em simulação: p95 de 572 s cai para 10 s | Falta a rede real |
+| A4 | Salto de preço sem apoio da liquidez é comum | **Refutada**: cerca de 0,1% de 66.055 mudanças | Uma sessão da 521 |
+
+Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -55,6 +66,7 @@ Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-C
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
+| Laboratório › Segurança e dados | Preço das posições: períodos sem preço, dúvidas, troca de pool e tempos. Desligado | C1 | rodada P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.

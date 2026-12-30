@@ -36,10 +36,11 @@ namespace BNBIntelligence {
   }
   public static WebSource[] Sources{get{return sources.Values.ToArray();}}
   // The two sources that the engine also uses. DEX Screener documents 60 a minute in some addresses and 300 in others: the lowest one counts for all, like in SpareQuota.
-  // GeckoTerminal: the engine limits itself to 6 a minute, and the free limit has changed without notice, so the studies stay with very little.
+  // GeckoTerminal documents about 5 a minute without a key, for the whole address, and says that it changes with its load (docs.coingecko.com, December 2026). The engine alone
+  // may ask 6, and it was refused 79 times in 26 hours of real use. So the studies only have one place, and only in a minute in which the engine asked less than its part.
   static SpareWeb(){
    Register(new WebSource{Host="api.dexscreener.com",Name="DEX",PerMinute=60,Reserve=24,Networks=new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum}});
-   Register(new WebSource{Host="api.geckoterminal.com",Name="Gecko",PerMinute=12,Reserve=6,Networks=new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum}});
+   Register(new WebSource{Host="api.geckoterminal.com",Name="Gecko",PerMinute=5,Reserve=4,Networks=new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum}});
   }
   public const int MaxBytes=4194304,TimeoutMs=6000,DeadlineMs=15000,Together=2;
   sealed class Lane {public readonly Queue<double> Sent=new Queue<double>();public int Flying,Failures;public double Until;public string Why;}
@@ -56,13 +57,16 @@ namespace BNBIntelligence {
   public int EngineUse(string host){lock(gate){Queue<double> q;if(!engine.TryGetValue(host,out q))return 0;Trim(q);return q.Count;}}
   Lane LaneOf(string host,string chain){Lane l;string k=host+"|"+chain;if(!lanes.TryGetValue(k,out l))lanes[k]=l=new Lane();Trim(l.Sent);return l;}
   // How many requests of this network fit in a minute now. The part of a network never grows with the silence of another one.
-  int Room(WebSource s,StudyPriority p){Queue<double> q;int used=0;if(engine.TryGetValue(s.Host,out q)){Trim(q);used=q.Count;}int free=s.PerMinute-Math.Max(s.Reserve,used);double part=p==StudyPriority.Background?.5:p==StudyPriority.Normal?.75:1;return free<=0?0:Math.Max(1,(int)(free/s.Networks.Length*part));}
+  int Free(WebSource s){Queue<double> q;int used=0;if(engine.TryGetValue(s.Host,out q)){Trim(q);used=q.Count;}return s.PerMinute-Math.Max(s.Reserve,used);}
+  int Room(WebSource s,StudyPriority p){int free=Free(s);double part=p==StudyPriority.Background?.5:p==StudyPriority.Normal?.75:1;return free<=0?0:Math.Max(1,(int)(free/s.Networks.Length*part));}
   WebSource Find(WebAsk a,out Uri uri){WebSource s;return Uri.TryCreate(a.Url,UriKind.Absolute,out uri)&&uri.Scheme=="https"&&uri.UserInfo==""&&sources.TryGetValue(uri.Host,out s)&&s.Networks.Contains(a.Chain)?s:null;}
   AskIssue Judge(WebAsk a,WebSource s,out string why){
    why=null;if(a.Study==null||!Studies.Find(a.Study).Asks||!on(a.Study)){why="estudo desligado";return AskIssue.Off;}if(s==null){why="fonte ou rede sem registro";return AskIssue.BadRequest;}
    double now=seconds(),until;var l=LaneOf(s.Host,a.Chain);if(limited.TryGetValue(s.Host,out until)&&now<until){why="a fonte limitou uma consulta. Volta em "+Math.Ceiling(until-now)+" s";return AskIssue.Limited;}
    if(PublicApi.EnginePaused(s.Host)){why="a fonte limitou o agente";return AskIssue.Limited;}if(now<l.Until){why=l.Why;return AskIssue.Busy;}
-   if(l.Flying>=Together){why="duas consultas desta rede em andamento";return AskIssue.Busy;}if(l.Sent.Count>=Room(s,a.Priority)){why="a cota desta rede acabou neste minuto";return AskIssue.Busy;}return AskIssue.None;
+   if(l.Flying>=Together){why="duas consultas desta rede em andamento";return AskIssue.Busy;}if(l.Sent.Count>=Room(s,a.Priority)){why="a cota desta rede acabou neste minuto";return AskIssue.Busy;}
+   // Every network has at least one place while there is any, so the sum is counted too: with one place left, only one of them asks.
+   if(s.Networks.Sum(c=>LaneOf(s.Host,c).Sent.Count)>=Free(s)){why="a cota da fonte acabou neste minuto";return AskIssue.Busy;}return AskIssue.None;
   }
   public string Refusal(WebAsk ask){Uri u;var s=Find(ask,out u);string why;lock(gate)return Judge(ask,s,out why)==AskIssue.None?null:why;}
   public WebAnswer Ask(WebAsk ask){
@@ -71,7 +75,7 @@ namespace BNBIntelligence {
    var w=Stopwatch.StartNew();double? retry=null;
    try{Send(uri,ask,r,w);}
    catch(WebException e){
-    var h=e.Response as HttpWebResponse;if(h!=null){using(h){r.Status=(int)h.StatusCode;r.Issue=r.Status==429?AskIssue.Limited:r.Status>=500||r.Status==408?AskIssue.Transient:AskIssue.BadRequest;double sec;string raw=h.Headers["Retry-After"];if(double.TryParse(raw,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out sec)&&sec>=0&&sec<86400)retry=sec;}r.Why="HTTP "+r.Status;}
+    var h=e.Response as HttpWebResponse;if(h!=null){using(h){r.Status=(int)h.StatusCode;r.Issue=r.Status==429?AskIssue.Limited:r.Status>=500||r.Status==408?AskIssue.Transient:AskIssue.BadRequest;retry=Wait(h.Headers["Retry-After"],WorldClock.Now);}r.Why="HTTP "+r.Status;}
     else{r.Issue=AskIssue.Transient;r.Why=e.Status==WebExceptionStatus.Timeout||e.Status==WebExceptionStatus.RequestCanceled?"tempo esgotado":"sem resposta: "+e.Status;}
    }catch(Exception e){r.Issue=AskIssue.Transient;r.Why=e is InvalidDataException||e is TimeoutException?e.Message:"sem resposta: "+e.GetType().Name;}
    r.LatencyMs=w.Elapsed.TotalMilliseconds;r.ReceivedAt=r.AskedAt.AddMilliseconds(r.LatencyMs);
@@ -84,6 +88,8 @@ namespace BNBIntelligence {
    }
    DiagnosticsLog.Api("estudo P1 "+s.Name+" "+ask.Chain,Endpoint(uri),"",r.Ok?"HTTP OK / JSON":r.Status>0?"HTTP "+r.Status:r.Why=="tempo esgotado"?"Timeout":"ConnectFailure",(long)r.LatencyMs,r.Text==null?0:Encoding.UTF8.GetByteCount(r.Text),!r.Ok);return r;
   }
+  // Retry-After comes in seconds or as a date. What cannot be read is null, and the pause is the usual one. Never more than a day.
+  internal static double? Wait(string raw,DateTime now){double sec;var inv=System.Globalization.CultureInfo.InvariantCulture;if(!double.TryParse(raw,System.Globalization.NumberStyles.Float,inv,out sec)){DateTime at;if(!DateTime.TryParse(raw,inv,System.Globalization.DateTimeStyles.AdjustToUniversal|System.Globalization.DateTimeStyles.AssumeUniversal,out at))return null;sec=(at-now).TotalSeconds;}return sec>=0?(double?)Math.Min(sec,86400):null;}
   // The endpoint without addresses: each address would make a new line in the health of the sources, for ever.
   internal static string Endpoint(Uri u){return string.Join("/",u.AbsolutePath.Split('/').Select(p=>Regex.IsMatch(p,"[1-9A-HJ-NP-Za-km-z]{32}|0x[0-9a-fA-F]{40}")||Regex.IsMatch(p,"^[0-9]+$")?"{id}":p));}
   static void Send(Uri uri,WebAsk ask,WebAnswer r,Stopwatch w){

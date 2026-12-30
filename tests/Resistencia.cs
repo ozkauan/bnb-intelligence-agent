@@ -23,6 +23,7 @@ namespace BNBIntelligence {
   public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
   public Func<string,string,string> Extra;public string SlowPath,RefuseHost;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public Func<string,string,HttpListenerResponse,string> Spare; // the nodes of the experimental access
+  public Func<int,double> CandleTimes; // how many times each candle is multiplied, by its age in minutes
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
@@ -80,7 +81,7 @@ namespace BNBIntelligence {
     }
     if(host=="api.gopluslabs.io"){string ca=query.Substring(query.IndexOf("0x"));if(NoAnalysis)return "{\"code\":1,\"message\":\"OK\",\"result\":{\""+ca+"\":{}}}";return "{\"result\":{\""+ca+"\":{\"is_honeypot\":\""+Honeypot+"\",\"is_proxy\":\"0\""+Flag("is_mintable",Mint)+Flag("is_blacklisted",Blacklist)+Flag("cannot_sell_all",CannotSell)+(OwnerFields?",\"owner_change_balance\":\"0\",\"can_take_back_ownership\":\"0\",\"hidden_owner\":\""+Owner+"\",\"selfdestruct\":\"0\"":"")+(BuyTax==null?"":",\"buy_tax\":\""+BuyTax+"\"")+(SellTax==null?"":",\"sell_tax\":\""+SellTax+"\"")+""+Flag("creator_percent",Creator)+Flag("holder_count",HolderCount)+",\"creator_address\":\"0x"+new string('3',40)+"\"}}}";}
     // Forty candles of one minute, the newest one still open, as GeckoTerminal answers.
-    if(host=="api.geckoterminal.com"&&path.Contains("/ohlcv/")){long open=(long)(DateTime.UtcNow.AddSeconds(WorldAhead)-new DateTime(1970,1,1)).TotalSeconds/60*60;return "{\"data\":{\"attributes\":{\"ohlcv_list\":["+string.Join(",",Enumerable.Range(0,40).Select(i=>"["+(open-60*i)+",1,1.1,0.9,1,"+(100+i)+"]"))+"]}}}";}
+    if(host=="api.geckoterminal.com"&&path.Contains("/ohlcv/")){long open=(long)(DateTime.UtcNow.AddSeconds(WorldAhead)-new DateTime(1970,1,1)).TotalSeconds/60*60;return "{\"data\":{\"attributes\":{\"ohlcv_list\":["+string.Join(",",Enumerable.Range(0,40).Select(i=>{double k=CandleTimes==null?1:CandleTimes(i);return "["+(open-60*i)+","+N(k)+","+N(1.1*k)+","+N(.9*k)+","+N(k)+","+(100+i)+"]";}))+"]}}}";}
     if(host=="api.honeypot.is"&&path.Contains("IsHoneypot")){var q=query.TrimStart('?').Split('&').Select(x=>x.Split('=')).ToDictionary(x=>x[0],x=>x[1]);return "{\"token\":{\"address\":\""+q["address"]+"\"},\"pairAddress\":\""+q["pair"]+"\",\"pair\":{\"chainId\":\"56\"},\"simulationSuccess\":true,\"honeypotResult\":{\"isHoneypot\":false},\"simulationResult\":{\"buyTax\":1,\"sellTax\":"+N(AltTax)+"}}";}
     return "{}";
    }
@@ -410,6 +411,7 @@ namespace BNBIntelligence {
    if(args.Length>2&&args[0]=="--historico")return MainForm.HistoryTool(args[1],args.Skip(2).ToArray());
    if((args.Length==3||args.Length==4&&args[3]=="congelar")&&args[0]=="--aprendizado")return MainForm.LearnTool(args[1],args[2],args.Length==4);
    if(args.Length==4&&args[0]=="--novidades")return MainForm.NewsTool(args[1],args[2],args[3]);
+   if(args.Length==3&&args[0]=="--cotacoes"){QuoteLab.Report(args[1],int.Parse(args[2]));return 0;}
    if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
    Application.EnableVisualStyles();int code=1;var start=new System.Windows.Forms.Timer{Interval=1};
