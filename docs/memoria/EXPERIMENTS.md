@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 28/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -39,6 +39,19 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 
 Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
 
+### Rodada P1, scanner
+
+Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na rede real.
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| B4 | A página de 20 pools novos perde pools | Inconclusiva | A medição passa a contar as páginas sem linha repetida |
+| B5 | Ler a criação dos pools na cadeia antecipa a primeira cotação | Confirmada **só na simulação**: de cerca de 160 s para 45 a 70 s | Quanto a fonte demora para listar um pool novo |
+| B6 | Recusados por motivo passageiro são esquecidos | **Confirmada**: só 579 de 1.601 (36%) voltaram ao radar | |
+| B7 | Os que passam depois, ou que só o candidato vê, são boas oportunidades | Sem dados | 3 dias e 300 pools comparáveis |
+
+Evidências: [scanner](../../REVISAO-P1-SCANNER.md).
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
@@ -55,6 +68,7 @@ Evidências: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-C
 | Configurações › Estudo das saídas, desligado | Atraso da cotação contra a leitura do pool | | 24 |
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
+| Laboratório › Experimentos › Scanner | Scanner atual contra o candidato, desligado | D1 | P1 |
 | Replay | Regras do motor sobre capturas | Motor | Publicado |
 
 As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18, registros R1, R2 e R3 não se somam. A R3 mantém as decisões da R2 e muda nomes e medidas. O PR 16 e o PR 18 têm telas de tamanho da entrada com perguntas diferentes: o 16 refaz as saídas, o 18 só os custos. O PR 17 chama de pool esvaziado menos de 10% da liquidez, e o PR 18, até 1%.

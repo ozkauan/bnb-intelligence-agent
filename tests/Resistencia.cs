@@ -23,6 +23,7 @@ namespace BNBIntelligence {
   public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
   public Func<string,string,string> Extra;public string SlowPath,RefuseHost;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public Func<string,string,HttpListenerResponse,string> Spare; // the nodes of the experimental access
+  public string NewPools; // what GeckoTerminal answers in the page of new pools
   public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
@@ -82,7 +83,7 @@ namespace BNBIntelligence {
     // Forty candles of one minute, the newest one still open, as GeckoTerminal answers.
     if(host=="api.geckoterminal.com"&&path.Contains("/ohlcv/")){long open=(long)(DateTime.UtcNow.AddSeconds(WorldAhead)-new DateTime(1970,1,1)).TotalSeconds/60*60;return "{\"data\":{\"attributes\":{\"ohlcv_list\":["+string.Join(",",Enumerable.Range(0,40).Select(i=>"["+(open-60*i)+",1,1.1,0.9,1,"+(100+i)+"]"))+"]}}}";}
     if(host=="api.honeypot.is"&&path.Contains("IsHoneypot")){var q=query.TrimStart('?').Split('&').Select(x=>x.Split('=')).ToDictionary(x=>x[0],x=>x[1]);return "{\"token\":{\"address\":\""+q["address"]+"\"},\"pairAddress\":\""+q["pair"]+"\",\"pair\":{\"chainId\":\"56\"},\"simulationSuccess\":true,\"honeypotResult\":{\"isHoneypot\":false},\"simulationResult\":{\"buyTax\":1,\"sellTax\":"+N(AltTax)+"}}";}
-    return "{}";
+    if(NewPools!=null&&path.EndsWith("/new_pools"))return NewPools;return "{}";
    }
   }
   public void Dispose(){PublicApi.Route=null;listener.Close();}
@@ -409,6 +410,7 @@ namespace BNBIntelligence {
    if(args.Length>0&&args[0]=="--contrato")return MainForm.ContractTool(args.Length>1?args[1]:"src");
    if(args.Length>2&&args[0]=="--historico")return MainForm.HistoryTool(args[1],args.Skip(2).ToArray());
    if((args.Length==3||args.Length==4&&args[3]=="congelar")&&args[0]=="--aprendizado")return MainForm.LearnTool(args[1],args[2],args.Length==4);
+   if(args.Length>=2&&args[0]=="--descoberta")return MainForm.DiscoveryTool(args[1],args.Length>2?double.Parse(args[2],CultureInfo.InvariantCulture):0);
    if(args.Length==4&&args[0]=="--novidades")return MainForm.NewsTool(args[1],args[2],args[3]);
    if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
