@@ -22,18 +22,18 @@ namespace BNBIntelligence {
   // The access starts first, because the others may ask through it from their first step.
   void StartChainStudies(){
    if(chainTimer!=null)return;Studies.Use(Prefs.Studies);Moments.Find=ca=>{Token t;return ca!=null&&tokens.TryGetValue(ca,out t)?t:null;};
-   Guard("Estudos: acesso",()=>AccessStart());Guard("Estudos: risco",()=>RiskStart());Guard("Estudos: carteiras",()=>WalletStart());Guard("Estudos: dados",()=>DataStart());
+   Guard("Estudos: acesso",()=>AccessStart());Guard("Estudos: risco",()=>RiskStart());Guard("Estudos: carteiras",()=>WalletStart());Guard("Estudos: dados",()=>DataStart());RoundStart();
    chainTimer=new Timer{Interval=1000};chainTimer.Tick+=delegate{ChainStudiesTick(DateTime.UtcNow);};chainTimer.Start();FormClosing+=delegate{CloseChainStudies();};Disposed+=delegate{chainTimer.Dispose();CloseChainStudies();};
   }
-  internal void ChainStudiesTick(DateTime now){if(closing||chainStudiesClosed)return;Guard("Estudos: acesso",()=>AccessTick(now));Guard("Estudos: risco",()=>RiskTick(now));Guard("Estudos: carteiras",()=>WalletTick(now));Guard("Estudos: dados",()=>DataTick(now));}
-  void CloseChainStudies(){if(chainStudiesClosed)return;chainStudiesClosed=true;chainTimer.Stop();CloseStudy("Estudos: dados",()=>DataClose());CloseStudy("Estudos: carteiras",()=>WalletClose());CloseStudy("Estudos: risco",()=>RiskClose());CloseStudy("Estudos: acesso",()=>AccessClose());}
+  internal void ChainStudiesTick(DateTime now){if(closing||chainStudiesClosed)return;Guard("Estudos: acesso",()=>AccessTick(now));Guard("Estudos: risco",()=>RiskTick(now));Guard("Estudos: carteiras",()=>WalletTick(now));Guard("Estudos: dados",()=>DataTick(now));RoundTick(now);}
+  void CloseChainStudies(){if(chainStudiesClosed)return;chainStudiesClosed=true;chainTimer.Stop();RoundClose();CloseStudy("Estudos: dados",()=>DataClose());CloseStudy("Estudos: carteiras",()=>WalletClose());CloseStudy("Estudos: risco",()=>RiskClose());CloseStudy("Estudos: acesso",()=>AccessClose());}
   // The window may already be gone here. Guard writes in the text of the window, and on Windows that would throw again and stop the program.
   internal void CloseStudy(string what,Action close){try{close();}catch(Exception e){try{Crash(what,e);if(!IsDisposed&&!logs.IsDisposed)Log(what+": falha ao fechar. "+e.Message);}catch(Exception){}}}
-  void ExportChainStudies(string stage){string to=Path.Combine(stage,"estudos-cadeia");Directory.CreateDirectory(to);Guard("Exportar acesso",()=>AccessExport(to));Guard("Exportar risco",()=>RiskExport(to));Guard("Exportar carteiras",()=>WalletExport(to));Guard("Exportar dados",()=>DataExport(to));if(Directory.GetFileSystemEntries(to).Length==0)Directory.Delete(to);}
-  internal List<StudyReport> ChainReports(){var list=new List<StudyReport>();Guard("Relatório risco",()=>RiskReport(list));Guard("Relatório carteiras",()=>WalletReport(list));Guard("Relatório acesso",()=>AccessReport(list));Guard("Relatório dados",()=>DataReport(list));return list;}
+  void ExportChainStudies(string stage){string to=Path.Combine(stage,"estudos-cadeia");Directory.CreateDirectory(to);Guard("Exportar acesso",()=>AccessExport(to));Guard("Exportar risco",()=>RiskExport(to));Guard("Exportar carteiras",()=>WalletExport(to));Guard("Exportar dados",()=>DataExport(to));RoundExport(to);if(Directory.GetFileSystemEntries(to).Length==0)Directory.Delete(to);}
+  internal List<StudyReport> ChainReports(){var list=new List<StudyReport>();Guard("Relatório risco",()=>RiskReport(list));Guard("Relatório carteiras",()=>WalletReport(list));Guard("Relatório acesso",()=>AccessReport(list));Guard("Relatório dados",()=>DataReport(list));RoundReports(list);return list;}
 
   // ---- Settings: one switch for each study
-  Control[] StudySwitches(){return Studies.All.Select(s=>{var key=s.Key;var x=PrefToggle(s.Title,()=>Studies.On(key),on=>{Prefs.Studies[key]=on;Studies.Use(Prefs.Studies);});tips.SetToolTip(x,s.Note);return (Control)x;}).ToArray();}
+  Control[] StudySwitches(bool round){return Studies.All.Where(s=>s.Front.StartsWith("P1",StringComparison.Ordinal)==round).Select(s=>{var key=s.Key;var x=PrefToggle(s.Title,()=>Studies.On(key),on=>{Prefs.Studies[key]=on;Studies.Use(Prefs.Studies);});tips.SetToolTip(x,s.Note);return (Control)x;}).ToArray();}
   readonly ToolTip tips=new ToolTip();
 
   // ---- Laboratory: the texts of the studies

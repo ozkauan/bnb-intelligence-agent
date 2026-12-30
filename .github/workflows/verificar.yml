@@ -1,6 +1,6 @@
 # Compila e roda o auto-teste em cada pull request. Nunca publica:
 # sem segredos, token somente leitura e nenhum passo de assinatura ou push.
-# Mantenha a compilacao igual a de publicar.yml.
+# A compilacao fica em tests\compilar.ps1, igual a de publicar.yml.
 name: Verificar pull request
 on:
   pull_request:
@@ -13,7 +13,7 @@ jobs:
   verificar:
     name: Compilar e testar
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,24 +21,9 @@ jobs:
       - name: Compilar
         shell: powershell
         run: |
-          $ErrorActionPreference='Stop'
-          # Com o codigo dividido em src/, juntar.ps1 gera o Agent.cs unico.
-          $fonte='Agent.cs'
-          if(Test-Path .\juntar.ps1){
-            $fonte="$env:RUNNER_TEMP\Agent.cs"
-            .\juntar.ps1 -Saida $fonte
-            if(!(Test-Path $fonte)){throw 'juntar.ps1 nao gerou Agent.cs'}
-          }
-          # Mesma conferencia da publicacao: ate 2 MiB vai para todos. Acima disso, so depois da versao de transicao estar no canal.
-          git fetch --quiet --depth=1 origin updates; if($LASTEXITCODE -ne 0){throw 'Nao foi possivel ler o canal'}
-          git -c core.autocrlf=false worktree add --quiet --detach "$env:RUNNER_TEMP\canal" FETCH_HEAD; if($LASTEXITCODE -ne 0){throw 'Nao foi possivel ler o canal'}
-          .\atualizador\empacotar.ps1 -Fonte $fonte -Canal "$env:RUNNER_TEMP\canal" -SoConferir
-          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte
-          if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}
-          # Mesmo codigo mais tests/, so para verificacao: nunca e publicado.
-          & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:exe /platform:x64 /optimize+ /main:BNBIntelligence.Resistencia "/out:$env:RUNNER_TEMP\Testes.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte tests\*.cs
-          if($LASTEXITCODE -ne 0){throw 'Compilacao dos testes falhou'}
+          # O dia de operacao e local: usa o fuso do Brasil.
+          tzutil /s "E. South America Standard Time"
+          .\tests\compilar.ps1
       - name: Auto-teste
         shell: powershell
         run: |
@@ -49,18 +34,10 @@ jobs:
           if(!$p.WaitForExit(20000)){$p.Kill();throw 'Timeout no teste'}
           if($p.ExitCode -ne 0){Get-Content $err|Write-Host;throw 'Teste falhou'}
           Write-Host 'Auto-teste OK'
-      - name: Testes de resistencia
-        shell: powershell
-        timeout-minutes: 30
-        run: |
-          # O dia de operacao e local: usa o fuso do Brasil.
-          tzutil /s "E. South America Standard Time"
-          & "$env:RUNNER_TEMP\Testes.exe"
-          if($LASTEXITCODE -ne 0){throw 'Testes de resistencia falharam'}
       - name: Capturas e desempenho da interface
         if: always()
         shell: powershell
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           # Janela real do Windows com dados ficticios, identificados na propria imagem.
           if(!(Test-Path "$env:RUNNER_TEMP\Testes.exe")){exit 0}
@@ -71,7 +48,7 @@ jobs:
       - name: Decisoes e consumo com os estudos ligados
         if: always()
         shell: powershell
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           $t=$env:RUNNER_TEMP
           if(!(Test-Path "$t\Testes.exe")){exit 0}
@@ -99,3 +76,27 @@ jobs:
           path: ${{ runner.temp }}/interface
           if-no-files-found: ignore
           retention-days: 30
+  # A suite completa, dividida em tres maquinas. As partes juntas sao todos os grupos: cada grupo cai em uma so parte, pela ordem dele.
+  suite:
+    name: Suite completa, parte ${{ matrix.parte }} de 3
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar
+        shell: powershell
+        run: .\tests\compilar.ps1
+      - name: Testes de resistencia
+        shell: powershell
+        timeout-minutes: 35
+        run: |
+          # O dia de operacao e local: usa o fuso do Brasil.
+          tzutil /s "E. South America Standard Time"
+          & "$env:RUNNER_TEMP\Testes.exe" --parte "${{ matrix.parte }}/3"
+          if($LASTEXITCODE -ne 0){throw 'Testes de resistencia falharam'}

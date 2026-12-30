@@ -110,6 +110,7 @@ namespace BNBIntelligence {
   internal static void Judged(Token t,string wallet,string reason,bool refused){Raise(()=>new Moment{Kind=refused?MomentKind.Refusal:MomentKind.Decision,Token=t,Address=t.Address,Pair=t.Pair,Dex=t.Dex,Price=t.Price,Wallet=wallet,Reason=reason});}
   // Trades and orders are heard from their own records, so no code of the orders has to know the studies.
   internal static void Logged(string file,object[] v){
+   LogTaps.Raise(file,v);
    if(list.Length==0||file!="position_events"&&file!="execution")return;
    Raise(()=>{Func<int,string> s=i=>Convert.ToString(v[i],CultureInfo.InvariantCulture);
     if(file=="execution")return new Moment{Kind=MomentKind.Order,Wallet=s(0),Flow=s(3),Reason=s(4),Address=s(5),Pair=s(6),Dex=s(7),Price=v[13] as double?,Token=Find(s(5))};
@@ -167,7 +168,7 @@ namespace BNBIntelligence {
  public sealed class StudySwitch {public string Key,Front,Title,Note;public bool Asks,Default;}
  public static class Studies {
   public const string Access="acesso_cadeia",Liquidity="liquidez",Sales="vendas",Emergency="emergencia",Buyers="compradores",Creators="criadores",Coverage="cobertura_shadow",Collection="coleta";
-  public static readonly StudySwitch[] All={
+  public static readonly StudySwitch[] All=new[]{
    new StudySwitch{Key=Access,Front="C",Title="Acesso experimental à BNB Chain",Note="Os estudos abaixo só consultam a cadeia com esta opção ligada.",Asks=true},
    new StudySwitch{Key=Liquidity,Front="A",Title="Auditoria da liquidez",Note="Quem controla a liquidez, o que está bloqueado e o que foi retirado.",Asks=true},
    new StudySwitch{Key=Sales,Front="A",Title="Vendas efetivas",Note="Compras e vendas reais no pool, lidas dos eventos.",Asks=true},
@@ -175,7 +176,7 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Buyers,Front="B",Title="Bundles, insiders e snipers",Note="Compradores do início e carteiras possivelmente ligadas.",Asks=true},
    new StudySwitch{Key=Creators,Front="B",Title="Criadores e financiadores",Note="Memória por endereço, com o destino dos tokens anteriores.",Asks=true},
    new StudySwitch{Key=Coverage,Front="C",Title="Cobertura ampliada do Shadow",Note="Usa só a sobra da cota para acompanhar mais rejeitados.",Asks=true},
-   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}};
+   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}}.Concat(StudiesP1.All).ToArray();
   static Dictionary<string,bool> chosen=new Dictionary<string,bool>();
   public static StudySwitch Find(string key){var s=All.FirstOrDefault(x=>x.Key==key);if(s==null)throw new ArgumentException("estudo desconhecido: "+key);return s;}
   public static bool On(string key){var s=Find(key);bool on;return chosen.TryGetValue(key,out on)?on:s.Default;}
