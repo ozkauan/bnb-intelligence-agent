@@ -44,6 +44,8 @@ Atualizado em 30/12/2026. Situação: **em andamento**, sem merge nem publicaç�
 
 **`MarketPoint`:** sem preço exige o motivo. `SourceAt` vazio quer dizer que a fonte não informou a hora, e a idade é desconhecida. Um ponto nunca vira cotação, ordem ou preço do motor.
 
+**Testes conjuntos (`tests/IntegracaoP1.cs`).** `HostileWeb` imita fontes que atrasam, mentem, mandam página de erro, limitam e caem. Quem consulta a web escreve uma resposta boa para as próprias URLs em `QuoteWeb`, `ScoutWeb` ou `NetWeb`. `FakeWeb` serve para os testes da frente. `--decisoes-estudos` e `--consumo` já rodam com a rodada toda ligada e essas fontes. Nenhum teste pode chegar à rede real.
+
 ## Pontos de contato
 
 | Assunto | Dono | Quem usa |
