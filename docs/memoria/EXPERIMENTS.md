@@ -37,6 +37,8 @@ Medidas sobre cotações gravadas das builds 521 a 526 ou sobre dados sintético
 | H22 | Só escutar o que o programa recebe basta para todos os horizontes de aprendizado | **Refutada**: há preço em 27% dos casos aos 15 min e 26% aos 60 | Uma sessão. Melhorar exige consultas |
 | H23 | Já há dados para treinar um modelo | Inconclusiva | A base começa vazia. Ver o relatório de prontidão |
 
+Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
+
 ### Rodada P1, execução simulada
 
 Regras X1, desligada por padrão. Nada publicado. Relatório: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md).
@@ -50,8 +52,6 @@ Regras X1, desligada por padrão. Nada publicado. Relatório: [REVISAO-P1-EXECUC
 
 Custo mais exato não é vantagem estatística: H1 continua não comprovada.
 
-Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REVISAO-CARTEIRAS.md), [acesso e cobertura](../../REVISAO-ACESSO-CADEIA.md) e [aprendizado](../../REVISAO-APRENDIZADO.md).
-
 ### Rodada P1, scanner
 
 Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na rede real.
@@ -63,7 +63,7 @@ Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na red
 | B6 | Recusados por motivo passageiro são esquecidos | **Confirmada**: só 579 de 1.601 (36%) voltaram ao radar | |
 | B7 | Os que passam depois, ou que só o candidato vê, são boas oportunidades | Sem dados | 3 dias e 300 pools comparáveis |
 
-Evidências: [scanner](../../REVISAO-P1-SCANNER.md).
+Relatório: [scanner](../../REVISAO-P1-SCANNER.md).
 
 ## Laboratórios
 
