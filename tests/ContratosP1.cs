@@ -16,7 +16,7 @@ namespace BNBIntelligence {
   static partial void QuoteTests(Dictionary<string,Action> to,FakeNet net);static partial void ScoutTests(Dictionary<string,Action> to,FakeNet net);static partial void CaseTests(Dictionary<string,Action> to,FakeNet net);static partial void ExecTests(Dictionary<string,Action> to,FakeNet net);static partial void NetTests(Dictionary<string,Action> to,FakeNet net);static partial void ForensicTests(Dictionary<string,Action> to,FakeNet net);static partial void ModelTests(Dictionary<string,Action> to,FakeNet net);
   static Dictionary<string,Action> TestsP1(FakeNet net){
    var all=new Dictionary<string,Action>{{"p1 redes identidade",MultiIdentity},{"p1 contrato mercado",P1Market},{"p1 contrato registros",()=>P1Taps(net)},{"p1 contrato acesso web",()=>P1Web(net)},{"p1 contrato opcoes",P1Switches}};
-   QuoteTests(all,net);ScoutTests(all,net);CaseTests(all,net);ExecTests(all,net);NetTests(all,net);ForensicTests(all,net);ModelTests(all,net);return all;
+   QuoteTests(all,net);ScoutTests(all,net);CaseTests(all,net);ExecTests(all,net);NetTests(all,net);ForensicTests(all,net);ModelTests(all,net);foreach(var x in JointP1(net))all[x.Key]=x.Value;return all;
   }
   static void P1Clean(){P0Clean();MarketFeed.Reset();LogTaps.Reset();SpareWeb.Now=new SpareWeb();}
 

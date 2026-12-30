@@ -196,9 +196,9 @@ namespace BNBIntelligence {
 
   // Testes.exe --decisoes-estudos saida.txt: the comparison with the previous build, with every study on and a chain that fails.
   internal static int DecisionsWithStudies(string file){
-   var chain=new HostileChain();MainForm seen=null;int n=0;string heard="",problem=null;
-   Beside=(f,t)=>{if(seen!=f){seen=f;Studies.Use(AllStudies(true,true));SpareChain.Now=chain;P0Ready(f);}n++;if(n%7==0)f.CaptureDecision(t,W,"comparacao");if(n%50==0)f.ChainStudiesTick(DateTime.UtcNow);if(n%1000==0){Thread.Sleep(30);heard=string.Join(", ",Moments.Listeners.Select(x=>x.Study+" "+x.Total));if(Moments.Listeners.Length<4||Moments.Listeners.Any(x=>x.Out))problem="um estudo parou de escutar";}};
-   try{int code=Decisions(file);Console.WriteLine("estudos ligados: "+chain.Requests+" consultas, "+chain.Faults+" defeitos da cadeia, momentos ouvidos: "+heard+(problem==null?"":". FALHA: "+problem));return code==0&&chain.Requests>0&&problem==null?0:1;}finally{Beside=null;P0Clean();}
+   var chain=new HostileChain();SpareWeb.Now=new HostileWeb();MainForm seen=null;int n=0;string heard="",problem=null;
+   Beside=(f,t)=>{if(seen!=f){seen=f;Studies.Use(AllStudies(true,true));SpareChain.Now=chain;P0Ready(f);}n++;if(n%7==0)f.CaptureDecision(t,W,"comparacao");if(n%50==0)f.ChainStudiesTick(DateTime.UtcNow);if(n%1000==0){Thread.Sleep(30);heard=string.Join(", ",Moments.Listeners.Select(x=>x.Study+" "+x.Total));if(Moments.Listeners.Length<4||Moments.Listeners.Any(x=>x.Out))problem="um estudo parou de escutar";if(P1Out()!="")problem="parou: "+P1Out();}};
+   try{int code=Decisions(file);Console.WriteLine("estudos ligados: "+chain.Requests+" consultas, "+chain.Faults+" defeitos da cadeia, momentos ouvidos: "+heard+(problem==null?"":". FALHA: "+problem));return code==0&&chain.Requests>0&&problem==null?0:1;}finally{Beside=null;P1Clean();}
   }
 
   // Testes.exe --consumo minutos: the rhythm of the program (a scan of 60 tokens every 30 s, quotes every 5 s) in a time that runs faster. Off, as delivered and all on.
@@ -208,7 +208,7 @@ namespace BNBIntelligence {
     string dir=NewFolder();var chain=new HostileChain();var on=mode=="tudo ligado";var prefs=on?AllStudies(true,true):mode=="como entregue"?new Dictionary<string,bool>():AllStudies(false);
     File.WriteAllText(Path.Combine(dir,"interface-v1.json"),new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new UiPrefs{Studies=prefs}));
     using(var f=Open(dir)){
-     SpareChain.Now=chain;var r=new Random(1);P0Ready(f);var cycle=new List<double>();var w=new Stopwatch();var cpu=Process.GetCurrentProcess().TotalProcessorTime;long before=GC.GetTotalMemory(true);var now=DateTime.UtcNow;
+     SpareChain.Now=chain;SpareWeb.Now=new HostileWeb();var r=new Random(1);P0Ready(f);var cycle=new List<double>();var w=new Stopwatch();var cpu=Process.GetCurrentProcess().TotalProcessorTime;long before=GC.GetTotalMemory(true);var now=DateTime.UtcNow;
      var rows=Enumerable.Range(0,60).Select(i=>{var t=Random521(r,i);t.Pair="0x"+i.ToString("x").PadLeft(40,'b');t.Dex="pancakeswap";return t;}).ToArray();
      for(int s=0;s<minutes*12;s++){
       now=now.AddSeconds(5);bool scan=s%6==0;var quotes=(scan?rows:rows.Take(5)).Select(t=>{var x=t.Copy();if(x.Price.HasValue)x.Price*=1+(r.NextDouble()-.5)*.02;x.Seen=DateTime.UtcNow;f.tokens[x.Address]=x;return x;}).ToArray();
@@ -216,9 +216,9 @@ namespace BNBIntelligence {
      }
      Thread.Sleep(1500);Application.DoEvents();f.ChainStudiesTick(now.AddMinutes(1));Thread.Sleep(1500);Application.DoEvents();double spent=(Process.GetCurrentProcess().TotalProcessorTime-cpu).TotalSeconds;long after=GC.GetTotalMemory(true);string studies=Path.Combine(dir,"estudos-cadeia");
      long disk=Directory.Exists(studies)?Directory.GetFiles(studies,"*",SearchOption.AllDirectories).Sum(x=>new FileInfo(x).Length):0;Console.WriteLine(mode+" | "+cycle.Count+" | "+cycle.Average().ToString("0.00")+" | "+cycle.Max().ToString("0.0")+" | "+spent.ToString("0.0")+" | "+((after-before)/1048576.0).ToString("0.0")+" | "+disk/1024+" | "+chain.Requests);
-     foreach(var l in Moments.Listeners)Console.WriteLine("  "+l.Study+": "+l.Total+" momentos, "+l.Ms.ToString("0")+" ms no total, pior "+l.Longest.ToString("0.0")+" ms");f.closing=true;
+     foreach(var l in Moments.Listeners)Console.WriteLine("  "+l.Study+": "+l.Total+" momentos, "+l.Ms.ToString("0")+" ms no total, pior "+l.Longest.ToString("0.0")+" ms");foreach(var l in LogTaps.Listeners.Concat(MarketFeed.Listeners))Console.WriteLine("  "+l.Study+": "+l.Total+" registros, "+l.Ms.ToString("0")+" ms no total, pior "+l.Longest.ToString("0.0")+" ms");Console.WriteLine("  consultas web simuladas: "+((HostileWeb)SpareWeb.Now).Requests);f.closing=true;
     }
-   }finally{P0Clean();}
+   }finally{P1Clean();}
    return 0;
   }
  }
