@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Windows.Forms;
 
 namespace BNBIntelligence {
  // The four parts of round P2 together: the real scanner, the real audit, the real cycle and the real record, in the two networks at once. Only the internet and the clock are invented.
@@ -81,5 +83,18 @@ namespace BNBIntelligence {
    w.Down.Add(S);foreach(var c in StudiesP2.Networks)w.Price(c,.5);w.Run(240);Check(w.Sales(E).Length==1&&w.Sales(E)[0].Final&&w.Sales(E)[0].Pnl<0,"a Ethereum vende no stop: "+w.Said(E));Check(w.Sales(S).Length==0&&w.Desk[S].View().Held.Length==1&&w.Desk[S].Book.Cash==295,"sem preco, a Solana nao inventa uma venda");
    w.Down.Clear();w.Run(400,()=>w.Sales(S).Length>0);Check(w.Sales(S).Length==1&&w.Sales(S)[0].Final&&w.Sales(S)[0].Pnl<0,"a rede volta, e o stop sai no preco de agora: "+w.Said(S));Check(w.Sales(S)[0].Price<w.Start[S]*.6,"e nao no preco de antes");
   });}
+
+  // Testes.exe --rede-real <minutes>: the whole program, in the data folder of this user (run it with a profile of its own), with the real internet, the three networks on, in Paper Mode. It is not part of the suite, which never leaves the computer. Nothing is loosened here: with no approved market, nothing is bought.
+  internal static void RealNetworks(double minutes){
+   ServicePointManager.DefaultConnectionLimit=32;ServicePointManager.SecurityProtocol=(SecurityProtocolType)3072;
+   using(var f=new MainForm()){
+    f.Show();f.DeskAll();var clock=System.Diagnostics.Stopwatch.StartNew();double next=0;while(clock.Elapsed.TotalMinutes<minutes){
+     Application.DoEvents();System.Threading.Thread.Sleep(15);if(clock.Elapsed.TotalSeconds<next)continue;next+=30;Console.WriteLine("== "+clock.Elapsed.TotalSeconds.ToString("F0")+"s  BNB: caixa "+f.books[W].Cash.ToString("F2")+", tokens "+f.tokens.Count+", posicoes "+f.books[W].Positions.Count);
+     foreach(var w in f.desks){var v=w.Trader.View();var h=NetDesks.Scanner(w.Trader.Chain).Health();Console.WriteLine("  "+w.Trader.Chain+": "+v.State+", caixa "+w.Trader.Book.Cash.ToString("F2")+", posicoes "+v.Held.Length+", falhas "+w.Faults+" | "+string.Join(", ",v.Funnel.Select(x=>x.Key+" "+x.Value))+" | "+string.Join("; ",v.Reasons.Take(6).Select(x=>x.Key+" "+x.Value))+" | scanner "+h.State+", "+h.PerMinute+"/min, "+h.LastFault);
+      foreach(var x in v.Held)Console.WriteLine("    "+x.Position.Symbol+" custo "+x.Position.Spent+" entrada "+x.Position.EntryPrice);}
+    }
+    foreach(var r in f.ChainReports().Where(r=>r.Front!=null&&r.Front.StartsWith("P2")))Console.WriteLine("-- "+r.Front+" "+r.Title+"\n"+r.Text);Console.WriteLine("falhas de fatos: "+TradeFeed.Refused+" "+TradeFeed.LastFlaw);f.closing=true;
+   }
+  }
  }
 }
