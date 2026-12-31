@@ -47,6 +47,9 @@ namespace BNBIntelligence {
    else{double x=Tokens+GhostTokens,y=Usd+GhostUsd;got=Math.Min(Usd,y*tokens/(x+tokens));}
    Usd-=got;Tokens+=tokens;return got;
   }
+  // An order of another wallet that goes first. In a V2 of BNB Chain or Ethereum the fee stays in the pool with the trade. In a V3 it waits apart, and in a curve it leaves.
+  public void Enter(double net,double fee,bool keeps){Out(net);if(keeps&&Kind==AmmKind.ConstantProduct&&net>0)Usd+=fee;}
+  public void Leave(double net,double fee,bool keeps){Back(net);if(keeps&&Kind==AmmKind.ConstantProduct&&net>0)Tokens+=fee;}
   // Part of the liquidity that is left after somebody withdraws the rest. Trades keep the product; a withdrawal keeps the price.
   public ExecPool Left(double part){var p=Copy();part=Math.Max(0,Math.Min(1,part));p.Tokens*=part;p.Usd*=part;p.GhostTokens*=part;p.GhostUsd*=part;p.Depth*=part;return p;}
   // The same pool at another price, moved by the trades of others: they keep the product of the two sides, or the depth of a V3.
@@ -65,19 +68,20 @@ namespace BNBIntelligence {
  // What each network charges. Amounts in its own coin, because the dollar of the coin moves every day. No value of BNB Chain is used for another network.
  public sealed class ChainCosts {
   public const string Checked="2026-12-30",Declared="publicado",Guess="hipótese",Seen="observado por terceiro";
-  public string Chain,Name,Coin;public CostFact Gas,Approval,Deposit,CoinUsd,Delay,DexFee,Reverted;
+  public string Chain,Name,Coin;public CostFact Gas,Approval,Deposit,CoinUsd,Delay,DexFee,CurveMin,Reverted;
   // The gas of one trade in dollars. usd = price of the coin when it is known; without it, the premise of the table.
   public double GasUsd(int level=0,double? usd=null){return Gas.Of(level)*(usd>0?usd.Value:CoinUsd.Base);}
   // A deposit is not a cost: it returns when the account of the token is closed. It is lost when the token can never leave.
   public double DepositUsd(double? usd=null){return Deposit.Base*(usd>0?usd.Value:CoinUsd.Base);}
-  public CostFact[] Facts{get{return new[]{Gas,Approval,Deposit,CoinUsd,Delay,DexFee,Reverted}.Where(f=>f!=null).ToArray();}}
+  public CostFact[] Facts{get{return new[]{Gas,Approval,Deposit,CoinUsd,Delay,DexFee,CurveMin,Reverted}.Where(f=>f!=null).ToArray();}}
   const string Gecko="CoinGecko",Units="unidades de gas de uma troca com roteador";
   public static readonly ChainCosts[] All={
    new ChainCosts{Chain="bsc",Name="BNB Chain",Coin="BNB",
     Gas=new CostFact("Gas por troca",.0000065,.00001,.0003,"BNB",Guess,"0,05 gwei é o preço padrão publicado pela rede. 200 mil "+Units+" é estimativa; o alto usa 1 gwei e 300 mil"),
     Approval=new CostFact("Autorização do token",0,.0000025,.00005,"BNB",Guess,"50 mil unidades, uma vez por token, antes da primeira venda"),Deposit=new CostFact("Depósito por token",0,0,0,"BNB",Declared,"não existe nesta rede"),
     CoinUsd=new CostFact("Preço da moeda",461.3,461.3,461.3,"US$",Seen,Gecko),Delay=new CostFact("Espera até entrar em bloco",.5,2,10,"s",Guess,"bloco de 0,45 s; envio e fila não foram medidos"),
-    DexFee=new CostFact("Taxa do pool",.01,.25,1,"%",Declared,"PancakeSwap V2: 0,25%. V3: 0,01, 0,05, 0,25 ou 1%. Curva Four.meme: 1%, no mínimo 0,001 BNB")},
+    DexFee=new CostFact("Taxa do pool",.01,.25,1,"%",Declared,"PancakeSwap V2: 0,25%. V3: 0,01, 0,05, 0,25 ou 1%. Curva Four.meme: 1%"),
+    CurveMin=new CostFact("Taxa mínima por troca na curva",.001,.001,.001,"BNB",Declared,"Four.meme, página \"How it works\", lida em 30/12/2026: 1%, no mínimo 0,001 BNB")},
    new ChainCosts{Chain="ethereum",Name="Ethereum",Coin="ETH",
     Gas=new CostFact("Gas por troca",.00009,.00021,.0018,"ETH",Seen,"Etherscan: 0,591 gwei e troca de US$ 0,332 em 30/12/2026. O alto usa 5 gwei"),
     Approval=new CostFact("Autorização do token",0,.00003,.00025,"ETH",Guess,"50 mil unidades, uma vez por token"),Deposit=new CostFact("Depósito por token",0,0,0,"ETH",Declared,"não existe nesta rede"),

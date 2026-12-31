@@ -44,6 +44,7 @@ namespace BNBIntelligence {
    return JointRisk.Of(lots);
   }
 
+  string ExecLostText(){var l=ExecLost.Of(books.Values);return l.All==0?"":"Ordens da fila que não viraram compra, entre as que a carteira ainda guarda: "+l.All+". Preço subiu além do desvio: "+l.Rose+", que na rede pagariam "+ExecUsd(l.GasUsd).Trim()+" de gas, fora da soma. Preço caiu além do desvio: "+l.Fell+", que na rede teriam comprado.\n";}
   static readonly CultureInfo ExecPt=CultureInfo.GetCultureInfo("pt-BR");
   static string ExecUsd(double v){return (Math.Abs(v)<.00005?0:v).ToString("+0.0000;-0.0000;0.0000",ExecPt).PadLeft(12);}
   internal string ExecSummaryText(){
@@ -53,12 +54,13 @@ namespace BNBIntelligence {
    b.Append("Ordens com preço medido: "+s.Measured+" de "+s.Orders+". Nas outras, fica o desvio fixo do agente.\nOperações com reservas lidas em todas as ordens: "+s.Pools+" de "+s.Known+".\n\n");
    b.Append("PnL com o cálculo do agente   "+ExecUsd(s.Engine)+"\n");for(int i=0;i<s.Parts.Length;i++)b.Append("  "+ExecAccount.Names[i].PadRight(28)+ExecUsd(s.Parts[i])+"\n");
    b.Append("PnL experimental              "+ExecUsd(s.Net)+"\n  se o preço da nossa compra ficar no pool até a venda"+ExecUsd(s.Stays)+"\n  com rede cheia e uma tentativa perdida por ordem    "+ExecUsd(s.Hard)+"\n");
-   if(s.Slipped>0)b.Append("\nCompras em que o preço subiu mais que o desvio configurado antes de a ordem entrar: "+s.Slipped+". Com esse limite, a troca seria revertida.\n");if(s.Beyond>0)b.Append("Operações em que a troca passou da faixa lida de um pool V3: "+s.Beyond+". O impacto pode ser maior.\n");
+   if(s.OverBuy+s.OverSell>0)b.Append("\nOrdens que receberiam menos que o desvio configurado permite, pelo preço que andou ou pelas outras carteiras: "+s.OverBuy+" de compra e "+s.OverSell+" de venda. Com esse limite, a troca seria revertida e pagaria o gas.\n");if(s.Beyond>0)b.Append("Operações em que a troca passou da faixa lida de um pool V3: "+s.Beyond+". O impacto pode ser maior.\n");
    if(s.Known<BookStats.Enough)b.Append("\nAmostra pequena: menos de "+BookStats.Enough+" operações.\n");return b.ToString();
   }
   internal static string ExecSizesText(){
    var b=new StringBuilder("ENTRADAS DE US$ 5 A US$ 1.000 EM CENÁRIOS ISOLADOS\nResultado em % da entrada, pool PancakeSwap V2 de US$ 50.000, imposto zero. A entrada do agente continua a configurada.\nO desvio fixo de 1% por lado está em todos, menos nos dois em que o preço anda até a ordem entrar: neles, o preço medido fica no lugar.\n\n");var m=ExecMarket.All[0];
    b.Append("Cenário".PadRight(56)+string.Concat(ExecTable.Sizes.Select(a=>a.ToString("0",ExecPt).PadLeft(8)))+"\n");foreach(var s in ExecScene.All)b.Append(s.Name.PadRight(56)+string.Concat(ExecTable.Sizes.Select(a=>(ExecTable.One(m,s,50000,a).Net/a*100).ToString("0.00",ExecPt).PadLeft(8)))+"\n");
+   var three=ExecScene.All.Single(s=>s.Wallets>1);b.Append("  média das três carteiras".PadRight(56)+string.Concat(ExecTable.Sizes.Select(a=>(ExecTable.Mean(m,three,50000,a)/a*100).ToString("0.00",ExecPt).PadLeft(8)))+"\n");
    b.Append("\nPreço parado, por rede e pool:\n");foreach(var x in ExecMarket.All)foreach(double l in ExecTable.Pools)b.Append((x.Name+", US$ "+l.ToString("#,0",ExecPt)).PadRight(56)+string.Concat(ExecTable.Sizes.Select(a=>(ExecTable.One(x,ExecScene.All[0],l,a).Net/a*100).ToString("0.00",ExecPt).PadLeft(8)))+"\n");return b.ToString();
   }
   internal string ExecExposureText(DateTime now){
@@ -69,7 +71,7 @@ namespace BNBIntelligence {
   string ExecText(DateTime now){
    if(exec==null)return "O estudo ainda não começou.";if(!ExecOn)return "Desligado. Ligue em Configurações: \"Execução simulada com custos completos\".\n\n"+(execSizes=execSizes??ExecSizesText());
    string note="Medidas em andamento "+exec.Open+", guardadas "+exec.Count+(exec.Lost+exec.Orphans>0?", perdidas "+(exec.Lost+exec.Orphans):"")+(exec.Damaged>0?", linhas danificadas ignoradas "+exec.Damaged:"")+(exec.Fault==null?"":". "+exec.Fault)+".\nReservas do pool: "+(!Studies.On(StudiesP1.FillsChain)?"leitura desligada":(SpareChain.Now.Refusal(StudiesP1.FillsChain)??"leitura disponível")+", lidas "+exec.Reads+", sem leitura "+exec.Refused)+".\n";
-   return ExecSummaryText()+"\n"+note+"\n"+ExecExposureText(now)+"\n"+(execSizes=execSizes??ExecSizesText());
+   return ExecSummaryText()+"\n"+ExecLostText()+note+"\n"+ExecExposureText(now)+"\n"+(execSizes=execSizes??ExecSizesText());
   }
   partial void ExecPage(List<StudyPage> to){execText=R();execText.WordWrap=false;to.Add(new StudyPage{Title="Execução",Content=Frame(execText,8),Render=()=>SetText(execText,ExecText(DateTime.UtcNow))});}
   partial void ExecReport(List<StudyReport> to){if(exec!=null&&ExecOn)to.Add(new StudyReport{Front="P1-D",Title="Execução simulada",Text=ExecText(DateTime.UtcNow)});}

@@ -1,6 +1,6 @@
 # Histórico de defeitos
 
-Atualizado em 30/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
@@ -9,7 +9,7 @@ Atualizado em 30/12/2026. Resume causa e correção. A prova completa está no r
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
 | A página de pools novos só é baixada a cada 180 a 240 s, com ciclo de 30 s. É por ela que 99% dos pools são descobertos | Desde a 510 | **Confirmado** na P1. Causa: resposta da memória (120 s) reinicia a espera de 90 s. Sem correção no motor: muda a coorte e espera autorização. Teste `p1 descoberta renovacao do scanner atual`. [Relatório](../../REVISAO-P1-SCANNER.md#3-o-defeito-da-renovação) |
-| O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando carteiras operam juntas. Ver [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) |
+| O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. Filas separadas prontas em `src/162`, sem uso: exigem autorização e coorte nova |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | Causa provável de 79 HTTP 429 em 26 h. `src/12` é arquivo de decisão: exige autorização |
@@ -30,6 +30,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
 | Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
+| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais sete pontos | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).

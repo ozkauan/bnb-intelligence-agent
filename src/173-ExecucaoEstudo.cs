@@ -48,11 +48,21 @@ namespace BNBIntelligence {
   public bool Slipped; // the price rose more than the slippage that the agent admits, before the purchase entered. With that limit in the transaction, it would have been reverted
  }
  public sealed class ExecSummary {
-  public int All,Known,Apart,Orders,Measured,Pools,Slipped,Beyond;public double Spent,Engine,Net,Stays,Hard;public double[] Parts=new double[ExecAccount.Names.Length];public Dictionary<string,int> Why=new Dictionary<string,int>();
+  public int All,Known,Apart,Orders,Measured,Pools,Slipped,Beyond,OverBuy,OverSell;public double Spent,Engine,Net,Stays,Hard;public double[] Parts=new double[ExecAccount.Names.Length];public Dictionary<string,int> Why=new Dictionary<string,int>();
   public static ExecSummary Of(IEnumerable<ExecOp> ops){
    var s=new ExecSummary();foreach(var o in ops){s.All++;var r=o.Result;if(!r.Known){int n;s.Why.TryGetValue(r.Why,out n);s.Why[r.Why]=n+1;continue;}if(!r.Reconciled){s.Apart++;continue;}
-    s.Known++;s.Orders+=r.Legs;s.Measured+=r.Measured;if(r.Trust==PoolTrust.Read)s.Pools++;if(o.Slipped)s.Slipped++;if(r.Beyond)s.Beyond++;s.Spent+=r.Spent;s.Engine+=r.Engine;s.Net+=r.Net;s.Stays+=r.Stays;s.Hard+=o.Hard.Net;for(int i=0;i<s.Parts.Length;i++)s.Parts[i]+=r.Parts[i].Usd;}
+    s.Known++;s.Orders+=r.Legs;s.Measured+=r.Measured;if(r.Trust==PoolTrust.Read)s.Pools++;if(o.Slipped)s.Slipped++;if(r.Beyond)s.Beyond++;s.OverBuy+=r.OverBuy;s.OverSell+=r.OverSell;s.Spent+=r.Spent;s.Engine+=r.Engine;s.Net+=r.Net;s.Stays+=r.Stays;s.Hard+=o.Hard.Net;for(int i=0;i<s.Parts.Length;i++)s.Parts[i]+=r.Parts[i].Usd;}
    return s;
+  }
+ }
+
+ // Orders that waited in the queue and ended without a trade. The engine lets them go for free. Sent to the network, a purchase whose price rose beyond the slippage is reverted and pays its gas,
+ // and one whose price fell would have been made. The wallet keeps only the recent ones, so this is never added to the result.
+ public sealed class ExecLost {
+  public int All,Rose,Fell;public double GasUsd;
+  public static ExecLost Of(IEnumerable<Book> books){
+   var r=new ExecLost();foreach(var b in books)foreach(var o in b.Observations){if(o.Kind!="Ordem perdida")continue;r.All++;if((o.Reason??"").IndexOf("Desvio acima da tolerancia",StringComparison.Ordinal)<0||!(o.Price>0)||!(o.DecisionPrice>0))continue;if(o.DecisionPrice>o.Price)r.Rose++;else r.Fell++;}
+   r.GasUsd=r.Rose*ExecRules.For(Chains.Bsc).GasUsd;return r;
   }
  }
 
@@ -124,19 +134,19 @@ namespace BNBIntelligence {
     bool buy=t.Side==Ledger.Purchase;var e=EngineOrder.Of(t.Costs,t.FillPrice,buy,t.Time.ToUniversalTime());if(e==null){why="ordem sem preço registrado";break;}var f=Of(ExecFill.KeyOf(t));if(f!=null)dex=dex??f.Dex;
     var l=new ExecLeg{Order=e};if(buy){held+=e.Recorded/e.Price;first=f;}else if(t.OutcomePnl.HasValue)l.Fraction=1;else{if(!(held>0)||!(e.Gross>0)){why="parte vendida desconhecida";break;}double q=e.Gross/e.Price;l.Fraction=Math.Min(1,q/held);held-=q;}
     if(f!=null){l.FillPrice=f.Fill;l.Pool=f.Pool;if(buy&&f.Fill>e.Price*(1+e.SlipPct/100))o.Slipped=true;}
-    List<KeyValuePair<string,Trade>> same;if(beside.TryGetValue(Flow(t),out same))foreach(var x in same){double s=(t.Time.ToUniversalTime()-x.Value.Time.ToUniversalTime()).TotalSeconds;if(x.Key==wallet||s<0||s>Together||s==0&&string.CompareOrdinal(x.Key,wallet)>0)continue;if(buy)l.AheadUsd+=x.Value.Amount;else if(x.Value.FillPrice>0)l.AheadTokens+=x.Value.Costs.Gross/x.Value.FillPrice.Value;}
+    List<KeyValuePair<string,Trade>> same;if(beside.TryGetValue(Flow(t),out same))foreach(var x in same){double s=(t.Time.ToUniversalTime()-x.Value.Time.ToUniversalTime()).TotalSeconds;if(x.Key==wallet||s<0||s>Together||s==0&&string.CompareOrdinal(x.Key,wallet)>0)continue;if(buy){l.AheadUsd+=x.Value.Amount;l.AheadOrders++;}else if(x.Value.FillPrice>0){l.AheadTokens+=x.Value.Costs.Gross/x.Value.FillPrice.Value;l.AheadOrders++;}}
     legs.Add(l);
    }
    string id=o.Position!=""?o.Position:p.Key;if(why!=null){o.Result=o.Hard=new ExecResult{Id=id,Why=why,Recorded=p.Registered,Legs=p.Trades.Count};return o;}
-   Func<int,ExecRules> rules=level=>{var r=ExecRules.For(Chains.Bsc,ExecRules.FeeOf(Chains.Bsc,dex,p.Pair));r.GasLevel=level;if(first!=null){r.CoinUsd=first.CoinUsd;r.SwapUsd=first.SwapUsd;}return r;};
+   Func<int,ExecRules> rules=level=>{var r=ExecRules.For(Chains.Bsc,ExecRules.FeeOf(Chains.Bsc,dex,p.Pair));r.Curve=ExecRules.IsCurve(dex,p.Pair);r.GasLevel=level;if(first!=null){r.CoinUsd=first.CoinUsd;r.SwapUsd=first.SwapUsd;}return r;};
    o.Result=ExecAccount.Compare(legs,rules(0),p.Registered,id);foreach(var l in legs)l.Failed=1;o.Hard=ExecAccount.Compare(legs,rules(1),p.Registered,id);return o;
   }
 
   // The columns that end in _usd are the two results and the parts of the difference, and the parts add up to it. The bounds have other endings, because they are not parts.
-  public static readonly string Header="id_posicao,carteira,ca,par,cenario,resultado_motor_usd,resultado_simulado_usd,gas_autorizacao_deposito_usd,taxas_usd,preco_na_execucao_usd,base_do_imposto_usd,impacto_usd,ordens_juntas_usd,falhas_usd,entrada_em_dolar,limite_se_o_impacto_ficar,limite_com_rede_cheia,abertura_utc,encerramento_utc,ordens,ordens_com_preco_medido,reservas,fora_da_faixa_v3,passou_do_desvio,confere_com_a_carteira,motivo_ausencia,regras";
+  public static readonly string Header="id_posicao,carteira,ca,par,cenario,resultado_motor_usd,resultado_simulado_usd,gas_autorizacao_deposito_usd,taxas_usd,preco_na_execucao_usd,base_do_imposto_usd,impacto_usd,ordens_juntas_usd,falhas_usd,entrada_em_dolar,limite_se_o_impacto_ficar,limite_com_rede_cheia,abertura_utc,encerramento_utc,ordens,ordens_com_preco_medido,reservas,fora_da_faixa_v3,passou_do_desvio,confere_com_a_carteira,motivo_ausencia,regras,ordens_alem_do_desvio";
   public static object[] Cells(ExecOp o){
    var r=o.Result;bool k=r.Known;Func<double,object> n=v=>k?(object)Math.Round(v,6):null;
-   return new object[]{o.Position,o.Wallet,o.Ca,o.Pair,"base",n(r.Engine),n(r.Net)}.Concat(Enumerable.Range(0,ExecAccount.Names.Length).Select(i=>k?n(r.Parts[i].Usd):null)).Concat(new object[]{n(r.Spent),n(r.Stays),n(o.Hard.Net),o.Opened,o.Closed,r.Legs,k?(object)r.Measured:null,k?TrustName(r.Trust):null,k?(object)r.Beyond:null,k?(object)o.Slipped:null,k?(object)r.Reconciled:null,r.Why,ExecRules.Version}).ToArray();
+   return new object[]{o.Position,o.Wallet,o.Ca,o.Pair,"base",n(r.Engine),n(r.Net)}.Concat(Enumerable.Range(0,ExecAccount.Names.Length).Select(i=>k?n(r.Parts[i].Usd):null)).Concat(new object[]{n(r.Spent),n(r.Stays),n(o.Hard.Net),o.Opened,o.Closed,r.Legs,k?(object)r.Measured:null,k?TrustName(r.Trust):null,k?(object)r.Beyond:null,k?(object)o.Slipped:null,k?(object)r.Reconciled:null,r.Why,ExecRules.Version,k?(object)(r.OverBuy+r.OverSell):null}).ToArray();
   }
   public static string TrustName(PoolTrust t){return t==PoolTrust.Read?"lidas na cadeia":t==PoolTrust.Derived?"fórmula V2 sobre a liquidez da fonte":t==PoolTrust.Assumed?"formato suposto, liquidez da fonte":"desconhecidas";}
  }
