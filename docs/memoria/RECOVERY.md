@@ -16,6 +16,7 @@ Atualizado em 29/12/2026. O que fazer quando algo dá errado, sem perder o hist�
 | Falta de espaço | Libere espaço. Os registros voltam, e o trecho perdido aparece como omitido e interrompe a validação |
 | Hora do Windows errada | Feche o programa, sincronize a hora e abra de novo. A partir da 524, o programa corrige as comparações com a rede e avisa |
 | Voltar de motor (V7.4 para V7.3) | As carteiras abrem, testado com dados fictícios. As operações seguintes são de outra coorte |
+| Voltar da rodada P1.1 (não publicada) para a transição | Carteiras, posições, histórico, 5 GB e observação acumulada continuam. A versão antiga não conhece a prova de equivalência do código novo, então abre a coorte do próprio código, e as 72 horas seguidas recomeçam. Reinstalar a versão nova segue nessa coorte. Testado com dados fictícios em `tests/atualizador/Grupo-real.ps1` |
 | Voltar da 527 para a 526 | A 526 ignora a pasta `estudos-cadeia/`, e nada nela é apagado. Carteiras, histórico e observação acumulada continuam. As 72 horas seguidas recomeçam, testado com dados fictícios. Passos em [REVISAO-527](../../REVISAO-527.md#6-como-voltar-à-526) |
 | Voltar da 526 para a 525 | A build anterior ignora a pasta `historico/`, e nada nela é apagado. As carteiras abrem iguais e as 72 horas recomeçam, testado com dados fictícios. Passos em [REVISAO-526](../../REVISAO-526.md#6-como-voltar-à-525) |
 
