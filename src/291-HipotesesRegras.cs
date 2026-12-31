@@ -102,7 +102,7 @@ namespace BNBIntelligence {
  public enum IdeaAnswer {Waiting,Better,LessBad,Worse,Same,Few}
  public sealed class IdeaVerdict {
   public IdeaAnswer Answer;public IdeaTally Tally=new IdeaTally();public string Why="";
-  public const string Constant="Nenhum resultado muda uma regra. Uma hipótese boa só pede uma decisão do Kauan, e usá-la abriria outra coorte.";
+  public const string Constant="Nenhum resultado muda uma regra. Uma hipótese boa só pede uma decisão sua, e usá-la abriria outra coorte.";
   public string Title{get{switch(Answer){case IdeaAnswer.Better:return "Melhor no Shadow, para revisão";case IdeaAnswer.LessBad:return "Perde menos, mas não prova ganho";case IdeaAnswer.Worse:return "Pior";case IdeaAnswer.Same:return "Sem diferença provada";case IdeaAnswer.Few:return "Amostra insuficiente";default:return "Em teste";}}}
  }
  public static class IdeaJudge {

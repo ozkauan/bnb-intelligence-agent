@@ -114,7 +114,6 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 | Instalar a 528 e trocar o atualizador | Kauan | Confirmar saldo, posições e horas, e só então trocar. [Relatório](../../REVISAO-INFRAESTRUTURA.md#20-publicação-da-build-528) |
 | Corrigir o atraso das saídas quando o relógio do Windows volta | Kauan | Muda o motor. Ver [BUG_HISTORY](BUG_HISTORY.md) |
 | Publicar a P2 | Kauan | Revisão do PR 66 e autorização |
-| Entrada na Ethereum: US$ 5 ou US$ 25 | Kauan | Com US$ 5, a ida e volta custou cerca de 9% em 31/12/2026, e quase tudo é gas. Muda a coorte dela |
 | Instalar a 529 | Kauan | Depois da 528 e da troca do atualizador. [Passos](../../REVISAO-529.md#5-como-atualizar) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |
