@@ -159,3 +159,12 @@ As versões "R" dos PRs 17 e 18 são independentes e não se comparam. No PR 18,
 - Fora das posições, as leituras são espaçadas. Um stop curto pode parecer melhor do que é.
 - Os estudos do Shadow começam em ondas de duas horas. Queda na taxa por hora não indica defeito (PR 23).
 - Preço do Shadow não é execução. Alta depois de uma rejeição não é lucro perdido.
+
+### Rodada P1.1, prontidão
+
+Relatório: [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md). Nenhuma janela foi registrada, e nada aqui diz que o agente tem vantagem.
+
+| Hipótese | Situação | Evidência |
+|---|---|---|
+| Escolher o dia de parar aprova estratégias sem vantagem | **Confirmada, em simulação** (30/12/2026) | 2,7% passam com data fixa e 13,4% passariam parando no melhor dia, em 2.000 estratégias de média zero |
+| As 72 h somadas valem como 72 h seguidas | **Refutada como critério** | Duas respostas separadas, com teste |

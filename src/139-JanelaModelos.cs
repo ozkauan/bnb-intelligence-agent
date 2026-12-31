@@ -20,7 +20,7 @@ namespace BNBIntelligence {
   partial void ModelExport(string stage){if(models!=null)File.WriteAllText(Path.Combine(stage,"modelos.txt"),ModelWords(),new UTF8Encoding(true));}
   partial void ModelPage(List<StudyPage> to){modelView=R();to.Add(new StudyPage{Title="Modelos",Content=Stack(Frame(modelView,8),Strip(ModelButton(),L("Previsões registradas ao lado do agente. Nada aqui compra, vende ou muda uma regra."))),Render=()=>{if(models!=null)SetText(modelView,ModelWords());}});}
   // Runs in the background, with the table that the report of the learning data already read.
-  void ModelRead(ModelData d){var book=models;if(book==null)return;try{modelText=ModelText.Watched(book.Judge(d))+"\r\n"+ModelText.Readiness(d);}catch(Exception e){modelText="O relatório dos modelos falhou, e o da base de dados continua: "+e.Message;}}
+  void ModelRead(ModelData d){var book=models;if(book==null)return;try{modelText=ModelText.Watched(book.Judge(d))+"\r\n"+ModelText.Readiness(d);ReadyLearn(d);}catch(Exception e){modelText="O relatório dos modelos falhou, e o da base de dados continua: "+e.Message;}}
   string ModelWords(){return models.State()+(modelBusy?" Trabalho em andamento.":"")+"\r\n\r\n"+(modelLast==null?"":modelLast+"\r\n\r\n")+(modelText??"O relatório está sendo preparado.");}
   Control ModelButton(){Button b=null;b=B("Modelos",delegate{if(models==null)return;var m=new ContextMenuStrip();ModelMenu(m.Items);m.Closed+=delegate{BeginInvoke((Action)m.Dispose);};m.Show(b,0,b.Height);},Tone.Quiet,"target");tips.SetToolTip(b,"Treinar e observar modelos. Nenhum deles participa de compras ou vendas.");return b;}
   void ModelMenu(ToolStripItemCollection to){
