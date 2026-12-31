@@ -25,6 +25,10 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
+## Corrigidos na P2, ainda não publicada
+
+Seis defeitos achados na integração e nove na revisão independente, todos em código novo. A lista, com causa e teste, está na [seção 5 do relatório](../../REVISAO-RODADA-P2.md#5-defeitos-achados-na-integração). Os dois que mais importam: a venda usava liquidez que já tinha saído (`p2 revisao drenado`), e uma compra em espera parava o scanner (`p2 ciclo confirmacao`).
+
 ## Corrigidos e publicados na 528
 
 | Defeito | Causa raiz |

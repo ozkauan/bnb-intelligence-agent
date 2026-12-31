@@ -60,13 +60,31 @@ Todos em código novo desta rodada. Nenhum chegou a uma versão publicada.
 
 Três testes antigos mudaram, com motivo: a análise pós-operação, passiva, vem ligada junto com a coleta. O pacote de diagnóstico passa a levar as operações dela. E as fontes da auditoria não são nós.
 
+### Revisão independente do commit `9b24506`
+
+Outra conversa do Claude, que não escreveu este código, revisou o conjunto e achou nove pontos. **Todos procedem e foram corrigidos.** Nenhum deixava comprar um token sem auditoria aprovada. Cada teste falha em `9b24506` e passa agora. Os grupos se chamam `p2 revisao`.
+
+| Defeito | Causa e impacto | Correção | Teste |
+|---|---|---|---|
+| Venda calculada com liquidez que já tinha saído | Sem o nó da cadeia, a profundidade antiga valia por até 10 min. Com US$ 1 declarado, uma venda recebia US$ 4,78 | Uma cotação declarada mais nova limita o que o pool paga, na conta e no registro | `drenado` |
+| Uma recusa passageira do disco parava as compras até reabrir | A falha só era limpa por uma posição aberta | O livro é tentado de novo a cada passagem. Enquanto falha, continua bloqueado | `disco` |
+| Pico da carteira maior que o real depois da venda parcial | A metade vendida era contada duas vezes por alguns segundos, e a pausa por perda chegava antes da hora | O resto é recalculado na mesma hora | `pico` |
+| Posição isolada fora dos relatórios, e livro crescendo 1 MB por dia | O relatório só via operações fechadas | O relatório mostra a posição isolada e a perda presumida ao lado do resultado, sem somar. Marca igual não é regravada | `isolada` |
+| O preço depois da venda se perdia ao reabrir ou sem vaga | O pedido só existia na memória, e os recusados ocupavam os lugares | O livro retoma os vendidos das últimas 24 h. Eles têm lugar garantido e são perguntados primeiro | `reabrir`, `vagas` |
+| Um recusado gastava a vaga da auditoria | A resposta repetida da memória contava como auditoria. Um contrato bom esperou 272 s | Só uma auditoria de verdade gasta vaga. O limite por passagem é o mesmo | `fila` |
+| Relógio do Windows voltando 10 min atrasava a saída em 634 s sem o nó | A cotação nova parecia mais velha que a guardada | O scanner percebe a volta pelo contador e acerta as horas guardadas | `relogio` |
+| Livro de zero byte deixava a carteira ilegível para sempre | Queda de energia na criação | Só esse caso, sem cópia e sem evidência anterior, começa de novo | `vazio` |
+| O bloqueio depois de um dano podia se perder | A linha era gravada depois da recuperação, e uma recusa do disco a perdia | **Confirmado.** O bloqueio entra na mesma gravação da recuperação | `bloqueio` |
+
+Nenhum parâmetro, limite ou critério mudou, e nenhum teste antigo mudou o que confere. No PumpSwap, a venda com pouca liquidez dá um pouco mais que a conta feita só com o saldo declarado (US$ 0,48 contra 0,43, com US$ 0,50 no lado que paga). A diferença é a reserva virtual desse formato, reduzida na mesma proporção.
+
 ## 6. O que foi testado
 
 | Verificação | Resultado |
 |---|---|
 | Decisões do motor contra a 529 | Idênticas, 84.076 linhas |
-| Suíte completa no Linux | 479 grupos. Só um falhou, a marca do estudo em `src/40`, acertada em seguida e sem falha no Windows |
-| Suíte completa no Windows, commit `c49ad3f` | Sem falhas, nas três partes. O que veio depois são só documentos |
+| Suíte completa no Linux, com as correções da revisão | 489 grupos, 375.378 verificações, sem falhas |
+| Suíte completa no Windows | Sem falhas em `c49ad3f`. O resultado do commit final está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66) |
 | Conjunto: scanner, auditoria, ciclo e registro reais, com sites fictícios | `p2 conjunto`: compra, parcial, reabertura no meio, trailing, registro igual à carteira, recusa, rede fora do ar e gas alto |
 | Telas | Conferidas em imagem a 1366 e 1920 |
 
@@ -94,6 +112,8 @@ Feito em 31/12/2026, em uma pasta de teste, com os sites e nós reais. A Honeypo
 Uma operação com prejuízo não prova nada sobre a estratégia, nem para um lado nem para o outro. Na BNB e na Ethereum não houve compra, e **a Ethereum ainda não teve nenhum ciclo completo pelas regras de verdade**.
 
 Nas duas rodadas houve três limites do nó da Solana (HTTP 429) e uma resposta perdida. O programa esperou e continuou, sem parar a outra rede.
+
+Depois das correções da revisão, o aplicativo inteiro rodou mais 9 minutos com os sites reais, sem falha interna e sem compra.
 
 **Caminho da compra e da venda** (`Testes.exe --prova-ciclo <pasta> <minutos>`). Preço, liquidez, reservas, custo e hora são reais. **A atividade do mercado foi escrita pelo teste**, para que a compra acontecesse, e o prazo caiu para 8 minutos. Na Ethereum, a auditoria real recusou os contratos, e o teste a trocou por uma aprovação suposta. **O resultado destas operações não diz nada sobre a estratégia e não entra em nenhum dado do programa.**
 

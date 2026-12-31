@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  // ---- The record of every simulated operation and of every refusal, one network apart from the other. A price that nobody quoted stays a hole: nothing here is interpolated.
 
  // One quote as it was kept. At = when the program knew it. Source = the time that the source declared, if it did. Price null = not reliable, and Why says the reason.
- public sealed class PostReading {public DateTime At;public DateTime? Source;public double? Price,Liquidity,Net;public string Why,From,Alert,Position;public OrderPool Pool;}
+ public sealed class PostReading {public DateTime At;public DateTime? Source;public double? Price,Liquidity,Net;public string Why,From,Alert,Position;public OrderPool Pool;public bool Isolated;}
  public sealed class PostHorizon {public int Minutes;public DateTime? At;public double? Price,Change,Liquidity;public string Why;} // Change = percent over the price of the beginning. Why = there was no quote, and then no number
 
  // What an asset did after a moment: the sale or the refusal.
@@ -57,7 +57,7 @@ namespace BNBIntelligence {
   public string Id,Chain,Address,Pair,Dex;public int Rev;public TradeEntry Entry;public List<TradeSale> Sales=new List<TradeSale>();
   // While it was open. In percent over the price of the purchase, and in dollars when it says Net. Null = no quote said it.
   public double? BestGross,WorstGross,BestNet,WorstNet,LastNet,LowLiquidity;public DateTime? BestGrossAt,WorstGrossAt,BestNetAt,WorstNetAt,LastAt;public int Readings,Unpriced;public double LongestGap;public List<string> Alerts=new List<string>();
-  public PostTrail After;public DateTime? Closed;
+  public PostTrail After;public DateTime? Closed,IsolatedAt; // IsolatedAt = since when the wallet counts it as lost, because nobody quotes it. A new price ends it
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex,Chain);}}
   [ScriptIgnore] public string Independent{get{return string.IsNullOrEmpty(Entry.Creator)?Chain+"|"+Address:Chain+"|criador|"+Entry.Creator;}} // two purchases of the same token, or of the same creator, are not two proofs
   [ScriptIgnore] public bool Done{get{return Closed.HasValue&&After!=null&&After.Done;}}
@@ -65,13 +65,15 @@ namespace BNBIntelligence {
   [ScriptIgnore] public double? Net{get{return Closed.HasValue?(double?)(Sales.Sum(s=>s.Received)-Entry.Spent):null;}}
   [ScriptIgnore] public double? NetPct{get{return Net/Entry.Spent*100;}}
   [ScriptIgnore] public double? Minutes{get{return Closed.HasValue?(double?)(Closed.Value-Entry.At).TotalMinutes:null;}}
+  // What is still invested in it: the loss that the wallet supposes while it is isolated. It is not a sale, and never enters the result.
+  [ScriptIgnore] public double Left{get{double sold=Entry.Quantity>0?Sales.Sum(s=>s.Quantity)/Entry.Quantity:0;return Closed.HasValue?0:Entry.Spent*Math.Max(0,1-sold);}}
   // Null when one part of one order is not known: a cost with a hole is not a smaller cost.
   [ScriptIgnore] public double? Costs{get{var all=new[]{Entry.Costs}.Concat(Sales.Select(s=>s.Costs)).ToArray();return all.All(c=>c!=null&&c.Complete)?(double?)all.Sum(c=>c.Known):null;}}
   public static string IdOf(string chain,string wallet,string position){return chain+"|"+wallet+"|"+position;}
   public static PostCase Start(TradeEntry e){var a=e.Asset;TradeTraits.Derive(e.Traits);return new PostCase{Id=IdOf(a.Chain,e.Wallet,e.PositionId),Chain=a.Chain,Address=a.Address,Pair=a.Pair,Dex=a.Dex,Entry=e,LastAt=e.At};}
   public void Take(PostReading r){
    if(Closed.HasValue){if(After!=null)After.Take(r);return;}if(r.At<Entry.At||LastAt.HasValue&&r.At<LastAt)return;
-   if(r.Alert!=null&&!Alerts.Contains(r.Alert)&&Alerts.Count<20)Alerts.Add(r.Alert);if(!r.Price.HasValue){Unpriced++;return;}
+   if(r.Alert!=null&&!Alerts.Contains(r.Alert)&&Alerts.Count<20)Alerts.Add(r.Alert);if(!r.Price.HasValue){Unpriced++;if(r.Isolated&&!IsolatedAt.HasValue)IsolatedAt=r.At;return;}IsolatedAt=null;
    double gross=(r.Price.Value/Entry.Price-1)*100;LongestGap=Math.Max(LongestGap,(r.At-LastAt.Value).TotalSeconds);LastAt=r.At;Readings++;
    if(!(BestGross>=gross)){BestGross=gross;BestGrossAt=r.At;}if(!(WorstGross<=gross)){WorstGross=gross;WorstGrossAt=r.At;}if(r.Liquidity.HasValue&&!(LowLiquidity<=r.Liquidity))LowLiquidity=r.Liquidity;
    if(r.Net.HasValue){LastNet=r.Net;if(!(BestNet>=r.Net)){BestNet=r.Net;BestNetAt=r.At;}if(!(WorstNet<=r.Net)){WorstNet=r.Net;WorstNetAt=r.At;}}
@@ -163,8 +165,8 @@ namespace BNBIntelligence {
    if(best>55)foreach(var r in refusals.Values)if(!r.Trail.Done&&market==r.Chain+"|"+r.Address+"|"+r.Pair+"|"+r.Dex)best=Math.Min(best,r.First.Audited==true&&(at-r.First.At).TotalMinutes<=120+Spare?55:290);return best;
   }
   void Quote(TradeMark m){
-   if(!watched.Contains(m.Asset.AssetId))return;string market=m.Asset.ToString();var r=new PostReading{At=m.KnownAt,Source=m.SourceAt,Price=m.Price,Liquidity=m.Liquidity,Net=m.Net,Why=m.Why,From=m.Source,Alert=m.Alert,Position=m.PositionId,Pool=m.Pool};bool mine=false;
-   foreach(var c in cases.Values.Where(c=>!c.Done&&c.Address==m.Asset.Address&&c.Asset.ToString()==market)){mine=true;var x=r;if(r.Net.HasValue&&m.PositionId!=c.Entry.PositionId)x=new PostReading{At=r.At,Source=r.Source,Price=r.Price,Liquidity=r.Liquidity,Why=r.Why,From=r.From,Alert=r.Alert};c.Take(x);dirty=true;}
+   if(!watched.Contains(m.Asset.AssetId))return;string market=m.Asset.ToString();var r=new PostReading{At=m.KnownAt,Source=m.SourceAt,Price=m.Price,Liquidity=m.Liquidity,Net=m.Net,Why=m.Why,From=m.Source,Alert=m.Alert,Position=m.PositionId,Pool=m.Pool,Isolated=m.Isolated};bool mine=false;
+   foreach(var c in cases.Values.Where(c=>!c.Done&&c.Address==m.Asset.Address&&c.Asset.ToString()==market)){mine=true;var x=r;if((r.Net.HasValue||r.Isolated)&&m.PositionId!=c.Entry.PositionId)x=new PostReading{At=r.At,Source=r.Source,Price=r.Price,Liquidity=r.Liquidity,Why=r.Why,From=r.From,Alert=r.Alert};c.Take(x);dirty=true;}
    foreach(var x in refusals.Values.Where(x=>!x.Trail.Done&&x.Address==m.Asset.Address&&x.Asset.ToString()==market)){mine=true;x.Trail.Take(r);dirtyRefusals=true;}if(!mine)return;
    Dictionary<string,PostReading> by;if(!lastKept.TryGetValue(market,out by))lastKept[market]=by=new Dictionary<string,PostReading>(StringComparer.Ordinal);string who=m.PositionId??"";PostReading old;
    if(by.TryGetValue(who,out old)){int every=Every(market,r.At);double s=(r.At-old.At).TotalSeconds;bool same=old.Price==r.Price&&old.Liquidity==r.Liquidity&&old.Why==r.Why,jump=old.Price>0&&r.Price>0&&Math.Abs(r.Price.Value/old.Price.Value-1)>=.1||old.Price.HasValue!=r.Price.HasValue;

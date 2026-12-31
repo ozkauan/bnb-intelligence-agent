@@ -20,7 +20,7 @@ namespace BNBIntelligence {
  // What was read in the chain about the pool, at that moment, as the quote carries it. Null = not read, and then nobody can calculate another purchase there.
  public sealed class OrderPool {
   public double? DepthUsd,RealUsd,FeePct;public string[] Labels=new string[0];
-  public static OrderPool Of(NetQuote q){return q==null||!q.DepthUsd.HasValue&&!q.RealUsd.HasValue&&!q.FeePct.HasValue&&(q.Labels==null||q.Labels.Length==0)?null:new OrderPool{DepthUsd=q.DepthUsd,RealUsd=q.RealUsd,FeePct=q.FeePct,Labels=(q.Labels??new string[0]).ToArray()};}
+  public static OrderPool Of(NetQuote q){if(q==null||!q.DepthUsd.HasValue&&!q.RealUsd.HasValue&&!q.FeePct.HasValue&&(q.Labels==null||q.Labels.Length==0))return null;double? depth,real;NetMath.Depth(q,out depth,out real);return new OrderPool{DepthUsd=depth,RealUsd=real,FeePct=q.FeePct,Labels=(q.Labels??new string[0]).ToArray()};}
   internal bool Valid{get{return new[]{DepthUsd,RealUsd,FeePct}.All(v=>!v.HasValue||TradeFeed.Good(v.Value)&&v>=0)&&Labels!=null;}}
  }
 
@@ -36,7 +36,7 @@ namespace BNBIntelligence {
  // One quote of an asset that is held, was sold or was refused. Price null = there is no reliable price, and Why says the reason.
  // Net = the result of the whole position, in dollars, if what is left were sold now with every cost. Only while it is open. Alert = a critical alert of the contract, known at that moment.
  public sealed class TradeMark {
-  [ScriptIgnore] public AssetKey Asset;public string PositionId,Source,Why,Alert;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;public OrderPool Pool;
+  [ScriptIgnore] public AssetKey Asset;public string PositionId,Source,Why,Alert;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;public OrderPool Pool;public bool Isolated; // Isolated = so long without a price that the wallet already counts it as lost
  }
  // One simulated sale, of a part or of what was left. Received = what came back to the wallet, costs already out. Pnl = the result of this part.
  public sealed class TradeSale {

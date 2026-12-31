@@ -45,9 +45,15 @@ namespace BNBIntelligence {
   public const string Version="C1";
   // The depth comes from the chain. Without it, only a V2 can be calculated from the declared balances, and the smaller of the readings counts. In the others an invented impact
   // would be an invented price. leaving = a sale: a PumpSwap without the reading of its virtual reserve is calculated only with the real balance, which charges more impact and never less.
+  // What the depth read in the chain is still worth in this quote. When the declared one is newer, the pool never pays more than it declares now: money that left after the reading is not received by anybody.
+  public static void Depth(NetQuote q,out double? depth,out double? real){
+   depth=q.DepthUsd;real=q.RealUsd;if(!q.DepthAt.HasValue||q.Received<=q.DepthAt||!(depth>0)||!(real>0)||!ObservationResearch.Positive(q.Price))return;double most=double.PositiveInfinity,price=q.Price.Value;
+   if(q.LiqQuote>=0&&q.PriceNative>0)most=q.LiqQuote.Value*price/q.PriceNative.Value;if(q.Liquidity>=0)most=Math.Min(most,NetQuality.Constant(q)?q.Liquidity.Value/2:q.Liquidity.Value);if(NetQuality.Constant(q)&&q.LiqBase>=0)most=Math.Min(most,q.LiqBase.Value*price);
+   if(most<real){depth*=most/real;real=most;}
+  }
   public static ExecPool Pool(NetQuote q,bool leaving,out string why){
    why=null;if(q==null||!ObservationResearch.Positive(q.Price)){why="sem preço";return null;}double? fee=q.FeePct>=0&&q.FeePct<100?q.FeePct:NetQuality.Constant(q)?ExecRules.FeeOf(q.Key.Chain,q.Key.Dex,q.Key.Pair):null;if(!fee.HasValue){why="taxa do pool desconhecida";return null;}
-   double price=q.Price.Value;if(q.DepthUsd>0&&q.RealUsd>0)return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=PoolTrust.Read,Source=q.Origin,Fee=fee.Value/100,Usd=q.RealUsd.Value,GhostUsd=q.DepthUsd.Value-q.RealUsd.Value,Tokens=q.DepthUsd.Value/price};
+   double price=q.Price.Value;double? depth,real;Depth(q,out depth,out real);if(q.RealUsd>0&&real==0){why="pool vazio";return null;}if(depth>0&&real>0)return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=PoolTrust.Read,Source=q.Origin,Fee=fee.Value/100,Usd=real.Value,GhostUsd=depth.Value-real.Value,Tokens=depth.Value/price};
    if(!NetQuality.Constant(q)){why="profundidade do pool desconhecida";return null;}if(!leaving&&q.Key.Dex=="pumpswap"){why="reserva virtual do pool não lida";return null;}if(!ObservationResearch.Positive(q.Liquidity)){why="sem liquidez informada";return null;}
    double usd=q.Liquidity.Value/2;if(q.LiqBase>0)usd=Math.Min(usd,q.LiqBase.Value*price);if(q.LiqQuote>0&&q.PriceNative>0)usd=Math.Min(usd,q.LiqQuote.Value*price/q.PriceNative.Value);if(!(usd>0)){why="pool vazio";return null;}
    return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=q.LiqBase>0&&q.LiqQuote>0?PoolTrust.Derived:PoolTrust.Assumed,Source=q.Origin,Fee=fee.Value/100,Usd=usd,Tokens=usd/price};

@@ -52,7 +52,7 @@ namespace BNBIntelligence {
   static NetQuote Busy(NetQuote q,double volume){if(q==null)return null;var c=q.Copy();c.Volume5=volume;c.Change5=25;c.Buys5=q.Sells5.HasValue?q.Sells5*5+20:null;c.Cap=200000;return c;}
   static NetPrice Busy(NetPrice p){return p==null||p.Quote==null?p:new NetPrice{Quote=Busy(p.Quote,12000),Price=p.Price,At=p.At,Origin=p.Origin,Why=p.Why};}
   public NetSeen[] Candidates(){return s.Candidates().Select(x=>new NetSeen{Key=x.Key,Quote=Busy(x.Quote,12000),Discovered=x.Discovered,Created=DateTime.UtcNow.AddMinutes(-30),From=x.From,Why=x.Why,KnownMoney=x.KnownMoney,Series=x.Series.Select(q=>Busy(q,10000)).ToArray()}).ToArray();}
-  public void Hold(AssetKey[] keys){s.Hold(keys);}public void Follow(AssetKey key,DateTime until){s.Follow(key,until);}public NetPrice Price(AssetKey k){return Busy(s.Price(k));}public NetPrice Fresh(AssetKey k){return Busy(s.Fresh(k));}public NetPrice Cross(AssetKey k){return s.Cross(k);}public NetHealth Health(){return s.Health();}
+  public void Hold(AssetKey[] keys){s.Hold(keys);}public void Follow(AssetKey key,DateTime until,bool sold=false){s.Follow(key,until,sold);}public NetPrice Price(AssetKey k){return Busy(s.Price(k));}public NetPrice Fresh(AssetKey k){return Busy(s.Fresh(k));}public NetPrice Cross(AssetKey k){return s.Cross(k);}public NetHealth Health(){return s.Health();}
  }
  // The real audit answers and is written. In Ethereum its answer is replaced by an approval without taxes, because almost no contract passes there: this proves prices, costs and sales, and not the audit.
  sealed class ProofSafe:ISafetyDesk {

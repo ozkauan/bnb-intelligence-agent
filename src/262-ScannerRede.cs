@@ -11,11 +11,11 @@ namespace BNBIntelligence {
  public sealed class NetScanner:INetScanner {
   public const string Version="S1";
   public const int Most=150,Batch=30,Readings=120,FollowMost=120,YoungMinutes=60,FastSeconds=40,OldSeconds=60,SlowSeconds=70,PoorSeconds=180,WaitMinutes=60,KeepHours=24,PoolsSeconds=60,GatherSeconds=10;
-  public const int HeldSeconds=15,ChainSeconds=10,ChainFresh=30,PriceFresh=45,SeenFresh=90,CoinMinutes=10,ProofMinutes=10;public const double Proof=.05,Apart=.15,PoorUsd=500;public const long Quota=62914560;
+  public const int HeldSeconds=15,ChainSeconds=10,ChainFresh=30,PriceFresh=45,SeenFresh=90,CoinMinutes=10,ProofMinutes=10,AheadSeconds=5;public const double Proof=.05,Apart=.15,PoorUsd=500;public const long Quota=62914560;
   // One market. State = what the observation of src/153 needs to judge a quote. Last = the newest usable quote of DEX Screener; Chain = the newest one from the reserves.
   sealed class Market {
    public NetMarket State;public AssetKey Key;public string From;public DateTime Found,FollowUntil;public NetQuote Last,Chain,Empty;public string Why="aguardando a primeira cotação",ChainWhy;public readonly List<NetQuote> Series=new List<NetQuote>();
-   public double Due,Opened,Wanted,PoorSince=double.NaN,ProofAt=double.NegativeInfinity,PoolDue=double.NegativeInfinity,ApartSince=double.NaN,Jump;public bool Held,Proven,NoPool;public NetPool Pool;
+   public double Due,Opened,Wanted,PoorSince=double.NaN,ProofAt=double.NegativeInfinity,PoolDue=double.NegativeInfinity,ApartSince=double.NaN,Jump;public bool Held,Proven,NoPool,Sold;public NetPool Pool;
   }
   sealed class Waiting {public string From;public DateTime Found;public double Since,Due;public int Tries;}
 
@@ -31,6 +31,14 @@ namespace BNBIntelligence {
   public string Chain{get{return Net.Id;}}
   // What changes the prices, the markets or the readings that the cycle receives. Changing one of them opens another cohort of this network.
   public string Rules{get{return Version+"-"+History.Hash(string.Join("|",new object[]{Net.Id,Most,Batch,Readings,YoungMinutes,FastSeconds,OldSeconds,SlowSeconds,PoorSeconds,WaitMinutes,KeepHours,HeldSeconds,ChainSeconds,ChainFresh,PriceFresh,SeenFresh,Proof,Apart,PoorUsd,NetQuality.FrozenSeconds,string.Join(",",radar.Feeds.Select(f=>f.Path+f.Every))}.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture))),8);}}
+  // Always inside the lock. When the clock of Windows goes back, the times that were kept go back with it. Otherwise every new quote would look older than the last one, and a position would have no price until the clock came again to where it was.
+  DateTime clockAt;double clockMono=double.NaN;
+  DateTime Clock(){
+   var now=utc();double t=mono(),back=double.IsNaN(clockMono)?0:t-clockMono-(now-clockAt).TotalSeconds;clockAt=now;clockMono=t;if(!(back>2))return now;
+   var by=TimeSpan.FromSeconds(-back);Func<DateTime,DateTime> at=x=>x==DateTime.MinValue?x:x+by;var done=new Dictionary<NetQuote,NetQuote>();Func<NetQuote,NetQuote> move=q=>{if(q==null)return null;NetQuote c;if(done.TryGetValue(q,out c))return c;c=q.Copy();c.Received=at(q.Received);if(q.DepthAt.HasValue)c.DepthAt=at(q.DepthAt.Value);return done[q]=c;};
+   foreach(var m in markets.Values){m.Last=move(m.Last);m.Chain=move(m.Chain);m.Empty=move(m.Empty);for(int i=0;i<m.Series.Count;i++)m.Series[i]=move(m.Series[i]);m.Found=at(m.Found);m.FollowUntil=at(m.FollowUntil);var s=m.State;s.Discovered=at(s.Discovered);s.LastSeen=at(s.LastSeen);s.LastGood=at(s.LastGood);s.ContentSince=at(s.ContentSince);}
+   coinAt=at(coinAt);lastGood=at(lastGood);Count("relogio_voltou");Note("o relógio do computador voltou","",Math.Round(back)+" s");return now;
+  }
   void Count(string what,int n=1){int x;counts.TryGetValue(what,out x);counts[what]=x+n;}
   public Dictionary<string,int> Counts{get{lock(gate)return new Dictionary<string,int>(counts);}}
   void Failed(NetResult r,string what){if(r==null||r.Waits||r.Ok)return;lock(gate){lastFault=what+": "+NetResult.Name(r.Fault)+(string.IsNullOrEmpty(r.Why)?"":" ("+r.Why+")");Count("falhas");}}
@@ -84,7 +92,7 @@ namespace BNBIntelligence {
   static bool Free(Market m){return !m.Held&&m.FollowUntil==DateTime.MinValue;}
   void Leave(Market m,string why){markets.Remove(m.Key.ToString());past[m.Key.Address]=mono();Count("saiu: "+why);Note("saiu",m.Key.ToString(),why);}
   void Sweep(){
-   double t=mono();foreach(var m in markets.Values.ToArray()){
+   Clock();double t=mono();foreach(var m in markets.Values.ToArray()){
     if(m.FollowUntil!=DateTime.MinValue&&utc()>=m.FollowUntil&&!m.Held)Leave(m,"acompanhamento concluído");else if(Free(m)&&m.From==null&&t-m.Wanted>300||Free(m)&&t-m.Opened>KeepHours*3600)Leave(m,m.From==null?"pedido avulso":"24 horas");else if(Free(m)&&t-m.PoorSince>1800)Leave(m,"30 min sem preço utilizável");}
    if(past.Count>5000)foreach(var k in past.OrderBy(x=>x.Value).Take(2500).Select(x=>x.Key).ToArray())past.Remove(k);
    if(t>=nextNote){nextNote=t+300;var all=markets.Values.ToArray();Note("situação","",all.Length+" mercados, "+all.Count(m=>Current(m).Ok)+" com preço atual, "+waiting.Count+" aguardando, "+all.Count(m=>m.Held)+" em posição, "+string.Join(", ",counts.OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+" "+x.Value)));}
@@ -97,7 +105,7 @@ namespace BNBIntelligence {
    if(m.Pool!=null){p.BaseDecimals=m.Pool.BaseDecimals;p.QuoteDecimals=m.Pool.QuoteDecimals;}if(m.State.PairCreated!=DateTime.MinValue)p.CreatedAt=m.State.PairCreated;if(q!=null){p.Amm=NetQuality.Format(q);p.LiquidityUsd=q.Liquidity;p.Volume5mUsd=q.Volume5;p.BaseReserve=q.LiqBase;p.QuoteReserve=q.LiqQuote;if(why==null)p.PriceUsd=q.Price;}points.Add(p);
   }
   void Take(Market m,NetQuote q){
-   double t=mono();var s=m.State;if(q.Received<=s.LastSeen&&s.LastSeen!=DateTime.MinValue)return;s.LastSeen=q.Received;string content=q.Content;if(content!=s.Content){s.Content=content;s.ContentSince=q.Received;}
+   var now=Clock();double t=mono();var s=m.State;if(q.Received<=s.LastSeen&&s.LastSeen!=DateTime.MinValue||(q.Received-now).TotalSeconds>AheadSeconds)return;s.LastSeen=q.Received;string content=q.Content;if(content!=s.Content){s.Content=content;s.ContentSince=q.Received;}
    if(q.Flag==null)q.Flag=NetObserver.Judge(s,q);
    bool poor=!q.Usable||q.Liquidity<PoorUsd;if(!poor)m.PoorSince=double.NaN;else if(double.IsNaN(m.PoorSince))m.PoorSince=t;
    if(!q.Usable){m.Due=t+(q.Flag==null?PoorSeconds:FastSeconds);m.State.Symbol=q.Symbol;m.State.QuoteToken=q.QuoteToken;Miss(m,q.Flag??(ObservationResearch.Positive(q.Price)?q.Liquidity==0?"liquidez zero":"liquidez não informada":"preço não informado"));return;}
@@ -145,13 +153,14 @@ namespace BNBIntelligence {
   }
 
   // ---- What was sold or refused, with what is left
-  public void Follow(AssetKey key,DateTime untilUtc){
-   if(key==null||key.Chain!=Net.Id||key.Pair=="")return;lock(gate){var m=Find(key);var limit=utc().AddHours(KeepHours);if(untilUtc>limit)untilUtc=limit;if(untilUtc<=utc())return;if(m.FollowUntil==DateTime.MinValue&&markets.Values.Count(x=>x.FollowUntil!=DateTime.MinValue)>=FollowMost){if(m.Last==null&&!m.Held)markets.Remove(key.ToString());Count("acompanhamento_sem_vaga");return;}if(untilUtc>m.FollowUntil)m.FollowUntil=untilUtc;m.Due=Math.Min(m.Due,mono()+60);}
+  // What was sold is never refused, and is asked first. The refused ones share the places.
+  public void Follow(AssetKey key,DateTime untilUtc,bool sold=false){
+   if(key==null||key.Chain!=Net.Id||key.Pair=="")return;lock(gate){Clock();var m=Find(key);sold=sold||m.Held;var limit=utc().AddHours(KeepHours);if(untilUtc>limit)untilUtc=limit;if(untilUtc<=utc())return;if(sold)m.Sold=true;else if(m.FollowUntil==DateTime.MinValue&&markets.Values.Count(x=>x.FollowUntil!=DateTime.MinValue&&!x.Sold)>=FollowMost){if(m.Last==null&&!m.Held)markets.Remove(key.ToString());Count("acompanhamento_sem_vaga");return;}if(untilUtc>m.FollowUntil)m.FollowUntil=untilUtc;m.Due=Math.Min(m.Due,mono()+60);}
   }
   // A market that this program did not find in this session: a position of before, or one that left the list.
   Market Find(AssetKey key){Market m;double t=mono();if(markets.TryGetValue(key.ToString(),out m)){m.Wanted=t;return m;}m=new Market{Wanted=t,Key=key,Found=utc(),Opened=t,Due=t,State=new NetMarket{Address=key.Address,Pair=key.Pair,Dex=key.Dex,Discovered=utc()}};markets[key.ToString()]=m;return m;}
   void Trail(){
-   Market[] due;lock(gate){double t=mono();if(!Studies.On(StudiesP2.After))return;var all=markets.Values.Where(m=>!m.Held&&m.FollowUntil!=DateTime.MinValue).ToArray();if(!all.Any(m=>m.Due<=t-GatherSeconds))return;due=all.Where(m=>m.Due<=t+15).OrderBy(m=>m.Due).Take(Batch).ToArray();}
+   Market[] due;lock(gate){double t=mono();if(!Studies.On(StudiesP2.After))return;var all=markets.Values.Where(m=>!m.Held&&m.FollowUntil!=DateTime.MinValue).ToArray();if(!all.Any(m=>m.Due<=t-GatherSeconds))return;due=all.Where(m=>m.Due<=t+15).OrderBy(m=>m.Sold?0:1).ThenBy(m=>m.Due).Take(Batch).ToArray();}
    var r=PublicApi.NetPairs(Net,After.Dex("/latest/dex/pairs/"+Net.Id+"/"+string.Join(",",due.Select(m=>m.Key.Pair)),StudyPriority.Background));Failed(r,"acompanhamento");
    lock(gate){double t=mono();foreach(var m in due){double every=t-m.Opened<7200?60:300;var row=r.Ok?r.Rows.FirstOrDefault(q=>q.Key.Equals(m.Key)):null;if(row!=null)Take(m,row);else if(!r.Waits)Miss(m,r.Ok?"mercado ausente na resposta":NetResult.Name(r.Fault));m.Due=t+(r.Waits?10:every);}}
   }
@@ -206,12 +215,13 @@ namespace BNBIntelligence {
   static NetPrice None(string why,string origin=null){return new NetPrice{Why=why,Origin=origin};}
   static NetPrice Nothing(NetQuote empty){return new NetPrice{Quote=empty,At=empty.Received,Origin="cadeia",Why="pool vazio, lido na cadeia"};}
   static NetPrice Of(NetQuote q){return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};}
+  static bool Fresh(NetQuote q,DateTime now,int seconds){if(q==null)return false;double s=(now-q.Received).TotalSeconds;return s<=seconds&&s>=-AheadSeconds;}
   NetPrice Current(Market m){
    // DEX Screener goes on showing the last trade of a pool that was emptied. Nobody would be paid that.
-   var now=utc();if(m.Held&&m.Empty!=null&&(now-m.Empty.Received).TotalSeconds<=2*ChainFresh)return Nothing(m.Empty);if(m.Held&&m.Proven&&m.Chain!=null&&(now-m.Chain.Received).TotalSeconds<=ChainFresh)return Of(m.Chain);
-   if(m.Last!=null&&m.Last.Usable&&m.Why==null&&(now-m.Last.Received).TotalSeconds<=(m.Held?PriceFresh:SeenFresh))return Of(m.Last);
+   var now=Clock();if(m.Held&&Fresh(m.Empty,now,2*ChainFresh))return Nothing(m.Empty);if(m.Held&&m.Proven&&Fresh(m.Chain,now,ChainFresh))return Of(m.Chain);
+   if(m.Last!=null&&m.Last.Usable&&m.Why==null&&Fresh(m.Last,now,m.Held?PriceFresh:SeenFresh))return Of(m.Last);
    // One lost answer does not erase a price that is still of now.
-   if(m.Held&&m.Last!=null&&m.Last.Usable&&m.State.LastSeen==m.Last.Received&&(now-m.Last.Received).TotalSeconds<=PriceFresh)return Of(m.Last);
+   if(m.Held&&m.Last!=null&&m.Last.Usable&&m.State.LastSeen==m.Last.Received&&Fresh(m.Last,now,PriceFresh))return Of(m.Last);
    return None((m.Why??"a última cotação ficou antiga")+(m.Held&&m.ChainWhy!=null?". Cadeia: "+m.ChainWhy:""));
   }
   public NetPrice Price(AssetKey key){lock(gate){Market m;return key!=null&&markets.TryGetValue(key.ToString(),out m)?Current(m):None("mercado sem acompanhamento");}}

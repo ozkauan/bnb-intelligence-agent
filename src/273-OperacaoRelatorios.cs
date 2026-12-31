@@ -23,14 +23,14 @@ namespace BNBIntelligence {
 
  // The numbers of one cohort in one period. What was judged in the period counts when the answer arrived, so nothing is changed after it was written.
  public sealed class PostNumbers {
-  public PostCase[] Opened,Closed,Judged;public PostRefusal[] Refused,Answered;
+  public PostCase[] Opened,Closed,Judged,Isolated;public PostRefusal[] Refused,Answered;
   public double Net{get{return Closed.Sum(c=>c.Net.Value);}}public int Wins{get{return Closed.Count(c=>c.Net>0);}}public double? Costs{get{return Closed.Length>0&&Closed.All(c=>c.Costs.HasValue)?(double?)Closed.Sum(c=>c.Costs.Value):null;}}
   static DateTime? Known(PostTrail t,DateTime from){var h=t==null?null:t.At(PostReview.Judged);return h==null?(DateTime?)null:h.At??from.AddMinutes(PostReview.Judged+PostTrail.Late(PostReview.Judged));}
   public static PostNumbers Of(PostCase[] cases,PostRefusal[] refusals,string cohort,PostWindow w){
    var mine=cases.Where(c=>c.Entry.Cohort==cohort).ToArray();var no=refusals.Where(r=>r.First.Cohort==cohort).ToArray();
-   return new PostNumbers{Opened=mine.Where(c=>w.Has(c.Entry.At)).ToArray(),Closed=mine.Where(c=>w.Has(c.Closed)).ToArray(),Judged=mine.Where(c=>c.Closed.HasValue&&w.Has(Known(c.After,c.Closed.Value))).ToArray(),Refused=no.Where(r=>w.Has(r.First.At)).ToArray(),Answered=no.Where(r=>w.Has(Known(r.Trail,r.First.At))).ToArray()};
+   return new PostNumbers{Opened=mine.Where(c=>w.Has(c.Entry.At)).ToArray(),Closed=mine.Where(c=>w.Has(c.Closed)).ToArray(),Isolated=mine.Where(c=>c.IsolatedAt<w.To&&(!c.Closed.HasValue||c.Closed>=w.To)).ToArray(),Judged=mine.Where(c=>c.Closed.HasValue&&w.Has(Known(c.After,c.Closed.Value))).ToArray(),Refused=no.Where(r=>w.Has(r.First.At)).ToArray(),Answered=no.Where(r=>w.Has(Known(r.Trail,r.First.At))).ToArray()};
   }
-  public bool Empty{get{return Opened.Length+Closed.Length+Judged.Length+Refused.Length+Answered.Length==0;}}
+  public bool Empty{get{return Opened.Length+Closed.Length+Judged.Length+Isolated.Length+Refused.Length+Answered.Length==0;}}
  }
 
  public static class PostWriter {
@@ -50,9 +50,11 @@ namespace BNBIntelligence {
     b.Append("  Resultado líquido ").Append(Fmt.Signed(c.Net)).Append(" (").Append(C(c.NetPct)).Append("), em ").Append(Fmt.Age(c.Minutes)).Append(". Custos ").Append(Fmt.Money(c.Costs)).Append(Line);
     b.Append("  Durante a posição: maior alta ").Append(PostReview.Rise(c)).Append(", maior queda ").Append(PostReview.Fall(c)).Append(", ").Append(N(c.Readings,"cotação","cotações")).Append(Line).Append("  Depois da venda: ").Append(PostReview.After(c)).Append(Line);
     foreach(var f in PostReview.Of(c).Where(f=>f.Hit==true))b.Append("  > ").Append(f.Name).Append(" [").Append(Finding.Label(f.Nature).ToLowerInvariant()).Append("]. ").Append(f.Text).Append(Line);
-   }else b.Append("  Ainda aberta. Maior alta ").Append(PostReview.Rise(c)).Append(", maior queda ").Append(PostReview.Fall(c)).Append(Line);
+   }else b.Append(c.IsolatedAt.HasValue?"  Ainda aberta, e isolada por falta de preço. Maior alta ":"  Ainda aberta. Maior alta ").Append(PostReview.Rise(c)).Append(", maior queda ").Append(PostReview.Fall(c)).Append(Line);
    if(e.Origin!=null)b.Append("  Refeita a partir do histórico: ").Append(e.Origin).Append(Line);return b.ToString();
   }
+  // Beside the result, and never inside it: nobody sold.
+  public static string Isolated(PostCase[] all){return all.Length==0?"":N(all.Length,"posição isolada","posições isoladas")+", sem preço utilizável. Perda presumida, se nada voltar: "+Fmt.Signed(-all.Sum(c=>c.Left))+". Ela já está descontada do patrimônio, e não está no resultado das operações fechadas."+Line;}
   static string Exits(PostCase[] judged){
    var all=judged.Select(c=>PostReview.Exit(c)).ToArray();if(all.Length==0)return "Nenhuma saída avaliada neste período.";Func<ExitResult,int> n=r=>all.Count(x=>x==r);
    return N(all.Length,"saída avaliada","saídas avaliadas")+" 1h depois da venda: "+n(ExitResult.AvoidedLoss)+" evitaram prejuízo, "+n(ExitResult.KeptGain)+" protegeram lucro, "+n(ExitResult.GaveUpGain)+" sacrificaram lucro, "+n(ExitResult.Missed)+" venderam antes de uma recuperação, "+n(ExitResult.Neutral)+" não fizeram diferença, "+n(ExitResult.Unknown)+" sem resposta.";
@@ -83,7 +85,7 @@ namespace BNBIntelligence {
    foreach(string k in names){
     var x=PostNumbers.Of(cases,refusals,k,w);var old=PostNumbers.Of(cases,refusals,k,w.Previous);b.Append(Line).Append(Cohort(k,names.Length)).Append(Line);
     b.Append(N(x.Opened.Length,"compra","compras")).Append(", ").Append(N(x.Closed.Length,"operação fechada","operações fechadas")).Append(", ").Append(N(x.Refused.Length,"token recusado","tokens recusados")).Append('.').Append(Line);
-    if(x.Closed.Length>0)b.Append("Resultado líquido ").Append(Fmt.Signed(x.Net)).Append(", ").Append(x.Wins).Append(" de ").Append(x.Closed.Length).Append(" com ganho. Custos ").Append(Fmt.Money(x.Costs)).Append('.').Append(Line);
+    if(x.Closed.Length>0)b.Append("Resultado líquido ").Append(Fmt.Signed(x.Net)).Append(", ").Append(x.Wins).Append(" de ").Append(x.Closed.Length).Append(" com ganho. Custos ").Append(Fmt.Money(x.Costs)).Append('.').Append(Line);b.Append(Isolated(x.Isolated));
     b.Append(Exits(x.Judged)).Append(Line).Append(Refusals(x.Answered)).Append(Line);
     if(old.Closed.Length+x.Closed.Length>0)b.Append("Período anterior de ").Append(w.Name).Append(": ").Append(N(old.Closed.Length,"operação fechada","operações fechadas")).Append(old.Closed.Length>0?", resultado "+Fmt.Signed(old.Net)+", "+old.Wins+" com ganho":"").Append(". ").Append(Math.Min(old.Closed.Length,x.Closed.Length)<FewClosed?"Poucas operações para dizer se melhorou ou piorou.":Evolution(x.Closed,old.Closed)).Append(Line);
     if(x.Closed.Length>0){b.Append(Line).Append(Avoid(x.Closed,cases,refusals));b.Append("Operações fechadas:").Append(Line);foreach(var c in x.Closed.OrderBy(c=>c.Closed).Take(Shown))b.Append(One(c,zone));if(x.Closed.Length>Shown)b.Append("- e mais ").Append(x.Closed.Length-Shown).Append(Line);}
@@ -98,7 +100,7 @@ namespace BNBIntelligence {
    var names=Cohorts(cases,refusals);var b=new StringBuilder(Head("RELATÓRIO ACUMULADO",chain));b.Append("Feito em ").Append(When(now,zone)).Append(". Rede observada por ").Append(Fmt.Span(TimeSpan.FromSeconds(hours.Values.Sum(v=>(double)v)))).Append(" desde o início do registro.").Append(Line).Append("Regras da análise: ").Append(PostReview.Version).Append(". Uma saída é julgada pelo preço de 1h depois da venda, e a diferença conta a partir de ").Append(PostReview.Points).Append(" pontos do valor investido.").Append(Line);
    if(names.Length==0)b.Append(Line).Append("Nada registrado ainda.").Append(Line);if(names.Length>1)b.Append("Cada coorte tem as suas regras. Os números de duas coortes não se somam.").Append(Line);
    foreach(string k in names){
-    var mine=cases.Where(c=>c.Entry.Cohort==k).ToArray();var closed=mine.Where(c=>c.Closed.HasValue).ToArray();var no=refusals.Where(r=>r.First.Cohort==k).ToArray();b.Append(Line).Append("COORTE ").Append(k).Append(Line);b.Append(N(closed.Length,"operação fechada","operações fechadas")).Append(" e ").Append(N(mine.Length-closed.Length,"aberta","abertas")).Append('.').Append(Line);
+    var mine=cases.Where(c=>c.Entry.Cohort==k).ToArray();var closed=mine.Where(c=>c.Closed.HasValue).ToArray();var no=refusals.Where(r=>r.First.Cohort==k).ToArray();b.Append(Line).Append("COORTE ").Append(k).Append(Line);b.Append(N(closed.Length,"operação fechada","operações fechadas")).Append(" e ").Append(N(mine.Length-closed.Length,"aberta","abertas")).Append('.').Append(Line).Append(Isolated(mine.Where(c=>!c.Closed.HasValue&&c.IsolatedAt.HasValue).ToArray()));
     if(closed.Length>0){
      var mean=Sampling.Mean(closed.Select(c=>new KeyValuePair<string,double>(c.Independent,c.NetPct.Value)),95);double gain=closed.Where(c=>c.Net>0).Sum(c=>c.Net.Value),lost=-closed.Where(c=>c.Net<0).Sum(c=>c.Net.Value),net=gain-lost,top=closed.Max(c=>c.Net.Value);double? costs=closed.All(c=>c.Costs.HasValue)?(double?)closed.Sum(c=>c.Costs.Value):null;
      b.Append("Resultado líquido ").Append(Fmt.Signed(net)).Append(". ").Append(closed.Count(c=>c.Net>0)).Append(" com ganho, ").Append(closed.Count(c=>c.Net<=0)).Append(" sem ganho. Custos ").Append(Fmt.Money(costs)).Append('.').Append(Line);
@@ -121,11 +123,11 @@ namespace BNBIntelligence {
   }
 
   // ---- The table with one line for each period and cohort, to follow the evolution in a spreadsheet
-  public const string Columns="analise,relatorio,inicio_utc,fim_utc,coorte,observado_pct,compras,fechadas,com_ganho,resultado_usd,custos_usd,saidas_avaliadas,evitou_prejuizo,protegeu_lucro,sacrificou_lucro,antes_da_recuperacao,sem_diferenca,saidas_sem_resposta,entradas_atrasadas,custo_inviabilizou,recusados,recusas_avaliadas,recusas_subiram,recusas_cairam,recusas_sem_resposta";
+  public const string Columns="analise,relatorio,inicio_utc,fim_utc,coorte,observado_pct,compras,fechadas,com_ganho,resultado_usd,custos_usd,saidas_avaliadas,evitou_prejuizo,protegeu_lucro,sacrificou_lucro,antes_da_recuperacao,sem_diferenca,saidas_sem_resposta,entradas_atrasadas,custo_inviabilizou,recusados,recusas_avaliadas,recusas_subiram,recusas_cairam,recusas_sem_resposta,isoladas,perda_presumida_usd";
   static string Cell(object v){string s=v==null?"":v is DateTime?History.Text((DateTime)v):v is double?((double)v).ToString("0.######",CultureInfo.InvariantCulture):Convert.ToString(v,CultureInfo.InvariantCulture);return s.IndexOfAny(new[]{',','"','\r','\n'})>=0?"\""+s.Replace("\"","\"\"")+"\"":s;}
   public static List<string> Rows(PostWindow w,PostCase[] cases,PostRefusal[] refusals,Dictionary<string,int> hours){
    var list=new List<string>();double seen=Seen(hours,w.From,w.To);foreach(string k in Cohorts(cases,refusals)){var x=PostNumbers.Of(cases,refusals,k,w);if(x.Empty)continue;var exits=x.Judged.Select(c=>PostReview.Exit(c)).ToArray();var found=x.Closed.SelectMany(c=>PostReview.Of(c)).Where(f=>f.Hit==true).ToArray();var clean=x.Answered.Where(r=>r.Clean&&!r.Bought.HasValue).Select(r=>PostPatterns.Judge(r)).ToArray();
-    list.Add(string.Join(",",new object[]{PostReview.Version,w.Name,w.From,w.To,k,seen,x.Opened.Length,x.Closed.Length,x.Wins,x.Net,x.Costs,exits.Length,exits.Count(r=>r==ExitResult.AvoidedLoss),exits.Count(r=>r==ExitResult.KeptGain),exits.Count(r=>r==ExitResult.GaveUpGain),exits.Count(r=>r==ExitResult.Missed),exits.Count(r=>r==ExitResult.Neutral),exits.Count(r=>r==ExitResult.Unknown),found.Count(f=>f.Code=="entrada_atrasada"),found.Count(f=>f.Code=="custo_inviabilizou"),x.Refused.Length,clean.Length,clean.Count(r=>r==RefusedResult.Rose),clean.Count(r=>r==RefusedResult.Fell),clean.Count(r=>r==RefusedResult.Unknown)}.Select(Cell)));}
+    list.Add(string.Join(",",new object[]{PostReview.Version,w.Name,w.From,w.To,k,seen,x.Opened.Length,x.Closed.Length,x.Wins,x.Net,x.Costs,exits.Length,exits.Count(r=>r==ExitResult.AvoidedLoss),exits.Count(r=>r==ExitResult.KeptGain),exits.Count(r=>r==ExitResult.GaveUpGain),exits.Count(r=>r==ExitResult.Missed),exits.Count(r=>r==ExitResult.Neutral),exits.Count(r=>r==ExitResult.Unknown),found.Count(f=>f.Code=="entrada_atrasada"),found.Count(f=>f.Code=="custo_inviabilizou"),x.Refused.Length,clean.Length,clean.Count(r=>r==RefusedResult.Rose),clean.Count(r=>r==RefusedResult.Fell),clean.Count(r=>r==RefusedResult.Unknown),x.Isolated.Length,x.Isolated.Sum(c=>c.Left)}.Select(Cell)));}
    return list;
   }
 

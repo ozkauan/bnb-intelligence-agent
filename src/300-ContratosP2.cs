@@ -32,7 +32,7 @@ namespace BNBIntelligence {
   string Chain{get;}string Rules{get;} // Rules enters the cohort
   NetSeen[] Candidates();              // no filter of purchase: who decides is the cycle and the audit
   void Hold(AssetKey[] keys);          // what is in a position or in an order. Quoted about each 10 s, in its own thread and with its own part of the quota
-  void Follow(AssetKey key,DateTime untilUtc); // what was sold or rejected, with what is left of the quota. Heard in MarketFeed. It may be refused when there is no room
+  void Follow(AssetKey key,DateTime untilUtc,bool sold=false); // what was sold or rejected, with what is left of the quota. Heard in MarketFeed. A rejected one may be refused when there is no room, and what was sold never is
   NetPrice Price(AssetKey key);
   NetPrice Fresh(AssetKey key);        // waits for the internet: a new quote, before confirming a purchase
   NetPrice Cross(AssetKey key);        // waits for the internet: the price that the reserves of the chain give, the second source. Never the same source as Price. An empty pool has no price, and comes with Quote.RealUsd and DepthAt

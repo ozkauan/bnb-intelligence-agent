@@ -5,8 +5,8 @@ using System.Linq;
 namespace BNBIntelligence {
  public partial class MainForm {
   static partial void DeskTests(Dictionary<string,Action> to,FakeNet net);static partial void TriTests(Dictionary<string,Action> to,FakeNet net);static partial void SafeTests(Dictionary<string,Action> to,FakeNet net);static partial void PostTests(Dictionary<string,Action> to,FakeNet net);static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net);
-  static partial void JointP2(Dictionary<string,Action> to,FakeNet net); // written by the integration
-  static Dictionary<string,Action> TestsP2(FakeNet net){var all=new Dictionary<string,Action>{{"p2 contrato regras",P2Rules},{"p2 contrato contas",P2Math}};DeskTests(all,net);TriTests(all,net);SafeTests(all,net);PostTests(all,net);IdeaTests(all,net);JointP2(all,net);return all;}
+  static partial void JointP2(Dictionary<string,Action> to,FakeNet net);static partial void ReviewP2(Dictionary<string,Action> to); // written by the integration
+  static Dictionary<string,Action> TestsP2(FakeNet net){var all=new Dictionary<string,Action>{{"p2 contrato regras",P2Rules},{"p2 contrato contas",P2Math}};DeskTests(all,net);TriTests(all,net);SafeTests(all,net);PostTests(all,net);IdeaTests(all,net);JointP2(all,net);ReviewP2(all);return all;}
   static void P2Clean(){NetDesks.Reset();TradeFeed.Reset();P11Clean();}
   internal static NetQuote P2Quote(string chain,double price=.001,double liquidity=20000,string dex=null){
    string a=chain==Chains.Solana?"So11111111111111111111111111111111111111112":"0x"+new string('1',40),p=chain==Chains.Solana?"SysvarRent111111111111111111111111111111111":"0x"+new string('2',40);

@@ -31,7 +31,7 @@ As telas são abas da tela **Redes**: cada frente entrega `…Page`. O código d
 | Peça | Dono | Uso |
 |---|---|---|
 | `NetDesks.Register(scanner)`, `NetDesks.Scanner(rede)`, `NetDesks.Safety` | A | Cada frente se registra no seu `…Start`. Falta uma peça, o ciclo não compra e diz o motivo |
-| `INetScanner` (`src/300`) | B implementa | `Candidates` sem filtro de compra, `Price` só do que é atual, `Hold` para posições e ordens, `Fresh` antes de comprar, `Cross` com o preço das reservas na cadeia, `Follow` para o depois da venda |
+| `INetScanner` (`src/300`) | B implementa | `Candidates` sem filtro de compra, `Price` só do que é atual, `Hold` para posições e ordens, `Fresh` antes de comprar, `Cross` com o preço das reservas na cadeia, `Follow` para o depois da venda. O vendido (`sold`) nunca fica sem vaga |
 | `ISafetyDesk` e `SafetyVerdict` | C implementa | `Allows` libera a compra. `Critical` justifica a saída, e só com fato lido |
 | `TradeFeed` (`src/270`) | D | O ciclo publica compra, marcação, venda e recusa com todos os motivos |
 | `NetRules` e `NetMath` (`src/301`) | A | Regras como valores e contas puras. A frente E usa as mesmas, nunca uma cópia |

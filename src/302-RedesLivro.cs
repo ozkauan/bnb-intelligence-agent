@@ -67,7 +67,11 @@ namespace BNBIntelligence {
   // How many lines from the beginning are good, by the hashes and by the accounts.
   int Good(Read r,out string why){Clear();why=r.Flaw;for(int i=0;i<r.Lines.Count;i++){string x=Apply(r.Lines[i]);if(x!=null){why="linha "+(i+1)+": "+x;return i;}}return r.Lines.Count;}
   // Throws when the files exist and the disk does not let them be read: a wallet that was not read never begins again from the initial balance.
+  // The purchases stop in the same writing that makes the files good again: if the disk refuses, nothing changed, and the next opening finds the damage again.
+  // A file of zero bytes, without a copy and without evidence of before, is a creation that a power cut stopped: there was never an operation. Everything else that cannot be read stops the wallet.
+  bool kept;
   public void Load(){
+   Notes.Clear();var first=new FileInfo(PathOf(0));if(first.Exists&&first.Length==0&&!File.Exists(PathOf(1))&&!Directory.Exists(Path.Combine(Folder,"evidencias"))){Clear();sizes[0]=sizes[1]=0;return;}
    var both=new[]{ReadFile(PathOf(0)),ReadFile(PathOf(1))};var good=new int[2];var why=new string[2];for(int i=0;i<2;i++)good[i]=Good(both[i],out why[i]);if(both.All(r=>r.Bytes==null)){Clear();return;}
    int use=good[1]>good[0]?1:0;var best=both[use];var other=both[1-use];int n=good[use];string w;
    // Two different stories are not a longer and a shorter one. The first line that differs is where the doubt begins.
@@ -77,23 +81,25 @@ namespace BNBIntelligence {
    bool lost=other.Bytes!=null&&good[1-use]<n&&why[1-use]!=null;
    if(flaw!=null||lost||best.Torn||other.Torn||other.Bytes==null||good[1-use]!=n){
     // What was found stays as it is, in another folder, and both files are written again with the good part.
-    if(flaw!=null||lost)Keep(both);if(best.Torn||other.Torn)Notes.Add("A última linha tinha sido cortada no meio da gravação. Ela nunca valeu.");if(lost&&flaw==null)Notes.Add("Um dos dois arquivos estava danificado e foi refeito com o outro. Nada se perdeu.");
-    long size=0;if(n>0){int seen=0;while(seen<n)if(best.Bytes[size++]==(byte)'\n')seen++;}var part=best.Bytes==null?new byte[0]:best.Bytes.Take((int)size).ToArray();for(int i=0;i<2;i++)Replace(PathOf(i),part);
+    if((flaw!=null||lost)&&!kept){Keep(both);kept=true;}if(best.Torn||other.Torn)Notes.Add("A última linha tinha sido cortada no meio da gravação. Ela nunca valeu.");if(lost&&flaw==null)Notes.Add("Um dos dois arquivos estava danificado e foi refeito com o outro. Nada se perdeu.");
+    long size=0;if(n>0){int seen=0;while(seen<n)if(best.Bytes[size++]==(byte)'\n')seen++;}var part=best.Bytes==null?new byte[0]:best.Bytes.Take((int)size).ToArray();
+    if(flaw!=null){string hash;var e=Stamp(new NetLine{Kind=NetLine.Hold,Note="Livro danificado: "+flaw+". O que podia ser provado foi recuperado, e os originais foram guardados.",Cash=Cash});part=part.Concat(new UTF8Encoding(false).GetBytes(Text(last,Js().Serialize(e),out hash))).ToArray();w=Apply(e);if(w!=null)throw new InvalidDataException("Livro da rede: "+w);last=hash;}
+    for(int i=0;i<2;i++)Replace(PathOf(i),part);
    }
    for(int i=0;i<2;i++)sizes[i]=File.Exists(PathOf(i))?new FileInfo(PathOf(i)).Length:0;
-   if(flaw!=null)Append(new NetLine{Kind=NetLine.Hold,Note="Livro danificado: "+flaw+". O que podia ser provado foi recuperado, e os originais foram guardados.",Cash=Cash});
   }
   static List<NetLine> ReadAgain(string path){return ReadFile(path).Lines;} // objects of their own: Apply changes the positions of the lines
   void Keep(Read[] both){string to=Path.Combine(Folder,"evidencias");Directory.CreateDirectory(to);string stamp=DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture);for(int i=0;i<2;i++)if(both[i].Bytes!=null)File.WriteAllBytes(Path.Combine(to,stamp+"-"+(i==0?Name:Twin)),both[i].Bytes);}
-  static void Replace(string path,byte[] all){string tmp=path+".tmp";using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){f.Write(all,0,all.Length);f.Flush(true);}if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
+  static void Replace(string path,byte[] all){if(Broken!=null){var x=Broken(path);if(x!=null)throw x;}string tmp=path+".tmp";using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){f.Write(all,0,all.Length);f.Flush(true);}if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);}
 
   // ---- Writing. False = the disk refused, the operation did not happen and Fault says why.
   void Write(int i,byte[] b){
    string path=PathOf(i);if(Broken!=null){var x=Broken(path);if(x!=null)throw x;}
    using(var f=new FileStream(path,FileMode.OpenOrCreate,FileAccess.Write,FileShare.Read)){if(f.Length<sizes[i])throw new IOException("o arquivo encolheu fora do programa");if(f.Length>sizes[i])f.SetLength(sizes[i]);f.Position=sizes[i];try{f.Write(b,0,b.Length);f.Flush(true);}catch{try{f.SetLength(sizes[i]);}catch(Exception){}throw;}}sizes[i]+=b.Length;
   }
+  NetLine Stamp(NetLine e){e.Seq=seq+1;e.At=Ms(DateTime.UtcNow);e.Build=build;return e;}
   bool Append(NetLine e){
-   e.Seq=seq+1;e.At=Ms(DateTime.UtcNow);e.Build=build;string hash,text=Text(last,Js().Serialize(e),out hash);var bytes=new UTF8Encoding(false).GetBytes(text);
+   Stamp(e);string hash,text=Text(last,Js().Serialize(e),out hash);var bytes=new UTF8Encoding(false).GetBytes(text);
    try{Directory.CreateDirectory(Folder);for(int i=0;;i++)try{Write(0,bytes);break;}catch(Exception x){if(i==2||!(x is IOException||x is UnauthorizedAccessException))throw;System.Threading.Thread.Sleep(40);}}
    catch(Exception x){if(!(x is IOException||x is UnauthorizedAccessException))throw;Fault="gravação recusada: "+x.GetType().Name;return false;}
    // From here the operation exists. The second file that refuses is written again whole at the next line, and at the next opening.
