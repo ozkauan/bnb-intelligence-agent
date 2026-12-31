@@ -55,7 +55,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static partial void FreshTests(Dictionary<string,Action> to,FakeNet net){
    to["p1.1 scanner relogio das paginas"]=PlanClocks;to["p1.1 scanner fila"]=PlanQueue;to["p1.1 scanner recusas"]=PlanReasons;to["p1.1 scanner limite final"]=PlanCut;
-   to["p1.1 scanner mesma janela"]=PlanCompare;to["p1.1 scanner falhas"]=PlanFaults;to["p1.1 scanner janela"]=PlanWindow;to["p1.1 scanner mesmas regras"]=PlanSame;to["p1.1 scanner evidencias"]=PlanReady;
+   to["p1.1 scanner mesma janela"]=PlanCompare;to["p1.1 scanner falhas"]=PlanFaults;to["p1.1 scanner janela"]=PlanWindow;to["p1.1 scanner mesmas regras"]=PlanSame;to["p1.1 scanner evidencias"]=PlanReady;to["p1.1 scanner vetores do Duet"]=DuetVectors;to["p1.1 scanner vetores no corrigido"]=DuetPlan;to["p1.1 scanner fila sozinha"]=QueueAlone;
   }
   // The two scanners in the same market, with the same cycles. The agent here is only the filter of the market of the three profiles, as it is in the program.
   static ScanRun RunScanner(int seed,ScanMarket.Rules rules,bool plan,Action<int,List<Token>> each=null){

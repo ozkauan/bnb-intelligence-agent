@@ -77,7 +77,7 @@ Opção `scanner_corrigido`, desligada de fábrica. Só simulação e registros 
 | S5 | O corte de 30 linhas sem liquidez esconde tokens recém-pedidos | Inconclusiva: 126 tokens em condição de ter sido cortados | Não se sabe se a fonte tinha preço |
 | S9 | A página de tendência merece o mesmo ritmo | **Refutada**, exploratória: cerca de 1,4% dos que passaram no filtro de mercado | Repetir em amostra nova |
 
-Os 17 vetores do laboratório 44 do Duet não estão no projeto e não foram reproduzidos. Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
+Laboratório 44 do Duet, 31/12/2026: os 17 vetores rodaram no C# e os oito casos falhos se confirmaram na fila experimental da P1. Sete foram corrigidos (regras D2). O V08 sozinho foi recusado, porque contradiz o V07. Três dos defeitos existiam também no scanner corrigido e foram corrigidos (S3). Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
 
 ### Rodada P1, sinais forenses
 
