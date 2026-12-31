@@ -37,7 +37,7 @@ namespace BNBIntelligence {
 
  // The premises of the experimental side. Changing one of them changes Version.
  public sealed class ExecRules {
-  public const string Version="X2";public ChainCosts Chain;public int GasLevel;public double? CoinUsd,SwapUsd;public double ProtocolPct,DexFeePct;public bool Approve=true,Curve; // Curve = a launch curve: the fee comes out of the money, and on BNB Chain it has a minimum
+  public const string Version="X3";public ChainCosts Chain;public int GasLevel;public double? CoinUsd,SwapUsd;public double ProtocolPct,DexFeePct;public bool Approve=true,Curve; // Curve = a launch curve: the fee comes out of the money, and on BNB Chain it has a minimum
   public static ExecRules For(string chain,double? dexFee=null){var c=ChainCosts.Find(chain);return c==null?null:new ExecRules{Chain=c,DexFeePct=dexFee??c.DexFee.Base};}
   // SwapUsd = cost of one trade, read by the study of the networks at the time of the order. The premise of the busy network is a floor for it: a busy network is never cheaper than what was read.
   public double GasUsd{get{double table=Chain.GasUsd(GasLevel,CoinUsd);return !SwapUsd.HasValue?table:GasLevel==0?SwapUsd.Value:GasLevel>0?Math.Max(table,SwapUsd.Value):Math.Min(table,SwapUsd.Value);}}
@@ -88,12 +88,13 @@ namespace BNBIntelligence {
    var first=legs[0].Order;return legs.Select(l=>{if(l.Order==first||!l.Order.Cut)return l;var o=l.Order.Copy();o.Gas=first.Gas;o.FeePct=first.FeePct;if(!(o.SlipPct>0))o.SlipPct=first.SlipPct;var c=l.Copy();c.Order=o;return c;}).ToArray();
   }
   // What the pool pays for each dollar that enters, compared with its price before any order: 1 = no impact.
-  static double Pays(ExecLeg l,ExecRules rules,double value,double price,int on,double held,ref bool beyond){
+  static double Pays(ExecLeg l,ExecRules rules,double value,double price,int on,ExecKept kept,ref bool beyond){
    if(!(value>0))return 0;var o=l.Order;if(on<Impact)return 1-PaperMath.Impact(value,o.Liquidity);
    // The liquidity of the source was seen with the price of the order. Another price moves it, like the reserves that were read.
    var p=(l.Pool??ExecPool.Of(o.Price,o.Liquidity,0)).At(price);if(!p.Ok)return 0;p.Beyond=false;double at=p.Price;
-   if(held>0)Take(p,held);if(on>=Together)Ahead(p,l,rules);
-   double got=o.Buy?p.Out(value)*at/value:p.Back(value/at)/value;beyond|=p.Beyond;return got;
+   if(kept!=null){double depth=p.Kind==AmmKind.Concentrated?p.Depth:Math.Sqrt((p.Tokens+p.GhostTokens)*(p.Usd+p.GhostUsd));if(o.Buy)kept.First=kept.Last=depth;else if(kept.Last>0){kept.Own*=depth/kept.Last;kept.Others*=depth/kept.First;kept.Last=depth;if(kept.Own+kept.Others>0)Take(p,kept.Own+kept.Others);p.Usd*=kept.Grown;}}double k=p.Tokens*p.Usd;if(on>=Together)Ahead(p,l,rules);
+   double got=o.Buy?p.Out(value)*at/value:p.Back(value/at)/value;beyond|=p.Beyond;
+   if(kept!=null&&rules.FeeStays&&p.Kind==AmmKind.ConstantProduct&&k>0){if(o.Buy)p.Usd+=kept.Fee;else p.Tokens+=kept.Fee;kept.Grown*=p.Tokens*p.Usd/k;}return got;
   }
   // What the other wallets put in the pool: their gas and the fee of the terminal never get there, and the tax of the token stays on the way. One order at a time, in equal parts.
   static void Ahead(ExecPool p,ExecLeg l,ExecRules rules){
@@ -105,22 +106,28 @@ namespace BNBIntelligence {
   // The transaction carries a minimum: what the price of the order promised, less the slippage of the agent. The price that moved and our own other wallets both count.
   static bool Over(ExecLeg l,ExecRules rules){
    var o=l.Order;if(o.Blocked||l.Never||!(o.Gross>0))return false;bool b=false;double f=l.FillPrice>0?l.FillPrice.Value:o.Price,q=o.Gross/o.Price;
-   double said=o.Buy?Pays(l,rules,o.Gross,o.Price,Impact,0,ref b)/o.Price:Pays(l,rules,o.Gross,o.Price,Impact,0,ref b)*o.Price,got=o.Buy?Pays(l,rules,o.Gross,f,Together,0,ref b)/f:Pays(l,rules,q*f,f,Together,0,ref b)*f;return got<said*(1-o.SlipPct/100)*(1-1e-9);
+   double said=o.Buy?Pays(l,rules,o.Gross,o.Price,Impact,null,ref b)/o.Price:Pays(l,rules,o.Gross,o.Price,Impact,null,ref b)*o.Price,got=o.Buy?Pays(l,rules,o.Gross,f,Together,null,ref b)/f:Pays(l,rules,q*f,f,Together,null,ref b)*f;return got<said*(1-o.SlipPct/100)*(1-1e-9);
   }
+  // Only for the limit in which the impact stays in the pool. Own and Others = tokens that left it and did not come back. Who withdraws liquidity takes the same part of both sides, so
+  // what our purchase left there shrinks with the pool: First and Last = its size at the purchase and at the last order. Grown = how much the fees that stayed made the product of its two sides grow. Fee = the fee of
+  // this order, in what enters: dollars in a purchase, tokens in a sale. The fixed deviation of the agent is a worse price, and not money that entered the pool, so it is never here.
+  sealed class ExecKept {public double Own,Others,First,Last,Grown=1,Fee;}
   // The pool as it would be if our own purchase had stayed in it: the same trades of the others, with these tokens in our hands.
   static void Take(ExecPool p,double tokens){
    if(p.Kind==AmmKind.Concentrated){double left=1/p.Root-tokens/p.Depth;if(!(left>0))return;double to=1/left;p.Usd+=p.Depth*(to-p.Root);p.Root=to;p.Tokens=Math.Max(0,p.Tokens-tokens);return;}
    double x=p.Tokens+p.GhostTokens,y=p.Usd+p.GhostUsd;if(tokens>=x)return;double usd=x*y/(x-tokens)-y;p.Tokens=Math.Max(0,p.Tokens-tokens);p.Usd+=usd;
   }
   static double Run(ExecLeg[] legs,ExecRules rules,int on,bool stays,ref bool beyond){
-   var c=rules.Chain;double gasNew=rules.GasUsd,deposit=on>=Gas?c.DepositUsd(rules.CoinUsd):0,approve=on>=Gas?rules.ApproveUsd:0,bought=1;
+   var c=rules.Chain;double gasNew=rules.GasUsd,deposit=on>=Gas?c.DepositUsd(rules.CoinUsd):0,approve=on>=Gas?rules.ApproveUsd:0,bought=1;var kept=stays?new ExecKept():null;
    var buy=legs[0];double cash=0,qty=0;double paid=buy.Order.Gross;if(on>=Failure){cash-=buy.Failed*gasNew;if(buy.Never)return cash;}
-   bought=1-Part(buy.Order.Tax);qty=Tokens(buy,rules,on,ref beyond);cash-=paid;
+   bought=1-Part(buy.Order.Tax);qty=Tokens(buy,rules,on,kept,ref beyond);if(stays&&bought>0)kept.Own=qty/bought;cash-=paid;
    bool approved=false,open=true;
    foreach(var l in legs.Skip(1)){
-    var o=l.Order;double part=Math.Max(0,Math.Min(1,l.Fraction)),q=qty*part,outside=qty;bool all=part>=1;if(on>=Failure&&l.Failed>0){cash-=l.Failed*gasNew;if(!approved){cash-=approve;approved=true;}}qty-=q;if(o.Blocked||on>=Failure&&l.Never)continue;
+    var o=l.Order;double part=Math.Max(0,Math.Min(1,l.Fraction)),q=qty*part;bool all=part>=1;if(on>=Failure&&l.Failed>0){cash-=l.Failed*gasNew;if(!approved){cash-=approve;approved=true;}}qty-=q;if(o.Blocked||on>=Failure&&l.Never)continue;
     bool fill=on>=Fill&&l.FillPrice>0;double price=fill?l.FillPrice.Value:o.Price,gross=q*price,x=gross,keep=1-Part(o.Tax);if(!(o.Liquidity>0)&&(on<Impact||l.Pool==null))gross=x=0;
-    bool output=OnOutput(l,rules);if(on>=Tax)x*=keep;if(on>=Fees&&!output)x*=1-PoolFee(l,rules);x*=Pays(l,rules,x,price,on,stays&&bought>0?outside/bought:0,ref beyond);if(on>=Fees&&output)x=AfterFee(l,rules,x);if(on<Tax)x*=keep;if(!fill)x*=1-o.SlipPct/100;
+    bool output=OnOutput(l,rules);if(on>=Tax)x*=keep;double sent=x;if(on>=Fees&&!output)x*=1-PoolFee(l,rules);
+    // In this limit the other wallets that sell before this one also left their purchases in the pool.
+    if(stays){kept.Others=bought>0?l.AheadTokens/bought:0;kept.Fee=(sent-x)/price;}x*=Pays(l,rules,x,price,on,kept,ref beyond);if(stays)kept.Own=Math.Max(0,kept.Own-sent/price);if(on>=Fees&&output)x=AfterFee(l,rules,x);if(on<Tax)x*=keep;if(!fill)x*=1-o.SlipPct/100;
     x-=on>=Fees?x*rules.ProtocolPct/100:gross*o.FeePct/100;x-=on>=Gas?gasNew+(approved?0:approve):o.Gas;
     // Nobody pays the network to receive less than it charges: the tokens stay, and are worth nothing.
     if(x>0){cash+=x;approved=true;if(all)open=false;}
@@ -128,11 +135,11 @@ namespace BNBIntelligence {
    return open?cash:cash+deposit;
   }
   // What the purchase leaves in the wallet.
-  static double Tokens(ExecLeg buy,ExecRules rules,int on,ref bool beyond){
-   var o=buy.Order;double paid=o.Gross,x=Math.Max(0,paid-(on>=Gas?rules.GasUsd+rules.Chain.DepositUsd(rules.CoinUsd):o.Gas)-paid*(on>=Fees?rules.ProtocolPct:o.FeePct)/100),price=o.Price;bool fill=on>=Fill&&buy.FillPrice>0;if(on>=Fees)x=AfterFee(buy,rules,x);
-   if(fill)price=buy.FillPrice.Value;else x*=1-o.SlipPct/100;double keep=1-Part(o.Tax);if(on<Tax)x*=keep;x*=Pays(buy,rules,x,price,on,0,ref beyond);if(on>=Tax)x*=keep;return x/price;
+  static double Tokens(ExecLeg buy,ExecRules rules,int on,ExecKept kept,ref bool beyond){
+   var o=buy.Order;double paid=o.Gross,x=Math.Max(0,paid-(on>=Gas?rules.GasUsd+rules.Chain.DepositUsd(rules.CoinUsd):o.Gas)-paid*(on>=Fees?rules.ProtocolPct:o.FeePct)/100),price=o.Price;bool fill=on>=Fill&&buy.FillPrice>0;if(on>=Fees){double net=AfterFee(buy,rules,x);if(kept!=null)kept.Fee=x-net;x=net;}
+   if(fill)price=buy.FillPrice.Value;else x*=1-o.SlipPct/100;double keep=1-Part(o.Tax);if(on<Tax)x*=keep;x*=Pays(buy,rules,x,price,on,kept,ref beyond);if(on>=Tax)x*=keep;return x/price;
   }
-  public static double Held(ExecLeg buy,ExecRules rules){bool b=false;return Tokens(buy,rules,Names.Length,ref b);}
+  public static double Held(ExecLeg buy,ExecRules rules){bool b=false;return Tokens(buy,rules,Names.Length,null,ref b);}
   static double PoolFee(ExecLeg l,ExecRules rules){return l.Pool!=null&&l.Pool.Trust==PoolTrust.Read?l.Pool.Fee:l.Pool!=null&&l.Pool.Fee>0?l.Pool.Fee:rules.DexFeePct/100;}
   static double Part(double? pct){return Math.Max(0,Math.Min(100,pct??0))/100;}
  }

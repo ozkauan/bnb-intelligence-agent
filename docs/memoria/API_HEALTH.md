@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 30/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -50,7 +50,7 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.
 - **Os nós oficiais da BNB Chain não aceitam `eth_getLogs`.** Não substituem o PublicNode nas transferências.
 
-- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto.
+- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto. Elas só contam o que este programa pergunta: outro programa no mesmo endereço de internet fica fora da conta. Depois de um 429 sem prazo, os estudos ficam 610 s sem perguntar, com ou sem a opção (medido em 31/12/2026).
 - **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
 ## Limites dos nós das outras redes
 

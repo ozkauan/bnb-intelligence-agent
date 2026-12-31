@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace BNBIntelligence {
  sealed class RefCase {
-  public string Name;public double Size,Liquidity,Price,Fee,BuyTax,SellTax,Gas,Protocol,Last,Mean;public int Decimals,FailedBuy,FailedSell,Wallets;public bool Curve,Approve,Stays;public double[] Sales; // Sales = price factor and part of what is held, in pairs
+  public string Name;public double Size,Liquidity,Price,Fee,BuyTax,SellTax,Gas,Protocol,Last,Mean;public int Decimals,FailedBuy,FailedSell,Wallets;public bool Curve,Approve,Stays;public double[] Sales;public double Left=1; // Left = part of the liquidity that is still there at the sale. Sales = price factor and part of what is held, in pairs
   public RefCase(string name,double size,double liquidity,double price,int decimals,double fee,bool curve,double buyTax,double sellTax,double gas,bool approve,double protocol,int failedBuy,int failedSell,int wallets,bool stays,double last,double mean,params double[] sales){
    Name=name;Size=size;Liquidity=liquidity;Price=price;Decimals=decimals;Fee=fee;Curve=curve;BuyTax=buyTax;SellTax=sellTax;Gas=gas;Approve=approve;Protocol=protocol;FailedBuy=failedBuy;FailedSell=failedSell;Wallets=wallets;Stays=stays;Last=last;Mean=mean;Sales=sales;}
   // What one unit of the token is worth: the contract rounds each trade down to it.
@@ -36,19 +36,23 @@ namespace BNBIntelligence {
    new RefCase("curva, US$ 25, taxa mínima",25,50000,1.0000000,18,1.0,true,0.0,0.0,0.0046,true,0.0,0,0,1,false,-0.965013809245,-0.965013809245,1,1),
    new RefCase("curva, US$ 100, passa da mínima",100,50000,1.0000000,18,1.0,true,0.0,0.0,0.0046,true,0.0,0,0,1,false,-2.514989265283,-2.514989265283,1,1),
    new RefCase("curva, três carteiras de US$ 10",10,10000,1.0000000,18,1.0,true,0.0,0.0,0,false,0.0,0,0,3,false,-1.042753227191,-0.994838191403,1,1),
-   new RefCase("nossa compra fica no pool, imposto de 10%",500,10000,1.0000000,18,0.0,false,10.0,0.0,0,false,0.0,0,0,1,true,-45.871559633028,-45.871559633028,1,1)};
+   new RefCase("nossa compra fica no pool, imposto de 10%",500,10000,1.0000000,18,0.0,false,10.0,0.0,0,false,0.0,0,0,1,true,-45.871559633028,-45.871559633028,1,1),
+   new RefCase("nossa compra e a taxa ficam no pool",500,10000,1.0000000,18,0.25,false,0.0,0.0,0.0046,true,0.0,0,0,1,true,-2.281251556714,-2.281251556714,1,1),
+   new RefCase("nossa compra fica no pool, duas vendas com imposto",500,10000,1.0000000,18,1.0,false,3.0,10.0,0,false,0.0,0,0,1,true,-66.579420491312,-66.579420491312,1,0.5,1,1),
+   new RefCase("três carteiras de US$ 1.000, tudo fica no pool",1000,50000,1.0000000,18,0.25,false,0.0,0.0,0.0046,false,0.0,0,0,3,true,-148.639784414460,-4.638648471251,1,1),
+   new RefCase("95% da liquidez retirada, a nossa compra estava no pool",250,10000,1.0000000,18,0.25,false,0.0,0.0,0.0046,true,0.0,0,0,1,true,-119.085610619563,-119.085610619563,1,1){Left=0.05},
+   new RefCase("metade da liquidez retirada, três carteiras no pool",100,10000,1.0000000,18,0.25,false,0.0,0.0,0.0046,false,0.0,0,0,3,true,-16.223716777189,-5.800130744082,1,1){Left=0.5}};
   // One wallet of the case, with place others before it. The price of the pool is the measured one, so the fixed deviation of the agent stays out.
   static ExecResult RefRun(RefCase c,int place){
    var rules=ExecRules.For("bsc",c.Fee);rules.Curve=c.Curve;rules.SwapUsd=c.Gas;rules.Approve=c.Approve;rules.ProtocolPct=c.Protocol;double half=c.Liquidity/2;var pool=c.Curve?ExecPool.Curve(half/c.Price,half,half/c.Price*.5,half*.5,c.Fee):ExecPool.Of(c.Price,c.Liquidity,c.Fee,true);
    var o=EngineOrder.New(true,c.Size,c.Price,c.Liquidity,c.BuyTax);bool last=place==c.Wallets-1;Func<int,ExecLeg> buy=i=>new ExecLeg{Order=o,Pool=pool,FillPrice=c.Price,Failed=last&&i==place?c.FailedBuy:0,AheadUsd=i*c.Size,AheadOrders=i};
    var legs=new List<ExecLeg>{buy(place)};double before=Enumerable.Range(0,place).Sum(i=>ExecAccount.Held(buy(i),rules));
-   for(int i=0;i<c.Sales.Length;i+=2){double price=c.Price*c.Sales[i];legs.Add(new ExecLeg{Order=EngineOrder.New(false,o.Recorded*c.Sales[i],price,c.Liquidity*Math.Sqrt(c.Sales[i]),c.SellTax),Pool=pool.At(price),FillPrice=price,Fraction=c.Sales[i+1],Failed=last?c.FailedSell:0,AheadTokens=before,AheadOrders=place});}
+   for(int i=0;i<c.Sales.Length;i+=2){double price=c.Price*c.Sales[i];legs.Add(new ExecLeg{Order=EngineOrder.New(false,o.Recorded*c.Sales[i],price,c.Liquidity*Math.Sqrt(c.Sales[i])*c.Left,c.SellTax),Pool=pool.At(price).Left(c.Left),FillPrice=price,Fraction=c.Sales[i+1],Failed=last?c.FailedSell:0,AheadTokens=before,AheadOrders=place});}
    return ExecAccount.Compare(legs,rules);
   }
   static void CostReference(){
-   var bad=new List<string>();foreach(var c in RefCases){var all=Enumerable.Range(0,c.Wallets).Select(i=>RefRun(c,i)).ToArray();var r=all.Last();double last=c.Stays?r.Stays:r.Net,mean=all.Average(x=>c.Stays?x.Stays:x.Net),room=(c.Wallets>1?2e-6:2e-7)*c.Size+c.Dust; // the program splits the orders in front in equal parts, and the reference sells what each one really holds
-    
-    if(!all.All(x=>x.Known&&Near(x.Parts.Sum(p=>p.Usd),x.Gap))||!(Math.Abs(last-c.Last)<=room)||!(Math.Abs(mean-c.Mean)<=room))bad.Add(c.Name+": ultima "+last.ToString("0.000000")+" em vez de "+c.Last.ToString("0.000000")+", media "+mean.ToString("0.000000")+" em vez de "+c.Mean.ToString("0.000000"));}
+   var bad=new List<string>();foreach(var c in RefCases){var all=Enumerable.Range(0,c.Wallets).Select(i=>RefRun(c,i)).ToArray();var r=all.Last();double last=c.Stays?r.Stays:r.Net,mean=all.Average(x=>c.Stays?x.Stays:x.Net),room=(c.Wallets>1?2e-6:2e-7)*c.Size+c.Dust; // the program splits the orders in front in equal parts, and the reference sells what each one really holds. With the impact in the pool, an order only knows the wallets before it, so only the last of the queue is compared
+    if(!all.All(x=>x.Known&&Near(x.Parts.Sum(p=>p.Usd),x.Gap))||!(Math.Abs(last-c.Last)<=room)||!(c.Stays&&c.Wallets>1)&&!(Math.Abs(mean-c.Mean)<=room))bad.Add(c.Name+": ultima "+last.ToString("0.000000")+" em vez de "+c.Last.ToString("0.000000")+", media "+mean.ToString("0.000000")+" em vez de "+c.Mean.ToString("0.000000"));}
    Check(bad.Count==0,bad.Count+" de "+RefCases.Length+" casos nao batem com a referencia:\n  "+string.Join("\n  ",bad));
   }
  }

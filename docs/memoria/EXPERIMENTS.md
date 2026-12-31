@@ -42,7 +42,7 @@ Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REV
 
 ### Rodada P1, execução simulada
 
-Regras X2 desde a P1.1, que não se misturam com as X1. Desligada por padrão, nada publicado. Relatórios: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) e [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md), que confere a conta com uma referência independente. O laboratório 43 do Duet não está no projeto.
+Regras X3 desde a P1.1, que não se misturam com as X1 e as X2. Desligada por padrão, nada publicado. Relatórios: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) e [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md), que confere a conta com uma referência independente. Os 78 valores do laboratório 43 do Duet foram reproduzidos em C# (`p1.1 custos duet 43`). A proximidade com o estudo 10 na BNB Chain vem de premissas que se cancelam e não confirma nenhum dos dois.
 
 | Hipótese | Situação | O que falta |
 |---|---|---|
@@ -77,7 +77,7 @@ Opção `scanner_corrigido`, desligada de fábrica. Só simulação e registros 
 | S5 | O corte de 30 linhas sem liquidez esconde tokens recém-pedidos | Inconclusiva: 126 tokens em condição de ter sido cortados | Não se sabe se a fonte tinha preço |
 | S9 | A página de tendência merece o mesmo ritmo | **Refutada**, exploratória: cerca de 1,4% dos que passaram no filtro de mercado | Repetir em amostra nova |
 
-Os 17 vetores do laboratório 44 do Duet não estão no projeto e não foram reproduzidos. Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
+Laboratório 44 do Duet, 31/12/2026: os 17 vetores rodaram no C# e os oito casos falhos se confirmaram na fila experimental da P1. Sete foram corrigidos (regras D2). O V08 sozinho foi recusado, porque contradiz o V07. Três dos defeitos existiam também no scanner corrigido e foram corrigidos (S3). Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
 
 ### Rodada P1, sinais forenses
 
@@ -100,7 +100,7 @@ Evidência: [sinais forenses](../../REVISAO-P1-FORENSE.md).
 | # | Hipótese | Situação | Evidência ou o que falta |
 |---|---|---|---|
 | A1 | A detecção de queda na BNB chega a 539 s no p95, como no estudo 27 | **Refutada** no arranjo atual: 41 s sem falhas e 56 s com 30% das consultas perdidas | 1.000 simulações por caso. Minutos só aparecem com fila única sem prioridade ou com a fonte parada |
-| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a fonte para, recusa a todos ou repete um preço antigo. Pronta atrás da opção `filas_saida`, desligada (P1.1). Falta uma coorte própria no uso real |
+| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a fonte para, recusa a todos ou repete um preço antigo. Conferida com o laboratório 44 do Duet: no limite da fonte, as respostas às saídas vão de 96,6% a 100%. Em recusa curta a todos volta um pouco depois do que hoje. Pronta atrás da opção `filas_saida`, desligada (P1.1). Falta uma coorte própria no uso real |
 | A3 | Ler o pool na BNB Chain cobre a queda do DEX Screener | Apoiada em simulação: p95 de 572 s cai para 10 s | Falta a rede real |
 | A4 | Salto de preço sem apoio da liquidez é comum | **Refutada**: cerca de 0,1% de 66.055 mudanças | Uma sessão da 521 |
 

@@ -90,9 +90,9 @@ namespace BNBIntelligence {
    scoutAsked=now;wait=web.Refusal(ask);scoutQuoteWait=wait??"";if(wait!=null)return;
    scoutAsking=true;try{
     scout.Asking(asks,now);var got=await Task.Run(()=>web.Ask(ask));if(closing)return;var all=got.Ok?PublicApi.ScoutRows(got,ask.Url,ids):null;if(all==null){scoutQuoteWait=got.Why??"resposta ilegível";scout.Count(got.Issue==AskIssue.Limited?"a fonte limitou o candidato":"consultas do candidato sem resposta");}
-    var usable=(all??new List<Token>()).Where(ScoutMeasures).ToArray();var held=asks.ToDictionary(a=>a.Case.CA,a=>FoundCase.Is(a.Case.Reference)?a.Case.Pair:null,StringComparer.OrdinalIgnoreCase);
+    var usable=(all??new List<Token>()).Where(ScoutMeasures).ToArray();var held=asks.ToDictionary(a=>a.Case.CA,a=>a.Case,StringComparer.OrdinalIgnoreCase);
     // The result needs the same pool. The first quote takes the pool that the scanner would take.
-    var rows=PublicApi.Pick(usable.Where(t=>held[t.Address]==null||string.Equals(held[t.Address],t.Pair,StringComparison.OrdinalIgnoreCase))).ToDictionary(t=>t.Address,StringComparer.OrdinalIgnoreCase);
+    var rows=PublicApi.Pick(usable.Where(t=>held[t.Address].Takes(t.Pair))).ToDictionary(t=>t.Address,StringComparer.OrdinalIgnoreCase);
     scout.Answered(asks,all==null?ids:new string[0],rows,ScoutPasses,DateTime.UtcNow);
    }catch(Exception e){ScoutNote("consulta não concluída: "+e.GetType().Name);}finally{scoutAsking=false;}
   }
@@ -114,7 +114,7 @@ namespace BNBIntelligence {
   partial void ScoutExport(string stage){
    if(scout==null)return;Action<string,string,IEnumerable<object[]>> file=(name,header,rows)=>{using(var w=new StreamWriter(Path.Combine(stage,name),false,new UTF8Encoding(true))){w.WriteLine(header);foreach(var r in rows)w.WriteLine(string.Join(",",r.Select(DiagnosticsLog.Cell)));}};
    var s=DiscoverySummary.Of(scout);file("descoberta_casos.csv",DiscoveryBook.Header,scout.All.Select(scout.Cells));file("descoberta_comparacao.csv",DiscoveryGroup.Header,s.Groups.Select(g=>g.Cells()));
-   file("descoberta_tempos.csv","medida,casos,mediana_s,p95_s,maior_s",s.Delays.Concat(new[]{new KeyValuePair<string,double[]>("intervalo real entre renovações da página",renewals.Gaps.ToArray()),new KeyValuePair<string,double[]>("antecedência do candidato",s.Lead.ToArray())}).Select(d=>new object[]{d.Key,d.Value.Length,DiscoverySummary.At(d.Value,.5),DiscoverySummary.At(d.Value,.95),DiscoverySummary.At(d.Value,1)}));
+   file("descoberta_tempos.csv","medida,casos,mediana_s,p95_s,maior_s",s.Delays.Concat(new[]{new KeyValuePair<string,double[]>("intervalo real entre renovações da página",renewals.Gaps.ToArray()),new KeyValuePair<string,double[]>("antecedência do candidato",s.Lead.ToArray()),new KeyValuePair<string,double[]>("antecedência da fila sozinha, negativa quando chegou depois",s.Own.ToArray())}).Select(d=>new object[]{d.Key,d.Value.Length,DiscoverySummary.At(d.Value,.5),DiscoverySummary.At(d.Value,.95),DiscoverySummary.At(d.Value,1)}));
    file("descoberta_contagens.csv","item,quantidade",scout.Counts.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>new object[]{c.Key,c.Value}));
   }
   partial void ScoutReport(List<StudyReport> to){if(scout!=null)to.Add(new StudyReport{Front="P1-B",Title="Scanner e descoberta",Text=ScoutText()});}
@@ -127,7 +127,7 @@ namespace BNBIntelligence {
    b.Append("\r\nPágina de pools novos do scanner atual, desde que o programa abriu:\r\n  Renovações: "+renewals.Count+". Intervalo real: "+times(renewals.Gaps.ToArray())+".\r\n  Pedidos do scanner: "+(memory+sent+refused)+", dos quais "+sent+" foram à fonte, "+memory+" foram respondidos pela memória do programa e "+refused+" ficaram sem orçamento.\r\n  Páginas sem nenhuma linha repetida: "+renewals.Full+". Nelas, pools podem ter passado sem aparecer.\r\n\r\nTempos:\r\n");foreach(var d in s.Delays)b.Append("  "+char.ToUpper(d.Key[0],pt)+d.Key.Substring(1)+": "+times(d.Value)+"\r\n");
    b.Append("\r\nComparação dos pools criados enquanto os dois lados olhavam: "+s.Fair+". Fora da comparação, porque um dos lados não olhava: "+s.Unfair+".\r\n");
    if(s.Fair>0){foreach(var g in s.Groups)b.Append("  "+char.ToUpper(g.Side[0],pt)+g.Side.Substring(1)+": "+g.All+(g.All==0?"":". Passaram nos filtros de mercado: "+g.Passed+". Encerrados: "+g.Closed+", dos quais "+g.Dry+" perderam a liquidez, "+g.Rose+" subiram 50% em algum momento e "+g.Unknown+" ficaram sem medida aos 60 minutos. Mediana aos 60 minutos, com a perda total incluída: "+(g.Move.HasValue?g.Move.Value.ToString("0.0",pt)+"%":"sem dados"))+".\r\n");
-    b.Append("  Antecedência do candidato nos que o scanner atual cotou: "+times(s.Lead.ToArray())+". Ele cotou antes em "+s.Lead.Count(v=>v>0)+", e zero quer dizer que o scanner atual foi o primeiro.\r\n");}
+    b.Append("  Antecedência do candidato nos que o scanner atual cotou: "+times(s.Lead.ToArray())+". Ele cotou antes em "+s.Lead.Count(v=>v>0)+", e zero quer dizer que o scanner atual foi o primeiro.\r\n  A fila sozinha cotou antes em "+s.Own.Count(v=>v>0)+" e depois em "+s.Own.Count(v=>v<0)+". Em "+s.NoOwn+" ela não perguntou, porque o scanner atual já tinha a cotação.\r\n");}
    b.Append("\r\nRecusados por motivo que pode passar: "+s.Recheckable+". Reavaliados depois de sair do radar: "+s.Rechecked+". Passaram depois nos filtros de mercado: "+s.Returned+", e em "+s.ReturnedAlone+" o scanner atual não viu isso.\r\n");
    if(scout.Counts.Count>0){b.Append("\r\nContagens:\r\n");foreach(var c in scout.Counts.OrderByDescending(c=>c.Value))b.Append("  "+c.Value+": "+c.Key+"\r\n");}foreach(var n in scoutNotes)b.Append("  "+n+"\r\n");
    b.Append("\r\nPassar nos filtros de mercado não é aprovação: contrato, gráfico e cadeia não são consultados para estes tokens. Subir 50% não é lucro, porque nada diz que a venda seria possível. Nenhum filtro mudou.");return b.ToString();

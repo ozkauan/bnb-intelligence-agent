@@ -25,6 +25,10 @@ namespace BNBIntelligence {
   Book CheckLedger(string name,Book value,bool restored){
    var j=new LedgerFile(LedgerPath(name),js,InitialCash(name));j.Load();ledgers[name]=j;string rescue=RescuePath(name);var joined=LedgerMatch.None;
    try{joined=j.Join(rescue);}catch(IOException e){NoteIntegrity(name,"Emergencia","a cópia de emergência ainda não pode ser juntada: "+e.GetType().Name);}catch(UnauthorizedAccessException e){NoteIntegrity(name,"Emergencia","a cópia de emergência ainda não pode ser juntada: "+e.GetType().Name);}
+   if(value==null&&j.N>0){
+    // No trace of the wallet file or of any copy. Its first save never ended, or everything but the journal was taken away: whole, the journal is the wallet.
+    var b=j.Rebuild();if(b!=null&&BookIssue(b,InitialCash(name))==null){b.Revision=DateTime.UtcNow.Ticks;Atomic(BookPath(name),js.Serialize(b));ledgerRecovered[name]=j.N;NoteIntegrity(name,"Recriada pelo diário","o arquivo não existia, e as "+j.N+" operações do diário financeiro foram devolvidas",j.N);value=b;}
+   }
    if(value==null){if(j.N>0||j.Open.Count>0)throw new Exception("arquivo ausente, mas o diário financeiro dela tem "+j.N+" operações. Nada foi recriado."+(j.Rebuild()==null?" O diário também está danificado.":" O diário está inteiro, e o arquivo pode ser recriado por ele."));j.Forget();return null;}
    var v=j.Judge(value,InitialCash(name),BookIssue);
    if(joined==LedgerMatch.Conflict){Block(name,value,"a cópia de emergência não continua o diário financeiro");return Compared(name,j,value);}
@@ -58,9 +62,9 @@ namespace BNBIntelligence {
   // The recovery already told what it did. With the journal, what may be missing is known.
   void Reword(string end){int i=recoveries.Count-1;recoveries[i]=recoveries[i].Replace("Operacoes feitas depois disso podem faltar.",end);}
   void Renew(string name,Book b,string why){
-   string path=LedgerPath(name),kept=path+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture);string hold=ledgers[name].Hold;
+   string path=LedgerPath(name),kept=path+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture);string hold=ledgers[name].Hold;bool accepted=ledgers[name].ReleasedAt!=null;
    try{File.Move(path,kept);}catch(IOException){return;}catch(UnauthorizedAccessException){return;}
-   var j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));try{j.Append(new List<LedgerEntry>{j.Whole(b,hold==null?LedgerEntry.Start:LedgerEntry.Block,BuildNumber,hold??why)});}catch(IOException){}catch(UnauthorizedAccessException){}
+   var j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));try{j.Append(new List<LedgerEntry>{j.Whole(b,hold!=null?LedgerEntry.Block:accepted?LedgerEntry.Release:LedgerEntry.Start,BuildNumber,hold??why)});}catch(IOException){}catch(UnauthorizedAccessException){}
   }
   void DropRescue(string name){try{string f=RescuePath(name);if(File.Exists(f))File.Delete(f);}catch(IOException){}catch(UnauthorizedAccessException){}}
 
@@ -129,13 +133,16 @@ namespace BNBIntelligence {
    LedgerFile j;if(!ledgers.TryGetValue(name,out j))return false;string wrong;var list=j.Pending(b,BuildNumber,"gravada na pasta de emergência",out wrong);if(list.Count==0)return true;
    try{j.Rescue(list,RescuePath(name));LogIntegrity(name,"Cópia de emergência","",list.Count);return true;}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return false;}
   }
+  bool lossTold;
+  // How many operations of a wallet are on the disk. The permanent history receives only these, so it never tells one that the wallet may still lose.
+  int KeptTrades(string name,Book b){LedgerFile j;return !storageFault||!ledgers.TryGetValue(name,out j)?b.History.Count:Math.Min(j.N,b.History.Count);}
   // The last chance to write, when the program closes with the disk refusing. again = asks the person, and only when an operation exists nowhere but in the memory.
-  internal void FinalSave(Func<string,bool> again=null){
+  internal bool FinalSave(Func<string,bool> again=null){
    while(true){
-    if(storageFault&&!storageRetry)return;storageFault=false;SaveAll();if(!storageFault){storageRetry=false;storageIssue=null;WriteWent();return;}
+    if(storageFault&&!storageRetry)return true;storageFault=false;SaveAll();if(!storageFault){storageRetry=false;storageIssue=null;WriteWent();return true;}
     var lost=books.Where(x=>{LedgerFile j;return ledgers.TryGetValue(x.Key,out j)&&x.Value.History.Count>j.N&&!RescueLedger(x.Key,x.Value);}).Select(x=>Names.Label(x.Key)).ToArray();
-    if(lost.Length==0){if(writeFailing)ReadyFeed.Tell(ReadyFeed.WriteFailure,1,1);writeFailing=false;return;}
-    if(again==null||!again("O disco ainda recusa a gravação. A última operação simulada de "+string.Join(", ",lost)+" existe só na memória e se perde se o programa fechar agora.\n\n"+storageIssue+"\n\nLibere espaço ou acesso à pasta e tente de novo.")){ReadyFeed.Tell(ReadyFeed.WriteFailure,0,1,"o programa fechou com operação que nenhum disco aceitou");writeFailing=false;return;}
+    if(lost.Length==0){if(writeFailing)ReadyFeed.Tell(ReadyFeed.WriteFailure,1,1);writeFailing=false;return true;}
+    if(again==null||!again("O disco ainda recusa a gravação. A última operação simulada de "+string.Join(", ",lost)+" existe só na memória e se perde se o programa fechar agora.\n\n"+storageIssue+"\n\nLibere espaço ou acesso à pasta e tente de novo.")){if(!lossTold)ReadyFeed.Tell(ReadyFeed.WriteFailure,0,1,"o programa fechou com operação que nenhum disco aceitou");lossTold=true;writeFailing=false;return false;}
    }
   }
 
@@ -143,9 +150,11 @@ namespace BNBIntelligence {
   internal async Task CrossCheck(){try{await CrossRead();}finally{if(!closing){TellOpening();VaultCheck(DateTime.UtcNow);}}}
   async Task CrossRead(){
    if(journal==null||closing)return;var filter=new HistoryFilter{Types=new[]{History.Operation}};List<OperationFact> facts;
-   try{facts=await Task.Run(()=>journal.Read(filter).Select(OperationFact.Of).Where(f=>f!=null&&f.Origin!=History.FromPackage).ToList());}catch(Exception e){LogIntegrity("todas","Conferência adiada",e.GetType().Name,0);return;}if(closing)return;
+   try{facts=await Task.Run(()=>journal.Read(filter).Select(OperationFact.Of).Where(f=>f!=null&&(f.Origin==History.Live||f.Origin==History.FromWallet)).ToList());}catch(Exception e){LogIntegrity("todas","Conferência adiada",e.GetType().Name,0);return;}if(closing)return;
    foreach(var name in books.Keys.ToArray()){
-    LedgerFile j;if(!ledgers.TryGetValue(name,out j)||j.FirstAt==null)continue;var b=books[name];var since=History.Time(j.ReleasedAt??j.FirstAt); // what the person accepted is not asked again
+    LedgerFile j;if(!ledgers.TryGetValue(name,out j)||j.FirstAt==null)continue;var b=books[name];if(b.History.Count==0)continue;
+    // Since the first operation that the wallet has, so a loss from before the journal is seen too. What came before belongs to a wallet that was started again. What the person accepted is not asked again.
+    var first=b.History.Min(t=>t.Time.ToUniversalTime());var since=j.ReleasedAt!=null?History.Time(j.ReleasedAt):first<History.Time(j.FirstAt)?first:History.Time(j.FirstAt);
     var mine=new HashSet<string>(b.History.Select(t=>Mark(t.Address,t.Side==Ledger.Purchase,t.Time.ToUniversalTime())));
     int missing=facts.Count(f=>f.Wallet==name&&f.At>=since&&!mine.Contains(Mark(f.Address,f.Buy,f.At)));crossMissing[name]=missing;if(missing==0||IntegrityHold(name)!=null)continue;
     Block(name,b,"o histórico permanente tem "+missing+(missing==1?" operação que a carteira não tem":" operações que a carteira não tem"));Log("INTEGRIDADE: "+integrityNotes.Last());Notify(integrityNotes.Last(),"triangle-alert",Theme.Red);

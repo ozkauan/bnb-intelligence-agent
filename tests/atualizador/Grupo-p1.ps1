@@ -39,6 +39,8 @@ Caso '527, transicao, P1 com todos os estudos e volta' {
     $h1=@{};foreach($f in $diario){$h1[$f.Name]=Hash $f.FullName};$s=Ler-Estado 900 $x;& $igual $s 'transicao ignora as opcoes do motor';foreach($f in $diario){Conferir ((Hash $f.FullName) -eq $h1[$f.Name]) "a transicao mexeu no diario $($f.Name)"}
     $v=Ler-Estado 527 $x 6 'venda';Conferir ([int]$v.operacoes -eq [int]$s0.operacoes+1 -and $v.posicoes -eq '') "a 527 nao vendeu: $($v.operacoes)"
     foreach($volta in 1,2){$s=Ler-Estado 901 $x;foreach($k in 'caixa','posicoes','operacoes','gb','cota'){Conferir ($s[$k] -eq $v[$k]) "abertura $volta depois da venda na 527, $k`: $($s[$k]), era $($v[$k])"};Conferir ($s.integra -eq 'sim' -and $s.coorte -eq $m1.coorte) "abertura $volta`: integra $($s.integra), coorte $($s.coorte)"}
+    # Controle: a carteira antiga no lugar da atual e sem diario. So o historico permanente sabe da venda, e as entradas esperam a pessoa.
+    Remove-Item (Join-Path $x '*.diario');$velha=@(Get-ChildItem -LiteralPath $dados -Filter 'paper*.json'|Where-Object{(Get-Content -Raw -LiteralPath $_.FullName) -match '"History":\[\{'});Conferir ($velha.Count -ge 1) 'sem carteira com operacoes';foreach($f in $velha){Copy-Item -LiteralPath $f.FullName -Destination $x -Force};$s=Ler-Estado 901 $x;Conferir ($s.integra -eq 'nao') "carteira antiga aceita sem prova: integra $($s.integra)"
     Abrir $p '' 'Restaurar-versao.cmd';Conferir ((Numero "$p\Agent.cs") -eq 900) 'nao voltou';Abrir $p;Conferir ((Numero "$p\Agent.cs") -eq 900) 'reinstalou a P1 rejeitada'
     $s=Ler-Estado 900 (Copiar $dados);& $igual $s 'transicao depois da volta';$s=Ler-Estado 527 (Copiar $dados);& $igual $s '527 le os dados que passaram pela P1'
 }

@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static partial void LaneTests(Dictionary<string,Action> to,FakeNet net){
    to["p1.1 saidas desligadas"]=()=>LaneProgram(net,LanesOff);to["p1.1 saidas 429 do scanner"]=()=>LaneProgram(net,LaneScanner);to["p1.1 saidas 429 das saidas"]=()=>LaneProgram(net,LaneExits);
-   to["p1.1 saidas indisponibilidade"]=()=>LaneProgram(net,LaneOutage);to["p1.1 saidas falhas juntas"]=()=>LaneProgram(net,LaneTogether);to["p1.1 saidas orcamento"]=()=>LaneProgram(net,LaneBudget);to["p1.1 saidas diferencas"]=()=>LaneDifferences(net);to["p1.1 saidas evidencias"]=()=>{LaneFacts();LaneProgram(net,LaneEvidence);};
+   to["p1.1 saidas indisponibilidade"]=()=>LaneProgram(net,LaneOutage);to["p1.1 saidas falhas juntas"]=()=>LaneProgram(net,LaneTogether);to["p1.1 saidas orcamento"]=()=>LaneProgram(net,LaneBudget);to["p1.1 saidas diferencas"]=()=>LaneDifferences(net);to["p1.1 saidas laboratorio 44"]=()=>LaneProgram(net,LaneLab44);to["p1.1 saidas evidencias"]=()=>{LaneFacts();LaneProgram(net,LaneEvidence);};
   }
   const string Tokens="/tokens/v1";
   // One wallet with one position bought at 1, and the scanner that runs only when it is called.

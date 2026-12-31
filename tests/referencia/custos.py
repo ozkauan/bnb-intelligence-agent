@@ -18,12 +18,13 @@ class Pool:
             net=q*(10**6-s.fee); out=net*s.y//(s.x*10**6+net); s.x+=q; s.y-=out; return out
         X,Y=s.x+s.gx,s.y+s.gy; gross=min(s.y,Y*q//(X+q)); s.x+=q; s.y-=gross; return max(0,gross-max(gross*s.fee//10**6,s.min))
 def usd(v): return int(F(str(v))*W)
-def run(size,liq,price=1,dec=18,fee=2500,curve=False,minfee=0,buytax=0,selltax=0,gas=0,approve=0,prot=0,fb=0,fs=0,wallets=1,sales=((1,1),),stays=False):
+def run(size,liq,price=1,dec=18,fee=2500,curve=False,minfee=0,buytax=0,selltax=0,gas=0,approve=0,prot=0,fb=0,fs=0,wallets=1,sales=((1,1),),stays=False,left=1):
     half=F(str(liq))/2; y=int(half*W); x=int(half/F(str(price))*10**dec)
     g=(x//2,y//2) if curve else (0,0); p=Pool(x,y,g[0],g[1],fee,not curve,usd(minfee)); base=Pool(x,y,g[0],g[1],fee,not curve,usd(minfee))
     G,A=usd(gas),usd(approve); held=[];cash=[]
     for w in range(wallets):
         s=usd(size); inp=s-G-s*prot//10000; out=p.buy(inp); held.append(out-out*buytax//10000); cash.append(-s-(fb*G if w==wallets-1 else 0))
+    for m in (p,base): m.x=int(m.x*F(str(left))); m.y=int(m.y*F(str(left)))
     first=True
     for i,(k,part) in enumerate(sales):
         m=p if stays else base.at(F(str(k)))
@@ -56,10 +57,15 @@ CASES=[
  ("curva, US$ 100, passa da mínima",dict(size=100,liq=50000,fee=10000,curve=True,minfee=.4613,gas=.0046,approve=.00115325)),
  ("curva, três carteiras de US$ 10",dict(size=10,liq=10000,fee=10000,curve=True,minfee=.4613,wallets=3)),
  ("nossa compra fica no pool, imposto de 10%",dict(size=500,liq=10000,fee=0,buytax=1000,selltax=0,stays=True)),
+ ("nossa compra e a taxa ficam no pool",dict(size=500,liq=10000,gas=.0046,approve=.00115325,stays=True)),
+ ("nossa compra fica no pool, duas vendas com imposto",dict(size=500,liq=10000,fee=10000,buytax=300,selltax=1000,stays=True,sales=((1,.5),(1,1)))),
+ ("três carteiras de US$ 1.000, tudo fica no pool",dict(size=1000,liq=50000,gas=.0046,wallets=3,stays=True)),
+ ("95% da liquidez retirada, a nossa compra estava no pool",dict(size=250,liq=10000,gas=.0046,approve=.00115325,stays=True,left=.05)),
+ ("metade da liquidez retirada, três carteiras no pool",dict(size=100,liq=10000,gas=.0046,wallets=3,stays=True,left=.5)),
 ]
 # Prints the lines of the table in tests/CustosReferencia.cs: python3 custos.py
 if __name__=="__main__":
-    d=dict(price=1,dec=18,fee=2500,curve=False,minfee=0,buytax=0,selltax=0,gas=0,approve=0,prot=0,fb=0,fs=0,wallets=1,sales=((1,1),),stays=False)
+    d=dict(price=1,dec=18,fee=2500,curve=False,minfee=0,buytax=0,selltax=0,gas=0,approve=0,prot=0,fb=0,fs=0,wallets=1,sales=((1,1),),stays=False,left=1)
     for n,c in CASES:
         r=run(**c); a=dict(d,**c); b=lambda v:"true" if v else "false"
-        print('   new RefCase("%s",%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%d,%d,%d,%s,%.12f,%.12f,%s),'%(n,a["size"],a["liq"],"%.7f"%a["price"],a["dec"],a["fee"]/1e4,b(a["curve"]),a["buytax"]/100,a["selltax"]/100,a["gas"],b(a["approve"]),a["prot"]/100,a["fb"],a["fs"],a["wallets"],b(a["stays"]),r[-1],sum(r)/len(r),",".join("%s,%s"%x for x in a["sales"])))
+        print('   new RefCase("%s",%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%d,%d,%d,%s,%.12f,%.12f,%s)%s,'%(n,a["size"],a["liq"],"%.7f"%a["price"],a["dec"],a["fee"]/1e4,b(a["curve"]),a["buytax"]/100,a["selltax"]/100,a["gas"],b(a["approve"]),a["prot"]/100,a["fb"],a["fs"],a["wallets"],b(a["stays"]),r[-1],sum(r)/len(r),",".join("%s,%s"%x for x in a["sales"]),"" if a["left"]==1 else "{Left=%s}"%a["left"]))

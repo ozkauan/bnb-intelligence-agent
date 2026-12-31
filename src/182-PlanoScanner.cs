@@ -22,7 +22,7 @@ namespace BNBIntelligence {
 
  // One token, by its address in lower case. Several pools, pages and lists of a token are one case. The name and the symbol are never the identity.
  public sealed class ScanCase {
-  public string CA,From;public DateTime First,Listed,Paged,Next,Shown,Refused;public int Asks,Checks;public bool Failed,Extra,Turned;public WaitKind Wait; // Turned = its page put the money first, and today the row is read as the money. Shown = a pool with liquidity arrived. MinValue = it did not. Extra = the scanner of today would not be asking it now
+  public string CA,From;public DateTime First,Listed,Paged,Next,Shown,Refused;public int Asks,Checks,Away;public bool Failed,Extra,Turned;public WaitKind Wait; // Turned = its page put the money first, and today the row is read as the money. Away = questions made out of the pages, the only ones that make the next one wait longer. Shown = a pool with liquidity arrived. MinValue = it did not. Extra = the scanner of today would not be asking it now
  }
 
  // ---- What the scanner of today would ask in the same cycle, by its own three rules: the pages every 90 s, 120 s of memory, and an answer from memory that restarts the 90 s.
@@ -35,7 +35,7 @@ namespace BNBIntelligence {
  }
 
  public sealed class ScanPlan {
-  public const string Version="S2",NewPools="new_pools",Trending="trending_pools";
+  public const string Version="S3",NewPools="new_pools",Trending="trending_pools";
   public const int NewEvery=120,TrendingEvery=1800,InRequest=30,MostListed=90,ForgetMinutes=60,ListMinutes=10,KeepSeconds=240,MostCases=3000,MostPools=75,MostOthers=30;
   public readonly PageClock[] Pages={new PageClock(NewPools,NewEvery),new PageClock(Trending,TrendingEvery)};
   readonly Dictionary<string,ScanCase> cases=new Dictionary<string,ScanCase>(StringComparer.Ordinal);readonly Dictionary<string,KeyValuePair<DateTime,string[]>> lists=new Dictionary<string,KeyValuePair<DateTime,string[]>>(StringComparer.Ordinal);readonly object gate=new object();
@@ -52,9 +52,12 @@ namespace BNBIntelligence {
   public bool OnList(string name,IEnumerable<string> tokens,DateTime now){
    lock(gate){
     var all=tokens==null?new string[0]:tokens.Select(Id).Where(x=>x!=null).ToArray();var ids=all.Distinct(StringComparer.Ordinal).ToArray();if(ids.Length==0)return false;Repeated+=all.Length-ids.Length;
-    lists[name]=new KeyValuePair<DateTime,string[]>(now,ids);foreach(var ca in ids){var c=Take(ca,name,now);c.Listed=now;if(name==NewPools||name==Trending)c.Paged=now;}return true;
+    lists[name]=new KeyValuePair<DateTime,string[]>(now,ids);foreach(var ca in ids){var c=Take(ca,name,now);if(Is(c.Listed)&&now-c.Listed>TimeSpan.FromSeconds(KeepSeconds+Every(name)))Return(c,now);c.Listed=now;if(name==NewPools||name==Trending)c.Paged=now;}return true;
    }
   }
+  static int Every(string name){return name==Trending?TrendingEvery:NewEvery;}
+  // The token had left every page and list, and is back in one, as it happens when it gets another pool: its hour begins again. What is wrong in the contract stays wrong.
+  static void Return(ScanCase c,DateTime now){c.First=now;c.Next=now;c.Away=c.Checks=c.Asks=0;c.Shown=DateTime.MinValue;if(c.Wait!=WaitKind.Final)c.Wait=WaitKind.Unknown;}
   // What the agent said about the token. Each wallet says its own reason in the same cycle: one that may pass counts more than the maximum age or value of one profile.
   // What is wrong in the contract ends the case for everybody.
   public void Judged(string ca,string reason,bool refused,DateTime now){
@@ -76,7 +79,7 @@ namespace BNBIntelligence {
     foreach(var c in again.Take(room)){ask.Add(c.CA);set.Add(c.CA);if(Is(c.Shown)&&!Kept(c,now))c.Checks++;}
     Compare(set,first,now);
     Tracked=first.Length;Listed=listed.Length;Again=Math.Min(room,again.Length);Waiting=again.Length-Again;Requests=requests;Rescued+=Again;failed=new string[0];
-    foreach(var ca in ask){ScanCase c;if(!cases.TryGetValue(ca,out c))continue;c.Asks++;c.Next=now+(Is(c.Shown)?Recheck.After(Recheck.Passing(c.Wait)?c.Wait:WaitKind.Market,c.Checks):TimeSpan.FromSeconds(Math.Min(600,45*Math.Pow(1.6,Math.Min(12,c.Asks-1)))));}
+    foreach(var ca in ask){ScanCase c;if(!cases.TryGetValue(ca,out c))continue;c.Asks++;if(!seen.Contains(ca)&&!Kept(c,now))c.Away++;c.Next=now+(Is(c.Shown)?Recheck.After(Recheck.Passing(c.Wait)?c.Wait:WaitKind.Market,c.Checks):TimeSpan.FromSeconds(Math.Min(600,45*Math.Pow(1.6,Math.Min(12,c.Away)))));}
     var parts=new List<string[]>();for(int i=0;i<ask.Count;i+=InRequest)parts.Add(ask.Skip(i).Take(InRequest).ToArray());return parts;
    }
   }
@@ -102,7 +105,7 @@ namespace BNBIntelligence {
 
   // ---- What came back. A request without an answer says nothing about its tokens: they keep their place and are the first of the next cycle.
   public void Answered(IEnumerable<string> asked,ICollection<string> withPool,DateTime now){lock(gate){var ok=new HashSet<string>(withPool,StringComparer.OrdinalIgnoreCase);foreach(var ca in asked){ScanCase c;if(!cases.TryGetValue(ca.ToLowerInvariant(),out c))continue;c.Failed=false;if(ok.Contains(ca)&&!Is(c.Shown))c.Shown=now;}}}
-  public void Unanswered(IEnumerable<string> asked){lock(gate){var a=asked.Select(x=>x.ToLowerInvariant()).ToArray();failed=failed.Concat(a).ToArray();Held+=a.Length;foreach(var ca in a){ScanCase c;if(!cases.TryGetValue(ca,out c))continue;c.Failed=true;told.Add(new[]{"pedido sem resposta",ca,"sai do radar","fica no radar sem cotação válida"});}}}
+  public void Unanswered(IEnumerable<string> asked){lock(gate){var a=asked.Select(x=>x.ToLowerInvariant()).ToArray();failed=failed.Concat(a).ToArray();Held+=a.Length;foreach(var ca in a){ScanCase c;if(!cases.TryGetValue(ca,out c))continue;c.Failed=true;if(c.Away>0)c.Away--;told.Add(new[]{"pedido sem resposta",ca,"sai do radar","fica no radar sem cotação válida"});}}}
   // The tokens of the requests that failed in this cycle. The window keeps them without a valid quote, instead of forgetting the audit that they already had.
   public string[] FailedNow{get{lock(gate)return failed.ToArray();}}
   // The same two limits of today. Inside them, a token that is seen for the first time comes before one that the agent already knows, and what was asked comes before what only the search brought.

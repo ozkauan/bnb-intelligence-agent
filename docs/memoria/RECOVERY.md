@@ -13,7 +13,7 @@ Atualizado em 30/12/2026. O que fazer quando algo dá errado, sem perder o hist�
 | Atualizador novo com defeito | Feche o programa e execute `Restaurar-atualizador.cmd`, na pasta do aplicativo. A versão instalada e os dados não mudam |
 | Arquivo de carteira danificado ou ausente | O programa recupera sozinho da cópia `.bak` ou das cópias diárias de 7 dias, avisa na tela e guarda o original. Operações posteriores à cópia podem faltar |
 | O mesmo, com o diário financeiro da rodada P1.1, ainda não publicada | As operações que faltam na cópia voltam pelo diário (`.json.diario`), e o aviso diz quantas. Se não houver prova de que nada falta, a carteira mantém posições e saídas e **não compra** até a pessoa decidir em Portfólio › Histórico › Integridade |
-| Nenhuma cópia legível, mas o diário está inteiro (P1.1) | O programa pergunta se deve recriar a carteira pelo diário. O arquivo ilegível fica guardado |
+| Nenhuma cópia legível, mas o diário está inteiro (P1.1) | Com o arquivo ilegível no lugar, o programa pergunta se deve recriar a carteira pelo diário e guarda o ilegível. Sem arquivo nem cópia, ela volta sozinha pelo diário. Para começar do zero de propósito, mova também o `.diario` |
 | Fechar com o disco recusando gravação (P1.1) | A operação fica no diário ou na cópia de emergência, na pasta temporária do usuário, e volta na próxima abertura. Só pergunta se nenhum dos dois aceitou |
 | Entender um caso de integridade (P1.1) | Os arquivos originais ficam em `evidencias-integridade/`, com SHA-256. O programa nunca apaga essa pasta. Ela tem dados de operações: não envie ao repositório |
 | Nenhuma cópia legível | O programa não recria nada. Restaure a pasta de um backup |

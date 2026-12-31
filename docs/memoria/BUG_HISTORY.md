@@ -10,6 +10,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
 | A página de pools novos só é baixada a cada 180 a 240 s, com ciclo de 30 s. É por ela que 99% dos pools são descobertos | Desde a 510 | **Confirmado** na P1. Causa: resposta da memória (120 s) reinicia a espera de 90 s. Teste `p1 descoberta renovacao do scanner atual`. **Corrigido atrás da opção `scanner_corrigido`**, desligada de fábrica (P1.1). Ligar abre outra coorte. [Relatório](../../REVISAO-P11-SCANNER.md) |
 | Um pedido do scanner sem resposta apaga do radar até 30 tokens e a auditoria deles. Quando uma das duas páginas da GeckoTerminal falha, o que ela tinha trazido antes é jogado fora | Motor, até a 527 | **Confirmado** na P1.1 (`p1.1 scanner janela` e `falhas`). Corrigido atrás da mesma opção `scanner_corrigido` |
+| A fila experimental de pools novos alongava a espera depois de uma recusa, prendia o token por 48 horas, seguia só o primeiro pool e perdia o que chegava com o estudo cheio | Só o estudo da P1, desligado | **Confirmado** com os vetores do laboratório 44 do Duet. Corrigido na P1.1 (`p1.1 scanner vetores do Duet`). O scanner corrigido repetia três dos erros, também resolvidos (`vetores no corrigido`) |
 | O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. **Corrigido atrás da opção `filas_saida`**, desligada de fábrica (P1.1, [saídas](../../REVISAO-P11-SAIDAS.md)). Ligar abre outra coorte |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
@@ -31,7 +32,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
 | Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
-| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais sete pontos | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
+| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais onze pontos. O limite "o impacto fica no pool" chegava a mostrar lucro numa retirada de liquidez | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).
@@ -44,6 +45,9 @@ Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integri
 | Pico da venda parcial perdido em uma queda | Duas gravações para um só passo |
 | Falha no registro de custos deixava caixa creditado sem a venda no histórico | O caixa mudava antes de um passo que podia falhar |
 | Dois danos no mesmo segundo paravam a simulação | Nome repetido para o arquivo danificado |
+| Os estudos ouviam uma compra ou venda antes de ela entrar na carteira (A1 do laboratório 46) | O aviso saía no começo da operação. Agora sai depois da gravação |
+| Operação que só existia na memória ia para o histórico permanente, e a sessão era marcada como bem encerrada (A4) | O histórico não olhava se a carteira tinha gravado |
+| Troca de arquivo interrompida com o `.tmp` completo, e queda na primeira compra de uma carteira (A5) | A abertura não lia o `.tmp`, e parava quando só havia o diário |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 

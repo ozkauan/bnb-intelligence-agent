@@ -1,6 +1,6 @@
 # P1.1, frente E: central de prontidão operacional
 
-31/12/2026. Base: `07ed405` (integração da P1.1, sobre o PR 46). A seção 8 traz a revisão feita com o laboratório 45. Sem merge, publicação, instalação nem número de build. Só dados fictícios.
+31/12/2026. Base: `56d9489` (integração da P1.1, sobre o PR 46). A seção 8 traz a revisão feita com o laboratório 45. Sem merge, publicação, instalação nem número de build. Só dados fictícios.
 
 ## 1. O que existe agora
 
