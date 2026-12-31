@@ -51,6 +51,7 @@ Todos em código novo desta rodada. Nenhum chegou a uma versão publicada.
 | Defeito | Situação | Causa e impacto | Correção e teste |
 |---|---|---|---|
 | As duas fontes da confirmação podiam ser a mesma | Confirmado, corrigido | Um mercado em confirmação já tem preço pela cadeia, e a segunda pergunta ia à cadeia também. A compra esperava e expirava | A segunda fonte é escolhida pela origem. `p2 conjunto ciclo` |
+| Uma compra em espera parava o scanner daquela rede | Confirmado **só com os sites reais**, corrigido | Cada confirmação pedia a cotação outra vez, a cada poucos segundos, e um mercado parado voltava para a espera sem fim. Isso gastou a cota: em minutos, 84 de 85 mercados ficaram sem preço atual | A espera usa a leitura da cadeia feita com as posições, sem pedido próprio, e o que expira descansa dois minutos. `p2 ciclo confirmacao` e `compra` |
 | A recusa da auditoria sumia do registro | Confirmado, corrigido | Uma recusa anterior por dado que faltava calava as seguintes por 30 minutos | A auditoria é sempre registrada, e dado que falta virou espera. `p2 conjunto recusa` |
 | Uma consulta à rede nascia ligada | Confirmado, corrigido | O preço depois da venda começaria sozinho ao atualizar | Nasce desligada e liga junto com as redes. `p0 contrato opcoes e telas` |
 | A autorização da Ethereum não acompanhava o gas | Confirmado, corrigido | Custo fixo da tabela, baixo demais com gas alto | Sobe na mesma proporção. `p2 contrato contas` |

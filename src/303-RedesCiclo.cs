@@ -66,13 +66,13 @@ namespace BNBIntelligence {
 
  // The cycle of one network in Paper Mode. Exits and Entries run in two threads: a slow audit never delays a stop. Nothing here can send an order: a purchase is a line in the book.
  public sealed class NetTrader {
-  public const string Wallet="Carteira única";public const int AuditSeconds=180,CostSeconds=300,AskSeconds=9,CostMinutes=15,IsolateMinutes=30,DoubtSeconds=120,MostWatches=3,AuditsPerStep=2,MarkSeconds=60,RepeatMinutes=30;
+  public const string Wallet="Carteira única";public const int AuditSeconds=180,CostSeconds=300,AskSeconds=15,RestSeconds=120,CostMinutes=15,IsolateMinutes=30,DoubtSeconds=120,MostWatches=3,AuditsPerStep=2,MarkSeconds=60,RepeatMinutes=30;
   public readonly string Chain;public readonly NetBook Book;readonly Func<DateTime> utc;readonly Func<double> mono;readonly Func<double?,NetCost> cost;readonly object gate=new object();NetRules rules;
-  readonly Dictionary<string,Mark> marks=new Dictionary<string,Mark>(StringComparer.Ordinal);readonly List<Watch> watches=new List<Watch>();readonly Queue<NetNews> news=new Queue<NetNews>();readonly Dictionary<string,Told> told=new Dictionary<string,Told>(StringComparer.Ordinal);
+  readonly Dictionary<string,Mark> marks=new Dictionary<string,Mark>(StringComparer.Ordinal);readonly List<Watch> watches=new List<Watch>();readonly Dictionary<string,double> rests=new Dictionary<string,double>(StringComparer.Ordinal);readonly Queue<NetNews> news=new Queue<NetNews>();readonly Dictionary<string,Told> told=new Dictionary<string,Told>(StringComparer.Ordinal);
   NetCharge charge;double chargeAt=double.NegativeInfinity,nextCost=double.NegativeInfinity,markAt=double.NegativeInfinity,high,savedHigh;double? coin;DateTime coinAt;string state="começando",block,fault,costText;bool working,loaded,damaged,closed;KeyValuePair<string,int>[] funnel=new KeyValuePair<string,int>[0],reasons=new KeyValuePair<string,int>[0];int known;DateTime lastExit,lastEntry;
   static readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
   sealed class Mark {public double Opened,Audited=double.NegativeInfinity,PricedAt,Doubt=double.NegativeInfinity,LastPeak;public DateTime PriceAt;public double? Price,Net;public string Origin,Why,Critical,WhyTold;public bool Stuck,Isolated;public int Empty;public NetQuote Quote;public NetFill Fill;}
-  sealed class Watch {public NetSeen Seen;public NetLook Look;public NetQuote Last;public double Since,Planned,Asked=double.NegativeInfinity;public bool Queue;public DateTime Decided;public SafetyVerdict Safety;}
+  sealed class Watch {public NetSeen Seen;public NetLook Look;public NetQuote Last;public double Since,Planned,Asked=double.NegativeInfinity;public double? Base;public NetQuote Dex;public bool Queue;public DateTime Decided;public SafetyVerdict Safety;}
   sealed class Told {public double At;public string What;public bool Safety;}
   // cost = asks the network what a trade costs; it waits for the internet.
   public NetTrader(string chain,string folder,string build,NetRules rules,Func<double?,NetCost> cost,Func<DateTime> utc=null,Func<double> mono=null){Chain=chain;this.rules=rules;this.cost=cost;this.utc=utc??(()=>DateTime.UtcNow);this.mono=mono??(()=>since.Elapsed.TotalSeconds);Book=new NetBook(chain,folder,build);}
@@ -158,7 +158,7 @@ namespace BNBIntelligence {
    foreach(var x in seen){n[0]++;bool old;lock(gate)old=Book.Already(x.Key.Address);var look=NetFilter.Look(x,r,now);if(old)look.Gates.Insert(0,new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira"));
     if(look.Gates.Count>0){add(Kind(look.Gates[0].Text));Refuse(x,look,null,look.Gates);continue;}n[1]++;next.Add(new KeyValuePair<NetSeen,NetLook>(x,look));}
    int asked=0;foreach(var x in next.OrderByDescending(x=>x.Value.Score)){
-    if(closed)return;var k=x.Key.Key;var c=Spend(x.Key.Quote,0,0,r);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,null,new List<NetGate>{c});continue;}n[2]++;
+    if(closed)return;var k=x.Key.Key;double rest;bool resting;lock(gate)resting=rests.TryGetValue(k.ToString(),out rest)&&mono()<rest;if(resting){add("Observado há pouco, espera nova tentativa");continue;}var c=Spend(x.Key.Quote,0,0,r);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,null,new List<NetGate>{c});continue;}n[2]++;
     var v=a.Last(k);if(v==null||utc()>=v.ExpiresAt){if(asked>=AuditsPerStep){add("Na fila da auditoria");continue;}asked++;v=Audit(a,k,x.Key.Quote,StudyPriority.Normal);}
     var g=Allowed(v,k);if(g.Count>0){add(Kind(g[0].Text));Refuse(x.Key,x.Value,v,g);if(!g.All(y=>y.Wait))s.Follow(k,utc().AddHours(24));continue;}n[3]++;
     c=Spend(x.Key.Quote,v.BuyTaxPct,v.SellTaxPct,r);if(c==null&&stop!=null)c=new NetGate(RefusalKind.Portfolio,stop);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,v,new List<NetGate>{c});s.Follow(k,utc().AddHours(24));continue;}n[4]++;
@@ -182,14 +182,18 @@ namespace BNBIntelligence {
   }
   // An order needs two more quotes that are really new: one to confirm it and another one to fill it. Everything is checked again each time.
   void Follow(Watch w,INetScanner s,ISafetyDesk a){
-   double age=mono()-w.Since;NetRules r;lock(gate)r=rules.Copy();var k=w.Seen.Key;if(age>(w.Queue?r.QueueMost:r.WatchMost)){Drop(w,new NetGate(RefusalKind.Data,w.Queue?"Ordem expirou sem cotação nova":"Observação expirou sem cotação nova"));return;}if(!w.Queue&&age<r.WatchLeast||mono()-w.Asked<AskSeconds)return;w.Asked=mono();
-   var price=s.Fresh(k);if(price==null||!price.Ok||price.Quote==null||price.At<=w.Last.Received||(utc()-price.At).TotalSeconds>r.QuoteSeconds)return;var q=Complete(price.Quote,w);if(q.Price==w.Last.Price&&q.Volume5==w.Last.Volume5&&q.Buys5==w.Last.Buys5&&q.Sells5==w.Last.Sells5)return;
+   double age=mono()-w.Since;NetRules r;lock(gate)r=rules.Copy();var k=w.Seen.Key;if(age>(w.Queue?r.QueueMost:r.WatchMost)){Drop(w,new NetGate(RefusalKind.Data,w.Queue?"Ordem expirou sem cotação nova":"Observação expirou sem cotação nova"));return;}if(!w.Queue&&age<r.WatchLeast)return;
+   // What waits here is already quoted with the positions, from the reserves of the chain and together with them. Asking for each one would spend the quota that finds the other markets.
+   var price=s.Price(k);NetPrice other=null;bool chain=price!=null&&price.Ok&&price.Quote!=null&&price.Origin=="cadeia"&&price.At>w.Last.Received;
+   if(chain){other=s.Cross(k);bool moved=w.Base.HasValue&&price.Price!=w.Base,dex=other!=null&&other.Ok&&other.Quote!=null;if(!w.Base.HasValue)w.Base=price.Price;if(!moved&&(!dex||Same(other.Quote,w.Dex??w.Last)))return;}
+   else{if(mono()-w.Asked<AskSeconds)return;w.Asked=mono();price=s.Fresh(k);}
+  if(price==null||!price.Ok||price.Quote==null||price.At<=w.Last.Received||(utc()-price.At).TotalSeconds>r.QuoteSeconds)return;var q=Complete(price.Quote,chain&&other!=null&&other.Ok&&other.Quote!=null?other.Quote:w.Last);if(!chain&&Same(q,w.Last))return;
    var seen=new NetSeen{Key=k,Quote=q,Discovered=w.Seen.Discovered,Created=w.Seen.Created,From=w.Seen.From,KnownMoney=w.Seen.KnownMoney,Series=w.Seen.Series.Concat(new[]{q}).ToArray()};var look=NetFilter.Look(seen,r,utc());if(look.Gates.Count>0){Drop(w,look.Gates.ToArray());return;}
-   if(!w.Queue){lock(gate){w.Queue=true;w.Since=mono();w.Planned=q.Price.Value;w.Last=q;w.Seen=seen;w.Look=look;w.Decided=utc();}return;}
+   if(!w.Queue){lock(gate){w.Queue=true;w.Since=mono();if(chain){w.Base=price.Price;if(other!=null&&other.Ok)w.Dex=other.Quote;}w.Planned=q.Price.Value;w.Last=q;w.Seen=seen;w.Look=look;w.Decided=utc();}return;}
    if(Math.Abs(q.Price.Value/w.Planned-1)*100>r.FillTolerancePct){Drop(w,new NetGate(RefusalKind.Market,"Preço fugiu mais de "+r.FillTolerancePct+"% antes da compra"));return;}
    var v=Audit(a,k,q,StudyPriority.Normal);var g=Allowed(v,k);if(g.Count>0){w.Safety=v;Drop(w,g.ToArray());return;}
    // What is being confirmed is already held by the scanner, so its price may already be the one of the chain. It is the second voice then, and Cross would answer with the first one.
-   var other=s.Price(k);if(other==null||!other.Ok||other.Origin==price.Origin)other=s.Cross(k);var second=NetFilter.Second(price,other,r.MaxGapPct);if(second!=null){if(second.Wait&&age+15<r.QueueMost)return;Drop(w,second);return;}
+   if(other==null){other=s.Price(k);if(other==null||!other.Ok||other.Origin==price.Origin)other=s.Cross(k);}var second=NetFilter.Second(price,other,r.MaxGapPct);if(second!=null){if(second.Wait&&age+15<r.QueueMost)return;Drop(w,second);return;}
    lock(gate){
     // The audit and the second price took time, and the quote may have grown old meanwhile.
     if(closed||!watches.Contains(w)||(utc()-price.At).TotalSeconds>r.QuoteSeconds)return;string stop=Stop(utc());var c=stop!=null?new NetGate(RefusalKind.Portfolio,stop):Book.Already(k.Address)?new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira"):Spend(q,v.BuyTaxPct,v.SellTaxPct,r);if(c!=null){Drop(w,c);return;}
@@ -197,8 +201,10 @@ namespace BNBIntelligence {
    }
   }
   // A price of the chain has no volume nor trades. They are the ones of the last answer of the market, while it is recent.
-  static NetQuote Complete(NetQuote q,Watch w){
-   var o=w.Last;if(q.Volume5.HasValue&&q.Change5.HasValue&&q.Cap.HasValue||(q.Received-o.Received).TotalSeconds>NetFilter.QuoteSeconds)return q;var c=q.Copy();c.Volume5=q.Volume5??o.Volume5;c.Buys5=q.Buys5??o.Buys5;c.Sells5=q.Sells5??o.Sells5;c.Change5=q.Change5??o.Change5;c.Cap=q.Cap??(o.Cap.HasValue&&o.Price>0?o.Cap*q.Price/o.Price:null);c.Liquidity=q.Liquidity??o.Liquidity;return c;
+  // The same market data again: nobody traded and the window of five minutes did not move, or the source repeated its answer.
+  static bool Same(NetQuote a,NetQuote b){return a.Price==b.Price&&a.Volume5==b.Volume5&&a.Buys5==b.Buys5&&a.Sells5==b.Sells5;}
+  static NetQuote Complete(NetQuote q,NetQuote o){
+   if(q.Volume5.HasValue&&q.Change5.HasValue&&q.Cap.HasValue||(q.Received-o.Received).TotalSeconds>NetFilter.QuoteSeconds)return q;var c=q.Copy();c.Volume5=q.Volume5??o.Volume5;c.Buys5=q.Buys5??o.Buys5;c.Sells5=q.Sells5??o.Sells5;c.Change5=q.Change5??o.Change5;c.Cap=q.Cap??(o.Cap.HasValue&&o.Price>0?o.Cap*q.Price/o.Price:null);c.Liquidity=q.Liquidity??o.Liquidity;return c;
   }
   void Fill(Watch w,NetQuote q,NetLook look,SafetyVerdict v,NetRules r){
    var f=NetMath.Buy(r.Entry,q,v.BuyTaxPct,charge,r.SlipPct);if(!f.Ok)return;var now=utc();
@@ -216,7 +222,8 @@ namespace BNBIntelligence {
    if(v!=null){d[TradeTraits.BuyTax]=v.BuyTaxPct;d[TradeTraits.SellTax]=v.SellTaxPct;d[TradeTraits.Unknowns]=v.Checks.Count(c=>c.State==SafetyMark.Unknown);}if(charge!=null)d[TradeTraits.RoundTrip]=NetMath.RoundTripPct(rules.Entry,q,v==null?0:v.BuyTaxPct,v==null?0:v.SellTaxPct,charge,rules.SlipPct);TradeTraits.Derive(d);return d;
   }
   static Dictionary<string,string> Labels(AssetKey k,NetLook x){var d=new Dictionary<string,string>{{"dex",k.Dex}};if(x!=null&&x.Profile!=null)d["perfil"]=x.Profile.Name;if(x!=null&&x.Setup!=null)d["setup"]=x.Setup;if(x!=null&&x.Structure!=null)d["grafico"]=x.Structure;return d;}
-  void Drop(Watch w,params NetGate[] why){lock(gate)if(!watches.Remove(w))return;Refuse(w.Seen,w.Look,w.Safety,why.ToList(),true);}
+  // Without the pause, a market that nobody trades would be watched, audited and dropped for ever.
+  void Drop(Watch w,params NetGate[] why){lock(gate){if(!watches.Remove(w))return;if(rests.Count>2000)rests.Clear();rests[w.Seen.Key.ToString()]=mono()+RestSeconds;}Refuse(w.Seen,w.Look,w.Safety,why.ToList(),true);}
   // A refusal is told once for each reason. What only waits for time is not a refusal. The audit is always told: a reason of the market from before never hides it.
   void Refuse(NetSeen s,NetLook look,SafetyVerdict v,List<NetGate> gates,bool order=false){
    if(!order&&gates.All(g=>g.Wait))return;bool safety=gates.Any(g=>g.Kind==RefusalKind.Safety);string id=s.Key.ToString(),what=string.Join("|",gates.Select(g=>Kind(g.Text)));lock(gate){Told t;if(told.TryGetValue(id,out t)&&(t.What==what||!order&&!(safety&&!t.Safety)&&mono()-t.At<RepeatMinutes*60))return;if(told.Count>5000)told.Clear();told[id]=new Told{At=mono(),What=what,Safety=safety};}

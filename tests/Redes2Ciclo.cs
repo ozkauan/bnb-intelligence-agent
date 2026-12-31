@@ -7,11 +7,11 @@ namespace BNBIntelligence {
  // A scanner and an audit with fictitious markets, and a clock that the test moves. Nothing here asks the internet.
  sealed class FakeScan:INetScanner {
   public string Chain{get;set;}public string Rules{get{return "teste";}}public Func<DateTime> Now;public readonly List<NetSeen> Seen=new List<NetSeen>();public readonly Dictionary<string,NetQuote> Quotes=new Dictionary<string,NetQuote>();
-  public string PriceWhy,CrossWhy;public double CrossGap;public bool Empty,Broken;public AssetKey[] Held=new AssetKey[0];public readonly List<string> Followed=new List<string>();public int Crossed,FreshAsked;public Action OnCross;
+  public string PriceWhy,CrossWhy;public double CrossGap;public bool Empty,Broken;public AssetKey[] Held=new AssetKey[0];public readonly List<string> Followed=new List<string>();public int Crossed,FreshAsked;public Func<AssetKey,NetQuote> Chain2;public Action OnCross;
   public NetSeen[] Candidates(){return Seen.ToArray();}public void Hold(AssetKey[] keys){Held=keys;}public void Follow(AssetKey k,DateTime until){Followed.Add(k.Address);}
-  public NetPrice Price(AssetKey k){if(Broken)throw new InvalidOperationException("teste");NetQuote q;if(PriceWhy!=null||!Quotes.TryGetValue(k.Address,out q))return new NetPrice{Why=PriceWhy??"nunca cotado"};return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};}
+  public NetPrice Price(AssetKey k){if(Broken)throw new InvalidOperationException("teste");NetQuote q;if(Chain2!=null&&PriceWhy==null){var c=Chain2(k);return new NetPrice{Quote=c,Price=c.Price,At=c.Received,Origin=c.Origin};}if(PriceWhy!=null||!Quotes.TryGetValue(k.Address,out q))return new NetPrice{Why=PriceWhy??"nunca cotado"};return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};}
   public NetPrice Fresh(AssetKey k){FreshAsked++;return Price(k);}
-  public NetPrice Cross(AssetKey k){Crossed++;if(OnCross!=null)OnCross();if(Empty)return new NetPrice{Why="pool vazio",Quote=new NetQuote{Key=k,Origin="cadeia",RealUsd=0,DepthAt=Now(),Received=Now()}};if(CrossWhy!=null)return new NetPrice{Why=CrossWhy};var q=Quotes[k.Address];return new NetPrice{Quote=q,Price=q.Price*(1+CrossGap/100),At=Now(),Origin="cadeia"};}
+  public NetPrice Cross(AssetKey k){Crossed++;if(OnCross!=null)OnCross();if(Empty)return new NetPrice{Why="pool vazio",Quote=new NetQuote{Key=k,Origin="cadeia",RealUsd=0,DepthAt=Now(),Received=Now()}};if(CrossWhy!=null)return new NetPrice{Why=CrossWhy};var q=Quotes[k.Address];if(Chain2!=null)return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};return new NetPrice{Quote=q,Price=q.Price*(1+CrossGap/100),At=Now(),Origin="cadeia"};}
   public NetHealth Health(){return new NetHealth{Working=true,State="procurando"};}
  }
  sealed class FakeSafe:ISafetyDesk {
@@ -37,13 +37,13 @@ namespace BNBIntelligence {
   public void Now(NetSeen s,double? price=null){var q=Quote(s.Key,price??Price*1.16,T);s.Quote=q;s.Series=s.Series.Concat(new[]{q}).ToArray();Scan.Quotes[s.Key.Address]=q;}
   public void Pass(double seconds){T=T.AddSeconds(seconds);Mono+=seconds;}
   // Two confirmations with new quotes: a purchase, if nothing refuses it.
-  public NetDeskView Buy(bool on=true){for(int i=0;i<5;i++){foreach(var s in Scan.Seen)Now(s);Desk.EntryStep(on);Desk.ExitStep();News();Pass(10);}return Desk.View();}
+  public NetDeskView Buy(bool on=true){for(int i=0;i<7;i++){foreach(var s in Scan.Seen)Now(s);Desk.EntryStep(on);Desk.ExitStep();News();Pass(10);}return Desk.View();}
   void News(){foreach(var n in Desk.TakeNews())if(!Icons.Has(n.Icon))throw new Exception("icone desconhecido: "+n.Icon);} // a notice with an unknown icon would stop the window
   public NetDeskView At(double times,double seconds=10){Pass(seconds);foreach(var h in Desk.View().Held){var s=Scan.Seen.First(x=>x.Key.Address==h.Position.Address);Now(s,h.Position.EntryPrice*times);}Desk.ExitStep();News();return Desk.View();}
  }
  public partial class MainForm {
   static partial void DeskTests(Dictionary<string,Action> to,FakeNet net){
-   to.Add("p2 ciclo livro",Desk2Book);to.Add("p2 ciclo compra",Desk2Buy);to.Add("p2 ciclo recusas",Desk2Refuse);to.Add("p2 ciclo saidas",Desk2Exit);to.Add("p2 ciclo falhas",Desk2Faults);to.Add("p2 ciclo limites",Desk2Limits);to.Add("p2 ciclo redes",Desk2Apart);to.Add("p2 ciclo janela",()=>Desk2Window(net));
+   to.Add("p2 ciclo livro",Desk2Book);to.Add("p2 ciclo compra",Desk2Buy);to.Add("p2 ciclo recusas",Desk2Refuse);to.Add("p2 ciclo confirmacao",Desk2Chain);to.Add("p2 ciclo saidas",Desk2Exit);to.Add("p2 ciclo falhas",Desk2Faults);to.Add("p2 ciclo limites",Desk2Limits);to.Add("p2 ciclo redes",Desk2Apart);to.Add("p2 ciclo janela",()=>Desk2Window(net));
   }
   static string Desk2Folder(){string d=Path.Combine(Path.GetTempPath(),"desk2-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(d);return d;}
   static void Desk2(Action<string,List<object>> test){P2Clean();string d=Desk2Folder();var facts=new List<object>();TradeFeed.Listen("teste",facts.Add);try{test(d,facts);Check(TradeFeed.Refused==0,"nenhum fato malformado: "+TradeFeed.LastFlaw);}finally{NetBook.Broken=null;P2Clean();try{Directory.Delete(d,true);}catch(Exception){}}}
@@ -70,7 +70,7 @@ namespace BNBIntelligence {
   static void Desk2Buy(){foreach(var chain in StudiesP2.Networks)Desk2((d,facts)=>{
    var w=new DeskWorld(chain,d,facts);var v=w.Buy(false);Check(v.Held.Length==0&&v.State=="desligada"&&w.Safe.Asked==0,"desligada nao compra nem audita: "+v.State);
    w.Desk.EntryStep(true);v=w.Desk.View();Check(v.Held.Length==0&&v.Watching.Length==1&&w.Safe.Asked==1,"a primeira cotacao nunca compra: "+string.Join("; ",v.Reasons.Select(r=>r.Key)));
-   for(int i=0;i<4;i++){w.Pass(10);w.Desk.EntryStep(true);}Check(w.Desk.View().Held.Length==0,"cotacao repetida nao confirma");w.Pass(100);w.Desk.EntryStep(true);v=w.Buy();Check(v.Held.Length==1,"compra depois de duas cotacoes novas: "+string.Join("; ",v.Reasons.Select(r=>r.Key))+" / "+v.State);
+   for(int i=0;i<4;i++){w.Pass(10);w.Desk.EntryStep(true);}Check(w.Desk.View().Held.Length==0,"cotacao repetida nao confirma");w.Pass(100);w.Desk.EntryStep(true);v=w.Buy();Check(v.Held.Length==0&&v.Reasons.Any(x=>x.Key.StartsWith("Observado há pouco")),"o que expirou descansa antes de outra tentativa");for(int i=0;i<3&&v.Held.Length==0;i++)v=w.Buy();Check(v.Held.Length==1,"compra depois de duas cotacoes novas: "+string.Join("; ",v.Reasons.Select(r=>r.Key))+" / "+v.State);
    var p=v.Held[0].Position;Near(v.Cash,295,"caixa");Check(p.Cost==5&&p.Rules.Stop==20&&p.Cohort==v.Cohort&&p.Address==w.Token.Key.Address&&w.Scan.Held.Contains(w.Token.Key),"posicao com a regra e a coorte dela");Check(v.Held[0].Net<5&&v.Held[0].Net>3,"comecou valendo menos que a entrada, pelos custos: "+v.Held[0].Net);
    var e=facts.OfType<TradeEntry>().Single();Check(e.DecidedAt<e.At&&e.DiscoveredAt<e.DecidedAt&&e.DiscoveryPrice>0&&e.Costs.Complete&&e.Pool!=null&&e.Traits[TradeTraits.RoundTrip]>0&&e.Labels["perfil"]!=null,"registro completo da compra");Near(e.Costs.Known+e.Costs.Deposit.Value+e.Quantity*e.Price,5,"custos do registro");
    w.Buy();Check(w.Desk.View().Held.Length==1&&facts.OfType<TradeEntry>().Count()==1,"o mesmo ativo nao e comprado de novo");
@@ -80,6 +80,13 @@ namespace BNBIntelligence {
    w.Buy();Check(w.Desk.View().Held.Length==0,"vendido nao volta a ser comprado");w.Desk.Stop();
   });}
 
+  // What waits for the confirmation is quoted by the chain together with the positions: no question of its own, and the same rule about what is new.
+  static void Desk2Chain(){Desk2((d,facts)=>{
+   var w=new DeskWorld(Chains.Solana,d,facts);double price=w.Price*1.16;w.Scan.Chain2=k=>{var q=w.Quote(k,price,w.T);q.Origin="cadeia";q.Volume5=null;q.Buys5=q.Sells5=null;return q;};var still=w.Scan.Seen[0].Quote;
+   Action<bool> step=move=>{if(move)w.Now(w.Token,price*1.001);w.Desk.EntryStep(true);w.Desk.ExitStep();w.Pass(5);};w.Now(w.Token,price);step(false);for(int i=0;i<8;i++)step(false);
+   Check(w.Desk.View().Held.Length==0&&w.Desk.View().State=="confirmando compra"&&w.Scan.FreshAsked==0,"o mesmo preco lido de novo na cadeia nao confirma, e nada foi pedido so para isso: "+w.Scan.FreshAsked);
+   price*=1.002;step(true);step(true);price*=1.002;step(true);step(true);var v=w.Desk.View();Check(v.Held.Length==1&&w.Scan.FreshAsked==0,"dois negocios na cadeia confirmam e compram: "+v.State+" "+string.Join("; ",v.Reasons.Select(x=>x.Key)));Near(v.Held[0].Position.EntryPrice,price/1.002,"ao preco da cadeia naquela hora");
+  });}
   static void Desk2Refuse(){
    Action<string,Action<DeskWorld>,string> no=(name,change,reason)=>Desk2((d,facts)=>{var w=new DeskWorld(Chains.Ethereum,d,facts);change(w);var v=w.Buy();Check(v.Held.Length==0&&v.Cash==300,name+": nao compra");string all=string.Join("; ",v.Reasons.Select(r=>r.Key).Concat(facts.OfType<TradeRefusal>().SelectMany(r=>r.Reasons).Select(r=>r.Text)));Check(all.Contains(reason),name+": motivo dito: "+all);w.Desk.Stop();});
    no("laudo aguardando",w=>w.Safe.State=SafetyState.Waiting,"Permissão perigosa");no("laudo recusado",w=>w.Safe.State=SafetyState.Refused,"Permissão perigosa");no("auditoria quebrada",w=>w.Safe.Throw=true,"Auditoria sem resposta");no("imposto desconhecido",w=>w.Safe.SellTax=null,"Laudo vencido");no("imposto alto",w=>w.Safe.SellTax=6,"Imposto acima");
