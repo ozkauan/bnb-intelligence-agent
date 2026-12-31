@@ -33,7 +33,7 @@ namespace BNBIntelligence {
   internal List<StudyReport> ChainReports(){var list=new List<StudyReport>();Guard("Relatório risco",()=>RiskReport(list));Guard("Relatório carteiras",()=>WalletReport(list));Guard("Relatório acesso",()=>AccessReport(list));Guard("Relatório dados",()=>DataReport(list));RoundReports(list);return list;}
 
   // ---- Settings: one switch for each study
-  Control[] StudySwitches(bool round){return Studies.All.Where(s=>s.Front.StartsWith("P1",StringComparison.Ordinal)==round).Select(s=>{var key=s.Key;var x=PrefToggle(s.Title,()=>Studies.On(key),on=>{Prefs.Studies[key]=on;Studies.Use(Prefs.Studies);});tips.SetToolTip(x,s.Note);return (Control)x;}).ToArray();}
+  Control[] StudySwitches(string round){return Studies.Round(round).Select(s=>{var key=s.Key;var x=PrefToggle(s.Title,()=>Studies.On(key),on=>{Prefs.Studies[key]=on;Studies.Use(Prefs.Studies);});tips.SetToolTip(x,s.Note);return (Control)x;}).ToArray();}
   readonly ToolTip tips=new ToolTip();
 
   // ---- Laboratory: the texts of the studies

@@ -28,7 +28,7 @@ namespace BNBIntelligence {
  // Global header: brand, navigation, search, wallet and agent state. What does not fit goes to "Mais", never to a scroll bar.
  public sealed class HeaderBar:Surface {
   // Keys of the pages. The first ones are in the bar; the others are always one click away, in "Mais". The keys are also used in the saved files and never change.
-  public static readonly string[] Pages={"Pulse","Descobrir","Investigador","Portfólio","Agente","Narrativas","Laboratório","Replay","Diagnósticos","Configurações"};public const int Main=5;
+  public static readonly string[] Pages={"Pulse","Descobrir","Investigador","Portfólio","Agente","Redes","Narrativas","Laboratório","Replay","Diagnósticos","Configurações"};public const int Main=5;
   public static string Title(string page){return page=="Descobrir"?"Scanner":page;}
   ShellState s=new ShellState();public Action<string> Go;public Action Search,Bell,StartPause,AgentMenu,WalletMenu;
   public HeaderBar(){ToolStripManager.Renderer=new MenuPainter();Dock=DockStyle.Top;Height=Theme.S(56);BackColor=Theme.Bg;AccessibleName="Navegação principal";}

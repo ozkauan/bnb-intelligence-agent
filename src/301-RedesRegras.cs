@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace BNBIntelligence {
+ // The rules of the cycle of one network, as values. They begin equal to the defaults of the single wallet of BNB Chain, and changing one of them opens another cohort.
+ // The person may change them; no study and no model does.
+ public sealed class NetRules {
+  public const string Version="N1";
+  public string Chain;public double Start=300,Entry=5,TakeProfit=30,Stop=20,Trail=12,PartialPct=50,LiquidityFallPct=50;public int MaxMinutes=120,MaxPositions=3;
+  public double Exposure=15,DrawdownPct=15,DayLoss=10;public int LossRow=3;
+  public double SlipPct=1,FillTolerancePct=1,MaxTaxPct=5,MaxGapPct=15;public int QuoteSeconds=45,WatchLeast=8,WatchMost=90,QueueMost=45,ExitQuoteSeconds=30;
+  public static NetRules For(string chain){StudiesP2.Operate(chain);return new NetRules{Chain=chain};}
+  public NetRules Copy(){return (NetRules)MemberwiseClone();}
+  static string F(double x){return x.ToString("R",CultureInfo.InvariantCulture);}
+  // The profiles are the ones of the program, with their default limits.
+  public string Key(){return string.Join("|",new[]{Version,Chain,NetMath.Version,F(Start),F(Entry),F(TakeProfit),F(Stop),F(Trail),F(PartialPct),F(LiquidityFallPct),F(MaxMinutes),F(MaxPositions),F(Exposure),F(DrawdownPct),F(DayLoss),F(LossRow),F(SlipPct),F(FillTolerancePct),F(MaxTaxPct),F(MaxGapPct),F(QuoteSeconds),F(WatchLeast),F(WatchMost),F(QueueMost),F(ExitQuoteSeconds),ProfileSettings.Defaults().Key()});}
+  public string Cohort(string scanner,string safety){return Chain+"-"+Version+"-"+History.Hash(Key()+"|"+scanner+"|"+safety,8);}
+  public string Flaw(){
+   if(!(Start>=10&&Start<=1000000))return "saldo inicial de US$ 10 a US$ 1.000.000";if(!(Entry>=1&&Entry<=Start))return "entrada de US$ 1 até o saldo inicial";if(!(TakeProfit>0&&TakeProfit<=1000)||!(Stop>0&&Stop<=95)||!(Trail>0&&Trail<=95)||!(PartialPct>0&&PartialPct<100))return "alvo, stop ou trailing fora do limite";
+   if(MaxMinutes<1||MaxMinutes>1440||MaxPositions<1||MaxPositions>20||LossRow<1)return "prazo ou número de posições fora do limite";return !(Exposure>=Entry)||!(DrawdownPct>0&&DrawdownPct<=100)||!(DayLoss>0)?"limite de risco inválido":null;
+  }
+ }
+
+ // What the network charges for one order, read or supposed. The part supposed says so.
+ public sealed class NetCharge {
+  public double SwapUsd,ApprovalUsd,DepositUsd,FailureUsd,CoinUsd;public bool Measured;public string Text;public DateTime KnownAt;
+  public NetCharge Copy(){return (NetCharge)MemberwiseClone();}
+  // side = the cost of one trade that was read in the network. The premise of the table is a floor: a quiet minute never makes a trade cheaper than the usual one.
+  public static NetCharge Of(string chain,double? coinUsd,double? side,DateTime at){
+   var c=ChainCosts.Find(chain);if(c==null)return null;bool known=coinUsd>0&&side>=0;double coin=coinUsd>0?coinUsd.Value:c.CoinUsd.Base,table=c.GasUsd(0,coin);var r=new NetCharge{CoinUsd=coin,Measured=known,KnownAt=at,ApprovalUsd=c.Approval.Base*coin,DepositUsd=c.DepositUsd(coin)};
+   r.SwapUsd=chain==Chains.Solana?Math.Max(table,side??0):side.HasValue&&known?Math.Max(c.GasUsd(-1,coin),side.Value):table;
+   // Each reverted attempt pays the network. The rate is the one of all the wallets of the network, so it is a premise and not a measure of this program.
+   if(c.Reverted!=null){double p=c.Reverted.Base/100;r.FailureUsd=r.SwapUsd*p/(1-p);}r.Text=known?"lido na rede":"premissa da tabela de custos";return r;
+  }
+ }
+ // The result of one order. Why = it cannot be calculated, and then there is no number.
+ public sealed class NetFill {public string Why;public double Tokens,Usd,Deposit,Price;public OrderCosts Costs;public bool Ok{get{return Why==null;}}} // Usd = spent in a purchase, received in a sale. Price = what each token really cost or paid
+
+ // The accounts of a purchase, of a sale and of an exit. Pure: the operation and the hypotheses use these same functions.
+ public static class NetMath {
+  public const string Version="C1";
+  // Only a pool of constant product with its two balances declared: in the others the depth is not known, and an invented impact would be an invented price.
+  public static ExecPool Pool(NetQuote q,out string why){
+   why=null;if(q==null||!ObservationResearch.Positive(q.Price)||!ObservationResearch.Positive(q.Liquidity)){why="sem preço ou liquidez";return null;}if(!NetQuality.Constant(q)){why="formato do pool sem profundidade conhecida";return null;}
+   double? fee=ExecRules.FeeOf(q.Key.Chain,q.Key.Dex,q.Key.Pair);if(!fee.HasValue){why="taxa do pool desconhecida";return null;}
+   // The smaller side of the two readings counts: half of the declared liquidity, or what the balances really hold.
+   double usd=q.Liquidity.Value/2;if(q.LiqBase>0)usd=Math.Min(usd,q.LiqBase.Value*q.Price.Value);if(q.LiqQuote>0&&q.PriceNative>0)usd=Math.Min(usd,q.LiqQuote.Value*q.Price.Value/q.PriceNative.Value);
+   if(!(usd>0)){why="pool vazio";return null;}return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=q.LiqBase>0&&q.LiqQuote>0?PoolTrust.Derived:PoolTrust.Assumed,Source=q.Origin,Fee=fee.Value/100,Usd=usd,Tokens=usd/q.Price.Value};
+  }
+  static double Part(double pct){return Math.Max(0,Math.Min(100,pct))/100;}
+  // usd = everything that leaves the wallet, with the costs and the deposit inside.
+  public static NetFill Buy(double usd,NetQuote q,double? taxPct,NetCharge charge,double slipPct){
+   string why;var p=Pool(q,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de compra desconhecido"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(!(usd>0))return new NetFill{Why="valor inválido"};
+   double x=usd-charge.SwapUsd-charge.FailureUsd-charge.DepositUsd;if(!(x>0))return new NetFill{Why="a rede cobra mais que a entrada"};var c=new OrderCosts{Network=charge.SwapUsd+charge.FailureUsd,Deposit=charge.DepositUsd};
+   c.PoolFee=x*p.Fee;x-=c.PoolFee.Value;c.Slippage=x*slipPct/100;x-=c.Slippage.Value;double price=q.Price.Value,ideal=x/price,tokens=p.Out(x);c.Impact=(ideal-tokens)*price;double kept=tokens*(1-Part(taxPct.Value));c.Tax=(tokens-kept)*price;
+   return !(kept>0)?new NetFill{Why="a compra não entregaria nada"}:new NetFill{Tokens=kept,Usd=usd,Deposit=charge.DepositUsd,Price=usd/kept,Costs=c};
+  }
+  // approve = the first sale of this token pays the authorization, where the network has one. deposit = what comes back when nothing is left in the account.
+  // blocked = the contract does not let anyone sell: nothing is received, the deposit neither.
+  public static NetFill Sell(double tokens,NetQuote q,double? taxPct,NetCharge charge,double slipPct,bool approve,double deposit,bool blocked=false){
+   if(!(tokens>0))return new NetFill{Why="quantidade inválida"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(blocked)return new NetFill{Tokens=tokens,Usd=0,Price=0,Costs=new OrderCosts{Network=0,PoolFee=0,Tax=0,Impact=0,Slippage=0}};
+   string why;var p=Pool(q,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de venda desconhecido"};
+   double price=q.Price.Value,net=charge.SwapUsd+(approve?charge.ApprovalUsd:0);var c=new OrderCosts{Network=net+charge.FailureUsd,Deposit=deposit};double sent=tokens*(1-Part(taxPct.Value));c.Tax=(tokens-sent)*price;double after=sent*(1-p.Fee);c.PoolFee=(sent-after)*price;
+   double got=p.Back(after);c.Impact=after*price-got;c.Slippage=got*slipPct/100;double x=got-c.Slippage.Value-net-charge.FailureUsd;
+   // Nobody pays the network to receive less than it charges: the tokens stay and are worth nothing.
+   if(!(x+deposit>0))return new NetFill{Tokens=tokens,Usd=0,Price=0,Costs=c};x+=deposit;return new NetFill{Tokens=tokens,Usd=x,Deposit=deposit,Price=Math.Max(0,x-deposit)/tokens,Costs=c};
+  }
+  // How much of the entry is lost by buying and selling at once, in percent. Null = it cannot be known.
+  public static double? RoundTripPct(double usd,NetQuote q,double? buyTax,double? sellTax,NetCharge charge,double slipPct){var b=Buy(usd,q,buyTax,charge,slipPct);if(!b.Ok)return null;var s=Sell(b.Tokens,q,sellTax,charge,slipPct,true,b.Deposit);return s.Ok?(double?)((usd-s.Usd)/usd*100):null;}
+  // Why the position leaves, or null. netPct = result of what is left if it were sold now. wholePct = with what was already received. The same order of ExitRules, which this calls.
+  public static string Exit(NetRules r,bool partial,double peakPct,double entryLiquidity,double netPct,double wholePct,double? liquidity,string critical,double minutes){
+   if(critical!=null)return "Alerta de segurança: "+critical;if(netPct<=-r.Stop)return "Stop loss";if(minutes>=r.MaxMinutes)return "Prazo de "+r.MaxMinutes+" min";
+   if(entryLiquidity>0&&liquidity.HasValue&&liquidity<entryLiquidity*(1-r.LiquidityFallPct/100))return "Liquidez caiu mais de "+r.LiquidityFallPct.ToString("0.#",CultureInfo.InvariantCulture)+"%";
+   return partial&&wholePct<peakPct-r.Trail?"Trailing stop":null;
+  }
+  public static bool TakePartial(NetRules r,bool partial,double netPct){return !partial&&netPct>=r.TakeProfit;}
+ }
+}
