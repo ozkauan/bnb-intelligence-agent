@@ -12,6 +12,8 @@
 | D2, manifesto da exportação | Reproduzido na 527 e corrigido | Na dúvida, recusa antes de alterar qualquer arquivo |
 | Decisões do motor | Comparadas com a 527 | Idênticas: 84.076 linhas, com e sem os estudos |
 
+**Build 528.** Preparada em 31/12/2026, sem merge nem publicação. O número, a última correção e o tamanho atual estão na [seção 19](#19-preparação-da-build-528).
+
 **Revisão corretiva.** A revisão independente deixou três apontamentos. Os três foram confirmados e corrigidos: [seção 18](#18-revisão-corretiva).
 
 **O que a próxima publicação precisa respeitar:** a primeira versão com esta mudança tem de caber em 2 MiB. Esta tem 2.060.131 bytes, e sobram 37.021. Só depois dela o código pode crescer.
@@ -391,3 +393,26 @@ Nenhum teste existente foi removido ou enfraquecido. [Comparação completa](htt
 | [PR 37, commit de documentos](https://github.com/ozkauan/bnb-intelligence-agent/pull/37/checks) | O último | Ver a página |
 
 A troca do atualizador continua com um clique e confirmação. Nada foi mesclado, publicado ou instalado.
+
+## 19. Preparação da build 528
+
+31/12/2026. O Claude fez a revisão no lugar do ChatGPT, a pedido do Kauan, e aprovou tecnicamente o PR 37 em `aae37fc`, com um defeito que não impedia a publicação. O Kauan pediu a correção. Este commit parte de `aae37fc`, e o PR 37 continua como estava. **Merge, publicação e instalação ainda dependem do Kauan.**
+
+**O defeito. Confirmado,** e já existia na 527. Se o programa perdesse todos os registros da base de aprendizado, a base nova recomeçava do número 1, sem nenhum salto. Ao exportar para a pasta antiga, o programa via "outros registros", avisava e refazia as tabelas só com o que era novo. As linhas antigas, que só existiam ali, eram apagadas. Uma base vazia também apagava.
+
+**A causa.** A proteção da seção 18 procura números que faltam. Na perda total, não falta nenhum.
+
+**A correção.** Quando o manifesto não prova que a pasta veio dos registros atuais, cada linha das tabelas precisa existir no programa. Se uma não existe, a exportação recusa antes de escrever e orienta a usar outra pasta. Vale também com o manifesto ausente ou ilegível. Se os registros voltaram em outra ordem e nada se perderia, a pasta é refeita, como antes.
+
+**O teste.** `aprendizado ultima copia`: cinco bases (vazia, nova pequena, nova maior, sem o fim e sem o começo) com oito estados da pasta, conferindo que nenhum arquivo muda. Falha em `aae37fc` e passa aqui. Dois testes antigos esperavam que a pasta de outra base fosse refeita. Eles passaram a exigir a recusa e a pasta intacta, porque aquele comportamento era o defeito.
+
+**O que mais mudou**
+
+| Arquivo | Mudança |
+|---|---|
+| `src/19`, `release-version.txt` | Número 528 |
+| `src/40` | Hash dos estudos: `29015836216eb2ca`. A 527 entrou na tabela de builds conhecidas. Decisão, contagem e coorte iguais às da 527 |
+
+**Tamanho.** O teste no Windows confere o limite de 2.097.152 bytes. Sobram cerca de 35 mil.
+
+**Limites.** Uma linha editada à mão, fora do programa, em uma pasta sem manifesto, também faz a exportação recusar. É o lado seguro: basta escolher outra pasta. Não foi testado no computador do Kauan, com antivírus real nem com a chave de produção.

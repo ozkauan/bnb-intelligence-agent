@@ -39,11 +39,11 @@ Encerrada com a publicação da 527, pelo [PR 34](https://github.com/ozkauan/bnb
 
 ## Rodada de infraestrutura
 
-Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada no Windows (commit `10f391a`), já com os três apontamentos da revisão independente corrigidos. Aguarda nova revisão.** Não autoriza merge, publicação nem instalação. Motor, coorte, parâmetros e decisões não mudaram.
+Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada no Windows (commit `10f391a`), já com os três apontamentos da revisão independente corrigidos.** O Claude revisou e aprovou tecnicamente em 31/12/2026, no lugar do ChatGPT. **Preparada como build 528, com mais uma correção na exportação, e aguardando a autorização do Kauan** para merge e publicação. Motor, coorte, parâmetros e decisões não mudaram.
 
 | Frente | Conteúdo | PR |
 |---|---|---|
-| Integração | Tudo junto, com os testes finais. [Relatório](../../REVISAO-INFRAESTRUTURA.md) | [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37), o único a mesclar |
+| Integração | Tudo junto, com os testes finais. [Relatório](../../REVISAO-INFRAESTRUTURA.md) | [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37). Sai pelo PR da build 528, que o contém |
 | A (D3) | Atualizador 2, com código de até 16 MiB, e o canal em dois formatos | [35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35) |
 | B e C (D1 e D2) | Cortes temporais e integridade da pasta exportada | [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) |
 
@@ -59,11 +59,11 @@ Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência
 | Base | [CONTRACTS-P1](CONTRACTS-P1.md) | [38](https://github.com/ozkauan/bnb-intelligence-agent/pull/38) |
 | A a G | [Cotações](../../REVISAO-P1-COTACOES-SAIDAS.md), [scanner](../../REVISAO-P1-SCANNER.md), [operações](../../REVISAO-P1-OPERACOES.md), [execução](../../REVISAO-P1-EXECUCAO.md), [redes](../../REVISAO-P1-REDES.md), [forense](../../REVISAO-P1-FORENSE.md) e [modelos](../../REVISAO-P1-APRENDIZADO.md) | 42, 40, 45, 39, 44, 41 e 43 |
 
-**O código passa de 2 MiB.** Só pode ser publicada depois da versão de transição do PR 37.
+**O código passa de 2 MiB.** Só pode ser publicada depois da versão de transição, build 528 ([PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57)).
 
 ## Rodada P1.1
 
-Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), em rascunho, sobre o PR 46. Aguarda revisão independente.** Não autoriza merge, publicação nem instalação, e não tem número de build. [Relatório único](../../REVISAO-RODADA-P11.md).
+Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), em rascunho, sobre o PR 46. Revisada pelo Claude em 31/12, no lugar do ChatGPT, e aprovada tecnicamente. Aguarda a autorização do Kauan.** Não autoriza merge, publicação nem instalação, e não tem número de build. [Relatório único](../../REVISAO-RODADA-P11.md).
 
 | Frente | Conteúdo | PR |
 |---|---|---|
@@ -92,8 +92,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
-| Revisar e aceitar a rodada P1 | ChatGPT e Kauan | [Seção 15](../../REVISAO-RODADA-P1.md#15-pendências-para-revisão-independente) do relatório |
+| Publicar a build 528, da rodada de infraestrutura | Kauan | Autorização. [Relatório](../../REVISAO-INFRAESTRUTURA.md#19-preparação-da-build-528) |
+| Aceitar a rodada P1 | Kauan | Revisada e aprovada tecnicamente pelo Claude em 31/12. O defeito da execução simulada está corrigido no PR 47 |
 | Aceitar a rodada P1.1 | Kauan | Revisada pelo Claude em 31/12, no lugar do ChatGPT: [seção 14](../../REVISAO-RODADA-P11.md#14-revisão-do-claude) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |

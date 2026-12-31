@@ -34,6 +34,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
 | Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
 | O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais onze pontos. O limite "o impacto fica no pool" chegava a mostrar lucro numa retirada de liquidez | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
+| Depois da perda de todos os registros, exportar para a pasta antiga apagava a última cópia das tabelas. Já existia na 527 | A base nova recomeça do número 1 e não tem salto. Teste `aprendizado ultima copia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).
@@ -54,7 +55,7 @@ Revisão do PR 47 pelo Claude, 31/12/2026, grupos `p1.1 revisao`. Detalhe: [seç
 
 | Defeito | Causa raiz |
 |---|---|
-| Bloqueio de integridade sumia ao reabrir quando o disco recusava a linha dele | A linha recusada não era tentada de novo |
+| Bloqueio de integridade sumia ao reabrir quando o disco recusava a linha dele | A linha recusada não era tentada de novo. Agora também espera na pasta de emergência |
 | Diário ocupado por outro programa na abertura parava a simulação | Leitura sem nova tentativa |
 | Duas posições iguais sem identidade paravam todas as gravações | Chave repetida em um dicionário |
 | Relógio atrasado calava as saídas, só com `filas_saida` | A cota e as pausas usavam a hora do computador sem notar a volta |

@@ -203,7 +203,21 @@ namespace BNBIntelligence {
    return Folder(folder,head==null?"":head.Id,n=>{var e=n>0?store.Read(null,cut,n-1).FirstOrDefault():null;return e!=null&&e.Seq==n?e:null;},js,out old,out why,out fresh,out division);
   }
   public static void Conferred(Frozen f,string division,LearnSet d){Fits(f,d);if(division!=null)Same(f,division);}
-  // Writes what is new since the last export to the same folder. A file that was cut, or that belongs to other records, makes it write everything again, and it says so.
+  // Which record a line of a table came from: its first cells, as Write puts them there.
+  static IEnumerable<string> Lines(HistoryEvent e){
+   if(e.Type==LearnSchema.Sample){yield return "amostras.csv|"+e.Id;yield return "indicadores.csv|"+e.Id;}else if(e.Type==LearnSchema.Outcome)yield return "resultados.csv|"+e.Text("amostra");else if(e.Type==LearnSchema.Coverage)yield return "cobertura.csv|"+e.At;
+  }
+  // The first table of the folder with a line that the program no longer has, or null. The end of a table that was cut in the middle of a line is not a record.
+  static string Alone(HistoryStore store,HistoryStore.Cut cut,string to){
+   var had=new HashSet<string>(StringComparer.Ordinal);foreach(var e in store.Read(null,cut))foreach(var k in Lines(e))had.Add(k);
+   foreach(var f in Heads.Keys){
+    var file=new FileInfo(Path.Combine(to,f));if(!file.Exists||file.Length==0)continue;
+    try{using(var x=new FileStream(file.FullName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){x.Position=x.Length-1;bool whole=x.ReadByte()==10;x.Position=0;int col=f=="amostras.csv"?1:0;string bad=null;
+     using(var w=new StreamReader(x))foreach(var row in CsvFile.Rows(w).Skip(1)){if(bad!=null)return f;if(row.Length<=col||!had.Contains(f+"|"+row[col])){bad=f;if(whole||row.Any(c=>c.Contains("\n")))return f;}}}
+    }catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;throw new IOException("O arquivo "+f+" não pôde ser aberto agora. Nada foi escrito. Feche o programa que o usa e tente de novo.");}
+   }return null;
+  }
+  // Writes what is new since the last export to the same folder. A file that was cut makes it write everything again, and it says so. Lines that the program no longer has are never erased.
   // freeze = keep from now on the cuts that this export finds.
   public static string Export(HistoryStore store,string to,out LearnSet set,bool freeze=false){
    var js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};string why,used;bool fresh;Manifest old;var cut=store.Mark();if(!cut.Ready())throw new IOException("Os registros não responderam.");
@@ -213,13 +227,15 @@ namespace BNBIntelligence {
    // What is frozen now goes through the same door that the next export will use, so a study never begins with cuts that the program refuses later.
    string kept="",seal=null;if(frozen!=null)kept=" Cortes congelados mantidos.";else if(freeze&&set.Unfit()!=null)kept=" Os cortes não foram congelados: "+set.Unfit()+".";
    else if(freeze){frozen=new Frozen{Primeiro=start,Ultimo=at(set.Seq).Id,Seq=set.Seq,RegraDivisao=Division,Corte1=History.Text(set.Cut1.Value),Corte2=History.Text(set.Cut2.Value),CongeladoUtc=History.Text(DateTime.UtcNow)};frozen.Selo=frozen.Seal();seal=js.Serialize(frozen);Fits(Cuts(seal,start,at,null,js),set);kept=" Cortes congelados nesta exportação.";}
-   bool shorter=false;if(old!=null){
-    var end=at(old.Seq);shorter=old.Primeiro==start&&old.Seq>0&&(end==null||end.Id!=old.Ultimo);
+   bool shorter=false,mine=false;if(old!=null){
+    var end=at(old.Seq);mine=old.Primeiro==start&&(old.Seq==0||end!=null&&end.Id==old.Ultimo);shorter=old.Primeiro==start&&old.Seq>0&&(end==null||end.Id!=old.Ultimo);
     if(old.Exportacao!=ExportVersion||old.Esquema!=LearnSchema.Version)why="a exportação anterior é de outra versão";else if(old.Primeiro!=start||old.Seq>0&&(end==null||end.Id!=old.Ultimo))why="a pasta é de outros registros";
     else if(Heads.Keys.Any(f=>{long n;var file=new FileInfo(Path.Combine(to,f));return !old.Arquivos.TryGetValue(f,out n)||!file.Exists||file.Length<n;}))why="um arquivo anterior foi cortado ou apagado";else if(old.Seq>0&&old.Tabelas==null)why="a exportação anterior não guardou a prova das tabelas";if(why!=null||old.Seq==0)old=null;
    }
    // Tables with lines are made again only from whole records: otherwise the folder may hold the last copy of what the program lost.
    var now=set;Action whole=()=>{if(why!=null&&(shorter||now.Gap)&&Heads.Any(f=>{var x=new FileInfo(Path.Combine(to,f.Key));return x.Exists&&x.Length>Encoding.UTF8.GetByteCount(f.Value)+5;}))throw new IOException("As tabelas desta pasta precisariam ser refeitas, porque "+why+", mas faltam registros no programa, e linhas que só existem aqui seriam perdidas. Nada foi escrito. Guarde esta pasta e exporte para outra"+(frozen==null?".":", levando para ela só uma cópia do "+FrozenFile+"."));};whole();
+   // When nothing proves that the folder came from the records of now, as after losing all of them, every line in it must still be in the program.
+   string alone=why==null||mine?null:Alone(store,cut,to);if(alone!=null)throw new IOException("A tabela "+alone+" desta pasta tem linhas que não estão nos registros do programa, porque são de outros registros ou porque eles se perderam. Refazer a pasta apagaria essas linhas, e "+why+". Nada foi escrito. Guarde esta pasta e exporte para outra.");
    var m=new Manifest{Exportacao=ExportVersion,Esquema=LearnSchema.Version,Primeiro=start,Ultimo="",RegraAmostra=LearnKeeper.Rule,RegraDivisao=Division};int rows=0;var open=new Dictionary<string,StreamWriter>();var files=new Dictionary<string,FileStream>();
    Action<string,Action<StreamWriter>> put=(name,write)=>{string file=Path.Combine(to,name),tmp=file+".tmp";using(var w=new StreamWriter(tmp,false,new UTF8Encoding(true)))write(w);if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);};
    // A new folder begins with a manifest that says so: if the program falls in the middle, the next export knows that nothing was frozen here.
