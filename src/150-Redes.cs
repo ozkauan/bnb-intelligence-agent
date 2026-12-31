@@ -28,6 +28,10 @@ namespace BNBIntelligence {
   // The market is a contract or an account, except in Uniswap V4, where every pool lives inside one contract and has a number of 32 bytes.
   public static string Market(string chain,string text){var c=Find(chain);return c==null||text==null?null:c.Form==AddressForm.Evm&&Regex.IsMatch(text,"^0x[0-9a-fA-F]{64}$")?text.ToLowerInvariant():Address(chain,text);}
   const string Letters="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  public static string ToBase58(byte[] data){
+   var digits=new List<int>();foreach(byte b in data){int carry=b;for(int i=0;i<digits.Count;i++){carry+=digits[i]<<8;digits[i]=carry%58;carry/=58;}while(carry>0){digits.Add(carry%58);carry/=58;}}
+   digits.Reverse();return new string('1',data.TakeWhile(b=>b==0).Count())+string.Concat(digits.Select(d=>Letters[d]));
+  }
   public static byte[] Base58(string text){
    if(string.IsNullOrEmpty(text)||text.Length>90)return null;var bytes=new List<byte>();
    foreach(char ch in text){int carry=Letters.IndexOf(ch);if(carry<0)return null;for(int i=0;i<bytes.Count;i++){carry+=bytes[i]*58;bytes[i]=(byte)carry;carry>>=8;}while(carry>0){bytes.Add((byte)carry);carry>>=8;}}
