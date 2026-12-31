@@ -28,8 +28,8 @@ namespace BNBIntelligence {
   }
   static bool Priced(HeldLot l){return l.Price>0&&l.SellTax.HasValue&&(l.Pool!=null?l.Pool.Ok:l.Liquidity.HasValue);}
   static ExecPool Pool(HeldLot l){if(l==null)return null;if(l.Pool!=null)return l.Pool.Copy();var fee=ExecRules.FeeOf(l.Chain,l.Dex,l.Pair)??0;return l.Liquidity>0?ExecPool.Of(l.Price,l.Liquidity,fee):new ExecPool{Trust=PoolTrust.Assumed};}
-  // Without the gas, which depends on how the sale is sent. A pool without liquidity pays zero, and that is known.
-  static double? Sell(ExecPool p,HeldLot l){return p.Back(l.Tokens*(1-Math.Max(0,Math.Min(100,l.SellTax.Value))/100)*(1-p.Fee));}
+  // Without the gas, which depends on how the sale is sent. A pool without liquidity pays zero, and that is known. In a V2 the fee of each sale stays in the pool, and the next one finds it there.
+  static double? Sell(ExecPool p,HeldLot l){double q=l.Tokens*(1-Math.Max(0,Math.Min(100,l.SellTax.Value))/100),got=p.Back(q*(1-p.Fee));if(p.Kind==AmmKind.ConstantProduct&&l.Chain!="solana"&&!ExecRules.IsCurve(l.Dex,l.Pair))p.Tokens+=q*p.Fee;return got;}
  }
 
  // The cost of buying and selling at once, by size, in one pool that does not move. Small sizes lose to the gas; large ones lose to the pool.

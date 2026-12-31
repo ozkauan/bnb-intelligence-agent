@@ -2,22 +2,68 @@
 
 31/12/2026. **Em revisão**, sem merge, publicação ou número de build. Nada daqui muda saldo, ordem, parâmetro ou a entrada de US$ 5. O simulador de execução continua desligado de fábrica.
 
-## Laboratório 43 do Duet: pendente
+## Laboratório 43 do Duet
 
-Nenhum arquivo do laboratório 43 está no projeto. Falta o ZIP original, com:
+O pacote chegou em 31/12/2026. Ele confrontou o PR 39 (regras X1) com o estudo 10 por uma conta própria em frações exatas, e propôs oito testes em C# que **nunca tinham sido compilados**.
 
-1. o relatório do laboratório;
-2. a tabela de casos, com entradas e resultado esperado de cada um;
-3. o código ou a planilha que calculou os resultados;
-4. as premissas usadas: gas, preço do BNB, taxas dos pools e regra de arredondamento.
+**Resultado: a conta dele está certa, e a investigação que ela abriu achou quatro defeitos nossos que os 23 casos anteriores não viam.** Todos no mesmo lugar: o limite "o preço da nossa compra fica no pool". O resultado principal, os 5,96% do motor e os 2,72% da conta experimental não mudaram.
 
-Nenhum caso dele foi suposto. No lugar, os oito pontos do pedido foram conferidos por uma referência independente. Quando os arquivos chegarem, cada caso reproduzível vira uma linha em `tests/CustosReferencia.cs`.
+| Conferência | Resultado |
+|---|---|
+| Os 16 testes em Python e as dez tabelas dele, repetidos aqui | Passaram, e as tabelas saíram idênticas |
+| Os 78 valores no C# do PR 39 (`afbb591`, X1) | **78 iguais** |
+| Os 78 valores no C# da integração (`07ed405`, X2) | **78 iguais** |
+| Os 78 valores no C# corrigido (X3) | **72 iguais e 6 diferentes de propósito**, todos do R4 |
+
+R1 e R8 valem para três redes, então são 90 comparações, com tolerância de 1e-9.
+
+| Teste | O que mede | Valores | X1 | X2 | X3 |
+|---|---|---:|---|---|---|
+| R1 | Motor atual | 6 | iguais | iguais | iguais |
+| R2 | Preço parado | 18 | iguais | iguais | iguais |
+| R3 | Premissas do estudo 10 na nossa conta | 9 | iguais | iguais | iguais |
+| R4 | O impacto da compra fica no pool | 9 | iguais | iguais | **6 mudam**, Solana igual |
+| R5 | Moeda da rede 10% mais cara | 9 | iguais | iguais | iguais |
+| R6 | Terminal de 1% por lado | 9 | iguais | iguais | iguais |
+| R7 | Uma tentativa revertida por lado | 9 | iguais | iguais | iguais |
+| R8 | Venda bloqueada | 3 | iguais | iguais | iguais |
+
+**Nenhuma mudança de X1 para X2 mexeu nesses valores.** As correções da X2 tratam de curva, imposto, várias carteiras e gas lido, que o laboratório não cobre. O item 4 da X2 passou a guardar a taxa das *outras* carteiras no pool. A da *nossa* compra continuava fora, e é isso que o R4 aponta (item 9).
+
+Os seis valores que mudaram, custo em % da entrada, pool de US$ 50 mil:
+
+| Rede | Entrada | Antes (X1 e X2, valor do Duet) | Agora (X3) |
+|---|---:|---:|---:|
+| BNB Chain | US$ 5 | 2,684687 | 2,684638 |
+| BNB Chain | US$ 50 | 2,499487 | 2,499000 |
+| BNB Chain | US$ 500 | 2,476768 | 2,471987 |
+| Ethereum | US$ 5 | 16,729695 | 16,729644 |
+| Ethereum | US$ 50 | 3,991866 | 3,991291 |
+| Ethereum | US$ 500 | 2,713053 | 2,707328 |
+
+Os 78 valores e os dois lados dos que mudaram estão em `tests/CustosDuet43.cs`, grupo `p1.1 custos duet 43`.
+
+### O que se sustenta e o que não
+
+| Afirmação do laboratório | Avaliação |
+|---|---|
+| Os dois estudos não medem a mesma operação: pool de US$ 10 mil contra 50 mil, outro gas, outro terminal | **Confirmada** |
+| Na BNB Chain em US$ 5, a proximidade vem de duas premissas que se cancelam | **Confirmada** no C#: só o terminal de 0,95% soma 1,84 ponto, só tirar o desvio de 1% desconta 1,98, e os dois juntos mudam 0,10. O laboratório publica +1,86 e −1,96 porque faz a média de todas as ordens de troca. **A proximidade não confirma nenhum dos dois estudos** |
+| Na Solana a diferença é a prioridade com gorjeta, e na Ethereum o gas | **Confirmada** como conta. Qual gas é o certo continua sem medição |
+| O resíduo é só arredondamento, até 0,004 ponto | **Confirmada**. Prova que a contabilidade fecha, e não que as premissas valem |
+| A divisão da diferença entre as premissas | **Vale como convenção.** O total é exato. A parcela de cada uma depende da ordem, e o laboratório avisa isso |
+| O impacto que fica no pool não guarda a taxa, com diferença de 0,11 ponto em US$ 500 num pool de US$ 10 mil | **Confirmada em parte.** A taxa explica 0,022. Os outros 0,089 são o desvio fixo de 1%, que a conta dele deixa no pool como se fosse dinheiro. O desvio é um preço pior, e não um depósito: continua fora |
+| O mesmo na Solana | **Não aplicada.** Na PumpSwap a maior parte da taxa vai para o criador e para o protocolo |
+
+Diferenças de premissa, sem defeito de nenhum lado: metade do impacto devolvida (o programa mostra os dois limites, e o valor do laboratório fica entre eles nos cinco casos testados), 1% de vendas impedidas e tentativa revertida pagando 60% do gas.
+
+**Limites do laboratório:** só pools V2, uma carteira, preço parado e sem retirada de liquidez. O R8 não cobra o gas de uma venda tentada e recusada. Nenhuma transação real foi medida.
 
 ## Como foi conferido
 
-`tests/referencia/custos.py` refaz as operações com números inteiros e arredondamento para baixo em cada divisão, como os contratos fazem. Não usa nada do programa. São 23 casos com resultado esperado, que o teste C# `p1.1 custos referencia` compara com o simulador.
+`tests/referencia/custos.py` refaz as operações com números inteiros e arredondamento para baixo em cada divisão, como os contratos fazem. Não usa nada do programa. São 28 casos com resultado esperado, que o teste C# `p1.1 custos referencia` compara com o simulador.
 
-**O simulador do PR 39 errava 10 dos 23 casos. Agora os 23 conferem.** Tolerância de US$ 0,000001 em US$ 5 com uma carteira e dez vezes isso com várias, mais a menor unidade do token.
+**O simulador do PR 39 errava 10 dos 23 primeiros casos, e a X2 errava os 5 acrescentados depois do laboratório 43. Agora os 28 conferem.** Tolerância de US$ 0,000001 em US$ 5 com uma carteira e dez vezes isso com várias, mais a menor unidade do token.
 
 | Ponto | Resultado | Evidência |
 |---|---|---|
@@ -32,7 +78,7 @@ Nenhum caso dele foi suposto. No lugar, os oito pontos do pedido foram conferido
 
 ## Defeitos e lacunas do simulador
 
-Todos **confirmados** e corrigidos. As regras passaram de X1 para X2: comparações das duas não se misturam.
+Todos **confirmados** e corrigidos. As regras passaram de X1 para X2 (itens 1 a 8) e para X3 (9 a 12): comparações de versões diferentes não se misturam. A X2 nunca saiu destas branches.
 
 | # | Defeito | Causa | Impacto | Correção |
 |---|---|---|---|---|
@@ -44,10 +90,16 @@ Todos **confirmados** e corrigidos. As regras passaram de X1 para X2: comparaç�
 | 6 | O limite "o impacto fica no pool" ignorava o imposto da compra | Contava os tokens recebidos, e não os que saíram do pool | US$ 8,6 em US$ 500, com imposto de 10% | Conta os tokens que saíram |
 | 7 | Venda que passaria do desvio não era contada, nem a causada pelas outras carteiras | Só a alta antes da compra era vista | O custo parecia possível em ordens que a rede reverteria | Nova contagem de compras e vendas, na tela e em `ordens_alem_do_desvio` |
 | 8 | Ordem perdida na fila não custa nada | O motor cancela sem cobrar, e o simulador só via operações feitas | Cada compra revertida pagaria cerca de US$ 0,005 | Contagem à parte, **fora da soma**, porque a carteira só guarda as recentes |
+| 9 | O limite "o impacto fica no pool" perdia a taxa da nossa compra | Só o valor sem taxa entrava nas reservas | 0,00005 ponto em US$ 5 e 0,005 em US$ 500, no pool de US$ 50 mil | A taxa fica no pool nas V2 da BNB Chain e da Ethereum |
+| 10 | **O mesmo limite mostrava lucro numa retirada de liquidez** | Os tokens da compra eram tirados de um pool já esvaziado, e o preço dele disparava | **Grande no limite:** 66 linhas da tabela com lucro sem alta. US$ 250 num pool de US$ 10 mil com 95% retirado davam +US$ 4.509 no lugar de −US$ 119. Em US$ 5, no mesmo pool, 0,82% de custo no lugar de 4,47% | O que a compra deixou encolhe junto com o pool. Um teste novo proíbe lucro sem alta em toda a tabela |
+| 11 | O mesmo limite, com várias carteiras, só guardava a nossa compra | As outras vendiam no pool sem que as compras delas tivessem ficado | Última de três, pool de US$ 50 mil: em US$ 5, 2,84% no lugar de 2,76%. Em US$ 1.000, 27,74% no lugar de 16,56% | As compras de quem vende antes também ficam |
+| 12 | O risco somado das carteiras não guardava a taxa entre uma venda e outra | Mesma causa do item 9, em `src/172` | Menos de 0,01% do valor em duas vendas de US$ 100 num pool de US$ 10 mil | A taxa da venda anterior fica no pool |
+
+Os itens 9 a 11 só mudam a coluna do limite. O resultado experimental, as sete parcelas e a tabela abaixo são os mesmos da X2 nas 1.440 linhas.
 
 A conferência com a carteira também ficou mais exigente: aceitava até meio centavo por operação e agora aceita um milionésimo da entrada, ou US$ 0,000001 abaixo de US$ 1.
 
-**Um teste da P1 mudou.** `p1 execucao conta` exigia que a rede cheia ignorasse o gas lido, que é o defeito 2. Agora exige o contrário e tem dois casos a mais.
+**Dois testes da P1 mudaram.** `p1 execucao conta` exigia que a rede cheia ignorasse o gas lido, que é o defeito 2. Agora exige o contrário e tem dois casos a mais. `p1 execucao risco somado` exigia a soma sem a taxa no pool, o defeito 12, e agora usa a fórmula do contrato, uma venda de cada vez.
 
 ## Várias carteiras no mesmo pool
 
@@ -86,7 +138,7 @@ Com desvio de 1%, a terceira compra seria **revertida** a partir de US$ 13 num p
 ## Decisões e testes
 
 - `--decisoes` e `--decisoes-estudos`: 84.076 linhas, idênticas às da 527. Só o hash `estudo` mudou.
-- Quatro grupos novos: `p1.1 custos referencia`, `simulador`, `conta` e `no programa`.
+- Cinco grupos novos: `p1.1 custos referencia`, `simulador`, `duet 43`, `conta` e `no programa`.
 - Suíte completa no Windows: ver o PR.
 
 ## Limites
@@ -96,8 +148,8 @@ Com desvio de 1%, a terceira compra seria **revertida** a partir de US$ 13 num p
 3. O mínimo da curva vem da [página da Four.meme](https://four-meme.gitbook.io/four.meme/guide/how-it-works), sem leitura do contrato. O valor em dólar acompanha o preço do BNB.
 4. As ordens da frente entram em partes iguais. A diferença medida foi de até 0,0002% da entrada.
 5. Na PumpSwap a taxa sai do dinheiro, e a conta a tira dos tokens na venda. A diferença é de segunda ordem e não foi corrigida.
-6. O risco somado das carteiras (`src/172`) não guarda a taxa no pool entre uma venda e outra.
-7. As três operações reais da 521 não foram recalculadas com as regras X2.
+6. No limite "o impacto fica no pool", cada ordem só conhece as carteiras que vieram antes dela. A primeira da fila aparece como se estivesse sozinha.
+7. As três operações reais da 521 não foram recalculadas com as regras X3.
 8. Operação encerrada segundos antes de o programa cair pode não virar fato para a prontidão. Ela continua no CSV.
 
 ## Depende de autorização
