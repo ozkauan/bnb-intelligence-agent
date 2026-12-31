@@ -19,7 +19,7 @@ Este é o relatório único para a revisão independente. Ele separa o que foi v
 |---|---|
 | Base | `4560645`, branch `claude/project-thread-0xb81h` (PR 47) |
 | Branch | `claude/project-thread-73dmo5` |
-| Commit do código | `88690cc`. O commit entregue é o seguinte, só com documentos e sem o fluxo temporário de capturas |
+| Commit do código | `4af21fb`. O commit entregue é o seguinte, só com documentos e sem o fluxo temporário de capturas |
 | Código alterado | 33 arquivos de `src/`, 4 deles novos (`51-UiMarca`, `64-JanelaInferior`, `66-UiNarrativas`, `67-UiConfiguracoes`) |
 
 ## 2. O que mudou por tela
@@ -48,7 +48,7 @@ Este é o relatório único para a revisão independente. Ele separa o que foi v
 | Abertura | Auto Paper começa desligado | Teste em pasta vazia |
 | Posições sem monitoramento | Faixa vermelha com a contagem e o botão Religar saídas, que liga só as saídas | Teste e captura `zikao-11` |
 | Fonte com falha no rodapé | Sempre aparece. Sem espaço, saem nesta ordem: latência, horário, nome completo, versão, fontes que respondem, filtro e carteira. Se nem os nomes curtos das que falham couberem, um aviso diz quantas são | Teste com as 32 combinações de fontes com falha, em quatro larguras, a 100% e 125%, e captura `zikao-13` |
-| Preços atrasados | Faixa amarela depois de 2 minutos sem resposta válida de preço do DEX Screener, com a hora da última leitura. Só conta enquanto o programa está pedindo preço: com tudo pausado, preço antigo não é falha. A faixa vermelha das posições sem monitoramento tem prioridade | Teste e captura `zikao-14` |
+| Preços atrasados | Faixa amarela depois de 2 minutos sem resposta válida de preço do DEX Screener, com a hora da última leitura. Só conta enquanto o programa está pedindo preço: com tudo pausado, preço antigo não é falha. A faixa vermelha das posições sem monitoramento tem prioridade | Teste e capturas `zikao-14` e `zikao-19` |
 | Filtro "Todos" no rodapé | É o preset da primeira lista visível do Pulse, e abre o menu de presets dela | Código `PresetMenu` |
 | Reta final | Já existe no código como lista selecionável. Mantida | Menu de listas |
 | Homônimos | A escolha é pelo contrato e continua a mesma nas atualizações | Teste com três tokens de mesmo nome |
@@ -147,19 +147,19 @@ Os nove acima apareceram nas capturas ou nos testes da primeira entrega. Os sete
 | "Posição sem preço" e "pendência em zero" só no texto de ajuda do Portfólio | Confirmado e corrigido | Escrito ao lado de Patrimônio, em amarelo |
 | A prova em `src/40` não citava o `emergency=false` de `src/22` | Confirmado e corrigido | O texto da prova explica. `emergency` só escolhe o texto do estado do agente: nenhuma regra a lê |
 
-Durante a correção apareceram mais dois, também corrigidos: o Esc não fechava o painel do token quando o foco tinha ficado em um campo escondido; e, só no Windows, uma página que passava a rolar para baixo ganhava também uma barra horizontal sem uso. Nenhum destes defeitos saiu desta branch.
+Durante a correção apareceram mais três, também corrigidos: o Esc não fechava o painel do token quando o foco tinha ficado em um campo escondido; e, só no Windows, uma página que passava a rolar para baixo ganhava também uma barra horizontal sem uso; e, também só no Windows, a faixa amarela aparecia acima da vermelha. Este último foi pego por um teste novo, em `0a922d8`: o Windows troca a ordem dos controles quando um deles aparece depois de a janela abrir. As faixas e o rodapé passaram a ter ordem fixa, sem depender disso. Nenhum destes defeitos saiu desta branch.
 
 ## 7. Resultados
 
 | Verificação | Linux, código desta entrega | Windows |
 |---|---|---|
 | Compilação e autoteste | Passou (`mcs`) | `csc.exe` do .NET Framework, no commit entregue |
-| Suíte completa | 363.842 verificações, 0 falhas | Resultado do commit entregue na descrição do PR 59 |
-| Grupo `interface` (era de 12.356 verificações na base) | 20.725, 0 falhas | Incluído na suíte |
+| Suíte completa | 365.241 verificações. Um grupo falhou com a máquina carregada e passou nas três vezes seguintes, sozinho (abaixo) | Resultado do commit entregue na descrição do PR 59 |
+| Grupo `interface` (era de 12.356 verificações na base) | 22.075, 0 falhas | 21.395, 0 falhas, em `4af21fb` |
 | Decisões com e sem os estudos ligados | Não rodou | Incluído na suíte |
 | Comparação de decisões com a base | 84.076 linhas idênticas | Comparação com a `main` (build 528) |
 
-A primeira entrega, `6331550`, passou no Windows com 363.165 verificações e 0 falhas. A suíte completa e as decisões do Linux rodaram em `106a955`. Depois disso mudou só `src/65-UiAgente.cs`, com o teste dele, e o grupo `interface` rodou de novo. As capturas do Windows são de `88690cc`.
+A primeira entrega, `6331550`, passou no Windows com 363.165 verificações e 0 falhas. A suíte completa, as decisões e as capturas desta entrega são de `4af21fb`.
 
 **Desempenho**, medido na primeira entrega, mesma máquina Linux, base → ZIKAO, em milissegundos:
 
@@ -174,10 +174,11 @@ Pinta um pouco mais rápido porque cabem 24 cartões na tela em vez de 30. Em 30
 
 No Windows, base e ZIKAO rodaram em máquinas diferentes do GitHub, então a comparação é só de ordem de grandeza. Com 1000 tokens: listas 18,3 → 24,3 ms, pintura 54,9 → 58,7 ms, ciclo 448,6 → 499,7 ms. Em 300 trocas de tela, a memória foi de 683 para 724 KB e o cache de recursos gráficos encheu nas duas (96 → 147 na base, 67 → 140 aqui).
 
-**Duas falhas ao longo da rodada, para constar:**
+**Três falhas ao longo da rodada, para constar:**
 
 - `interface` falhou no Windows em `b8e4b5a`: "rodapé sem sobrepor a tela em 1920×1080". Era o teste. O Windows corta a janela maior que o monitor da máquina de teste, e `ClientSize` responde o tamanho pedido. O teste passou a usar `MoveWindow`, como os outros testes de tamanho, e confere o tamanho obtido.
-- `p1.1 scanner mesmas regras` falhou uma vez no Linux, com a máquina carregada, em uma versão anterior. Passou sozinho na base e aqui, e na suíte completa seguinte. A causa não foi provada. Este PR não toca o scanner.
+- `interface` falhou no Windows em `0a922d8`: a faixa amarela acima da vermelha. Era defeito do programa, e só acontecia no Windows (seção 6).
+- `p1.1 scanner mesmas regras` falhou duas vezes no Linux, com cinco processos de teste em quatro núcleos: "cada token a mais tem o motivo escrito: 2" na última. Sozinho passa sempre, na base e aqui, e nunca falhou no Windows. A causa provável é o relógio real dentro da simulação, mas não foi provada. Este PR não toca o scanner nem esse teste.
 
 ## 8. O que foi verificado, simulado e não testado
 
@@ -190,7 +191,7 @@ No Windows, base e ZIKAO rodaram em máquinas diferentes do GitHub, então a com
 ## 9. Pendências
 
 1. **Ícone fixado na barra de tarefas.** Com o programa aberto, a janela já mostra o ícone ZIKAO. O atalho fixado e o ícone do executável instalado são criados fora da interface e continuam os antigos. Trocar exige mexer no atualizador e no atalho, em outra entrega, com autorização.
-2. **Atualizador.** O código tem 2,86 MB depois de reunido (0,93 MB compactado), cerca de 129 KB a mais que a base, e o limite do atualizador novo é 16 MiB. Passa de 2 MiB, como a base já passava, então só chega a quem trocou o atualizador em Configurações.
+2. **Atualizador.** O código tem 2,87 MB depois de reunido (0,93 MB compactado), cerca de 131 KB a mais que a base, e o limite do atualizador novo é 16 MiB. Passa de 2 MiB, como a base já passava, então só chega a quem trocou o atualizador em Configurações.
 3. **Ordem.** Este PR só pode seguir depois do PR 47. Se a base mudar, a comparação de decisões e a suíte precisam rodar de novo.
 
 ## 10. Como desfazer
