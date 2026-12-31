@@ -1,6 +1,6 @@
 # Monitoramento das saídas
 
-30/12/2026. Rodada P1.1, frente B. Correção pronta e **desligada de fábrica** (`filas_saida`, em Agente › Limites e custos). Nada foi publicado, integrado à `main` nem instalado. Regras de compra, stops, alvos e a entrada de US$ 5 não mudaram.
+31/12/2026. Rodada P1.1, frente B. Correção pronta e **desligada de fábrica** (`filas_saida`, em Agente › Limites e custos). Nada foi publicado, integrado à `main` nem instalado. O laboratório 44 do Claude Duet foi conferido em C# e não mudou o código. Regras de compra, stops, alvos e a entrada de US$ 5 não mudaram.
 
 ## Resultado
 
@@ -28,7 +28,7 @@ Ordem: saídas, ordens, scanner, estudos, outras redes.
 
 | Uso | Reserva por minuto no DEX Screener | O que faz depois de um 429 |
 |---|---:|---|
-| Saídas | 24 com até 30 posições, 12 sem posição | Obedece ao prazo que recebeu. Sem prazo, volta em 5, 10, 20 e 30 s |
+| Saídas | 24 com até 30 posições, 12 sem posição | Obedece ao prazo que recebeu. Sem prazo, espera 5, 10, 20 e 30 s. Como o monitor passa de 5 em 5 s, volta a perguntar em 10, 15, 25 e 35 s |
 | Ordens em fila | 4 | Espera, junto com quem vem depois |
 | Scanner | 20 | Igual |
 | Estudos | 4 | Igual |
@@ -79,11 +79,58 @@ Nenhuma venda falsa em nenhuma linha. Os cerca de 26 s sem falha vêm da própri
 | Queda que volta durante a pausa | Não vende | **Vende a 0,50**, porque viu a queda |
 | Alta durante a pausa | Não realiza | Realiza metade no alvo |
 | Ordem em fila durante a pausa | Expira | É preenchida, se todas as regras ainda aprovarem |
-| 429 às próprias saídas, sem prazo | Volta em 10, 20, 40, 80 e 120 s | Volta em 5, 10, 20 e 30 s |
+| 429 às próprias saídas, sem prazo | Volta em 10, 20, 40, 80 e 120 s | Volta em 5, 10, 20 e 30 s, na passada seguinte do monitor |
 | Resposta que demora mais de 4 s | Espera até 12 s | Desiste e pergunta de novo |
 | Cota do minuto esgotada | Pergunta | Quem vem depois espera |
 
 A quarta linha mostra que ver mais nem sempre rende mais. Se a opção melhora o resultado, só uma coorte própria responde.
+
+## Laboratório 44 do Duet, a parte das saídas
+
+O laboratório traduziu o código do PR 40 para JavaScript. Aqui os mesmos casos rodaram com as classes do programa (`p1.1 saidas laboratorio 44`). Os 17 vetores são da frente do scanner.
+
+### O que ele mediu no código
+
+| Medida | Laboratório | C#, opção desligada | C#, opção ligada | Conclusão |
+|---|---:|---:|---:|---|
+| Silêncio da fila do estudo depois de um único 429 sem prazo | 610 s | 610 s | 610 s | **Confirmado** |
+| Pausa do agente no mesmo caso | 10 s | 10 s, saídas incluídas | Scanner 30 s. Saídas 0 s, ou 5 s se a recusa foi delas | **Confirmado** hoje, **já corrigido** para as saídas com a opção |
+| Cota suposta e reserva das posições | 60 e 24 por minuto | 60 e 24 | 60 e 24 | **Confirmado** |
+
+Os 610 s são 10 s de pausa e 10 minutos de cautela de `src/84`. Eles calam a fila do scanner candidato e o estudo de rejeições, não as saídas. São de propósito, para o estudo não disputar a fonte com as posições. Foram mantidos: o custo é cobertura do candidato, assunto da frente do scanner.
+
+### Posições abertas
+
+Três corridas de 2 horas, três posições lidas a cada 5 s. Parte das leituras com resposta, número de 429 e maior intervalo sem cotação.
+
+| Limite da fonte e outros usos | Scanner | Laboratório | C#, desligada | C#, ligada |
+|---|---|---:|---:|---:|
+| 300 ou 60 por minuto, até 30 outros | Todos | 100%, 0, 5 s | igual | igual |
+| 60 por minuto, 36 outros | Nenhum | 100%, 0, 5 s | igual | igual |
+| 60 por minuto, 36 outros | Atual | 97,7%, 50, 15 s | 96,6%, 73, 15 s | **100%, 0, 5 s** |
+| 60 por minuto, 36 outros | Atual e fila | 97,4%, 69, 15 s | 96,4%, 84, 15 s | **100%, 0, 5 s** |
+| Recusa de 60 s a todos | Atual | 98,9%, 15, 85 s | igual | 98,8%, 22, 90 s |
+
+- **No limite da fonte: confirmado, e a opção corrige.** As recusas foram todas do scanner e dos outros usos, e as saídas pagaram com a pausa comum. A contagem não é idêntica porque os segundos em que cada ciclo cai não são os mesmos.
+- **O preço é dos outros usos.** Com as filas, eles recebem de 31% a 89% do que pediram, conforme a fila em que estão, e o scanner chega a cair para 41% quando disputa a própria fila. O maior uso real medido foi 36 por minuto ao todo, longe disso.
+- **Recusa a todos: confirmado, e a opção não resolve.** O laboratório não contradiz a tabela de detecção acima: ela também não mostra ganho nesse caso.
+
+### O que a conferência acrescentou
+
+| Caso, fora do laboratório | Desligada | Ligada |
+|---|---:|---:|
+| Recusa a todos por 30 s, sem prazo, intervalo médio sem cotação | 43 s | **55 s, pior** |
+| A mesma, por 60 s | 87 s | 90 s |
+| A mesma, por 120 s | 172 s | 125 s |
+| A mesma, por 300 s | 418 s | 335 s |
+| Outro programa no mesmo endereço, 36 por minuto, limite de 60 | 96,6% | 100% |
+| Outro programa, 50 por minuto | 30,4% | 72,1% |
+| Outro programa, 60 por minuto | 2,0% | **0,6%, pior** |
+
+- **Recusa curta: a opção volta um pouco depois.** A espera de 5 s conta da chegada da recusa e perde a passada seguinte por fração de segundo. Descontar 1 s levou os 30 s a 40 s e os 300 s a 310 s, mas quase dobrou as recusas com a fonte cheia por outro programa (de 613 para 1.111) e baixou as respostas de 72% para 62%. **Não foi adotado:** não há 429 real para dizer qual caso acontece, e insistir mais vai contra o limite do provedor.
+- **As filas só contam o que passa pelo programa.** Se outro programa usa quase todo o limite do endereço, só uma segunda origem ajuda.
+
+Tabelas: `posicoes-abertas.csv` e `recusa-a-todos.csv`, geradas por `Testes.exe --cotacoes <pasta>`. Tudo é simulado: o limite real da rota de preços não foi medido, nem pelo laboratório nem aqui.
 
 ## Evidências para a prontidão
 
@@ -95,11 +142,10 @@ A quarta linha mostra que ver mais nem sempre rende mais. Se a opção melhora o
 ## Provas
 
 - `--decisoes` e `--decisoes-estudos`, desligada: idênticas à 527. `--decisoes-motor` com `filas_saida`: só muda a linha da chave.
-- 150 verificações novas nos oito grupos `p1.1 saidas`. Resultado do Windows no PR.
+- 178 verificações novas nos nove grupos `p1.1 saidas`. Resultado do Windows no PR.
 - Código novo: `src/251` (decisão) e `src/164` (estudo), com a segunda versão de `src/162`. Fora da lista da frente, só uma chamada em `src/84-CotaExperimental.cs`, para contar as consultas do estudo de rejeições.
 
 ## O que falta
 
 - **Voltar para a versão de transição (PR 37) vindo da 526:** ela não conhece um código de decisão feito depois dela, e abre a própria coorte. Vale para qualquer frente da P1.1 que mude um arquivo de decisão. Saldo, posições, histórico e o tempo da primeira coorte continuam guardados.
-- **Laboratórios 43 a 47 do Claude Duet:** não estão no projeto. Faltam os arquivos ou pacotes de cada um, com os casos usados. Nenhum resultado deles foi suposto aqui.
 - Nada disto rodou com a rede real. O próximo passo seria uma coorte com a opção ligada, em Paper Mode, se o Kauan autorizar uma versão.
