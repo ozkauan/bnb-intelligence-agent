@@ -183,3 +183,13 @@ Relatório: [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md). Nenhuma jan
 | Agrupar só por contrato e dia basta para medir a incerteza | **Refutada, em simulação** (31/12/2026) | O limite inferior errava até 13,1%, contra 2,5% prometidos. Com semana e criador, até 5,2%. Ver a [seção 8](../../REVISAO-P11-PRONTIDAO.md#8-laboratório-45-do-duet-o-que-foi-conferido) |
 | Uma única grande vitória aprova um motor que perde | **Refutada para a central** (31/12/2026) | 0 em 10.000 janelas, contra 14% só com as dez condições do roteiro |
 | As 72 h somadas valem como 72 h seguidas | **Refutada como critério** | Duas respostas separadas, com teste |
+
+### Rodada P2, segurança das redes novas
+
+Relatório: [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md). A auditoria roda, mas o efeito dela no resultado ainda não foi medido.
+
+| Hipótese | Situação | Evidência |
+|---|---|---|
+| Fontes gratuitas provam donos e liquidez na Solana e na Ethereum | **Confirmada, com limite** (31/12/2026) | 15 mercados da Solana e 11 da Ethereum lidos de verdade. Na Ethereum, só tokens com até cerca de 33 horas |
+| Oito carteiras com saldo quase igual e 10% da oferta indicam um só dono | **Inconclusiva** | Premissa escolhida antes de qualquer operação |
+| 95% da liquidez presa evita a retirada | **Inconclusiva** | Premissa. Falta comparar com o que aconteceu depois |

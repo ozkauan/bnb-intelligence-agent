@@ -212,9 +212,10 @@ namespace BNBIntelligence {
   }
 
   static void TriTrail(){Tri(w=>{
+   Studies.Use(new Dictionary<string,bool>{{StudiesP2.After,true}});
    var s=w.Open(Chains.Solana);var p=w.Add(Chains.Solana,1);var key=TriWorld.Key(p);var heard=new List<MarketPoint>();MarketFeed.Listen("teste",x=>{if(x.Asset.Equals(key))heard.Add(x);});w.Run(30,s);s.Follow(key,w.Now.AddHours(1));heard.Clear();w.Run(3500,s);
    Check(heard.Count(x=>x.PriceUsd.HasValue)>=40&&heard.Zip(heard.Skip(1),(a,b)=>(b.KnownAt-a.KnownAt).TotalSeconds).Max()<=90,"o vendido continua cotado: "+heard.Count);Check(w.Asked.Count(a=>a.Study==StudiesP2.After)>=40&&w.Asked.Where(a=>a.Study==StudiesP2.After).All(a=>a.Priority==StudyPriority.Background&&!a.Exit),"com a sobra da cota");
-   w.Run(200,s);Check(!s.Following,"o prazo acaba");Studies.Use(new Dictionary<string,bool>{{StudiesP2.After,false}});s.Follow(key,w.Now.AddHours(1));int mark=w.Asked.Count;w.Run(200,s);Check(w.Asked.Skip(mark).All(a=>a.Study!=StudiesP2.After),"desligado, nao pergunta");Studies.Use(new Dictionary<string,bool>());
+   w.Run(200,s);Check(!s.Following,"o prazo acaba");Studies.Use(new Dictionary<string,bool>{{StudiesP2.After,false}});s.Follow(key,w.Now.AddHours(1));int mark=w.Asked.Count;w.Run(200,s);Check(w.Asked.Skip(mark).All(a=>a.Study!=StudiesP2.After),"desligado, nao pergunta");Studies.Use(new Dictionary<string,bool>{{StudiesP2.After,true}});
    for(int i=100;i<100+NetScanner.FollowMost+5;i++)s.Follow(TriWorld.Key(w.Add(Chains.Solana,i)),w.Now.AddDays(9));Check(s.Counts["acompanhamento_sem_vaga"]>=5,"o limite recusa, e conta");s.Follow(null,w.Now.AddHours(1));s.Follow(new AssetKey(NetWorld.Evm(1),NetWorld.Evm(2),"x",Chains.Ethereum),w.Now.AddHours(1));Check(s.Health().Known<=NetScanner.Most+NetScanner.FollowMost,"nada de fora entra");
    // The scan is off and what was sold goes on.
    mark=w.Asked.Count;for(int i=0;i<60;i++){s.Step(false);w.W.Pass(5);}Check(w.Asked.Skip(mark).Any()&&w.Asked.Skip(mark).All(a=>a.Study==StudiesP2.After),"rede desligada: so o acompanhamento");

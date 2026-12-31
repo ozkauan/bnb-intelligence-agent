@@ -161,7 +161,7 @@ namespace BNBIntelligence {
   }
 
   static void PosFollow(){
-   P2Clean();Studies.Use(null);
+   P2Clean();Studies.Use(new Dictionary<string,bool>{{StudiesP2.After,true}});
    try{
     var w=new NetWorld{Now=PosDay};SpareWeb.Now=w.Web;var gone=w.Add(Chains.Bsc,1);var here=w.Add(Chains.Bsc,0);here.Price=.002;gone.Hidden=true;var net=new BnbAdapter(new NetAccess(Chains.Find(Chains.Bsc),StudiesP2.After,new NetNode[0],()=>w.Seconds,()=>w.Now));var s=new PostStore(Chains.Bsc,NewFolder());s.Work(PosDay);var heard=new List<TradeMark>();Action<object> tell=x=>{heard.Add((TradeMark)x);s.Take(x);};
     Check(PostBnb.Follow(net,s,PosDay,tell)==0&&w.Asked.Count==0,"sem nada vendido nao ha consulta");foreach(int n in new[]{0,1}){var e=PosEntry(n,PosDay,"bnb",Chains.Bsc,.002);e.Quantity=2450;s.Take(e);s.Take(PosSale(n,PosDay.AddMinutes(1),.002,4.8,true,null,Chains.Bsc,2450));}

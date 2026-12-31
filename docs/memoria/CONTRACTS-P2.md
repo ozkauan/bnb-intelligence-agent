@@ -48,7 +48,7 @@ As telas são abas da tela **Redes**: cada frente entrega `…Page`. O código d
 | `operar_solana`, `operar_ethereum` | desligada | Scanner, auditoria e compras simuladas da rede. É a chave das consultas da B e da C |
 | `posicoes_redes` | sempre ligada, fora da tela | Cotação do que está em posição. Sem posição, não consulta nada. Desligar a rede para as compras e nunca abandona uma posição |
 | `pos_operacao` | ligada | Análise pós-operação. Não consulta nada |
-| `depois_da_venda` | ligada | Preço por até 24 h do que foi vendido ou rejeitado, com a sobra da cota |
+| `depois_da_venda` | desligada, e liga junto com a rede no botão da tela Redes | Preço por até 24 h do que foi vendido ou rejeitado, com a sobra da cota |
 | `hipoteses` | desligada | Shadow. Não consulta nada |
 
 ## Regras de compra e saída nas redes novas
