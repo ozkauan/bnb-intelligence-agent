@@ -23,7 +23,7 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   // The decision code of round P1.1. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
-  internal const string Round="857464924a0d092f";
+  internal const string Round="0be9fd8edc1b745e";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
    {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"0230eb7f7669fb65"}};
   // Builds published before this table existed, computed from their commits.

@@ -25,6 +25,10 @@ namespace BNBIntelligence {
    var lines=File.ReadAllLines(ledger);lines[1]="x"+lines[1];File.WriteAllText(ledger,string.Join("\n",lines)+"\n");
    Refuse("diario","shared");using(var f=Open(data)){LedgerFile.Broken=null;Check(f.IntegrityHold(W)!=null,"diario danificado de carteira bloqueada");f.SaveAll();Check(f.IntegrityHold(W)!=null,"gravar de novo nao libera: "+f.IntegrityHold(W));}
    using(var f=Open(data))Check(f.IntegrityHold(W)!=null,"nem reabrir");Remove(data);
+   // The journal is refused during the whole session, while the wallet itself is written: the program closes without one line of the block in the folder.
+   foreach(bool sold in new[]{true,false}){string tag=sold?"com operacoes fechadas":"so com posicao aberta";data=NewFolder();using(var f=Open(data)){f.Purchase(CA,PoolA,1,5);if(sold)f.Sale(0,1.2);path=f.BookPath(W);f.SaveBook();File.Delete(f.LedgerPath(W));}File.WriteAllText(path,"x");
+    Refuse("diario","shared");using(var f=Open(data)){Check(f.IntegrityHold(W)!=null,tag+": bloqueia");f.SaveAll();f.FinalSave();}LedgerFile.Broken=null;
+    using(var f=Open(data)){Check(f.IntegrityHold(W)!=null,tag+": o diario recusado ate fechar nao faz o bloqueio sumir");Check(f.Release(W,"teste")==null,tag+": a pessoa libera");f.SaveAll();}using(var f=Open(data))Check(f.IntegrityHold(W)==null&&Verdict(f,W).Proven,tag+": e fica liberada: "+f.IntegrityHold(W));Remove(data);}
   });}
 
   // ---- 3. Another program holds the journal for a moment while this one opens, as an antivirus does. That is not a lost wallet.

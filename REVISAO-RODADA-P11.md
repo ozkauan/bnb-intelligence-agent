@@ -108,7 +108,7 @@ A entrada continua em US$ 5. Nenhum stop, alvo, limite, perfil ou bloqueio mudou
 |---|---|---|
 | Decisões com entradas fixas | 84.076 linhas | Idênticas, sem estudos e com todos ligados |
 | Chave da coorte | V7.4 | Igual, caractere por caractere |
-| Hash da parte que decide | `10463bed6ef8e08c` | `857464924a0d092f`, com prova registrada a partir da 525, 526 e 527 |
+| Hash da parte que decide | `10463bed6ef8e08c` | `0be9fd8edc1b745e`, com prova registrada a partir da 525, 526 e 527 |
 | Hash da contagem das 72 horas | `18823eeb06489e39` | O mesmo |
 | Entrada, stops, alvos, limites e perfis | | Os mesmos |
 
@@ -374,6 +374,12 @@ Cada um foi reproduzido antes, com um teste que falhava, e o mesmo teste passa d
 | A execução simulada nunca usava o preço das cotações: ouvia cada uma antes de o programa dizer se ela era nova. Zero de três ordens medidas | Só o estudo, que vem do PR 46. Sem a leitura da cadeia, a linha "preço na execução" ficava com o desvio fixo, e o critério de custos piores da prontidão também. Achado pela revisão do PR 46 | `p1 execucao no programa` |
 
 Nenhum deles muda uma compra ou venda simulada em uso normal. Depois das correções, as 84.076 linhas de decisão continuam idênticas às da 527.
+
+### Segunda passada, sobre as próprias correções
+
+A pedido do Kauan, as cinco correções foram revisadas de novo. **A do bloqueio estava incompleta:** se só o diário fosse recusado até o programa fechar, a carteira era gravada sem ele e o bloqueio ainda sumia ao reabrir. Reproduzido com um teste que falhava. Agora a linha também vai para a pasta de emergência e volta na abertura seguinte. Se as duas pastas recusarem a gravação até o fim, o bloqueio ainda se perde.
+
+Também foi procurado o defeito da execução simulada nos outros estudos que ouvem cotações. Nenhum outro resultado é afetado. O de carteiras também lê um campo cedo demais, mas pela leitura do código isso não muda o que ele conclui.
 
 ### Os pontos da seção 12
 
