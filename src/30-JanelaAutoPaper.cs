@@ -28,7 +28,7 @@ namespace BNBIntelligence {
     DiagnosticsLog.Write("position_monitor","ca,par,token,entrada_utc,perfil,setup,prazo_min,preco_inicial,preco,liq_inicial,liq,vol5_inicial,vol5,top_inicial,top,bruto_pct,liquido_restante_pct,diferenca_pp,custo_restante_usd,saida_est_usd,resultado_total_pct,motivo",
      p.Address,p.EntryPair,p.Symbol,p.Created,p.EntryProfile,p.Strategy,StudyRules.Duration(p.MaxMinutes),p.EntryPrice,t.Price,p.EntryLiquidity,t.Liquidity,p.EntryVolume,t.Volume,p.EntryTop,t.RecentSecurity?t.EffectiveTop:null,gross,ch,gross-ch,p.Cost,NetSell(p,t,1),whole,why);
     if(why!=null){SellCore(p,t,1,"Saida virtual: "+why+(t.FallbackSellTax.HasValue?" (ultimo imposto conhecido)":""),true);continue;}
-    if(ExitRules.TakePartial(p,ch,(double)autoTP.Value,dynamicExit.Checked)){SellCore(p,t,.5,"Saida virtual: take profit parcial",true);p.PeakPnl=whole;SaveBook();}
+    if(ExitRules.TakePartial(p,ch,(double)autoTP.Value,dynamicExit.Checked))Together(()=>{SellCore(p,t,.5,"Saida virtual: take profit parcial",true);p.PeakPnl=whole;});
     else if(dynamicExit.Checked&&p.Partial&&whole>p.PeakPnl){p.PeakPnl=whole;SaveBook();}
    }
   }

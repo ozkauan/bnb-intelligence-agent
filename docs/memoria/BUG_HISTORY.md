@@ -32,6 +32,17 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
+Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).
+
+| Defeito | Causa raiz |
+|---|---|
+| Venda feita com o disco recusando sumia ao fechar, e a posição voltava aberta | O fechamento não gravava durante a espera de 20 s, mesmo com o disco já de volta |
+| Cópia antiga aceita como atual: a mesma posição podia ser vendida outra vez, e o token, comprado de novo | Nada fora do arquivo dizia qual era a última operação |
+| Quantidade ou custo alterado no arquivo passava sem aviso | A conferência via caixa e resultado, e não a quantidade |
+| Pico da venda parcial perdido em uma queda | Duas gravações para um só passo |
+| Falha no registro de custos deixava caixa creditado sem a venda no histórico | O caixa mudava antes de um passo que podia falhar |
+| Dois danos no mesmo segundo paravam a simulação | Nome repetido para o arquivo danificado |
+
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 
 Rodada P1, no acesso web dos estudos (`src/201`): a soma das redes passava da cota da fonte, `Retry-After` em data era ignorado e a cota da GeckoTerminal estava acima da documentada. Teste `p1 cotacoes acesso web`. Relatório: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
