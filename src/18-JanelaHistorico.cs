@@ -235,7 +235,7 @@ namespace BNBIntelligence {
   }
   // The wallets are compared with what was already sent, so no code of the orders has to call the journal.
   void HistoryTrades(){
-   if(journal==null||lastRun==null)return;foreach(var b in books){int n;historySeen.TryGetValue(b.Key,out n);var all=b.Value.History;if(all.Count<n)n=0;for(;n<all.Count;n++)journal.Store.Add(HistoryKeeper.Of(b.Key,all[n],lastRun.Run.Copy()));historySeen[b.Key]=n;}
+   if(journal==null||lastRun==null)return;foreach(var b in books){int n;historySeen.TryGetValue(b.Key,out n);var all=b.Value.History;if(all.Count<n)n=0;for(int kept=KeptTrades(b.Key,b.Value);n<kept;n++)journal.Store.Add(HistoryKeeper.Of(b.Key,all[n],lastRun.Run.Copy()));historySeen[b.Key]=n;}
   }
   void HistoryValidation(string what,string why,string detail,double? hours){if(journal!=null&&lastRun!=null)journal.Store.Add(HistoryKeeper.Event(History.Validation,DateTime.UtcNow,lastRun.Run,null,"evento",what,"motivo",why,"detalhe",detail??"","horas",hours));}
   Dictionary<string,object> HistoryWallets(){
