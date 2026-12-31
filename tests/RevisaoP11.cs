@@ -31,11 +31,31 @@ namespace BNBIntelligence {
     using(var f=Open(data)){Check(f.IntegrityHold(W)!=null,tag+": o diario recusado ate fechar nao faz o bloqueio sumir");Check(f.Release(W,"teste")==null,tag+": a pessoa libera");f.SaveAll();}using(var f=Open(data))Check(f.IntegrityHold(W)==null&&Verdict(f,W).Proven,tag+": e fica liberada: "+f.IntegrityHold(W));Remove(data);}
   });}
 
+  // ---- 2b. An emergency copy that contradicts the wallet blocks it once. After the person decided, it does not block again at each opening, and no copy is lost.
+  static void ReviewRescue(){Rescues(()=>{
+   foreach(bool refused in new[]{false,true}){string tag=refused?"disco recusando: ":"",data=NewFolder(),path,ledger,rescue,copy;byte[] wallet,lines;
+    using(var f=Open(data)){f.Purchase(CA,PoolA,1,5);path=f.BookPath(W);ledger=f.LedgerPath(W);rescue=f.RescuePath(W);f.SaveBook();}wallet=File.ReadAllBytes(path);lines=File.ReadAllBytes(ledger);
+    using(var f=Open(data)){f.Purchase(Other,PoolB,2,7);f.Sale(0,1.2);f.SaveBook();}var last=File.ReadAllLines(ledger);copy=last[last.Length-1]+"\n";
+    File.WriteAllBytes(path,wallet);File.WriteAllBytes(ledger,lines);foreach(var x in Directory.GetFiles(data,Path.GetFileName(path)+".*"))if(x!=ledger)File.Delete(x);Directory.CreateDirectory(Path.GetDirectoryName(rescue));File.WriteAllText(rescue,copy);
+    if(refused)Refuse("diario","shared");using(var f=Open(data)){Check(f.IntegrityHold(W)!=null,tag+"copia que nao continua o diario bloqueia");f.SaveAll();f.FinalSave();}LedgerFile.Broken=null;
+    using(var f=Open(data)){Check(f.IntegrityHold(W)!=null,tag+"continua bloqueada antes da decisao");Check(f.Release(W,"teste")==null&&f.IntegrityHold(W)==null,tag+"a pessoa libera");f.SaveAll();}
+    for(int i=1;i<=3;i++)using(var f=Open(data)){Check(f.IntegrityHold(W)==null&&Verdict(f,W).Proven,tag+"abertura "+i+" depois de liberada: "+f.IntegrityHold(W));f.SaveAll();}
+    Check(Directory.GetFiles(Path.GetDirectoryName(rescue)).Any(x=>File.ReadAllText(x)==copy),tag+"a copia de emergencia continua guardada");Directory.Delete(Path.GetDirectoryName(rescue),true);Remove(data);}
+  });}
+
   // ---- 3. Another program holds the journal for a moment while this one opens, as an antivirus does. That is not a lost wallet.
   static void ReviewLocked(){
    string data=NewFolder(),ledger,was;using(var f=Open(data)){f.Purchase(CA,PoolA,1,5);ledger=f.LedgerPath(W);was=Accounts(f.books[W]);}
    var held=new FileStream(ledger,FileMode.Open,FileAccess.ReadWrite,FileShare.None);var free=new System.Threading.Thread(()=>{System.Threading.Thread.Sleep(150);held.Dispose();});free.Start();
    using(var f=Open(data)){free.Join();Check(!f.storageFault,"um arquivo ocupado por um instante nao para a simulacao: "+f.storageIssue);Check(f.IntegrityHold(W)==null&&Accounts(f.books[W])==was,"carteira aberta e comprovada");}Remove(data);
+   // The same with the emergency copy, which is the only place that has the last sale.
+   Rescues(()=>{string rescue;data=NewFolder();using(var f=Open(data)){f.Purchase(CA,PoolA,1,5);rescue=f.RescuePath(W);LedgerFile.Broken=(s,p)=>s!="emergencia"?new IOException("disco cheio"):null;f.Sale(0,1.3);was=Accounts(f.books[W]);f.FinalSave(x=>false);LedgerFile.Broken=null;Check(File.Exists(rescue),"a venda esta so na copia de emergencia");}
+    held=new FileStream(rescue,FileMode.Open,FileAccess.ReadWrite,FileShare.None);free=new System.Threading.Thread(()=>{System.Threading.Thread.Sleep(150);held.Dispose();});free.Start();
+    using(var f=Open(data)){free.Join();Check(Accounts(f.books[W])==was&&f.IntegrityHold(W)==null,"copia de emergencia ocupada por um instante: a venda volta");}Remove(data);
+    // Held during the whole session, in which another sale is made: the two can't be joined any more, and the person has to know it.
+    data=NewFolder();using(var f=Open(data)){f.Purchase(CA,PoolA,1,5);rescue=f.RescuePath(W);LedgerFile.Broken=(s,p)=>s!="emergencia"?new IOException("disco cheio"):null;f.Sale(0,1.3);f.FinalSave(x=>false);LedgerFile.Broken=null;}
+    using(new FileStream(rescue,FileMode.Open,FileAccess.ReadWrite,FileShare.None))using(var f=Open(data)){f.Sale(0,.7);f.SaveAll();}
+    using(var f=Open(data))Check(f.IntegrityHold(W)!=null,"venda que so a copia tinha nao some em silencio");Remove(data);});
   }
 
   // ---- 4. Two positions of one contract, both without an identity, as only a very old or a damaged file has. The wallet stays blocked, and the exits of every wallet go on.

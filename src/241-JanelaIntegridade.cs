@@ -66,6 +66,10 @@ namespace BNBIntelligence {
    try{File.Move(path,kept);}catch(IOException){return;}catch(UnauthorizedAccessException){return;}
    var j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));if(!j.Begin(b,hold!=null?LedgerEntry.Block:accepted?LedgerEntry.Release:LedgerEntry.Start,BuildNumber,hold??why)&&hold!=null){heldInMemory[name]=hold;KeepBlock(name,b);}
   }
+  // An emergency copy that was already judged. Left in its place it would block the wallet again at each opening, also after the person decided. True = the place is free.
+  bool SetAside(string name){
+   string f=RescuePath(name);try{if(File.Exists(f))File.Move(f,f+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture));return true;}catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+  }
   void DropRescue(string name){try{string f=RescuePath(name);if(File.Exists(f))File.Delete(f);}catch(IOException){}catch(UnauthorizedAccessException){}}
 
   // ---- The block
@@ -73,7 +77,7 @@ namespace BNBIntelligence {
   void Block(string name,Book b,string why){
    LedgerFile j=ledgers[name];KeepEvidence(name,why,j);heldInMemory[name]=why;LogIntegrity(name,"Entradas bloqueadas",why,b.History.Count);integrityNotes.Add(WalletTitle(name)+": "+why+". As posições e as saídas continuam. Novas entradas ficam bloqueadas até você decidir.");
    if(j.Damage!=null){string path=j.Path;try{File.Move(path,path+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture));j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));}catch(IOException){}catch(UnauthorizedAccessException){}}
-   if(!j.Begin(b,LedgerEntry.Block,BuildNumber,why))KeepBlock(name,b);
+   bool kept=j.Begin(b,LedgerEntry.Block,BuildNumber,why);if(SetAside(name)&&!kept)KeepBlock(name,b);
   }
   // The wallet may still be written while its journal is refused, and then nothing in the folder would tell the next opening about the block. It waits in the other place.
   void KeepBlock(string name,Book b){if(ledgers[name].OwedKind==LedgerEntry.Block)RescueLedger(name,b);}
@@ -85,7 +89,7 @@ namespace BNBIntelligence {
   internal string Release(string name,string note){
    Book b=books[name];string issue=BookIssue(b,InitialCash(name));if(issue!=null)return "A conta da carteira não fecha: "+issue;var j=ledgers[name];var e=j.Whole(b,LedgerEntry.Release,BuildNumber,note);
    try{j.Append(new List<LedgerEntry>{e});}catch(Exception x){if(!(x is IOException||x is UnauthorizedAccessException))throw;return "A decisão não pode ser gravada: "+x.Message;}
-   j.OwedKind=j.OwedNote=null;heldInMemory.Remove(name);LogIntegrity(name,"Liberada pelo usuário",note,b.History.Count);Log(WalletTitle(name)+": liberada. "+note);return null;
+   j.OwedKind=j.OwedNote=null;SetAside(name);heldInMemory.Remove(name);LogIntegrity(name,"Liberada pelo usuário",note,b.History.Count);Log(WalletTitle(name)+": liberada. "+note);return null;
   }
 
   // ---- Evidence. Everything that may explain the incident is copied once, before the next save writes over it. Nothing here is ever deleted by the program.

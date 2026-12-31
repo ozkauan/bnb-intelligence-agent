@@ -68,12 +68,17 @@ namespace BNBIntelligence {
    if(from<data.Length){Torn=true;tail=from;if(Lines==0&&Damage==null&&!Encoding.UTF8.GetString(data,from,Math.Min(A.Length,data.Length-from)).Equals(A.Substring(0,Math.Min(A.Length,data.Length-from)),StringComparison.Ordinal))Damage="nenhuma linha legível";} // a first line that was cut is not damage: nothing was in the journal yet
   }
   long tail=-1; // where an incomplete last line begins
+  // The same operations, and not only as many: a copy that could not be read in one session may have a sale that this file never had.
+  bool Has(List<LedgerEntry> other){
+   var mine=new Dictionary<int,Trade>();foreach(var e in Entries){if(e.Base!=null)for(int i=0;i<e.Base.History.Count;i++)mine[i+1]=e.Base.History[i];if(e.Trade!=null)mine[e.N]=e.Trade;}
+   return other.All(e=>{Trade t;return e.Trade==null||mine.TryGetValue(e.N,out t)&&t.Side==e.Trade.Side&&t.Time==e.Trade.Time&&t.Address==e.Trade.Address&&Near(t.Amount,e.Trade.Amount);});
+  }
   // Lines that a refused disk left in another folder. They count only when they continue this file.
   public LedgerMatch Join(string rescued){
    if(!File.Exists(rescued))return LedgerMatch.None;var other=new List<LedgerEntry>();string h,b,first=null;var text=new StringBuilder();bool whole=true;
-   foreach(var line in File.ReadAllText(rescued,Encoding.UTF8).Split('\n')){if(line=="")continue;var e=Parse(line,out h,out b);if(e==null){whole=false;break;}if(first==null)first=b;other.Add(e);text.Append(line).Append('\n');}
+   foreach(var line in Encoding.UTF8.GetString(Bytes(rescued)).Split('\n')){if(line=="")continue;var e=Parse(line,out h,out b);if(e==null){whole=false;break;}if(first==null)first=b;other.Add(e);text.Append(line).Append('\n');}
    if(other.Count==0)return whole?LedgerMatch.None:LedgerMatch.Conflict;
-   if(first!=last)return other[other.Count-1].N<=N?LedgerMatch.Behind:LedgerMatch.Conflict; // Behind = this file already has them, written later
+   if(first!=last)return other[other.Count-1].N<=N&&Has(other)?LedgerMatch.Behind:LedgerMatch.Conflict; // Behind = this file already has them, written later
    Write(text.ToString());foreach(var line in text.ToString().Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries))Take(line,Lines+1);return LedgerMatch.Equal;
   }
   void Take(string line,int number){

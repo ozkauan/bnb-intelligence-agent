@@ -108,7 +108,7 @@ A entrada continua em US$ 5. Nenhum stop, alvo, limite, perfil ou bloqueio mudou
 |---|---|---|
 | Decisões com entradas fixas | 84.076 linhas | Idênticas, sem estudos e com todos ligados |
 | Chave da coorte | V7.4 | Igual, caractere por caractere |
-| Hash da parte que decide | `10463bed6ef8e08c` | `0be9fd8edc1b745e`, com prova registrada a partir da 525, 526 e 527 |
+| Hash da parte que decide | `10463bed6ef8e08c` | `a1e2ab0af3f1c33d`, com prova registrada a partir da 525, 526 e 527 |
 | Hash da contagem das 72 horas | `18823eeb06489e39` | O mesmo |
 | Entrada, stops, alvos, limites e perfis | | Os mesmos |
 
@@ -240,7 +240,7 @@ No cenário cheio, 3 dos 48 perdidos passariam no filtro de mercado. Em 3.816 av
 | Prova | O que cobre |
 |---|---|
 | `Testes.exe`, ou `--parte 1/3` a `3/3` | Suíte completa. No Windows, a cada push |
-| `--so "p1.1 "` | Os grupos da rodada. São 68 |
+| `--so "p1.1 "` | Os grupos da rodada. São 69 |
 | `--so "p1.1 conjunto"` | As cinco frentes juntas, oito grupos: motor igual, evidências, carteira bloqueada, disco cheio com 429, scanner no limite com saída aberta, coortes, 5 GB e telas |
 | `--decisoes`, `--decisoes-estudos` e `--decisoes-motor` | Seção 5 |
 | `--consumo 60` | Seção 10 |
@@ -370,7 +370,7 @@ Cada um foi reproduzido antes, com um teste que falhava, e o mesmo teste passa d
 | O disco recusava a linha de um bloqueio, e o bloqueio sumia ao reabrir, sem decisão da pessoa | Proteção das carteiras, sempre ativa. Exige um dano e uma recusa do disco juntos | `p1.1 revisao bloqueio` |
 | Outro programa segurando o diário por um instante, na abertura, parava a simulação inteira até reabrir | Sempre ativa. É o que um antivírus pode fazer | `p1.1 revisao arquivo ocupado` |
 | Um arquivo com duas posições iguais e sem identidade fazia toda gravação falhar e parava as saídas de todas as carteiras | Sempre ativa. Só com arquivo muito antigo ou danificado | `p1.1 revisao posicoes repetidas` |
-| Relógio do computador atrasado em 3 h: as saídas ficavam sem perguntar o preço em 702 de 720 passadas, cerca de uma hora | Só com `filas_saida` ligada | `p1.1 revisao filas` |
+| Relógio do computador atrasado em 3 h: as saídas ficavam sem perguntar o preço em 702 de 720 passadas, cerca de uma hora | Só com `filas_saida` ligada. **Correção parcial:** as saídas voltam a perguntar, mas a venda ainda espera (ver "O que fica aberto") | `p1.1 revisao filas` |
 | A execução simulada nunca usava o preço das cotações: ouvia cada uma antes de o programa dizer se ela era nova. Zero de três ordens medidas | Só o estudo, que vem do PR 46. Sem a leitura da cadeia, a linha "preço na execução" ficava com o desvio fixo, e o critério de custos piores da prontidão também. Achado pela revisão do PR 46 | `p1 execucao no programa` |
 
 Nenhum deles muda uma compra ou venda simulada em uso normal. Depois das correções, as 84.076 linhas de decisão continuam idênticas às da 527.
@@ -380,6 +380,15 @@ Nenhum deles muda uma compra ou venda simulada em uso normal. Depois das correç
 A pedido do Kauan, as cinco correções foram revisadas de novo. **A do bloqueio estava incompleta:** se só o diário fosse recusado até o programa fechar, a carteira era gravada sem ele e o bloqueio ainda sumia ao reabrir. Reproduzido com um teste que falhava. Agora a linha também vai para a pasta de emergência e volta na abertura seguinte. Se as duas pastas recusarem a gravação até o fim, o bloqueio ainda se perde.
 
 Também foi procurado o defeito da execução simulada nos outros estudos que ouvem cotações. Nenhum outro resultado é afetado. O de carteiras também lê um campo cedo demais, mas pela leitura do código isso não muda o que ele conclui.
+
+**Terceira passada, sobre a cópia de emergência.** A conversa que revisou os PRs 37 e 46 também leu este PR e achou o primeiro caso abaixo. Os outros três apareceram ao corrigi-lo. Todos foram reproduzidos com um teste que falhava, e exigem uma falha do disco antes.
+
+| Defeito | Correção | Teste |
+|---|---|---|
+| Cópia de emergência em conflito com o diário bloqueava a carteira de novo em toda abertura, mesmo depois de a pessoa liberar | A cópia já julgada é renomeada e guardada | `p1.1 revisao copia de emergencia` |
+| Com o diário recusado, a linha do bloqueio era gravada por cima dessa cópia. Veio da segunda passada | A cópia sai do lugar antes | O mesmo |
+| Cópia ocupada por outro programa na abertura não era juntada, e a venda guardada nela não voltava | Novas tentativas, como no diário | `p1.1 revisao arquivo ocupado` |
+| Cópia ocupada durante uma sessão inteira era apagada na seguinte se o diário já tivesse o mesmo número de operações. A venda sumia sem aviso | As operações são comparadas, e não só contadas. Se diferem, a carteira bloqueia e a cópia fica | O mesmo |
 
 **Correção trazida do PR 57.** Depois de perder todos os registros, exportar para a pasta antiga apagava a última cópia das tabelas. A correção foi feita na conversa que revisou os PRs 37 e 46, e entrou aqui pelo commit `b596ad4`, junto com o número 528, que é daquela versão. A P1.1 precisa de outro número quando for autorizada.
 
@@ -398,7 +407,8 @@ Também foi procurado o defeito da execução simulada nos outros estudos que ou
 
 ### O que fica aberto
 
-- **Relógio atrasado na versão publicada.** A pausa única do motor também usa a hora do computador. Se o relógio voltar durante uma pausa por 429, todas as consultas esperam até a hora antiga, inclusive as saídas. É raro, já existe na 527 e foi visto na leitura do código, sem reprodução. Corrigir mexe no motor e depende de autorização.
+- **Relógio do computador atrasado.** Já existe na 527, com ou sem `filas_saida`. As cotações novas chegam com hora anterior à da última guardada e não a substituem até o relógio alcançar a hora antiga. A conversa que revisou os PRs 37 e 46 mediu, com o relógio 10 minutos atrás e uma queda de 50%: 485 s para vender sem nenhuma pausa por 429 e 640 s com uma pausa de 60 s. Com `filas_saida` ligada, 475 s e 480 s. A causa vem da leitura do código. Corrigir mexe no motor e depende de autorização.
+- **Três falhas seguidas do disco.** Se a cópia de emergência ficar ocupada uma sessão inteira e o disco recusar o diário e a carteira de novo nessa sessão, a cópia nova substitui a antiga. Visto na leitura do código.
 - **Rede real, antivírus e corte físico de energia** continuam sem teste.
 
 ### Parecer
