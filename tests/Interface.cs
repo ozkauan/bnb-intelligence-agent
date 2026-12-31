@@ -94,6 +94,11 @@ namespace BNBIntelligence {
    CapturesCase(folder,only);
    // Every page of the redesign at the four sizes that its reference pictures use.
    one("zikao-11-parada-f12-1366-100",1366,768,1,f=>{f.Go("Agente");Press(f,Keys.F12);});one("zikao-12-pulse-tabela-1366-125",1366,768,1.25,f=>f.TableMode(true));
+   // What the independent review asked to see: every failing source, late prices, the panel at the foot and the panel of the token over the lists.
+   Action down=()=>DiagnosticsLog.Api("bsc-rpc.publicnode.com","eth_call","","Timeout",8000,0,true);Action<MainForm> over=f=>{f.Go("Pulse");f.Pick(f.pulseColumns[1].List.Rows[1]);};
+   one("zikao-13-fontes-com-falha-1366-125",1366,768,1.25,f=>{down();f.Go("Pulse");f.UpdateAgent();});one("zikao-14-precos-atrasados-1366-100",1366,768,1,f=>{f.Go("Pulse");f.late.Set("DEX Screener sem resposta válida há 3min 34s. Os preços na tela são os da última leitura, às "+DateTime.Now.AddSeconds(-214).ToString("HH:mm:ss")+".","Ver fontes");});
+   foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100}}){string tail="-"+x[0]+"-"+x[2];one("zikao-15-decisoes"+tail,x[0],x[1],x[2]/100.0,f=>{f.Go("Pulse");f.ToggleDock(0);});one("zikao-16-posicoes"+tail,x[0],x[1],x[2]/100.0,f=>{f.Go("Agente");f.ToggleDock(1);});if(x[0]==1366)one("zikao-17-painel-por-cima"+tail,x[0],x[1],x[2]/100.0,over);}
+   one("zikao-18-patrimonio-sem-preco-1366-100",1366,768,1,f=>{var p=f.book.Positions[0];var t=f.tokens[p.Address].Copy();t.Seen=DateTime.UtcNow.AddHours(-1);f.tokens[p.Address]=t;f.trackedQuotes.Clear();f.Go("Portfólio",0);});
    int nth=0;foreach(var page in HeaderBar.Pages){string p=page,plain=new string(p.Normalize(System.Text.NormalizationForm.FormD).Where(ch=>ch<128).ToArray()).ToLowerInvariant();nth++;foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100},new[]{1920,1080,125}})one("zikao-"+nth.ToString("00")+"-"+plain+"-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{if(p=="Investigador")f.Pick(f.ViewOf(f.selected));if(p=="Replay")f.DemoReplay();f.Go(p);});}
    Theme.Scale=1;
   }

@@ -23,7 +23,7 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   // The decision code of round P1.1 with the ZIKAO interface, which only touches how 19, 22 and 23 build the window. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
-  internal const string Round="ede2030a262f35cf";
+  internal const string Round="ea5b40538b23da96";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
    {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}};
   // Builds published before this table existed, computed from their commits.
@@ -44,7 +44,7 @@ namespace BNBIntelligence {
    new Proof{Part=Decision,From="cc1dafadfd4059be",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="e40193a7311eaaef",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="10463bed6ef8e08c",To=Round,Evidence=Later},
-   new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam so o titulo, a montagem e a pintura das telas. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam o titulo, a montagem e a pintura das telas, o rodape com a lista de decisoes e posicoes, e a faixa de precos atrasados. Em 22, ligar o monitor de saidas tambem apaga a marca de emergencia (emergency=false), como o scanner e o Auto Paper ja faziam: ela so escolhe o texto do estado do agente, e nenhuma regra a le. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 

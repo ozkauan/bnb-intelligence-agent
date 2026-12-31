@@ -1,0 +1,48 @@
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace BNBIntelligence {
+ // Panel at the foot of the window, on every page. It starts closed and is opened from the bar under it.
+ public sealed class DockPanel:Panel {
+  readonly Sections pages;readonly ActionButton close;
+  public DockPanel(Sections body,ActionButton shut){pages=body;close=shut;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Bottom;Visible=false;BackColor=Theme.BorderStrong;Padding=new Padding(0,1,0,0);Margin=new Padding(0);AccessibleName="Decisões e posições";Controls.Add(body);Controls.Add(shut);shut.BringToFront();}
+  protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(close!=null)close.Location=new Point(Width-close.Width-Theme.S(10),1+(Theme.S(SectionTabs.Line)-1-close.Height)/2);}
+ }
+
+ public partial class MainForm {
+  AlertStrip late;DockPanel dock;Sections dockPages;Timeline dockEvents;Grid dockGrid;bool DockOpen;int dockSeen=-1;
+  Control BuildDock(){
+   late=new AlertStrip("Ver fontes",()=>Go("Diagnósticos",0),true);dockEvents=new Timeline(()=>events){BackColor=Theme.Panel,Open=OpenAddress,Bare=true};
+   dockGrid=G("Token","Carteira","Entrada","Preço entrada","Preço atual","Investido","Saída est.","PnL","PnL %","Tempo","Estratégia","Stop","Liquidez").Widths(110,110,90,90,85,72,72,65,62,72,95,95,85).Right(3,4,5,6,7,8,9,12);dockGrid.Empty="Nenhuma posição aberta em nenhuma carteira.";dockGrid.Pictures(x=>{var o=x as Position;return o==null?null:PictureOf(o.Symbol,o.Address);});
+   dockGrid.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)OpenPosition(dockGrid.Rows[e.RowIndex].Tag as Position);};dockGrid.CellMouseClick+=delegate(object s,DataGridViewCellMouseEventArgs e){if(e.Button!=MouseButtons.Right||e.RowIndex<0)return;dockGrid.ClearSelection();dockGrid.Rows[e.RowIndex].Selected=true;DockMenu(dockGrid.Rows[e.RowIndex].Tag as Position);};
+   dockPages=new Sections(new[]{"Decisões","Posições"},dockEvents,new WidePage(dockGrid,1290));dockPages.Tabs.Badge=i=>(i==0?events.Count:books.Values.Sum(b=>b.Positions.Count)).ToString();dockPages.Changed=i=>{dockSeen=-1;UpdateAgent();};
+   var close=B("",()=>ToggleDock(dockPages.Index),Tone.Quiet,"chevron-down");close.AccessibleName="Recolher";close.BackColor=Theme.Bg;tips.SetToolTip(close,"Recolher (Ctrl+J)");dock=new DockPanel(dockPages,close);return dock;
+  }
+  // The same command opens, changes the list and closes.
+  void ToggleDock(int tab){if(DockOpen&&dockPages.Index==tab)DockOpen=false;else{DockOpen=true;dockPages.Index=tab;}dockSeen=-1;PlaceDock();UpdateAgent();}
+  void PlaceDock(){int h=Theme.S(ClientSize.Height<Theme.S(700)?160:196);if(dock.Height!=h)dock.Height=h;if(dock.Visible!=DockOpen)dock.Visible=DockOpen;}
+  // Only reads what the engine already recorded. It never offers a sale: that needs the wallet chosen in Portfólio.
+  void RenderDock(){
+   if(dock==null||!DockOpen)return;PlaceDock();dockPages.Tabs.Invalidate();
+   if(dockPages.Index==0){if(dockSeen!=events.Count){dockSeen=events.Count;dockEvents.Invalidate();}}
+   else dockGrid.Sync(books.SelectMany(b=>b.Value.Positions.Select(p=>{var row=PositionRow(p).Insert(1,Names.Label(b.Key),Theme.Text2);row.Cells=row.Cells.Take(13).ToArray();row.Tints.Remove(13);return row;})).ToArray());
+  }
+  void DockMenu(Position p){
+   if(p==null)return;string wallet=books.Where(b=>b.Value.Positions.Contains(p)).Select(b=>b.Key).FirstOrDefault();
+   Ui.Menu(Ui.Head(p.Symbol),Ui.Item("Investigar",()=>OpenPosition(p)),Ui.Item("Copiar contrato",()=>CopyText(p.Address,"Contrato copiado")),Ui.Item("Abrir a carteira no Portfólio",()=>{Go("Portfólio",0);portfolioView.SelectedItem=wallet;portfolioLists.Index=1;},false,wallet!=null)).Show(Cursor.Position);
+  }
+
+  // ---- Prices that stopped arriving. The time counts from the last valid reading of a price, and only while the program is asking for one:
+  // with the scanner paused and no position to watch, old prices are a choice of the person and not a failure.
+  DateTime askingSince=DateTime.MaxValue;static readonly TimeSpan LateAfter=TimeSpan.FromMinutes(2);
+  static readonly string[] PriceRoutes={"/latest/dex","/tokens/","/token-pairs"};
+  internal static DateTime LastPrice(){return DiagnosticsLog.ApiRows().Where(r=>FromHost(r,Hosts[0])&&PriceRoutes.Any(x=>(r.Endpoint??"").IndexOf(x,StringComparison.OrdinalIgnoreCase)>=0)).Select(r=>r.LastValid).DefaultIfEmpty(DateTime.MinValue).Max();}
+  string LateText(DateTime now){
+   bool asking=autoScan.Checked||exitSwitch.Checked&&!storageFault&&books.Values.Any(b=>b.Positions.Count>0);if(!asking){askingSince=DateTime.MaxValue;return null;}if(askingSince==DateTime.MaxValue)askingSince=now;
+   var last=LastPrice();if(now-(last>askingSince?last:askingSince)<LateAfter)return null;
+   return last==DateTime.MinValue?"DEX Screener sem resposta válida desde que o programa começou a consultar, há "+Fmt.Span(now-askingSince)+". Nenhum preço foi lido nesta sessão.":"DEX Screener sem resposta válida há "+Fmt.Span(now-last)+". Os preços na tela são os da última leitura, às "+last.ToLocalTime().ToString("HH:mm:ss")+".";
+  }
+ }
+}

@@ -160,7 +160,9 @@ namespace BNBIntelligence {
   public double[] Weights{get{return slots.Select(s=>s.Weight).ToArray();}set{if(value!=null&&value.Length==slots.Count&&value.All(x=>x>=.05&&x<=20))for(int i=0;i<value.Length;i++)slots[i].Weight=value[i];PerformLayout();}}
   public int SizeOf(Control c){return slots.First(s=>s.Item==c).Size;}
   public void Resize(Control c,int size){var s=slots.First(x=>x.Item==c);if(s.Size==size)return;s.Size=size;PerformLayout();}
-  Slot[] Open(){return slots.Where(s=>!hidden.Contains(s.Item)).ToArray();}
+  // A floating part stays at the end, over the others, which keep all the room.
+  Control floating;public Func<int> FloatTop;public void Float(Control c,bool on){var next=on?c:floating==c?null:floating;if(next==floating)return;floating=next;PerformLayout();}
+  Slot[] Open(){return slots.Where(s=>!hidden.Contains(s.Item)&&s.Item!=floating).ToArray();}
   int Room{get{return column?ClientSize.Height:ClientSize.Width;}}
   protected override void OnLayout(LayoutEventArgs e){
    base.OnLayout(e);var open=Open();if(open.Length==0||Room<=0)return;int space=Theme.S(gap),left=Room-space*(open.Length-1);
@@ -168,7 +170,8 @@ namespace BNBIntelligence {
    int rest=left,last=-1;for(int i=0;i<open.Length;i++)if(!open[i].Fixed){size[i]=Math.Max(0,(int)(left*open[i].Weight/total));rest-=size[i];last=i;}
    if(last>=0)size[last]=Math.Max(0,size[last]+rest);
    for(int i=0;i<open.Length;i++)if(open[i].Item==Priority){int missing=Theme.S(open[i].Min)-size[i];for(int j=0;j<open.Length&&missing>0;j++){if(j==i||open[j].Fixed)continue;int take=Math.Min(missing,Math.Max(0,size[j]-Theme.S(open[j].Min)));size[j]-=take;size[i]+=take;missing-=take;}}
-   int at=0;for(int i=0;i<open.Length;i++){open[i].Item.Bounds=column?new Rectangle(0,at,ClientSize.Width,size[i]):new Rectangle(at,0,size[i],ClientSize.Height);at+=size[i]+space;}Invalidate();
+   int at=0;for(int i=0;i<open.Length;i++){open[i].Item.Bounds=column?new Rectangle(0,at,ClientSize.Width,size[i]):new Rectangle(at,0,size[i],ClientSize.Height);at+=size[i]+space;}
+   if(floating!=null&&Shown(floating)){int w=Math.Min(Room,Theme.S(SizeOf(floating))),top=FloatTop==null?0:FloatTop();floating.Bounds=column?new Rectangle(0,Room-w,ClientSize.Width,w):new Rectangle(Room-w,top,w,Math.Max(0,ClientSize.Height-top));floating.BringToFront();}Invalidate();
   }
   // The parts are told apart by one thin line in the middle of the space, which is also where the divider is dragged.
   protected override void OnPaint(PaintEventArgs e){

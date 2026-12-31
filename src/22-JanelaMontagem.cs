@@ -36,11 +36,11 @@ namespace BNBIntelligence {
   void Build(){
    LoadPrefs();BuildEngine();BackColor=Theme.Bg;ForeColor=Theme.Text;KeyPreview=true;DoubleBuffered=true;Ui.Dress(tips);Ui.Failure=e=>{Log(e.Message);Notify(e.Message,"triangle-alert",Theme.Amber);};
    images=new TokenImages(this){Enabled=Prefs.Images};images.Arrived=delegate{foreach(var c in pulseColumns)c.List.Invalidate();if(inspector!=null)inspector.Invalidate();};
-   header=new HeaderBar{Go=name=>Go(name),Search=OpenPalette,Bell=OpenNotices,StartPause=StartOrPause,AgentMenu=AgentMenu,WalletMenu=()=>WalletMenu(header)};bar=new StatusBar{Open=name=>Go(name),WalletMenu=()=>WalletMenu(bar),PresetMenu=PresetMenu};
+   header=new HeaderBar{Go=name=>Go(name),Search=OpenPalette,Bell=OpenNotices,StartPause=StartOrPause,AgentMenu=AgentMenu,WalletMenu=()=>WalletMenu(header)};bar=new StatusBar{Open=name=>Go(name),WalletMenu=()=>WalletMenu(bar),PresetMenu=PresetMenu,OpenList=ToggleDock};
    inspector=new Inspector(this){Close=()=>ToggleInspector(false),Evidence=()=>{Go("Investigador");evidencePages.Index=0;},Buy=()=>OpenTicket(),Audit=async delegate{await Audit();},Auditing=()=>busy};
    host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0)};alert=new AlertStrip("Religar saídas",RestoreExits);work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
    Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
-   toast=new Toast();Controls.Add(toast);Controls.Add(work);Controls.Add(bar);Controls.Add(alert);Controls.Add(header);WireEngine();Go("Pulse");
+   toast=new Toast();Controls.Add(toast);Controls.Add(work);Controls.Add(BuildDock());Controls.Add(bar);Controls.Add(late);Controls.Add(alert);Controls.Add(header);FloatPanel();WireEngine();Go("Pulse");
    Log(BuildLabel+" • motor "+ObservationResearch.CurrentEngine+". Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
    RenderBook();UpdateAgent();
   }
@@ -51,7 +51,7 @@ namespace BNBIntelligence {
    if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
    host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
   }
-  void PlaceInspector(){inspector.Deep=page=="Investigador";work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));}
+  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));work.PerformLayout();}
   void ToggleInspector(bool open){PanelOn=open;PlaceInspector();SavePrefs();RenderInspector();PanelButtons();}
   // Only the page on the screen is drawn; the others are brought up to date when they open.
   void RenderPage(){
@@ -66,7 +66,8 @@ namespace BNBIntelligence {
    switch(k){
     case Keys.Control|Keys.K:OpenPalette();return true;case Keys.Control|Keys.F:FocusFilter();return true;
     case Keys.Control|Keys.D1:Go("Pulse");return true;case Keys.Control|Keys.D2:Go("Portfólio");return true;case Keys.Control|Keys.D3:Go("Agente");return true;case Keys.Control|Keys.D4:Go("Laboratório");return true;
-    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase)&&PanelOn&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
+    case Keys.Control|Keys.J:ToggleDock(dockPages.Index);return true;
+    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase&&ActiveControl.Visible)&&PanelOn&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
    }
    return base.ProcessCmdKey(ref msg,k);
   }

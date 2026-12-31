@@ -17,7 +17,7 @@ namespace BNBIntelligence {
   // Gold is the orange of the actions (the name is older than the brand). Focus is the same orange, light enough to be read as text.
   public static readonly Color Gold=Hex(0xFE6B04),GoldHover=Hex(0xFE7F27),GoldDown=Hex(0xD05703),OnGold=Hex(0x0B0706),Focus=Hex(0xFE843D);
   // Meanings. A state is never told only by its color: there is always a sign, an icon or a word beside it.
-  public static readonly Color Blue=Hex(0x7F9FDB),BlueText=Blue,Cyan=Blue,Green=Hex(0x5BEDC9),Red=Hex(0xEB4E75),Amber=Hex(0xFAEB66),Purple=Hex(0xAD85DA),Danger=Hex(0xD22B42);
+  public static readonly Color Blue=Hex(0x7F9FDB),BlueText=Blue,Cyan=Blue,Green=Hex(0x5BEDC9),Red=Hex(0xEB4E75),Amber=Hex(0xFAEB66),Purple=Hex(0xAD85DA),Danger=Hex(0xD22B42),Caution=Hex(0x322D1A);
   // The simulation badge has a color of its own, that nothing else uses. ChainMark is only for the sign of BNB Chain.
   public static readonly Color Paper=Hex(0xC6BDA9),OnPaper=Hex(0x17150F),ChainMark=Hex(0xF0B90B);
   public const int Gutter=20;

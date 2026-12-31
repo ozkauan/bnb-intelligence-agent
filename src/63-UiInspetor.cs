@@ -13,6 +13,9 @@ namespace BNBIntelligence {
   readonly Scroller scroll;readonly ITokenHost host;TokenReport report;public Action Close,Evidence,Buy,Audit;public Func<bool> Auditing;bool all,deep;string shown;
   // Beside the chart, whose page already shows who the token is and its market, the panel starts at the decision.
   public bool Deep{get{return deep;}set{if(deep==value)return;deep=value;scroll.Jump(0);Invalidate();}}
+  // Over the lists, when the window has no room for it beside them. A line marks where it begins.
+  bool over;public bool Over{get{return over;}set{if(over==value)return;over=value;Invalidate();}}
+  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);if(over)Draw.LineV(e.Graphics,0,0,Height,Theme.BorderStrong);}
   public Inspector(ITokenHost owner){host=owner;scroll=new Scroller(this);BackColor=Theme.BgAlt;AccessibleName="Painel do token";SetStyle(ControlStyles.Selectable,true);}
   public TokenReport Report{get{return report;}}
   public void Set(TokenReport r){string key=r==null?null:r.View.Address;if(key!=shown){shown=key;all=false;scroll.Jump(0);}report=r;Invalidate();}

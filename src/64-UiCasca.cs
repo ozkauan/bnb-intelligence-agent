@@ -10,13 +10,15 @@ namespace BNBIntelligence {
   public string Signature{get{return Label+"|"+Detail+"|"+CanPause+"|"+Working;}}}
  public sealed class ShellState {
   public AgentStatus Agent=new AgentStatus();public string Page,Wallet,Balance,DayPnl,Role,AgentWallet,AgentDay,AgentName,Total,Open,Places,Exposed,Pending,Equity,Preset,LastUpdate,Build;public bool Differs,Following;public double Day,AgentToday;public int Unseen,Decisions,Positions,Unwatched;
-  public List<SourceStatus> Sources=new List<SourceStatus>();public string Scanner,Monitor,Paper;public bool ScannerOn,MonitorOn,PaperOn;public int Alerts;
+  public List<SourceStatus> Sources=new List<SourceStatus>();public string Scanner,Monitor,Paper;public bool ScannerOn,MonitorOn,PaperOn;public int Alerts,Dock=-1;
   public string HeaderKey{get{return Agent.Signature+"|"+Page+"|"+Wallet+"|"+Balance+"|"+DayPnl+"|"+AgentWallet+"|"+AgentDay+"|"+Role+"|"+Equity+"|"+AgentName+Differs+Following+"|"+Total+"|"+Open+"|"+Places+"|"+Exposed+"|"+Pending+"|"+Unseen+MonitorOn;}}
-  public string BarKey{get{return Preset+"|"+Wallet+"|"+Differs+AgentName+"|"+Scanner+"|"+Monitor+"|"+Paper+"|"+ScannerOn+MonitorOn+PaperOn+"|"+LastUpdate+"|"+Alerts+"|"+Decisions+"|"+Positions+"|"+Unwatched+"|"+string.Join("|",Sources.Select(s=>s.Name+s.State+s.Latency));}}
+  public string BarKey{get{return Preset+"|"+Wallet+"|"+Differs+AgentName+"|"+Scanner+"|"+Monitor+"|"+Paper+"|"+ScannerOn+MonitorOn+PaperOn+"|"+LastUpdate+"|"+Alerts+"|"+Decisions+"|"+Positions+"|"+Dock+"|"+Unwatched+"|"+string.Join("|",Sources.Select(s=>s.Name+s.State+s.Latency));}}
  }
  public enum SourceState {Ok,Waiting,Stale,Limited,Down,Unknown}
  public sealed class SourceStatus {
   public string Name,Short,Detail;public SourceState State=SourceState.Unknown;public double? Latency;public DateTime Seen;
+  // What a person needs to know about. Waiting is a pause of the program itself, and no request yet is not a failure.
+  public bool Failing{get{return State==SourceState.Stale||State==SourceState.Limited||State==SourceState.Down;}}
   public static string Label(SourceState s){switch(s){case SourceState.Ok:return "Operacional";case SourceState.Waiting:return "Aguardando";case SourceState.Stale:return "Desatualizada";case SourceState.Limited:return "Rate limit";case SourceState.Down:return "Indisponível";default:return "Desconhecida";}}
   public static Color Tint(SourceState s){switch(s){case SourceState.Ok:return Theme.Green;case SourceState.Waiting:return Theme.Cyan;case SourceState.Stale:case SourceState.Limited:return Theme.Amber;case SourceState.Down:return Theme.Red;default:return Theme.Text3;}}
   public static string Icon(SourceState s){switch(s){case SourceState.Ok:return "check";case SourceState.Waiting:return "clock";case SourceState.Stale:return "history";case SourceState.Limited:return "triangle-alert";case SourceState.Down:return "x";default:return "circle-help";}}
@@ -97,31 +99,48 @@ namespace BNBIntelligence {
  // Warning under the header that stays until the situation ends. Used when open positions are left without the monitor of exits.
  public sealed class AlertStrip:Panel {
   string text="";public readonly ActionButton Act;
-  public AlertStrip(string button,Action click){DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;Height=Theme.S(38);Visible=false;BackColor=Theme.Danger;AccessibleRole=AccessibleRole.Alert;Act=new ActionButton(button,click){Height=Theme.S(28)};Controls.Add(Act);}
+  // soft = something to know, in amber. The other is about money, in red, and always comes first.
+  readonly bool soft;Color Ink{get{return soft?Theme.Amber:Color.White;}}
+  public AlertStrip(string button,Action click,bool mild=false){soft=mild;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;Height=Theme.S(38);Visible=false;BackColor=mild?Theme.Caution:Theme.Danger;AccessibleRole=AccessibleRole.Alert;Act=new ActionButton(button,click){Height=Theme.S(28)};Controls.Add(Act);}
   public string Message{get{return text;}}
   public void Set(string message,string button){if(Act.Text!=button){Act.Set(button,Act.Tone,Act.Icon);Act.Fit();PerformLayout();}if(text!=(message??"")){text=message??"";AccessibleName=text;Invalidate();}bool on=text.Length>0;if(on!=Showing){Showing=on;Visible=on;}}
   public bool Showing{get;private set;}
   protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(Act!=null)Act.Location=new Point(Width-Act.Width-Theme.S(Theme.Gutter),(Height-Act.Height)/2);}
-  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Icons.Paint(e.Graphics,"triangle-alert",Theme.S(Theme.Gutter),(Height-Theme.S(16))/2,16,Color.White);Draw.Text(e.Graphics,text,Theme.Ui(13,true),new Rectangle(Theme.S(Theme.Gutter+26),0,Act.Left-Theme.S(Theme.Gutter+36),Height-1),Color.White);}
+  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Icons.Paint(e.Graphics,soft?"clock":"triangle-alert",Theme.S(Theme.Gutter),(Height-Theme.S(16))/2,16,Ink);Draw.Text(e.Graphics,text,Theme.Ui(13,true),new Rectangle(Theme.S(Theme.Gutter+26),0,Act.Left-Theme.S(Theme.Gutter+36),Height-1),Ink);}
  }
 
  public sealed class StatusBar:Surface {
   ShellState s=new ShellState();public Action<string> Open;public Action WalletMenu,PresetMenu;
   public StatusBar(){Dock=DockStyle.Bottom;Height=Theme.S(30);BackColor=Theme.Bg;AccessibleName="Barra de estado";}
   public void Set(ShellState next){bool same=s.BarKey==next.BarKey;s=next;if(!same)Invalidate();}
-  protected override void Render(Graphics g){
-   Draw.LineH(g,0,0,Width,Theme.Border);int x=Theme.S(Theme.Gutter-8),right=Width-Theme.S(Theme.Gutter);var small=Theme.Ui(12);
-   string build=s.Build;int bw=Draw.Width(build,small);right-=bw;Draw.Text(g,build,small,new Rectangle(right,0,bw+2,Height),Hot("build")?Theme.Text:Theme.Text3);Hit(new Rectangle(right,0,bw,Height),"build",()=>Open("Configurações"),"Versão instalada e atualizações");right-=Theme.S(14);
-   if(s.Alerts>0){string al=s.Alerts+(s.Alerts==1?" alerta":" alertas");int aw=Draw.Width(al,Theme.Ui(12,true))+Theme.S(20);right-=aw;Icons.Paint(g,"triangle-alert",right,Theme.S(8),14,Theme.Amber);Draw.Text(g,al,Theme.Ui(12,true),new Rectangle(right+Theme.S(19),0,aw,Height),Theme.Amber);Hit(new Rectangle(right,0,aw,Height),"alerts",()=>Open("Diagnósticos"),"Ver diagnósticos");right-=Theme.S(14);}
-   int parts=s.Sources.Sum(q=>Draw.Width(q.Name+(q.Latency.HasValue?" "+q.Latency.Value.ToString("0")+" ms":""),small)+Theme.S(35)),fixedLeft=Theme.S(560);bool roomy=right-x>parts+fixedLeft+Theme.S(330);
-   if(roomy){string up=s.LastUpdate??"";int uw=Draw.Width(up,small);right-=uw;Draw.Text(g,up,small,new Rectangle(right,0,uw+2,Height),Theme.Text2);right-=Theme.S(14);
-    right=Count(g,right,"Posições",s.Positions,"pos",()=>Open("Portfólio"),"Posições abertas nas carteiras em que o agente opera");right=Count(g,right,"Eventos",s.Decisions,"dec",()=>Open("Agente"),"Eventos registrados nesta sessão na linha do tempo do agente");}
-   x=Chip(g,x,s.Scanner,s.ScannerOn?"radar":"pause",s.ScannerOn?Theme.Text2:Theme.Text3,"scan",()=>Open("Agente"),()=>new Tip("Scanner","Busca tokens a cada 30 segundos."),right);x=Chip(g,x,s.Paper,s.PaperOn?"bot":"pause",s.PaperOn?Theme.Text2:Theme.Text3,"auto",()=>Open("Agente"),()=>new Tip("Auto Paper","Compras e vendas simuladas feitas pelo agente."),right);x=Chip(g,x,s.Monitor,s.MonitorOn?"activity":"triangle-alert",s.MonitorOn?Theme.Text2:s.Unwatched>0?Theme.Red:Theme.Amber,"mon",()=>Open("Agente"),()=>new Tip("Monitor de posições",s.Unwatched>0?s.Unwatched+(s.Unwatched==1?" posição aberta está":" posições abertas estão")+" sem monitoramento: nenhuma saída acontece enquanto ele estiver desligado.":"Verifica preço e saídas a cada 5 segundos."),right);x=Split(g,x);
-   x=Chip(g,x,s.Preset,"filter",Theme.Text2,"preset",PresetMenu,()=>new Tip("Filtro da primeira coluna do Pulse","Só muda a lista, não o agente."),right);x=Chip(g,x,s.Differs?"Exibindo "+s.Wallet+", agente em "+s.AgentName:s.Wallet,s.Differs?"eye":"wallet",s.Differs?Theme.Amber:Theme.Text2,"wallet",WalletMenu,()=>new Tip("Carteira exibida","Clique para trocar. Não altera a carteira usada pelo agente."),right);x=Split(g,x);
-   bool brief=x+parts>right;
-   foreach(var q in s.Sources){var source=q;x=Chip(g,x,brief?q.Short:q.Name,SourceStatus.Icon(q.State),SourceStatus.Tint(q.State),"q"+q.Name,()=>Open("Diagnósticos"),()=>source.Explain(),right,brief||!q.Latency.HasValue?null:q.Latency.Value.ToString("0")+" ms");}
+  // What there is no room for leaves in this order: latency, time, full names, build (it is in the title of the window), sources that answer, filter, wallet.
+  // A source that fails is never left out. Without room even for the short names, one chip says how many they are.
+  sealed class Plan {public bool Latency=true,Update=true,Full=true,Build=true,Good=true,Preset=true,Wallet=true,Each=true,Alerts=true;}
+  static readonly Action<Plan>[] Less={p=>p.Latency=false,p=>p.Update=false,p=>p.Full=false,p=>p.Build=false,p=>p.Good=false,p=>p.Preset=false,p=>p.Wallet=false,p=>p.Each=false,p=>p.Alerts=false};
+  public Action<int> OpenList;public string[] ShownSources=new string[0];
+  static int ChipWidth(string text,string extra=null){return string.IsNullOrEmpty(text)?0:Draw.Width(text,Theme.Ui(12))+(extra==null?0:Draw.Width(extra,Theme.Ui(12))+Theme.S(4))+Theme.S(35);}
+  static string Ms(SourceStatus q){return q.Latency.HasValue?q.Latency.Value.ToString("0")+" ms":null;}
+  string WalletText{get{return s.Differs?"Exibindo "+s.Wallet+", agente em "+s.AgentName:s.Wallet;}} string AlertText{get{return s.Alerts+(s.Alerts==1?" alerta":" alertas");}}
+  string FailText{get{int n=s.Sources.Count(q=>q.Failing);return n+(n==1?" fonte com falha":" fontes com falha");}}
+  IEnumerable<SourceStatus> Listed(Plan p){return s.Sources.Where(q=>p.Good||p.Each&&q.Failing);}
+  int CountWidth(string name,int n){return Draw.Width(name,Theme.Ui(12))+Theme.S(5)+Draw.Width(n.ToString(),Theme.Ui(12,true))+Theme.S(16);}
+  int Need(Plan p){
+   int w=ChipWidth(s.Scanner)+ChipWidth(s.Paper)+ChipWidth(s.Monitor)+Theme.S(22)+Theme.S(14)+CountWidth("Posições",s.Positions)+CountWidth("Decisões",s.Decisions);if(p.Preset)w+=ChipWidth(s.Preset);if(p.Wallet)w+=ChipWidth(WalletText);
+   w+=Listed(p).Sum(q=>ChipWidth(p.Full?q.Name:q.Short,p.Latency?Ms(q):null));if(!p.Each&&s.Sources.Any(q=>q.Failing))w+=ChipWidth(FailText);if(p.Build)w+=Draw.Width(s.Build,Theme.Ui(12))+Theme.S(14);if(p.Update)w+=Draw.Width(s.LastUpdate??"",Theme.Ui(12))+Theme.S(14);if(p.Alerts&&s.Alerts>0)w+=Draw.Width(AlertText,Theme.Ui(12,true))+Theme.S(34);return w;
   }
-  int Count(Graphics g,int right,string name,int n,string id,Action click,string tip){string v=n.ToString();int vw=Draw.Width(v,Theme.Ui(12,true)),nw=Draw.Width(name,Theme.Ui(12)),w=nw+Theme.S(5)+vw;right-=w;Draw.Text(g,name,Theme.Ui(12),new Rectangle(right,0,nw+2,Height),Hot(id)?Theme.Text:Theme.Text2);Draw.Text(g,v,Theme.Ui(12,true),new Rectangle(right+nw+Theme.S(5),0,vw+2,Height),Theme.Text);Hit(new Rectangle(right,0,w,Height),id,click,tip);return right-Theme.S(16);}
+  protected override void Render(Graphics g){
+   Draw.LineH(g,0,0,Width,Theme.Border);int x=Theme.S(Theme.Gutter-8),right=Width-Theme.S(Theme.Gutter);var small=Theme.Ui(12);var p=new Plan();for(int i=0;i<Less.Length&&Need(p)>right-x;i++)Less[i](p);
+   if(p.Build){string build=s.Build;int bw=Draw.Width(build,small);right-=bw;Draw.Text(g,build,small,new Rectangle(right,0,bw+2,Height),Hot("build")?Theme.Text:Theme.Text3);Hit(new Rectangle(right,0,bw,Height),"build",()=>Open("Configurações"),"Versão instalada e atualizações");right-=Theme.S(14);}
+   if(p.Alerts&&s.Alerts>0){string al=AlertText;int aw=Draw.Width(al,Theme.Ui(12,true))+Theme.S(20);right-=aw;Icons.Paint(g,"triangle-alert",right,Theme.S(8),14,Theme.Amber);Draw.Text(g,al,Theme.Ui(12,true),new Rectangle(right+Theme.S(19),0,aw,Height),Theme.Amber);Hit(new Rectangle(right,0,aw,Height),"alerts",()=>Open("Diagnósticos"),"Ver diagnósticos");right-=Theme.S(14);}
+   if(p.Update){string up=s.LastUpdate??"";int uw=Draw.Width(up,small);right-=uw;Draw.Text(g,up,small,new Rectangle(right,0,uw+2,Height),Theme.Text2);right-=Theme.S(14);}
+   right=Count(g,right,"Posições",s.Positions,"pos",1,"Posições abertas em todas as carteiras. Abre a lista aqui embaixo (Ctrl+J)");right=Count(g,right,"Decisões",s.Decisions,"dec",0,"Decisões e eventos desta sessão. Abre a lista aqui embaixo (Ctrl+J)");
+   x=Chip(g,x,s.Scanner,s.ScannerOn?"radar":"pause",s.ScannerOn?Theme.Text2:Theme.Text3,"scan",()=>Open("Agente"),()=>new Tip("Scanner","Busca tokens a cada 30 segundos."),right);x=Chip(g,x,s.Paper,s.PaperOn?"bot":"pause",s.PaperOn?Theme.Text2:Theme.Text3,"auto",()=>Open("Agente"),()=>new Tip("Auto Paper","Compras e vendas simuladas feitas pelo agente."),right);x=Chip(g,x,s.Monitor,s.MonitorOn?"activity":"triangle-alert",s.MonitorOn?Theme.Text2:s.Unwatched>0?Theme.Red:Theme.Amber,"mon",()=>Open("Agente"),()=>new Tip("Monitor de posições",s.Unwatched>0?s.Unwatched+(s.Unwatched==1?" posição aberta está":" posições abertas estão")+" sem monitoramento: nenhuma saída acontece enquanto ele estiver desligado.":"Verifica preço e saídas a cada 5 segundos."),right);x=Split(g,x);
+   if(p.Preset)x=Chip(g,x,s.Preset,"filter",Theme.Text2,"preset",PresetMenu,()=>new Tip("Filtro da primeira coluna do Pulse","Só muda a lista, não o agente."),right);if(p.Wallet)x=Chip(g,x,WalletText,s.Differs?"eye":"wallet",s.Differs?Theme.Amber:Theme.Text2,"wallet",WalletMenu,()=>new Tip("Carteira exibida","Clique para trocar. Não altera a carteira usada pelo agente."),right);if(p.Preset||p.Wallet)x=Split(g,x);
+   var drawn=new List<string>();foreach(var q in Listed(p)){var source=q;int was=x;x=Chip(g,x,p.Full?q.Name:q.Short,SourceStatus.Icon(q.State),SourceStatus.Tint(q.State),"q"+q.Name,()=>Open("Diagnósticos"),()=>source.Explain(),right,p.Latency?Ms(q):null);if(x>was)drawn.Add(q.Name);}
+   if(!p.Each&&s.Sources.Any(q=>q.Failing)){int was=x;x=Chip(g,x,FailText,"triangle-alert",s.Sources.Any(q=>q.State==SourceState.Down)?Theme.Red:Theme.Amber,"fail",()=>Open("Diagnósticos"),()=>{var tip=new Tip("Fontes com falha","Clique para ver os detalhes.");foreach(var q in s.Sources.Where(z=>z.Failing))tip.Row(q.Name,SourceStatus.Label(q.State),SourceStatus.Tint(q.State));return tip;},right);if(x>was)drawn.AddRange(s.Sources.Where(q=>q.Failing).Select(q=>q.Name));}
+   ShownSources=drawn.ToArray();
+  }
+  int Count(Graphics g,int right,string name,int n,string id,int tab,string tip){string v=n.ToString();bool on=s.Dock==tab;int vw=Draw.Width(v,Theme.Ui(12,true)),nw=Draw.Width(name,Theme.Ui(12)),w=nw+Theme.S(5)+vw;right-=w;Draw.Text(g,name,Theme.Ui(12),new Rectangle(right,0,nw+2,Height),on?Theme.Focus:Hot(id)?Theme.Text:Theme.Text2);Draw.Text(g,v,Theme.Ui(12,true),new Rectangle(right+nw+Theme.S(5),0,vw+2,Height),on?Theme.Focus:Theme.Text);Hit(new Rectangle(right-Theme.S(6),0,w+Theme.S(12),Height),id,()=>{if(OpenList!=null)OpenList(tab);},tip);return right-Theme.S(16);}
   int Split(Graphics g,int x){Draw.LineV(g,x+Theme.S(5),Theme.S(8),Theme.S(14),Theme.BorderStrong);return x+Theme.S(11);}
   int Chip(Graphics g,int x,string text,string icon,Color tint,string id,Action click,Func<Tip> tip,int right,string extra=null){if(string.IsNullOrEmpty(text))return x;int t=Draw.Width(text,Theme.Ui(12)),e=extra==null?0:Draw.Width(extra,Theme.Ui(12))+Theme.S(4),w=t+e+Theme.S(35);if(x+w>right)return x;var b=new Rectangle(x,Theme.S(4),w,Height-Theme.S(7));if(Hot(id))Draw.Box(g,b,Theme.Hover,null,6);Icons.Paint(g,icon,x+Theme.S(8),Theme.S(8),14,tint);Draw.Text(g,text,Theme.Ui(12),new Rectangle(x+Theme.S(27),0,t+2,Height),tint==Theme.Amber||tint==Theme.Red?tint:Hot(id)?Theme.Text:Theme.Text2);if(extra!=null)Draw.Text(g,extra,Theme.Ui(12),new Rectangle(x+Theme.S(31)+t,0,e,Height),Theme.Text3);Hit(b,id,click,tip);return x+w;}
  }

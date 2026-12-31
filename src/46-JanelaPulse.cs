@@ -71,8 +71,16 @@ namespace BNBIntelligence {
   ActionButton RefreshButton(){var b=B("",async delegate{await Scan();},Tone.Quiet,"refresh-cw");b.AccessibleName="Atualizar agora";tips.SetToolTip(b,"Atualizar agora");return b;}
   readonly List<ActionButton> panelButtons=new List<ActionButton>();ActionButton themePanel;
   // Narrativas has its own list of tokens where the panel would be, so there it starts closed. In the other pages the panel follows the preference.
-  bool PanelOn{get{return page=="Narrativas"?themePanel!=null&&themePanel.On:Prefs.InspectorOpen;}set{if(page=="Narrativas"&&themePanel!=null)themePanel.On=value;else Prefs.InspectorOpen=value;}}
-  void PanelButtons(){foreach(var b in panelButtons){if(b!=themePanel)b.On=Prefs.InspectorOpen;b.Invalidate();}}
+  // Below 1,500 px the panel opens over the lists, which keep their columns whole. There it opens when asked or when a token is chosen, and that is not saved.
+  const int PanelBeside=1500;bool panelOver;bool PanelOver{get{return page!="Investigador"&&work.Width<Theme.S(PanelBeside);}}
+  bool PanelOn{get{return page=="Narrativas"?themePanel!=null&&themePanel.On:PanelOver?panelOver:Prefs.InspectorOpen;}set{if(page=="Narrativas"&&themePanel!=null)themePanel.On=value;else if(PanelOver)panelOver=value;else Prefs.InspectorOpen=value;}}
+  void PanelButtons(){foreach(var b in panelButtons){if(b!=themePanel&&page!="Narrativas")b.On=PanelOn;b.Invalidate();}}
+  // Over the lists, never over the bar of the page: its commands stay in reach, the one that closes the panel among them.
+  void FloatPanel(){
+   Func<Control,PageBar> bar=c=>c==null?null:c.Controls.OfType<PageBar>().FirstOrDefault();work.FloatTop=()=>{var b=bar(pages.ContainsKey(page)?pages[page]:null);return b==null?0:b.Bottom;};foreach(var p in TokenPages){var b=bar(pages[p]);if(b!=null)b.SizeChanged+=delegate{work.PerformLayout();};}
+   work.SizeChanged+=delegate{if(inspector.Over!=PanelOver)PlaceInspector();};
+  }
+  void PanelPreference(bool on){Prefs.InspectorOpen=on;if(!on)panelOver=false;PlaceInspector();SavePrefs();RenderInspector();}
   ActionButton PanelButton(){var b=B("",()=>ToggleInspector(!PanelOn),Tone.Quiet,"panel-right");b.On=Prefs.InspectorOpen;b.AccessibleName="Painel do token";tips.SetToolTip(b,"Mostrar ou recolher o painel do token (Esc recolhe)");panelButtons.Add(b);return b;}
   void PulseMode(){
    bool table=Prefs.TableMode;pulseDeck.Visible=!table;pulseTable.Visible=table;cardsButton.On=!table;tableButton.On=table;int n=Prefs.Ignored.Count;ignoredButton.On=Prefs.ShowIgnored;ignoredButton.Set((Prefs.ShowIgnored?"Mostrando ocultos ":"Ocultos ")+n,Tone.Quiet,"eye-off");ignoredButton.Fit();pulseBar.Show(pulseSearch,table);pulseBar.Show(ignoredButton,n>0);foreach(var b in new[]{cardsButton,tableButton,ignoredButton})b.Invalidate();
@@ -108,7 +116,7 @@ namespace BNBIntelligence {
   // ---- Actions of a token. They always receive the token itself, never a position in a list.
   Token Live(TokenView v){Token t;return tokens.TryGetValue(v.Address,out t)?t:v.T;}
   void Choose(Token t){selected=t;string a=t.Address;foreach(var c in pulseColumns){c.List.Selected=a;c.List.Invalidate();}foreach(var table in new[]{pulseTable,radar})if(table!=null){table.Selected=a;table.Invalidate();}ShowQuote();RenderInspector();if(Showing("Investigador"))ShowDetail();}
-  public void Pick(TokenView v){Choose(Live(v));}
+  public void Pick(TokenView v){Choose(Live(v));if(PanelOver&&!PanelOn&&Prefs.InspectorOpen&&page!="Narrativas"&&TokenPages.Contains(page))ToggleInspector(true);}
   public void OpenToken(TokenView v){Choose(Live(v));Go("Investigador");}
   public void ToggleFavorite(TokenView v){bool on=UiPrefs.Flip(Prefs.Favorites,v.Address);SavePrefs();Notify(on?v.Symbol+" nos favoritos":v.Symbol+" saiu dos favoritos","star",Theme.Focus,false);RenderTokens();RenderInspector();}
   public void CopyText(string text,string what){if(string.IsNullOrEmpty(text))return;Clipboard.SetText(text);Notify(what,"check",Theme.Green,false);}

@@ -12,9 +12,10 @@ namespace BNBIntelligence {
   List<Figure> items=new List<Figure>();readonly int min;public int Lead,First=28;public bool Rule=true;bool under;int columns=1,head,lead;
   public FigureStrip(int width=132){min=width;Dock=DockStyle.Top;BackColor=Theme.Bg;Height=Theme.S(64);}
   public void Set(params Figure[] list){bool same=list.Length==items.Count&&list.Select((f,i)=>f.Label==items[i].Label&&f.Value==items[i].Value&&f.Tint==items[i].Tint&&f.Note==items[i].Note).All(x=>x);items=list.ToList();Fit();if(!same)Invalidate();}
+  internal string NoteOf(string label){return items.Where(f=>f.Label==label).Select(f=>f.Note).FirstOrDefault();}
   bool Main(int i){return i==0&&First>20;}
   Font Big(int i){return Theme.Ui(Main(i)?First:Math.Min(First,20),true);}
-  int Wide(int i){var f=items[i];int note=f.Note==null||Main(i)?0:Draw.Width(f.Note,Theme.Ui(12));return Math.Max(Math.Max(Draw.Width(f.Label,Theme.Ui(12)),Draw.Width(f.Value,Big(i))),note)+Theme.S(28);}
+  int Wide(int i){var f=items[i];int note=f.Note==null?0:Draw.Width(f.Note,Theme.Ui(12)),label=Draw.Width(f.Label,Theme.Ui(12));if(Main(i)&&note>0){label+=Theme.S(8)+note;note=0;}return Math.Max(Math.Max(label,Draw.Width(f.Value,Big(i))),note)+Theme.S(28);}
   int Step{get{return Theme.S(under?64:48);}}
   bool Beside{get{return Lead>0&&items.Count>Lead&&columns>=items.Count-Lead&&lead>0;}}
   int Cell{get{int room=Width-2*Theme.S(Theme.Gutter)-(Beside?lead+Theme.S(24):0);return Math.Max(1,room/columns);}}
@@ -32,7 +33,9 @@ namespace BNBIntelligence {
    for(int i=0;i<Lead&&i<items.Count;i++){
     var f=items[i];int w=Wide(i),top=Theme.S(Main(i)?15:12),line=Theme.S(Main(i)?36:27);Draw.Text(g,f.Label,Theme.Ui(12),new Rectangle(x,top,w,Theme.S(17)),Theme.Text3);
     Draw.Text(g,f.Value,Big(i),new Rectangle(x,top+Theme.S(Main(i)?18:17),w,line),f.Tint??(Empty(f.Value)?Theme.Text3:Theme.Text));if(f.Note!=null&&!Main(i))Draw.Text(g,f.Note,Theme.Ui(12),new Rectangle(x,Theme.S(57),w,Theme.S(17)),Theme.Text3);
-    string tip=f.Tip??(Main(i)&&f.Note!=null?f.Note:null);if(tip!=null)Hit(new Rectangle(x,0,w,head),"f"+i,null,tip);x+=w;
+    // Under the largest number there is no room, so its note goes beside the name. It is a warning about the number.
+    if(f.Note!=null&&Main(i)){int lw=Draw.Width(f.Label,Theme.Ui(12))+Theme.S(8);Draw.Text(g,f.Note,Theme.Ui(12),new Rectangle(x+lw,top,w-lw,Theme.S(17)),Theme.Amber);}
+    string tip=f.Tip;if(tip!=null)Hit(new Rectangle(x,0,w,head),"f"+i,null,tip);x+=w;
    }
    bool beside=Beside;if(beside){Draw.LineV(g,x,Theme.S(20),Theme.S(48),Theme.BorderStrong);x+=Theme.S(24);}else x=gut;
    int cell=Cell,from=beside?0:head;
@@ -123,17 +126,17 @@ namespace BNBIntelligence {
 
  public sealed class AgentEvent {public DateTime Time;public string Text,Symbol,Address,Icon,Detail;public Color Tint;}
  public sealed class Timeline:Surface {
-  readonly Scroller scroll;readonly Func<IList<AgentEvent>> source;public Action<string> Open;public string Title="Linha do tempo de decisões";public Predicate<AgentEvent> Only;public string EmptyText="Nenhum evento registrado nesta sessão.";
+  readonly Scroller scroll;readonly Func<IList<AgentEvent>> source;public Action<string> Open;public string Title="Linha do tempo de decisões";public Predicate<AgentEvent> Only;public bool Bare;public string EmptyText="Nenhum evento registrado nesta sessão.";
   public Timeline(Func<IList<AgentEvent>> rows){source=rows;Dock=DockStyle.Fill;scroll=new Scroller(this);}
   protected override void Render(Graphics g){
-   int gut=Theme.S(Theme.Gutter),title=Theme.S(40),head=title+Theme.S(30),h=Theme.S(32),name=gut+Theme.S(84),what=name+Theme.S(170);var rows=source();var list=Only==null?rows:rows.Where(r=>Only(r)).ToList();scroll.View=new Rectangle(0,head,Width,Math.Max(1,Height-head));scroll.Content=list.Count*h;scroll.Clamp();
+   int gut=Theme.S(Theme.Gutter),title=Bare?0:Theme.S(40),head=title+Theme.S(30),h=Theme.S(32),name=gut+Theme.S(84),what=name+Theme.S(170);var rows=source();var list=Only==null?rows:rows.Where(r=>Only(r)).ToList();scroll.View=new Rectangle(0,head,Width,Math.Max(1,Height-head));scroll.Content=list.Count*h;scroll.Clamp();
    for(int i=scroll.Offset/h;i<list.Count&&i*h<scroll.Offset+scroll.View.Height;i++){
     var e=list[list.Count-1-i];int y=head+i*h-scroll.Offset;var r=new Rectangle(0,y,Width,h);if(Hot("e"+i))Draw.Fill(g,r,Theme.BgAlt);Draw.LineH(g,0,r.Bottom-1,Width,Theme.Border);Draw.Text(g,e.Time.ToLocalTime().ToString("HH:mm:ss"),Theme.Ui(13),new Rectangle(gut,y,Theme.S(80),h-1),Theme.Text3);
     if(!string.IsNullOrEmpty(e.Symbol)){int sw=Math.Min(what-name-Theme.S(12),Draw.Width(e.Symbol,Theme.Ui(13,true))+2);Draw.Text(g,e.Symbol,Theme.Ui(13,true),new Rectangle(name,y,sw,h-1),Theme.Text);if(PublicApi.IsAddress(e.Address)&&name+sw+Theme.S(74)<what)Draw.Text(g,e.Address.Substring(0,6)+"…"+e.Address.Substring(e.Address.Length-4),Theme.Ui(12.5),new Rectangle(name+sw+Theme.S(5),y,what-name-sw,h-1),Theme.Text3);}else Draw.Text(g,"Agente",Theme.Ui(13),new Rectangle(name,y,Theme.S(150),h-1),Theme.Text2);
     Icons.Paint(g,e.Icon??"info",what,y+(h-Theme.S(14))/2,14,e.Tint);int x=what+Theme.S(20),tw=Math.Min(Width-x-gut,Draw.Width(e.Text,Theme.Ui(13))+2);Draw.Text(g,e.Text,Theme.Ui(13),new Rectangle(x,y,tw,h-1),Theme.Text);x+=tw+Theme.S(10);if(e.Detail!=null&&Width-x-gut>Theme.S(80))Draw.Text(g,e.Detail,Theme.Ui(12.5),new Rectangle(x,y,Width-x-gut,h-1),Theme.Text3);
     string a=e.Address;Hit(r,"e"+i,a==null||Open==null?(Action)null:()=>Open(a),()=>new Tip((e.Symbol==null?"":e.Symbol+"  ")+e.Text,e.Detail).Row("Horário",e.Time.ToLocalTime().ToString("dd/MM HH:mm:ss")));
    }
-   Hits.RemoveAll(z=>z.Box.Bottom<=head);Draw.Fill(g,new Rectangle(0,0,Width,head),Theme.Panel);Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(gut,0,Width/2,title),Theme.Text);Draw.Text(g,list.Count+(list.Count==1?" evento":" eventos"),Theme.Ui(12),new Rectangle(Width/2,0,Width/2-gut,title),Theme.Text3,2);
+   Hits.RemoveAll(z=>z.Box.Bottom<=head);Draw.Fill(g,new Rectangle(0,0,Width,head),Theme.Panel);if(!Bare){Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(gut,0,Width/2,title),Theme.Text);Draw.Text(g,list.Count+(list.Count==1?" evento":" eventos"),Theme.Ui(12),new Rectangle(Width/2,0,Width/2-gut,title),Theme.Text3,2);}
    Draw.Text(g,"Horário",Theme.Ui(12),new Rectangle(gut,title,Theme.S(80),head-title),Theme.Text3);Draw.Text(g,"Token ou fonte",Theme.Ui(12),new Rectangle(name,title,Theme.S(160),head-title),Theme.Text3);Draw.Text(g,"Decisão",Theme.Ui(12),new Rectangle(what,title,Theme.S(160),head-title),Theme.Text3);Draw.LineH(g,0,head-1,Width,Theme.Border);
    if(list.Count==0)Draw.Wrap(g,EmptyText,Theme.Ui(13),new Rectangle(gut,head+Theme.S(12),Width-2*gut,Theme.S(60)),Theme.Text3);scroll.Paint(g);
   }
