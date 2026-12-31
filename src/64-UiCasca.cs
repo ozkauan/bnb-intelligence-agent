@@ -97,13 +97,27 @@ namespace BNBIntelligence {
  }
 
  // Warning under the header that stays until the situation ends. Used when open positions are left without the monitor of exits.
+ // Bands one under the other, always in the order given. Docking follows the order of the controls, and Windows changes that order when one of them
+ // first appears after the window is open: the amber strip went above the red one. Here only the stack is docked, and it is always there.
+ public sealed class Stack:Panel {
+  readonly Control[] parts;readonly Func<int>[] heights;
+  public Stack(DockStyle side,Control[] bands,params Func<int>[] sizes){parts=bands;heights=sizes;Dock=side;Margin=new Padding(0);BackColor=Theme.Bg;foreach(var c in bands){c.Dock=DockStyle.None;c.Visible=sizes[Array.IndexOf(bands,c)]()>0;Controls.Add(c);}Fit();}
+  // Zero hides the band.
+  public void Fit(){int h=heights.Sum(x=>x());if(Height!=h)Height=h;PerformLayout();}
+  protected override void OnLayout(LayoutEventArgs e){
+   base.OnLayout(e);if(heights==null)return;int y=0;
+   for(int i=0;i<parts.Length;i++){int h=heights[i]();var at=new Rectangle(0,y,ClientSize.Width,h);if(h>0&&parts[i].Bounds!=at)parts[i].Bounds=at;y+=h;}
+  }
+  public void Show(Control band,bool on){band.Visible=on;Fit();}
+ }
+
  public sealed class AlertStrip:Panel {
   string text="";public readonly ActionButton Act;
   // soft = something to know, in amber. The other is about money, in red, and always comes first.
   readonly bool soft;Color Ink{get{return soft?Theme.Amber:Color.White;}}
   public AlertStrip(string button,Action click,bool mild=false){soft=mild;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;Height=Theme.S(38);Visible=false;BackColor=mild?Theme.Caution:Theme.Danger;AccessibleRole=AccessibleRole.Alert;Act=new ActionButton(button,click){Height=Theme.S(28)};Controls.Add(Act);}
   public string Message{get{return text;}}
-  public void Set(string message,string button){if(Act.Text!=button){Act.Set(button,Act.Tone,Act.Icon);Act.Fit();PerformLayout();}if(text!=(message??"")){text=message??"";AccessibleName=text;Invalidate();}bool on=text.Length>0;if(on!=Showing){Showing=on;Visible=on;}}
+  public void Set(string message,string button){if(Act.Text!=button){Act.Set(button,Act.Tone,Act.Icon);Act.Fit();PerformLayout();}if(text!=(message??"")){text=message??"";AccessibleName=text;Invalidate();}bool on=text.Length>0;if(on!=Showing){Showing=on;var stack=Parent as Stack;if(stack==null)Visible=on;else stack.Show(this,on);}}
   public bool Showing{get;private set;}
   protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(Act!=null)Act.Location=new Point(Width-Act.Width-Theme.S(Theme.Gutter),(Height-Act.Height)/2);}
   protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Icons.Paint(e.Graphics,soft?"clock":"triangle-alert",Theme.S(Theme.Gutter),(Height-Theme.S(16))/2,16,Ink);Draw.Text(e.Graphics,text,Theme.Ui(13,true),new Rectangle(Theme.S(Theme.Gutter+26),0,Act.Left-Theme.S(Theme.Gutter+36),Height-1),Ink);}
@@ -111,7 +125,7 @@ namespace BNBIntelligence {
 
  public sealed class StatusBar:Surface {
   ShellState s=new ShellState();public Action<string> Open;public Action WalletMenu,PresetMenu;
-  public StatusBar(){Dock=DockStyle.Bottom;Height=Theme.S(30);BackColor=Theme.Bg;AccessibleName="Barra de estado";}
+  public const int High=30;public StatusBar(){Dock=DockStyle.Bottom;Height=Theme.S(High);BackColor=Theme.Bg;AccessibleName="Barra de estado";}
   public void Set(ShellState next){bool same=s.BarKey==next.BarKey;s=next;if(!same)Invalidate();}
   // What there is no room for leaves in this order: latency, time, full names, build (it is in the title of the window), sources that answer, filter, wallet.
   // A source that fails is never left out. Without room even for the short names, one chip says how many they are.

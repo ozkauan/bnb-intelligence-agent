@@ -12,17 +12,18 @@ namespace BNBIntelligence {
  }
 
  public partial class MainForm {
-  AlertStrip late;DockPanel dock;Sections dockPages;Timeline dockEvents;Grid dockGrid;bool DockOpen;int dockSeen=-1;
-  Control BuildDock(){
+  AlertStrip late;Stack strips,foot;DockPanel dock;Sections dockPages;Timeline dockEvents;Grid dockGrid;bool DockOpen;int dockSeen=-1;
+  void BuildDock(){
    late=new AlertStrip("Ver fontes",()=>Go("Diagnósticos",0),true);dockEvents=new Timeline(()=>events){BackColor=Theme.Panel,Open=OpenAddress,Bare=true};
    dockGrid=G("Token","Carteira","Entrada","Preço entrada","Preço atual","Investido","Saída est.","PnL","PnL %","Tempo","Estratégia","Stop","Liquidez").Widths(110,110,90,90,85,72,72,65,62,72,95,95,85).Right(3,4,5,6,7,8,9,12);dockGrid.Empty="Nenhuma posição aberta em nenhuma carteira.";dockGrid.Pictures(x=>{var o=x as Position;return o==null?null:PictureOf(o.Symbol,o.Address);});
    dockGrid.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex>=0)OpenPosition(dockGrid.Rows[e.RowIndex].Tag as Position);};dockGrid.CellMouseClick+=delegate(object s,DataGridViewCellMouseEventArgs e){if(e.Button!=MouseButtons.Right||e.RowIndex<0)return;dockGrid.ClearSelection();dockGrid.Rows[e.RowIndex].Selected=true;DockMenu(dockGrid.Rows[e.RowIndex].Tag as Position);};
    dockPages=new Sections(new[]{"Decisões","Posições"},dockEvents,new WidePage(dockGrid,1290));dockPages.Tabs.Badge=i=>(i==0?events.Count:books.Values.Sum(b=>b.Positions.Count)).ToString();dockPages.Changed=i=>{dockSeen=-1;UpdateAgent();};
-   var close=B("",()=>ToggleDock(dockPages.Index),Tone.Quiet,"chevron-down");close.AccessibleName="Recolher";close.BackColor=Theme.Bg;tips.SetToolTip(close,"Recolher (Ctrl+J)");dock=new DockPanel(dockPages,close);return dock;
+   var close=B("",()=>ToggleDock(dockPages.Index),Tone.Quiet,"chevron-down");close.AccessibleName="Recolher";close.BackColor=Theme.Bg;tips.SetToolTip(close,"Recolher (Ctrl+J)");dock=new DockPanel(dockPages,close);
   }
   // The same command opens, changes the list and closes.
   void ToggleDock(int tab){if(DockOpen&&dockPages.Index==tab)DockOpen=false;else{DockOpen=true;dockPages.Index=tab;}dockSeen=-1;PlaceDock();UpdateAgent();}
-  void PlaceDock(){int h=Theme.S(ClientSize.Height<Theme.S(700)?160:196);if(dock.Height!=h)dock.Height=h;if(dock.Visible!=DockOpen)dock.Visible=DockOpen;}
+  int DockHeight(){return Theme.S(ClientSize.Height<Theme.S(700)?160:196);}
+  void PlaceDock(){if(dock.Visible!=DockOpen)foot.Show(dock,DockOpen);else if(DockOpen&&dock.Height!=DockHeight())foot.Fit();}
   // Only reads what the engine already recorded. It never offers a sale: that needs the wallet chosen in Portfólio.
   void RenderDock(){
    if(dock==null||!DockOpen)return;PlaceDock();dockPages.Tabs.Invalidate();

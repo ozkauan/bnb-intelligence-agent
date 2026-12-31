@@ -1,4 +1,4 @@
-# Temporario, so neste branch: roda o grupo de interface no Windows. Nunca publica. Sai antes da entrega.
+# Temporario, so neste branch: imprime no registro as capturas feitas no Windows, porque os arquivos da verificacao nao podem ser baixados daqui. Nunca publica. Sai antes da entrega.
 name: Capturas ZIKAO
 on:
   push:
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   capturas:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,12 +26,44 @@ jobs:
         run: |
           & "$env:RUNNER_TEMP\Testes.exe" --so "interface"
           exit $LASTEXITCODE
+      - name: Janela real, escala lida do Windows
+        shell: powershell
+        run: |
+          $exe="$env:RUNNER_TEMP\Testes.exe";$out="$env:RUNNER_TEMP\janela"
+          Add-Type -TypeDefinition @'
+          using System;using System.Runtime.InteropServices;
+          public static class Dpi {
+            [StructLayout(LayoutKind.Sequential)]public struct Path{public long srcAdapter;public uint srcId,srcMode,srcStatus;public long dstAdapter;public uint dstId,dstMode,tech,rotation,scaling,num,den,scan,available,dstStatus,flags;}
+            [StructLayout(LayoutKind.Sequential,Size=64)]public struct Mode{public uint type,id;}
+            [StructLayout(LayoutKind.Sequential,Pack=4)]public struct Get{public int type,size;public long adapter;public uint id;public int min,cur,max;}
+            [StructLayout(LayoutKind.Sequential,Pack=4)]public struct Set{public int type,size;public long adapter;public uint id;public int rel;}
+            [DllImport("user32.dll")]static extern int GetDisplayConfigBufferSizes(uint f,out uint p,out uint m);
+            [DllImport("user32.dll")]static extern int QueryDisplayConfig(uint f,ref uint p,[Out]Path[] ps,ref uint m,[Out]Mode[] ms,IntPtr t);
+            [DllImport("user32.dll")]static extern int DisplayConfigGetDeviceInfo(ref Get g);
+            [DllImport("user32.dll")]static extern int DisplayConfigSetDeviceInfo(ref Set s);
+            public static string Step(int step){uint p,m;int a=GetDisplayConfigBufferSizes(2,out p,out m);var ps=new Path[p];var ms=new Mode[m];int b=QueryDisplayConfig(2,ref p,ps,ref m,ms,IntPtr.Zero);string o="consulta "+a+" "+b+" telas "+p;
+              for(int i=0;i<p;i++){var g=new Get{type=-3,size=32,adapter=ps[i].srcAdapter,id=ps[i].srcId};int c=DisplayConfigGetDeviceInfo(ref g);var s=new Set{type=-4,size=24,adapter=ps[i].srcAdapter,id=ps[i].srcId,rel=g.min+step};int d=DisplayConfigSetDeviceInfo(ref s);o+=" | escalas "+g.min+" "+g.cur+" "+g.max+" ("+c+") troca "+d;}return o;}
+          }
+          '@
+          foreach($r in @(@(1366,768),@(1920,1080))){
+            try{Set-DisplayResolution -Width $r[0] -Height $r[1] -Force -ErrorAction Stop}catch{Write-Host "resolucao $($r -join 'x'): $_"}
+            Start-Sleep 2; & $exe --janela $out
+          }
+          Write-Host ([Dpi]::Step(1)); Start-Sleep 3; & $exe --janela $out
+          Set-DisplayResolution -Width 1366 -Height 768 -Force; Start-Sleep 2; Write-Host ([Dpi]::Step(1)); Start-Sleep 3; & $exe --janela $out
+          Write-Host ([Dpi]::Step(0)); Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2; Write-Host ([Dpi]::Step(0)); Start-Sleep 2
+          exit 0
       - name: Capturas
         if: always()
         shell: powershell
         run: |
-          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\tela" "zikao-14,zikao-19"
-          Get-ChildItem "$env:RUNNER_TEMP\tela" -Filter *.png | ForEach-Object {
+          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\tela" "zikao-,46-cartao,47-cartao,57-,58-"
+          exit $LASTEXITCODE
+      - name: Imprimir
+        if: always()
+        shell: powershell
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\janela","$env:RUNNER_TEMP\tela" -Filter *.png -ErrorAction SilentlyContinue | ForEach-Object {
             $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName));$o=New-Object Text.StringBuilder;[void]$o.AppendLine("@@ $($_.Name) $($b.Length)")
             for($i=0;$i -lt $b.Length;$i+=4000){[void]$o.AppendLine($b.Substring($i,[Math]::Min(4000,$b.Length-$i)))}
             [void]$o.AppendLine('@@fim');[Console]::Out.Write($o.ToString())}

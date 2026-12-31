@@ -72,7 +72,7 @@ namespace BNBIntelligence {
    f.ClientSize=new Size(w,h);if(Environment.OSVersion.Platform==PlatformID.Win32NT)MoveWindow(f.Handle,0,0,w,h,true);Application.DoEvents();Check(f.ClientSize==new Size(w,h)&&f.work.Width==w,"janela no tamanho pedido "+w+"x"+h+", ficou "+f.ClientSize+", area "+f.work.Width);
   }
   static void ResizeTest(MainForm f){
-   foreach(var s in new[]{new Size(1920,1080),new Size(1366,768),new Size(1080,640),new Size(1366,768),new Size(1920,1080)}){Resize(f,s.Width,s.Height);foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Fits(f,"redimensionada "+s.Width+"x"+s.Height+" "+page);}Check(f.bar.Bottom==f.ClientSize.Height&&f.bar.Height>0&&f.work.Bottom<=f.bar.Top,"rodape sem sobrepor a tela em "+s);}
+   foreach(var s in new[]{new Size(1920,1080),new Size(1366,768),new Size(1080,640),new Size(1366,768),new Size(1920,1080)}){Resize(f,s.Width,s.Height);foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Fits(f,"redimensionada "+s.Width+"x"+s.Height+" "+page);}Check(At(f,f.bar).Bottom==f.ClientSize.Height&&f.bar.Height>0&&f.work.Bottom<=At(f,f.bar).Top,"rodape sem sobrepor a tela em "+s);}
   }
   // First day: no token, no history, no source answered. Every page opens and shows it as missing.
   static void EmptyTest(){
@@ -100,6 +100,7 @@ namespace BNBIntelligence {
    Theme.Scale=1;
   }
   // Old prices are said on every page, only when the program is asking for them, and under the warning about positions.
+  static Rectangle At(MainForm f,Control c){return f.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));}
   static void LateTest(MainForm f){
    Action<bool,bool> set=(scan,exits)=>{f.autoPaper.Checked=false;f.exitSwitch.Checked=exits;f.autoScan.Checked=scan;f.UpdateAgent();};DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP OK / JSON",182,900,false);var now=DateTime.UtcNow;var read=LastPrice();Check(now-read<TimeSpan.FromSeconds(5),"hora do ultimo preco valido");
    set(true,true);f.askingSince=now.AddMinutes(-10);Check(f.LateText(now)==null&&!f.late.Showing,"sem aviso com preco recente");Check(f.LateText(now.AddSeconds(110))==null,"sem aviso antes de dois minutos");
@@ -107,16 +108,17 @@ namespace BNBIntelligence {
    DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP 429",90,0,true);Check(LastPrice()==read,"resposta com erro nao conta como preco");DiagnosticsLog.Api("api.dexscreener.com","/token-profiles","","HTTP OK / JSON",90,900,false);Check(LastPrice()==read,"rota sem preco nao conta como preco");
    set(false,true);f.askingSince=now.AddMinutes(-10);Check(f.LateText(read.AddMinutes(5))!=null,"vigiar posicao tambem pede preco");set(false,false);Check(f.LateText(read.AddMinutes(5))==null,"pausa escolhida pela pessoa nao e falha da fonte");
    set(true,true);f.askingSince=DateTime.MaxValue;Check(f.LateText(read.AddHours(1))==null,"ao religar, espera a primeira resposta");
-   f.exitSwitch.Checked=false;f.autoScan.Checked=true;f.UpdateAgent();f.late.Set("DEX Screener atrasada","Ver fontes");Application.DoEvents();Check(f.alert.Showing&&f.late.Showing&&f.alert.Bottom<=f.late.Top&&f.late.Bottom<=f.work.Top,"posicoes sem monitoramento vem antes do atraso: "+f.alert.Showing+" "+f.alert.Bounds+" "+f.late.Showing+" "+f.late.Bounds+" "+f.work.Bounds);
+   f.exitSwitch.Checked=false;f.autoScan.Checked=true;f.UpdateAgent();f.late.Set("DEX Screener atrasada","Ver fontes");Application.DoEvents();Check(f.alert.Showing&&f.late.Showing&&At(f,f.header).Bottom==At(f,f.alert).Top&&At(f,f.alert).Bottom==At(f,f.late).Top&&At(f,f.late).Bottom==f.work.Top,"posicoes sem monitoramento vem antes do atraso: "+f.alert.Showing+" "+At(f,f.alert)+" "+f.late.Showing+" "+At(f,f.late)+" "+f.work.Bounds);
+   f.alert.Set(null,"Religar saídas");Application.DoEvents();Check(!f.alert.Visible&&At(f,f.late).Top==At(f,f.header).Bottom&&At(f,f.late).Bottom==f.work.Top,"so a faixa de atraso");f.alert.Set("Posições sem monitoramento","Religar saídas");f.late.Set(null,"Ver fontes");Application.DoEvents();Check(!f.late.Visible&&At(f,f.alert).Top==At(f,f.header).Bottom&&At(f,f.alert).Bottom==f.work.Top,"so a faixa das posicoes");f.alert.Set(null,"Religar saídas");Application.DoEvents();Check(f.work.Top==f.header.Bottom,"sem faixa a tela comeca no cabecalho");
    DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP OK / JSON",182,900,false);set(true,true);
   }
   // Decisions and positions at the foot of every page: closed at first, only reading, with every wallet.
   static void DockTest(MainForm f){
    Check(!f.DockOpen&&!f.dock.Visible,"painel inferior comeca recolhido");string books=State(f);int all=f.books.Values.Sum(b=>b.Positions.Count),events=f.events.Count;f.autoScan.Checked=true;
    foreach(var page in HeaderBar.Pages){
-    f.Go(page);f.dockPages.Index=0;Check(Press(f,Keys.Control|Keys.J)&&f.DockOpen&&f.dock.Visible&&f.dockEvents.Visible,"Ctrl+J abre as decisoes em "+page);Application.DoEvents();Check(f.work.Bottom<=f.dock.Top&&f.dock.Bottom<=f.bar.Top,"painel inferior entre a tela e o rodape em "+page);Fits(f,"painel inferior "+page);
+    f.Go(page);f.dockPages.Index=0;Check(Press(f,Keys.Control|Keys.J)&&f.DockOpen&&f.dock.Visible&&f.dockEvents.Visible,"Ctrl+J abre as decisoes em "+page);Application.DoEvents();Check(f.work.Bottom==At(f,f.dock).Top&&At(f,f.dock).Bottom==At(f,f.bar).Top&&At(f,f.bar).Bottom==f.ClientSize.Height,"painel inferior entre a tela e o rodape em "+page);Fits(f,"painel inferior "+page);
     f.ToggleDock(1);Check(f.DockOpen&&f.dockGrid.Rows.Count==all&&all>0,"posicoes de todas as carteiras em "+page+": "+f.dockGrid.Rows.Count);foreach(DataGridViewRow r in f.dockGrid.Rows){var p=(Position)r.Tag;Check(Convert.ToString(r.Cells[1].Value)==Names.Label(f.books.First(b=>b.Value.Positions.Contains(p)).Key),"carteira da posicao no painel");}
-    f.ToggleDock(1);Check(!f.DockOpen&&!f.dock.Visible,"o mesmo comando recolhe em "+page);}
+    f.ToggleDock(1);Check(!f.DockOpen&&!f.dock.Visible&&f.work.Bottom==At(f,f.bar).Top,"o mesmo comando recolhe em "+page);}
    Check(State(f)==books&&f.events.Count==events,"painel inferior so le");f.ToggleDock(1);int stops=f.stops;Check(Press(f,Keys.F12)&&f.stops==stops+1,"F12 com o painel inferior aberto");f.RestoreExits();Check(!f.Status().Label.StartsWith("Emerg"),"religar saidas apaga a marca de emergencia");f.ToggleDock(1);
   }
   // Narrow window: the panel of the token goes over the lists and never takes their width.

@@ -23,7 +23,7 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   // The decision code of round P1.1 with the ZIKAO interface, which only touches how 19, 22 and 23 build the window. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
-  internal const string Round="ea5b40538b23da96";
+  internal const string Round="e124a26040754603";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
    {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}};
   // Builds published before this table existed, computed from their commits.

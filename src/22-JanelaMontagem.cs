@@ -40,7 +40,7 @@ namespace BNBIntelligence {
    inspector=new Inspector(this){Close=()=>ToggleInspector(false),Evidence=()=>{Go("Investigador");evidencePages.Index=0;},Buy=()=>OpenTicket(),Audit=async delegate{await Audit();},Auditing=()=>busy};
    host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0)};alert=new AlertStrip("Religar saídas",RestoreExits);work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
    Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
-   toast=new Toast();Controls.Add(toast);Controls.Add(work);Controls.Add(BuildDock());Controls.Add(bar);Controls.Add(late);Controls.Add(alert);Controls.Add(header);FloatPanel();WireEngine();Go("Pulse");
+   toast=new Toast();Controls.Add(toast);Controls.Add(work);BuildDock();foot=new Stack(DockStyle.Bottom,new Control[]{dock,bar},()=>DockOpen?DockHeight():0,()=>Theme.S(StatusBar.High));Controls.Add(foot);strips=new Stack(DockStyle.Top,new Control[]{alert,late},()=>alert.Showing?Theme.S(38):0,()=>late.Showing?Theme.S(38):0);Controls.Add(strips);Controls.Add(header);FloatPanel();WireEngine();Go("Pulse");
    Log(BuildLabel+" • motor "+ObservationResearch.CurrentEngine+". Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
    RenderBook();UpdateAgent();
   }
