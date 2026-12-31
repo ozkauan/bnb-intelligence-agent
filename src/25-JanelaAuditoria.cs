@@ -111,7 +111,7 @@ namespace BNBIntelligence {
    var tracked=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(queues.Values.Select(q=>q.Address)).Concat(watches.Values.Select(q=>q.Address)).Concat(selected==null?new string[0]:new[]{selected.Address}).Concat(tokens.Values.Where(t=>Fresh(t)&&AnyProfileMarket(t)&&HolderCandidateReady(t)).OrderByDescending(t=>SecurityGate(t)==null).ThenByDescending(t=>t.Opportunity).Take(8).Select(t=>t.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    // Follow-up CAs are not injected into discovery slots.
    var rows=await Task.Run(()=>PublicApi.Scan(tracked));if(closing)return;TrackQuotes(rows,"Scanner");QuotesCollected(rows);foreach(var t in rows)Merge(t);
-   var keep=new HashSet<string>(rows.Select(x=>x.Address).Concat(tracked),StringComparer.OrdinalIgnoreCase);
+   var keep=new HashSet<string>(rows.Select(x=>x.Address).Concat(tracked).Concat(PublicApi.ScanKept()),StringComparer.OrdinalIgnoreCase);
    foreach(var key in tokens.Keys.ToArray()){if(!keep.Contains(key))tokens.Remove(key);else if(!rows.Any(x=>x.Address.Equals(key,StringComparison.OrdinalIgnoreCase))&&!Held(key))tokens[key].Seen=DateTime.MinValue;}
    status.Text="DEX Screener • "+rows.Count+" tokens • "+DateTime.Now.ToString("HH:mm:ss")+" • PAPER ONLY";RenderGrid();
    // The independent follow timer handles outcomes; discovery and auditing are not blocked by that queue.

@@ -60,6 +60,7 @@ namespace BNBIntelligence {
    PairCreated="0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9",PoolCreated="0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118";
   // What a pool is paid with. The other side is the asset. WBNB, USDT, USDC, BUSD, USD1, FDUSD, CAKE, ETH and BTCB.
   static readonly HashSet<string> money=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c","0x55d398326f99059ff775485246999027b3197955","0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d","0xe9e7cea3dedca5984780bafc599bd69add087d56","0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d","0xc5f0f7b66764f6ec8c8dff7ba683102295e16409","0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82","0x2170ed0880ac9a755fd29b2688956bd959f933f8","0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c"};
+  internal static bool IsMoney(string ca){return ca!=null&&money.Contains(ca);}
   static string Side(string word){return word!=null&&Regex.IsMatch(word,"^0x0{24}[0-9a-fA-F]{40}$")?"0x"+word.Substring(26).ToLowerInvariant():null;}
   // Null with a reason: the event is not a new asset, or it cannot be read. It is counted, never guessed.
   public static NewPool Read(ChainLog l,out string why){

@@ -55,6 +55,7 @@ namespace BNBIntelligence {
   static int PoolRank(Token t){return PoolIdentity.Executable(t)?2:ObservationResearch.MarketQuote(t)?1:0;}
   static DateTime discoverySeen;static List<string> discoveryIds=new List<string>();
   public static List<Token> Scan(IEnumerable<string> watch){
+   if(PlanOn)return PlannedScan(watch); // experimental, off by default, with its own cohort: src/182
    var tracked=watch.Where(IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    var pairs=new List<Token>();var descriptions=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
    if(DateTime.UtcNow-discoverySeen>TimeSpan.FromSeconds(90)){
