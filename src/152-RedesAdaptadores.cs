@@ -13,6 +13,7 @@ namespace BNBIntelligence {
   // Read in the chain, in dollars, at this price. DepthUsd = the balance of the paying side of a pool x*y=k that would move like this one now, with the virtual reserve of PumpSwap or the active liquidity of a concentrated pool. RealUsd = what the pool really holds: a sale never receives more. FeePct = the fee that the pool itself declares.
   public double? DepthUsd,RealUsd,FeePct;public DateTime? DepthAt;
   public bool Usable{get{return ObservationResearch.Positive(Price)&&ObservationResearch.Positive(Liquidity)&&Flag==null;}}
+  public NetQuote Copy(){return (NetQuote)MemberwiseClone();}
   // What the source would repeat if it were stopped.
   internal string Content{get{return string.Join("|",new object[]{Price,Liquidity,Volume5,Buys5,Sells5,LiqBase,LiqQuote}.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)));}}
  }

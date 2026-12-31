@@ -35,14 +35,14 @@ namespace BNBIntelligence {
   void Follow(AssetKey key,DateTime untilUtc); // what was sold or rejected, with what is left of the quota. Heard in MarketFeed. It may be refused when there is no room
   NetPrice Price(AssetKey key);
   NetPrice Fresh(AssetKey key);        // waits for the internet: a new quote, before confirming a purchase
-  NetPrice Cross(AssetKey key);        // waits for the internet: the price that the reserves of the chain give, the second source. Never the same source as Price
+  NetPrice Cross(AssetKey key);        // waits for the internet: the price that the reserves of the chain give, the second source. Never the same source as Price. An empty pool has no price, and comes with Quote.RealUsd and DepthAt
   NetHealth Health();
  }
 
  // ---- Front C, the audit of security.
  public enum SafetyState {Waiting,Refused,Approved}
  public enum SafetyMark {Unknown,Failed,Passed}
- public sealed class SafetyCheck {public string Key,Title,Text,Source,Why;public double? Value;public SafetyMark State;public long? Block;public DateTime KnownAt;public bool Critical;}
+ public sealed class SafetyCheck {public string Key,Title,Text,Source,Why;public double? Value;public SafetyMark State;public long? Block;public DateTime KnownAt;public bool Critical,StopsSale;} // StopsSale = with this, nobody can sell: the position is worth nothing
  public sealed class SafetyVerdict {
   public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string[] Reasons=new string[0];
   public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought
