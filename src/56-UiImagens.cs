@@ -52,17 +52,26 @@ namespace BNBIntelligence {
   }
   public void Dispose(){lock(gate){closed=true;waiting.Clear();foreach(var e in cache.Values)if(e.Picture!=null)e.Picture.Dispose();cache.Clear();}}
 
-  static readonly Color[] Tints={Theme.Blue,Theme.Purple,Theme.Cyan,Theme.Green,Theme.Amber,Color.FromArgb(244,114,182),Color.FromArgb(251,146,60),Color.FromArgb(129,140,248)};
-  // Initials and color come from the contract, so the same token always looks the same.
-  public static void Paint(Graphics g,Bitmap picture,string symbol,string address,Rectangle box){
-   if(g==null)return;
+  static Color C(int rgb){return Color.FromArgb(255,(rgb>>16)&255,(rgb>>8)&255,rgb&255);}
+  static readonly Color[] Tints={C(0x5B4636),C(0x3F5566),C(0x5A4A6B),C(0x4A5D46),C(0x6A4650),C(0x4D5A5E),C(0x66583A),C(0x574F63)},Inks={C(0xF0D9C4),C(0xCFE0EE),C(0xDDD0EE),C(0xD3E6CC),C(0xF2D2DA),C(0xD3E2E5),C(0xEFE2BD),C(0xDED7EA)};
+  // Round picture, or the initials. Initials and color come from the contract, so the same token always looks the same.
+  public static void Paint(Graphics g,Image picture,string symbol,string address,Rectangle box){
+   if(g==null||box.Width<2)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
    if(picture!=null){
-    var old=g.Save();using(var p=Draw.Round(box,Theme.S(6))){g.SetClip(p,CombineMode.Intersect);g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.DrawImage(picture,box);}g.Restore(old);Draw.Box(g,box,Color.Transparent,Theme.BorderStrong);return;
+    using(var b=new TextureBrush(picture,WrapMode.TileFlipXY)){b.TranslateTransform(box.X,box.Y);b.ScaleTransform((float)box.Width/picture.Width,(float)box.Height/picture.Height);var how=g.InterpolationMode;g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.FillEllipse(b,box.X,box.Y,box.Width-1,box.Height-1);g.InterpolationMode=how;}
+    g.SmoothingMode=old;return;
    }
-   int hash=0;foreach(char c in address??"")hash=(hash*31+c)&0x7fffffff;var tint=Tints[hash%Tints.Length];
-   Draw.Box(g,box,Theme.Mix(tint,Theme.Card,.2),Theme.Mix(tint,Theme.Card,.45));
+   int hash=0;foreach(char c in address??"")hash=(hash*31+c)&0x7fffffff;int n=hash%Tints.Length;g.FillEllipse(Theme.Brush(Tints[n]),box.X,box.Y,box.Width-1,box.Height-1);g.SmoothingMode=old;
    string text=new string((symbol??"").Where(char.IsLetterOrDigit).Take(2).ToArray()).ToUpperInvariant();if(text.Length==0)text="?";
-   Draw.Text(g,text,Theme.Ui(Math.Max(10,box.Height/Theme.Scale*.36),true),box,Theme.Mix(tint,Color.White,.6),1);
+   Draw.Text(g,text,Theme.Ui(Math.Round(Math.Max(9.5,box.Height/Theme.Scale*.34)*2)/2,true),box,Inks[n],1);
+  }
+  // The sign on the edge of the picture tells where the token trades: a check for a pool with migration confirmed in the contract, the diamond of BNB Chain for the others.
+  // The ring is the progress of the launch curve, and appears only when the curve told it.
+  public static void Mark(Graphics g,Rectangle box,bool migrated,double? curve,Color under){
+   if(g==null)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+   if(Fmt.Known(curve)){int d=Theme.S(3);var r=new Rectangle(box.X-d,box.Y-d,box.Width+2*d-1,box.Height+2*d-1);g.DrawEllipse(Theme.Pen(Theme.BorderStrong,20),r);float turn=(float)(360*Math.Max(0,Math.Min(100,curve.Value))/100);if(turn>0)g.DrawArc(Theme.Pen(Theme.Purple,20),r,-90,turn);}
+   int s=Theme.S(15);var m=new Rectangle(box.Right-s+Theme.S(3),box.Bottom-s+Theme.S(2),s,s);g.FillEllipse(Theme.Brush(under),m);g.SmoothingMode=old;
+   if(migrated)Icons.Paint(g,"check",m.X+Theme.S(2),m.Y+Theme.S(2),11,Theme.Text);else Draw.Diamond(g,new Rectangle(m.X+Theme.S(2),m.Y+Theme.S(2),Theme.S(11),Theme.S(11)));
   }
  }
 }

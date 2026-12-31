@@ -1,6 +1,6 @@
 # Passagem do projeto
 
-Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autorizado assumir sem depender de conversas antigas.
+Atualizado em 31/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autorizado assumir sem depender de conversas antigas.
 
 ## O projeto em um minuto
 
@@ -23,7 +23,7 @@ Atualizado em 27/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
    gh api 'repos/ozkauan/bnb-intelligence-agent/pulls?state=open' -q '.[]|[.number,.base.ref,.head.ref,.title]|@tsv'
    ```
 
-3. Escolha a base certa. Trabalho novo parte da `main`. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
+3. Escolha a base certa. Trabalho novo parte da `main`. Enquanto as rodadas P1 e P1.1 não forem publicadas, elas são uma pilha: `main`, PR 46 e PR 47, nessa ordem. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
 4. Leia só o documento da tarefa, pela tabela de [AGENTS.md](../../AGENTS.md#o-que-ler).
 5. Antes de mudar o código, leia as [armadilhas](ARCHITECTURE.md#armadilhas).
 
@@ -44,7 +44,7 @@ Se uma tarefa depender de um item que você não tem, marque o resultado como "d
 
 1. O Kauan define o pedido e autoriza publicações.
 2. Um agente implementa em branch própria e abre o PR com um `REVISAO-*.md`.
-3. Outro agente revisa de forma independente. Em geral o Claude implementa e o ChatGPT revisa. A 525 foi revisada por outra sessão do Claude, a pedido do Kauan.
+3. Outro agente revisa de forma independente. Em geral o Claude implementa e o ChatGPT revisa. A 525 foi revisada por outra sessão do Claude, a pedido do Kauan, e a P1.1 também, porque o ChatGPT não estava disponível.
 4. Cada ponto da revisão é reproduzido no commit revisado **antes** de corrigir, e ganha teste de regressão.
 5. O Kauan decide. Só então há merge na `main`.
 
@@ -56,7 +56,7 @@ Quando duas frentes trabalham ao mesmo tempo, só uma altera a branch de integra
 2. Confirme a verificação do Windows no commit exato que vai entrar.
 3. Peça ao Kauan para exportar o diagnóstico e copiar a pasta de dados.
 4. Faça o merge e acompanhe o workflow `Publicar versao paper` até o fim.
-5. Confira a versão em `update.json` e em `v2/manifesto.json`, na branch `updates`. Os dois têm o mesmo número enquanto o código couber em 2 MiB.
+5. Confira a versão em `update.json` e em `v2/manifesto.json`, na branch `updates`. Os dois têm o mesmo número enquanto o código couber em 2 MiB. Acima disso, `update.json` fica na versão de transição.
 6. Registre a interrupção ou conclusão das 72 horas anteriores e atualize [PROJECT_STATE](PROJECT_STATE.md) e [BUILDS](BUILDS.md).
 
 Para desfazer, siga [RECOVERY](RECOVERY.md#no-canal-de-publicação).

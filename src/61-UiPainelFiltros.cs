@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  public class Popover:Form {
   bool closing;
   public Popover(int width,int height){
-   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Panel;ForeColor=Theme.Text;Font=Theme.Ui(13);Size=new Size(Theme.S(width),Theme.S(height));KeyPreview=true;Padding=new Padding(1);
+   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Over;ForeColor=Theme.Text;Font=Theme.Ui(13);Size=new Size(Theme.S(width),Theme.S(height));KeyPreview=true;Padding=new Padding(1);Theme.RoundCorners(this);
    Deactivate+=delegate{if(!closing&&OwnedForms.Length==0&&!Sticky)Close();};FormClosing+=delegate{closing=true;};
   }
   protected bool Sticky; // a menu or question opened from here must not close it
@@ -27,7 +27,7 @@ namespace BNBIntelligence {
   }
  }
  public class Dialog:Form {
-  public Dialog(string title,int width,int height){Text=title;AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(Theme.S(width),Theme.S(height));BackColor=Theme.Panel;ForeColor=Theme.Text;Font=Theme.Ui(13);StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=ShowInTaskbar=false;}
+  public Dialog(string title,int width,int height){Text=title;AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(Theme.S(width),Theme.S(height));BackColor=Theme.Over;ForeColor=Theme.Text;Font=Theme.Ui(13);StartPosition=FormStartPosition.CenterParent;Icon=Brand.WindowIcon();FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=ShowInTaskbar=false;}
   protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Theme.DarkTitle(this);}
  }
 
@@ -35,14 +35,14 @@ namespace BNBIntelligence {
  public sealed class FilterPanel:Popover {
   readonly MainForm host;readonly ColumnPrefs target;readonly Action apply;readonly SectionTabs tabs;readonly Panel body;readonly Surface top;string group="Mercado";bool filling;
   sealed class Bar:Surface {public Action<Graphics,Bar> Draws;public void Pick(Rectangle box,Action click){Hit(box,"pick",click);}protected override void Render(Graphics g){Draws(g,this);}
-   public void Button(Graphics g,int x,string icon,string id,Action click,string tip,bool enabled=true){var box=new Rectangle(x,Theme.S(8),Theme.S(26),Theme.S(26));if(enabled&&Hot(id))Draw.Box(g,box,Theme.Hover,null,4);Icons.Paint(g,icon,x+Theme.S(6),Theme.S(14),14,enabled?Theme.Text2:Theme.BorderStrong);if(enabled)Hit(box,id,click,tip);}
-   public void Choice(Graphics g,Rectangle box,string text,bool on,string id,Action click){Draw.Box(g,box,on?Theme.Mix(Theme.Blue,Theme.Panel,.25):Hot(id)?Theme.Hover:Theme.BgAlt,on?Theme.Blue:Theme.Border,4);Draw.Text(g,text,Theme.Ui(12,on),box,on?Theme.Text:Theme.Text2,1);Hit(box,id,click);}
+   public void Button(Graphics g,int x,string icon,string id,Action click,string tip,bool enabled=true){var box=new Rectangle(x,Theme.S(8),Theme.S(26),Theme.S(26));if(enabled&&Hot(id))Draw.Box(g,box,Theme.Pressed,null,8);Icons.Paint(g,icon,x+Theme.S(6),Theme.S(14),14,enabled?Theme.Text2:Theme.BorderStrong);if(enabled)Hit(box,id,click,tip);}
+   public void Choice(Graphics g,Rectangle box,string text,bool on,string id,Action click){Draw.Box(g,box,on?Theme.Selected:Hot(id)?Theme.Hover:Theme.BgAlt,on?Theme.Gold:Theme.BorderStrong,8);Draw.Text(g,text,Theme.Ui(12,on),box,on?Theme.Focus:Theme.Text2,1);Hit(box,id,click);}
   }
   FilterPanel(MainForm owner,ColumnPrefs prefs,Action changed):base(400,468){
    host=owner;target=prefs;apply=changed;
-   var bar=new Bar{Dock=DockStyle.Top,Height=Theme.S(42),BackColor=Theme.BgAlt};bar.Draws=Presets;top=bar;
-   tabs=new SectionTabs("Mercado","Segurança","Inteligência","Estado"){BackColor=Theme.Panel};tabs.Badge=i=>{int n=CountIn(tabs.Items[i]);return n==0?null:n.ToString();};tabs.Picked=i=>{group=tabs.Items[i];Fill();};
-   body=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Panel};var foot=new Bar{Dock=DockStyle.Bottom,Height=Theme.S(44),BackColor=Theme.BgAlt};foot.Draws=Foot;
+   var bar=new Bar{Dock=DockStyle.Top,Height=Theme.S(42),BackColor=Theme.Over};bar.Draws=Presets;top=bar;
+   tabs=new SectionTabs("Mercado","Segurança","Inteligência","Estado"){BackColor=Theme.Over};tabs.Badge=i=>{int n=CountIn(tabs.Items[i]);return n==0?null:n.ToString();};tabs.Picked=i=>{group=tabs.Items[i];Fill();};
+   body=new Panel{Dock=DockStyle.Fill,BackColor=Theme.Over};var foot=new Bar{Dock=DockStyle.Bottom,Height=Theme.S(44),BackColor=Theme.Over};foot.Draws=Foot;
    Controls.Add(body);Controls.Add(tabs);Controls.Add(top);Controls.Add(foot);Fill();
   }
   public static FilterPanel Open(MainForm owner,ColumnPrefs prefs,Control near,Action changed){var f=new FilterPanel(owner,prefs,changed);f.Place(near,new Rectangle(near.Width-Theme.S(40),0,Theme.S(40),Theme.S(40)));f.Show(owner);return f;}
@@ -51,7 +51,7 @@ namespace BNBIntelligence {
   static bool Same(VisualFilter a,VisualFilter b){return a.Active==b.Active&&a.Min.All(x=>b.Min.ContainsKey(x.Key)&&b.Min[x.Key]==x.Value)&&a.Max.All(x=>b.Max.ContainsKey(x.Key)&&b.Max[x.Key]==x.Value)&&a.Min.Count==b.Min.Count&&a.Flags.All(x=>b.Flags.ContainsKey(x.Key)&&b.Flags[x.Key]==x.Value)&&a.States.All(b.States.Contains)&&a.States.Count==b.States.Count&&a.Strategy==b.Strategy&&a.Structure==b.Structure;}
   void Presets(Graphics g,Bar bar){
    var all=host.Prefs.Presets;var current=all.FirstOrDefault(p=>p.Name==target.Preset);bool fixedOne=current==null||current.Name=="Todos";string name=target.Preset.Length==0?"Personalizado":target.Preset;
-   var box=new Rectangle(Theme.S(12),Theme.S(7),Theme.S(200),Theme.S(28));Draw.Box(g,box,bar.BackColor==Theme.BgAlt?Theme.Panel:Theme.BgAlt,Theme.Border);Draw.Text(g,"Preset",Theme.Ui(12),new Rectangle(box.X+Theme.S(9),box.Y,Theme.S(50),box.Height),Theme.Text3);Draw.Text(g,name,Theme.Ui(13,true),new Rectangle(box.X+Theme.S(52),box.Y,box.Width-Theme.S(74),box.Height),Theme.Text);Icons.Paint(g,"chevron-down",box.Right-Theme.S(20),box.Y+Theme.S(8),12,Theme.Text2);
+   var box=new Rectangle(Theme.S(12),Theme.S(7),Theme.S(200),Theme.S(28));Draw.Box(g,box,Theme.BgAlt,Theme.BorderStrong);Draw.Text(g,"Preset",Theme.Ui(12),new Rectangle(box.X+Theme.S(9),box.Y,Theme.S(50),box.Height),Theme.Text3);Draw.Text(g,name,Theme.Ui(13,true),new Rectangle(box.X+Theme.S(52),box.Y,box.Width-Theme.S(74),box.Height),Theme.Text);Icons.Paint(g,"chevron-down",box.Right-Theme.S(20),box.Y+Theme.S(8),12,Theme.Text2);
    AddPick(bar,box,all);int x=Theme.S(224);
    bar.Button(g,x,"save","save",delegate{string n=AskName("Salvar preset",fixedOne?"":current.Name);if(n==null)return;var old=all.FirstOrDefault(p=>p.Name==n);if(n=="Todos")throw new Exception("O preset Todos não pode ser alterado. Use outro nome.");if(old==null)all.Add(old=new FilterPreset{Name=n});old.Filter=target.Filter.Copy();target.Preset=n;Done();},"Salvar os filtros atuais como preset");
    bar.Button(g,x+Theme.S(28),"pencil","ren",delegate{string n=AskName("Renomear preset",current.Name);if(n==null||n==current.Name)return;if(all.Any(p=>p.Name==n))throw new Exception("Já existe um preset com esse nome.");foreach(var c in host.Prefs.Columns.Concat(new[]{host.Prefs.Radar}))if(c.Preset==current.Name)c.Preset=n;current.Name=n;Done();},"Renomear",!fixedOne);

@@ -13,7 +13,7 @@ namespace BNBIntelligence {
  sealed class FallCase {
   public double Depth,Seconds;public bool Back,Trail;public string Fault="";
   // Seconds since the fall began in which a source does not answer, or repeats itself.
-  public double DexDown,ChainDown,Frozen;
+  public double DexDown,ChainDown,Frozen;public double Hold; // Hold = seconds after the fall, when the default is short
  }
  // One market, seen in the same way by every policy.
  sealed class FallWorld {
@@ -22,7 +22,7 @@ namespace BNBIntelligence {
   sealed class Copy {public double Made,Until,From;public bool Bad,Served;}
   readonly Dictionary<string,Copy> copies=new Dictionary<string,Copy>(StringComparer.Ordinal);readonly Dictionary<string,Random> dice=new Dictionary<string,Random>(StringComparer.Ordinal);
   public FallWorld(FallCase c,int seed){
-   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+Math.Max(End,c.Frozen+60);MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
+   C=c;this.seed=seed;var r=new Random(seed*7919+17);Base=c.Trail?1.6:1;Start=120+r.NextDouble()*30;Horizon=Start+c.Seconds+Math.Max(Math.Max(End,c.Frozen+60),c.Hold);MonitorPhase=r.NextDouble()*5;ScanPhase=r.NextDouble()*30;phase=r.NextDouble()*6.28;
    // Trades about every 4 seconds, each leaving the price less than 1% from the reference.
    var t=new List<double>{0};var n=new List<double>{1};double x=0,now=0;while(now<Horizon){now+=-4*Math.Log(1-r.NextDouble());x=x*.8+(r.NextDouble()-.5)*.012;t.Add(now);n.Add(Math.Exp(x));}at=t.ToArray();noise=n.ToArray();
   }
@@ -34,11 +34,12 @@ namespace BNBIntelligence {
   bool In(double t,double seconds){return seconds>0&&t>=Start&&t<Start+seconds;}
   // DEX Screener: content about 11 s behind the chain when it is produced, then kept for about 30 s per address asked. The first answer comes without Age.
   public const double Behind=11;
+  public double Origin; // when the content of the last answer was true on the chain
   public Token Dex(string address,double t){
    if(In(t,C.DexDown))return null;var d=Dice(address);Copy c;
    if(!copies.TryGetValue(address,out c)||t>=c.Until&&!In(t,C.Frozen)){double early=c==null&&address=="monitor"?d.NextDouble()*30:d.NextDouble()<.6?0:d.NextDouble()*4,k=d.NextDouble(),keep=k<.17?25:k<.94?30:35;copies[address]=c=new Copy{Made=t-early,Until=t-early+keep};
     c.From=c.Made-Behind-4*Math.Sin(phase+c.Made/20);if(address.StartsWith("scanner",StringComparison.Ordinal)&&C.Fault=="cotacao errada"&&t>=Start&&t<Start+Math.Max(30,C.Seconds))c.Bad=true;}
-   double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;
+   double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;Origin=c.From;
    double price=Price(c.From)*(c.Bad?.5:1);int n=Trade(c.From);
    return new Token{Address="0x"+new string('1',40),Pair="0x"+new string('a',40),Dex="pancakeswap",Symbol="SIM",Source="DEX Screener (publico)",Price=price,Liquidity=Liquidity(c.From),Volume=n*10,Buys=n/2,Sells=n-n/2,MC=price*1e6,Seen=Zero.AddSeconds(t),Asked=Zero.AddSeconds(t-.18),Route=address,CacheAge=age};
   }

@@ -1,3 +1,22 @@
+# Interface
+
+## Reformulação ZIKAO (31/12/2026, em revisão, sem número de versão)
+
+Todas as telas seguem o protótipo ZIKAO 69: identidade preta e laranja, logo Vigília 06 original, barra própria em cada tela, painéis com divisórias finas. Motor, regras, dados, arquivos e coorte não mudam. A matriz de cada função, os testes e o modo de desfazer estão em [REVISAO-ZIKAO.md](REVISAO-ZIKAO.md).
+
+O que mudou de lugar:
+
+| Função | Agora |
+|---|---|
+| Colunas, densidade e métricas do Pulse, cada uma com um botão | Um botão, Exibição |
+| Descobrir | Mesma tela, com o nome Scanner |
+| Telas que não cabem no cabeçalho | Menu Mais |
+| Tabela de Narrativas › Temas | Lista de temas, detalhe do tema e tokens lado a lado |
+| Texto do Replay | Divisão 70/30, tabela, três quadros e quatro gráficos |
+| Saídas desligadas com posição aberta | Faixa vermelha em todas as telas, com o botão Religar saídas |
+
+O restante deste documento conta a origem da interface, na build 520.
+
 # Interface nova (build 520)
 
 Referência principal: Axiom Pulse na BNB Chain. Referência secundária: GMGN Trenches. A organização se inspira nelas; identidade, ícones e textos são próprios. As regras visuais estão em [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
@@ -83,7 +102,7 @@ Detalhes em [REVISAO-522.md](REVISAO-522.md).
 - Linha do tempo só com eventos que aconteceram na sessão.
 - Favoritar, acompanhar e ocultar tokens. São listas pessoais: **ocultar não impede o agente de avaliar nem de comprar no paper.**
 - Imagem e links do token vindos do DEX Screener. São declarados pelo projeto e não foram verificados.
-- Atalhos: Ctrl+K, Ctrl+F, Ctrl+1 a 4, setas, Enter, Esc e F12.
+- Atalhos: Ctrl+K, Ctrl+F, Ctrl+J, Ctrl+1 a 4, setas, Enter, Esc e F12.
 
 ### Colunas do Pulse
 

@@ -26,17 +26,17 @@ namespace BNBIntelligence {
   }
   void Measure(){scroll.View=ClientRectangle;scroll.Content=Rows.Count*CardHeight;scroll.Clamp();}
   public void Reveal(string key){int i=Rows.FindIndex(v=>v.Key==key);if(i<0)return;Measure();int h=CardHeight,y=i*h;if(y<scroll.Offset)scroll.Jump(y);else if(y+h>scroll.Offset+Height)scroll.Jump(y+h-Height);}
-  Rectangle CardBox(int i){return new Rectangle(0,i*CardHeight-scroll.Offset,Width-Theme.S(scroll.Max>0?8:0),CardHeight);}
+  Rectangle CardBox(int i){return new Rectangle(0,i*CardHeight-scroll.Offset,Width,CardHeight);}
   protected override void OnPaint(PaintEventArgs e){
    Measure();var g=e.Graphics;g.Clear(BackColor);PaintedCards=0;var p=prefs();
    if(Rows.Count==0){if(Loading)Skeleton(g);else Empty(g);return;}
    int h=CardHeight;for(int i=scroll.Offset/h;i<Rows.Count&&i*h<scroll.Offset+Height;i++){var box=CardBox(i);if(!e.ClipRectangle.IntersectsWith(box))continue;var v=Rows[i];
     TokenCard.Render(g,v,box,p.Density,p.Metrics,v.Address==Selected,HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal),HotId,null,host);PaintedCards++;}
-   scroll.Paint(g);if(Focused&&ShowFocusCues)g.DrawRectangle(Theme.Pen(Theme.Blue),0,0,Width-1,Height-1);
+   scroll.Paint(g);if(Focused&&ShowFocusCues)Draw.Ring(g,ClientRectangle,4);
   }
   void Empty(Graphics g){int w=Math.Min(Width-Theme.S(32),Theme.S(280)),x=(Width-w)/2,y=Math.Max(Theme.S(24),Height/4);Icons.Paint(g,"radar",(Width-Theme.S(22))/2,y,22,Theme.BorderStrong);int th=Draw.WrapHeight(EmptyText,Theme.Ui(12.5),w);
    TextRenderer.DrawText(g,EmptyText,Theme.Ui(12.5),new Rectangle(x,y+Theme.S(32),w,th+4),Theme.Text3,TextFormatFlags.HorizontalCenter|TextFormatFlags.WordBreak|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);}
-  void Skeleton(Graphics g){int h=CardHeight;for(int y=0;y<Height;y+=h){Draw.Box(g,new Rectangle(Theme.S(10),y+Theme.S(10),Theme.S(50),Theme.S(50)),Theme.Hover,null);Draw.Box(g,new Rectangle(Theme.S(74),y+Theme.S(12),Width/3,Theme.S(12)),Theme.Hover,null,3);Draw.Box(g,new Rectangle(Theme.S(74),y+Theme.S(34),Width/2,Theme.S(10)),Theme.Card,null,3);Draw.Box(g,new Rectangle(Math.Max(0,Width-Theme.S(84)),y+Theme.S(12),Theme.S(70),Theme.S(12)),Theme.Hover,null,3);Draw.LineH(g,0,y+h-1,Width,Theme.Border);}}
+  void Skeleton(Graphics g){int h=CardHeight;for(int y=0;y<Height;y+=h){Draw.Dot(g,Theme.S(17),y+Theme.S(13),Theme.S(44),Theme.Hover);Draw.Box(g,new Rectangle(Theme.S(74),y+Theme.S(17),Width/3,Theme.S(12)),Theme.Hover,null,6);Draw.Box(g,new Rectangle(Theme.S(74),y+Theme.S(40),Width/2,Theme.S(10)),Theme.Card,null,5);Draw.Box(g,new Rectangle(Math.Max(0,Width-Theme.S(86)),y+Theme.S(17),Theme.S(70),Theme.S(12)),Theme.Hover,null,6);Draw.LineH(g,0,y+h-1,Width,Theme.Border);}}
   protected override HitArea Find(Point p){
    if(Rows.Count==0||scroll.Dragging)return null;int i=(p.Y+scroll.Offset)/CardHeight;if(i<0||i>=Rows.Count||p.Y<0)return null;var v=Rows[i];var areas=new List<HitArea>();var o=prefs();
    TokenCard.Render(null,v,CardBox(i),o.Density,o.Metrics,false,true,HotId,areas,host);
@@ -51,7 +51,7 @@ namespace BNBIntelligence {
   protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);if(MouseState!=null)MouseState();}
   protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);if(MouseState!=null)MouseState();}
   protected override void OnMouseWheel(MouseEventArgs e){TipWindow.Dismiss();scroll.Wheel(e.Delta);var h=e as HandledMouseEventArgs;if(h!=null)h.Handled=true;}
-  protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button!=MouseButtons.Left)return;int i=(e.Y+scroll.Offset)/CardHeight;var h=Find(e.Location);if(h!=null&&i<Rows.Count&&!h.Id.EndsWith("|ca",StringComparison.Ordinal)&&!h.Id.EndsWith("|star",StringComparison.Ordinal))host.OpenToken(Rows[i]);}
+  protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button!=MouseButtons.Left)return;int i=(e.Y+scroll.Offset)/CardHeight;var h=Find(e.Location);if(h!=null&&i<Rows.Count&&!h.Id.EndsWith("|ca",StringComparison.Ordinal)&&!h.Id.EndsWith("|star",StringComparison.Ordinal)&&!h.Id.EndsWith("|menu",StringComparison.Ordinal)&&!h.Id.EndsWith("|open",StringComparison.Ordinal))host.OpenToken(Rows[i]);}
   protected override bool IsInputKey(Keys k){return k==Keys.Up||k==Keys.Down||k==Keys.Home||k==Keys.End||base.IsInputKey(k);}
   protected override void OnKeyDown(KeyEventArgs e){
    base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>v.Address==Selected);
@@ -75,28 +75,27 @@ namespace BNBIntelligence {
  // One column of the Pulse: title, count, own search, presets, sort, filters, freeze and menu.
  public sealed class TokenColumn:Panel {
   sealed class Head:Surface {
-   readonly TokenColumn c;public Head(TokenColumn owner){c=owner;BackColor=Theme.BgAlt;}
+   readonly TokenColumn c;public Head(TokenColumn owner){c=owner;BackColor=Theme.Bg;}
    protected override void Render(Graphics g){
-    int h=Theme.S(40),x=Theme.S(12);var title=Theme.Ui(14,true);string name=c.prefs.View;bool wide=Width>=Theme.S(430);
-    int right=Width-Theme.S(6);
+    int h=Theme.S(Line),x=Theme.S(17);var title=Theme.Ui(14,true);string name=c.prefs.View;int right=Width-Theme.S(9);
     right=IconAt(g,right,h,"more-vertical","menu",false,c.OpenMenu,"Opções da coluna");
-    right=IconAt(g,right,h,"snowflake","freeze",c.frozen,()=>c.Freeze(!c.frozen),c.frozen?"Ordem congelada. Os valores continuam atualizando. Clique para soltar.":"Congelar a ordem desta coluna. O agente continua trabalhando.");
+    bool tight=Width<Theme.S(392),tighter=Width<Theme.S(362);if(!tighter||c.frozen)right=IconAt(g,right,h,"snowflake","freeze",c.frozen,()=>c.Freeze(!c.frozen),c.frozen?"Ordem congelada. Os valores continuam atualizando. Clique para soltar.":"Congelar a ordem desta coluna. O agente continua trabalhando.");
     int active=c.prefs.Filter.Active;right=IconAt(g,right,h,"filter","filter",active>0,c.OpenFilter,active>0?active+(active==1?" filtro ativo":" filtros ativos")+(c.prefs.Preset.Length>0?" • "+c.prefs.Preset:""):"Filtros desta coluna");
-    if(active>0){string n=active.ToString();int w=Draw.Width(n,Theme.Ui(10,true))+Theme.S(6);Draw.Box(g,new Rectangle(right+Theme.S(15),Theme.S(5),w,Theme.S(13)),Theme.Blue,null,6);Draw.Text(g,n,Theme.Ui(10,true),new Rectangle(right+Theme.S(15),Theme.S(5),w,Theme.S(12)),Color.White,1);}
-    right=IconAt(g,right,h,"arrow-up-down","sort",false,c.OpenSort,"Ordem: "+TokenOrder.Label(c.prefs.Sort)+(c.prefs.Ascending?" (invertida)":""));
-    if(!wide)right=IconAt(g,right,h,"search","search",c.searching||c.Search.Text.Length>0,c.ToggleSearch,"Buscar nesta coluna");
-    var presets=c.host.Prefs.Presets.Take(3).ToArray();
-    if(Width>=Theme.S(330))for(int i=presets.Length-1;i>=0;i--){var p=presets[i];bool on=c.prefs.Preset==p.Name;right-=Theme.S(24);var box=new Rectangle(right,Theme.S(9),Theme.S(23),Theme.S(22));if(on||Hot("p"+i))Draw.Box(g,box,Theme.Hover,null,4);Draw.Text(g,"P"+(i+1),Theme.Ui(12,true),box,on?Theme.Gold:Theme.Text2,1);Hit(box,"p"+i,()=>c.UsePreset(p),"Preset "+(i+1)+": "+p.Name);}
-    int limit=wide?right-Theme.S(150):right-Theme.S(4);int w1=Math.Min(Draw.Width(name,title)+2,limit-x-Theme.S(20));Draw.Text(g,name,title,new Rectangle(x,0,w1,h),Theme.Text);Hit(new Rectangle(x,0,w1,h),"title",c.OpenViews,()=>new Tip(name,TokenViews.About(name)).Row("Trocar","Clique para escolher outra lista"));
-    int cx=x+w1+Theme.S(7);string count=c.List.Rows.Count.ToString()+(c.waiting>0?" +"+c.waiting:"");if(cx+Draw.Width(count,Theme.Ui(12))<=limit)Draw.Text(g,count,Theme.Ui(12),new Rectangle(cx,Theme.S(1),limit-cx,h),c.waiting>0?Theme.Cyan:Theme.Text3);
-    if(c.host.Refreshing)Draw.Fill(g,new Rectangle(0,h-Theme.S(2),Width,Theme.S(1)),Theme.Mix(Theme.Gold,Theme.BgAlt,.6));
-    Draw.LineH(g,0,Height-1,Width,Theme.Border);
+    if(active>0){string n=active.ToString();int w=Math.Max(Theme.S(14),Draw.Width(n,Theme.Ui(10,true))+Theme.S(6));var dot=new Rectangle(right+Theme.S(16),Theme.S(6),w,Theme.S(14));Draw.Box(g,dot,Theme.Gold,null,7);Draw.Text(g,n,Theme.Ui(10,true),dot,Theme.OnGold,1);}
+    if(!tight)right=IconAt(g,right,h,"arrow-up-down","sort",false,c.OpenSort,"Ordem: "+TokenOrder.Label(c.prefs.Sort)+(c.prefs.Ascending?" (invertida)":""));
+    // The three filters saved by the person, in one pill. Always at hand while the column has room for them.
+    var presets=c.host.Prefs.Presets.Take(3).ToArray();if(Width>=Theme.S(310)&&presets.Length>0){int pw=Theme.S(30),all=pw*presets.Length+Theme.S(4);right-=all+Theme.S(5);var pill=new Rectangle(right,(h-Theme.S(28))/2,all,Theme.S(28));Draw.Box(g,pill,Theme.BgAlt,null,14);for(int i=0;i<presets.Length;i++){var p=presets[i];bool on=c.prefs.Preset==p.Name;var box=new Rectangle(pill.X+Theme.S(2)+i*pw,pill.Y+Theme.S(2),pw,Theme.S(24));if(on||Hot("p"+i))Draw.Box(g,box,on?Theme.Selected:Theme.Hover,null,12);Draw.Text(g,"P"+(i+1),Theme.Ui(12,true),box,on?Theme.Focus:Hot("p"+i)?Theme.Text:Theme.Text2,1);Hit(box,"p"+i,()=>c.UsePreset(p),"Preset "+(i+1)+": "+p.Name);}right-=Theme.S(4);}
+    right=IconAt(g,right,h,"search","search",c.searching||c.Search.Text.Length>0,c.ToggleSearch,"Buscar nesta coluna");
+    int limit=right-Theme.S(4),w1=Math.Min(Draw.Width(name,title)+2,limit-x);if(Hot("title"))Draw.Text(g,name,title,new Rectangle(x,0,w1,h),Theme.Focus);else Draw.Text(g,name,title,new Rectangle(x,0,w1,h),Theme.Text);Hit(new Rectangle(x,0,w1,h),"title",c.OpenViews,()=>new Tip(name,TokenViews.About(name)).Row("Trocar","Clique para escolher outra lista"));
+    int cx=x+w1+Theme.S(9);string count=c.List.Rows.Count.ToString()+(c.waiting>0?" +"+c.waiting:"");if(cx+Draw.Width(count,Theme.Ui(13))<=limit){Draw.Text(g,count,Theme.Ui(13),new Rectangle(cx,0,limit-cx,h),c.waiting>0?Theme.Focus:Theme.Text3);if(c.waiting>0)Hit(new Rectangle(cx,0,Draw.Width(count,Theme.Ui(13)),h),"wait",()=>c.Refresh(true),c.waiting+(c.waiting==1?" token novo espera":" tokens novos esperam")+" enquanto a ordem está parada. Clique para mostrar.");}
+    if(c.host.Refreshing)Draw.Fill(g,new Rectangle(0,h-Theme.S(2),Width,Theme.S(1)),Theme.Mix(Theme.Gold,Theme.Bg,.6));Draw.LineH(g,0,Height-1,Width,Theme.Border);
    }
-   int IconAt(Graphics g,int right,int h,string icon,string id,bool on,Action click,string tip){right-=Theme.S(26);var box=new Rectangle(right,(h-Theme.S(24))/2,Theme.S(24),Theme.S(24));if(Hot(id))Draw.Box(g,box,Theme.Hover,null,4);Icons.Paint(g,icon,box.X+Theme.S(5),box.Y+Theme.S(5),14,on?Theme.Gold:Hot(id)?Theme.Text:Theme.Text2);Hit(box,id,click,tip);return right;}
+   int IconAt(Graphics g,int right,int h,string icon,string id,bool on,Action click,string tip){right-=Theme.S(29);var box=new Rectangle(right,(h-Theme.S(28))/2,Theme.S(28),Theme.S(28));if(Hot(id))Draw.Box(g,box,Theme.Hover,null,8);Icons.Paint(g,icon,box.X+Theme.S(6),box.Y+Theme.S(6),16,on?Theme.Focus:Hot(id)?Theme.Text:Theme.Text2);Hit(box,id,click,tip);return right;}
   }
+  const int Line=44;
   readonly Head head;public readonly TokenList List;public readonly TextField Search;readonly MainForm host;readonly ColumnPrefs prefs;bool frozen,searching;int waiting;List<TokenView> all=new List<TokenView>();
   public TokenColumn(MainForm owner,ColumnPrefs settings){
-   host=owner;prefs=settings;BackColor=Theme.BgAlt;Margin=new Padding(0);DoubleBuffered=true;
+   host=owner;prefs=settings;BackColor=Theme.Bg;Margin=new Padding(0);DoubleBuffered=true;
    List=new TokenList(owner,()=>owner.Prefs);Search=new TextField(130,"Ticker, nome ou CA","search");head=new Head(this);List.MouseState=delegate{BeginSettle();};
    Search.Box.TextChanged+=delegate{Refresh(true);};Search.Box.KeyDown+=delegate(object s,KeyEventArgs e){if(e.KeyCode==Keys.Escape){Search.Text="";searching=false;PerformLayout();e.SuppressKeyPress=true;}};
    Controls.Add(Search);Controls.Add(head);Controls.Add(List);Search.BringToFront();
@@ -104,8 +103,8 @@ namespace BNBIntelligence {
   public ColumnPrefs Settings{get{return prefs;}}
   public bool Frozen{get{return frozen||host.Prefs.HoverFreeze&&List.IsHandleCreated&&List.Visible&&List.ClientRectangle.Contains(List.PointToClient(Cursor.Position))&&Form.ActiveForm!=null;}}
   protected override void OnLayout(LayoutEventArgs e){
-   base.OnLayout(e);if(List==null||Width<20)return;bool wide=Width>=Theme.S(430),row=!wide&&(searching||Search.Text.Length>0);int h=Theme.S(row?76:40);head.SetBounds(0,0,Width,h);
-   Search.Visible=wide||row;if(wide)Search.SetBounds(Width-Theme.S(6+26*4+24*3+140),Theme.S(6),Theme.S(134),Theme.S(28));else Search.SetBounds(Theme.S(10),Theme.S(41),Width-Theme.S(20),Theme.S(28));
+   base.OnLayout(e);if(List==null||Width<20)return;bool row=searching||Search.Text.Length>0;int h=Theme.S(row?Line+42:Line);head.SetBounds(0,0,Width,h);
+   Search.Visible=row;Search.SetBounds(Theme.S(12),Theme.S(Line),Width-Theme.S(24),Theme.S(34));
    List.SetBounds(0,h,Width,Math.Max(0,Height-h));head.Invalidate();
   }
   // Called with the views of every token. force = the person asked for a new order.
@@ -118,7 +117,7 @@ namespace BNBIntelligence {
   void BeginSettle(){if(!Frozen&&waiting>0)Refresh(false);}
   internal void Freeze(bool on){frozen=on;if(!on)Refresh(true);else head.Invalidate();}
   internal void ToggleSearch(){searching=!searching;if(!searching)Search.Text="";PerformLayout();if(searching)Search.Box.Focus();}
-  public void FocusSearch(){if(Width<Theme.S(430))searching=true;PerformLayout();Search.Box.Focus();}
+  public void FocusSearch(){searching=true;PerformLayout();Search.Box.Focus();}
   internal void UsePreset(FilterPreset p){prefs.Preset=p.Name;prefs.Filter=p.Filter.Copy();host.SavePrefs();Refresh(true);}
   void Apply(){host.SavePrefs();Refresh(true);}
   void OpenFilter(){FilterPanel.Open(host,prefs,this,Apply);}
@@ -129,9 +128,9 @@ namespace BNBIntelligence {
   void OpenViews(){Drop(TokenViews.All.Select(x=>(ToolStripItem)Ui.Item(x,()=>{prefs.View=x;List.Top();Apply();},prefs.View==x)).ToList());}
   void OpenMenu(){
    var items=new List<ToolStripItem>{Ui.Head("Lista exibida")};items.AddRange(TokenViews.All.Select(x=>(ToolStripItem)Ui.Item(x,()=>{prefs.View=x;List.Top();Apply();},prefs.View==x)));
-   items.Add(Ui.Line());items.Add(Ui.Item("Limpar filtros e busca",()=>{Search.Text="";UsePreset(host.Prefs.Presets.First(p=>p.Name=="Todos"));}));items.Add(Ui.Item("Métricas dos cards…",()=>host.EditMetrics()));
+   items.Add(Ui.Line());items.Add(Ui.Item("Ordem: "+TokenOrder.Label(prefs.Sort)+"…",OpenSort));items.Add(Ui.Item("Congelar a ordem",()=>Freeze(!frozen),frozen));items.Add(Ui.Line());items.Add(Ui.Item("Limpar filtros e busca",()=>{Search.Text="";UsePreset(host.Prefs.Presets.First(p=>p.Name=="Todos"));}));items.Add(Ui.Item("Métricas dos cards…",()=>host.EditMetrics()));
    items.Add(Ui.Item("Ocultar esta coluna",()=>host.HideColumn(prefs),false,host.Prefs.Columns.Count(c=>!c.Hidden)>1));Drop(items);
   }
-  void Drop(List<ToolStripItem> items){Ui.Menu(items.ToArray()).Show(head,new Point(Math.Max(0,head.PointToClient(Cursor.Position).X-Theme.S(20)),Theme.S(38)));}
+  void Drop(List<ToolStripItem> items){Ui.Menu(items.ToArray()).Show(head,new Point(Math.Max(0,head.PointToClient(Cursor.Position).X-Theme.S(20)),Theme.S(Line-2)));}
  }
 }

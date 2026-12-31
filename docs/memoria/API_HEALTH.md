@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 28/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -14,6 +14,8 @@ Atualizado em 28/12/2026. Limites e preços mudam: confira a página oficial ant
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
+| `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
+| `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -22,13 +24,16 @@ Cerca de 9 horas da 521, só chamadas que saíram pela rede.
 
 | Fonte | Média por minuto | Pico | Limite gratuito encontrado | Folga |
 |---|---:|---:|---|---|
-| DEX Screener | 18,7 | 34 | 300 por minuto nas rotas usadas, segundo terceiro | Grande |
+| DEX Screener | 18,7 | 34 | Sem número na [documentação](https://docs.dexscreener.com/api/reference) para as rotas de preço, e 60 por minuto em outras (30/12/2026). Terceiros falam em 300 | Grande |
 | GeckoTerminal | 1,0 | 4 | Cerca de 5 por minuto | **Pequena** |
 | GoPlus | 1,3 | 7 | Sem chave, não confirmado | Desconhecida |
 | Honeypot.is | 0,8 | 6 | Não publicado | Desconhecida |
 | PublicNode | 3,4 | 21 | Não publica | Desconhecida |
 
-Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
+O scanner experimental da P1, desligado, não consulta a GeckoTerminal: usa até 3 pedidos por minuto ao DEX Screener, pela parte dos estudos, e 3 à cadeia. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
+Em outra medida da 521, de cerca de 26 horas, o DEX Screener chegou a 36 por minuto sem nenhum HTTP 429. A GeckoTerminal recusou 79 consultas, 78 delas em uma sessão de uma build antiga, sem o limitador atual. Com ele, foi uma em cerca de 1.630. Latência p50, p95 e p99, em ms: DEX Screener 170, 227 e 396; PublicNode 143, 313 e 668; GoPlus 347, 736 e 1.006; GeckoTerminal 219, 430 e 531.
+
+Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minuto e varia com a carga](https://docs.coingecko.com/docs/keyless-public-api). O motor pode pedir 6, e os estudos ficam com 1. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
 
 ## Comportamentos que enganam
 
@@ -45,9 +50,31 @@ Não aumente o uso da GeckoTerminal. Fontes e detalhes em [REVISAO-INTEGRACAO](.
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.
 - **Os nós oficiais da BNB Chain não aceitam `eth_getLogs`.** Não substituem o PublicNode nas transferências.
 
+- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto. Elas só contam o que este programa pergunta: outro programa no mesmo endereço de internet fica fora da conta. Depois de um 429 sem prazo, os estudos ficam 610 s sem perguntar, com ou sem a opção (medido em 31/12/2026).
+- **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
+## Limites dos nós das outras redes
+
+Vistos em 12/2026. Os da Ethereum vêm de um [teste de terceiros](https://chainstack.com/learn/compare/free-ethereum-rpc/).
+
+| Nó | Limite | O que o programa usa |
+|---|---|---|
+| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção | Até 30 pedidos por minuto |
+| `eth.drpc.org` | 3 perguntas por pedido e 100 blocos de eventos | Até 30 pedidos por minuto |
+| `rpc.flashbots.net` | 200 `eth_call` em 5 minutos | Só reserva, até 4 pedidos por minuto |
+
 ## O que falta para os estudos de cadeia
 
 Sem chave, os nós guardam cerca de 9.500 blocos de eventos, uns 70 minutos. A origem do BNB de cada carteira e o histórico longo exigem uma conta gratuita na NodeReal (MegaNode), **não criada**. Cota, pausas e passos em [REVISAO-ACESSO-CADEIA](../../REVISAO-ACESSO-CADEIA.md) e [REVISAO-CARTEIRAS](../../REVISAO-CARTEIRAS.md).
+
+## Custos de rede e de pool
+
+Conferidos em 30/12/2026 e usados só pela execução simulada. A tabela com faixa, natureza e fonte está em `src/170-ExecucaoMercado.cs`.
+
+| Rede | Gas de uma troca | Taxa do pool |
+|---|---|---|
+| BNB Chain | Cerca de US$ 0,005: 0,05 gwei publicado, 200 mil unidades supostas | [PancakeSwap](https://docs.pancake.xyz/trade/pancake-exchange/trade) V2 0,25%, V3 0,01 a 1%. [Four.meme](https://four-meme.gitbook.io/four.meme/guide/how-it-works) 1% |
+| Ethereum | US$ 0,33 no dia, pelo [Etherscan](https://etherscan.io/gastracker) | [Uniswap](https://developers.uniswap.org/docs/protocols/protocol-fee/concepts/fees) V2 0,30%, V3 0,01 a 1% |
+| Solana | [0,000005 SOL por assinatura](https://solana.com/docs/core/fees/fee-structure), mais prioridade suposta e depósito de 0,00204 SOL, devolvido ao fechar a conta do token | [PumpSwap](https://blofin.com/academy/education/pumpfun/pumpswap-fee-tiers-explained) 1,25% a 0,30% |
 
 ## Proteções existentes
 

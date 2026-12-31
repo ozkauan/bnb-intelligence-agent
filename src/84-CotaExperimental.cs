@@ -42,7 +42,7 @@ namespace BNBIntelligence {
   // One request of an experiment, at most 30 contracts. It has its own connection and its own record, and a limit answered to it does not start the pause that
   // the positions share. The clock and the health of the source do not learn from it.
   internal static QuoteBatch FetchSpare(string[] ids,out bool limited){
-   limited=false;var batch=new QuoteBatch();foreach(var ca in ids.Where(IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).Take(30))batch.Requested.Add(ca);if(batch.Requested.Count==0)return batch;
+   limited=false;var batch=new QuoteBatch();foreach(var ca in ids.Where(IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).Take(30))batch.Requested.Add(ca);if(batch.Requested.Count==0)return batch;LaneOutside(Dex,LaneUse.Study);
    string url="https://"+Dex+"/tokens/v1/bsc/"+string.Join(",",batch.Requested);var sw=Stopwatch.StartNew();
    try{using(var w=new SpareClient()){
      w.Headers[HttpRequestHeader.UserAgent]="BNB-Intelligence-Research/1.0";w.Encoding=Encoding.UTF8;var asked=DateTime.UtcNow;string raw=w.DownloadString(url);answerRoute=url;answerAsked=asked;answerAge=HeaderAge(w);

@@ -416,3 +416,20 @@ A troca do atualizador continua com um clique e confirmação. Nada foi mesclado
 **Tamanho.** O teste no Windows confere o limite de 2.097.152 bytes. Sobram cerca de 35 mil.
 
 **Limites.** Uma linha editada à mão, fora do programa, em uma pasta sem manifesto, também faz a exportação recusar. É o lado seguro: basta escolher outra pasta. Não foi testado no computador do Kauan, com antivírus real nem com a chave de produção.
+
+## 20. Publicação da build 528
+
+31/12/2026. Autorizada pelo Kauan para o PR 57 em `b596ad4`. Um único merge (`6e894f9`), sem nada além do que foi testado. Os PRs 35, 36 e 37 foram encerrados sem merge.
+
+| Conferido no canal | Resultado |
+|---|---|
+| Versão, nos dois formatos | 528, só paper trading |
+| Assinatura, nos dois formatos | Válida, com a mesma chave das builds 526 e 527 |
+| Tamanho do código | 2.062.434 bytes, 34.718 abaixo do limite antigo |
+| SHA-256 do código | `f84b3ee9064be4148cadab722940e650a41bb4c78b03812eae6db501f8d37f8f` |
+| Pacote compactado | 655.948 bytes, SHA-256 `08d492d1d189a05bbf334c1bb79a0af7a8ec752b2d4a5e1413b8b921bfa8c480`. Aberto, é igual ao código do formato antigo |
+| Código | Os 140 arquivos de `src/` iguais aos da `main` |
+
+**Instalar a 528:** os mesmos passos da [REVISAO-527](REVISAO-527.md#5-como-atualizar-a-526), conferindo **BUILD 528**. Depois de conferir saldo, posições e horas, troque o atualizador em **Configurações › Interface › Atualizador**. Para desfazer a troca, use `Restaurar-atualizador.cmd`.
+
+**Ainda não testado:** o computador do Kauan, com antivírus real.

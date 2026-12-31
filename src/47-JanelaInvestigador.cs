@@ -9,29 +9,30 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  public partial class MainForm {
   // ---- Investigador: chart above, evidence below.
-  CandleChart chart;TransferMap map;Deck research;Sections evidencePages;Grid evidence,holderGrid;RichTextBox signalReport;Label chartTitle;ActionButton candlesButton,mapButton,capButton,wideButton;bool showMap,showCap;
+  CandleChart chart;TransferMap map;Deck research;Sections evidencePages;Grid evidence,holderGrid;RichTextBox signalReport;TokenHead tokenHead;ActionButton candlesButton,mapButton,capButton,wideButton;bool showMap,showCap;
   Control BuildInvestigator(){
    var caField=new TextField(300,"Contrato ou pool da BNB Chain","search");ca=caField.Box;ca.KeyDown+=async delegate(object s,KeyEventArgs e){if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await Lookup(ca.Text.Trim());}};
-   chartTitle=Heading("Nenhum token");chartTitle.AutoEllipsis=true;chartTitle.MaximumSize=new Size(Theme.S(260),Theme.S(24));
-   candlesButton=B("Candles",()=>MapMode(false),Tone.Quiet,"chart-candlestick");mapButton=B("Transferências",()=>MapMode(true),Tone.Quiet,"network");capButton=B("Market cap",()=>{showCap=!showCap;ShowChart();},Tone.Quiet,"chart-line");wideButton=B("Expandir",()=>WideChart(!chartWide),Tone.Quiet,"maximize-2");
-   var bar=Strip(chartTitle,candlesButton,mapButton,capButton,B("Ajustar",()=>chart.Fit(),Tone.Quiet,"rotate-ccw"),wideButton,B("Atualizar evidências",async delegate{await Audit();},Tone.Primary,"refresh-cw"),caField,B("Consultar",async delegate{await Lookup(ca.Text.Trim());}));
+   candlesButton=B("Candles",()=>MapMode(false),Tone.Segment,"chart-candlestick");mapButton=B("Transferências",()=>MapMode(true),Tone.Segment,"network");capButton=B("Market cap",()=>{showCap=!showCap;ShowChart();},Tone.Ghost,"chart-line");tips.SetToolTip(capButton,"Mostrar o gráfico em market cap ou em preço");wideButton=B("Expandir",()=>WideChart(!chartWide),Tone.Ghost,"maximize-2");tokenHead=new TokenHead(this);
+   var bar=Page("Investigador",null,new Control[]{caField,B("Consultar",async delegate{await Lookup(ca.Text.Trim());}),PanelButton()},true);
+   var tools=new Panel{BackColor=Theme.Panel,Height=Theme.S(40)};var toolsLeft=new Control[]{new SegmentBar(candlesButton,mapButton),capButton};var toolsRight=new Control[]{B("Ajustar",()=>chart.Fit(),Tone.Ghost,"rotate-ccw"),wideButton,B("Atualizar evidências",async delegate{await Audit();},Tone.Primary,"refresh-cw")};
+   foreach(var c in toolsLeft.Concat(toolsRight))tools.Controls.Add(c);var renew=(ActionButton)toolsRight[2];LayoutEventHandler place=delegate{int need=2*Theme.S(Theme.Gutter)+toolsLeft.Sum(c=>c.Width+Theme.S(8))+toolsRight.Sum(c=>c.Width+Theme.S(6))-renew.Width+Draw.Width("Atualizar evidências",renew.Font)+Theme.S(48);string say=need>tools.Width?"Atualizar":"Atualizar evidências";if(renew.Text!=say){renew.Set(say,Tone.Primary,"refresh-cw",renew.Enabled);renew.AccessibleName="Atualizar evidências";renew.Fit();}int x=Theme.S(Theme.Gutter),y=Theme.S(1);foreach(var c in toolsLeft){c.Location=new Point(x,y);x+=c.Width+Theme.S(8);}x=tools.Width-Theme.S(Theme.Gutter);foreach(var c in toolsRight.Reverse()){x-=c.Width;c.Location=new Point(x,y);x-=Theme.S(6);}};tools.Layout+=place;wideButton.SizeChanged+=delegate{tools.PerformLayout();};
    chart=new CandleChart{BackColor=Theme.Panel};map=new TransferMap{Visible=false,BackColor=Theme.Panel,Copy=a=>CopyText(a,"Endereço copiado")};var canvas=new Panel{BackColor=Theme.Panel};canvas.Controls.Add(chart);canvas.Controls.Add(map);
    evidence=G("Grupo","Dado","Valor","Fonte e horário").Widths(70,100,190,110);evidence.Empty="Escolha um token para ver as evidências.";holderGrid=G("Tipo","Endereço ou registro","Quantidade","Detalhe").Widths(60,190,60,110);holderGrid.Empty="Sem amostra de holders ou transferências. Use Atualizar evidências.";
-   signalReport=R();var manual=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,Padding=Theme.Pad(12,12,12,8),BackColor=Theme.Panel,AutoScroll=true};Theme.DarkScroll(manual);
+   signalReport=R();var manual=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,Padding=Theme.Pad(Theme.Gutter,12,12,8),BackColor=Theme.Panel,AutoScroll=true};Theme.DarkScroll(manual);
    var bf=new TextField(90);bundle=bf.Box;var inf=new TextField(90);insider=inf.Box;var nf=new TextField(200);manualNarrative=nf.Box;var note=L("Anotações suas, marcadas como não verificadas. Percentuais manuais aparecem só na interface. Uma narrativa manual tira o token do setup Narrativa.");note.MaximumSize=new Size(Theme.S(640),0);
    manual.Controls.AddRange(new Control[]{L("Bundle %"),bf,L("Insider %"),inf,L("Narrativa"),nf,B("Salvar",Manual,Tone.Primary,"save")});manual.SetFlowBreak(manual.Controls[6],true);manual.Controls.Add(note);
    evidencePages=new Sections(new[]{"Evidências técnicas","Sinais e cenários","Holders e transferências","Dados manuais","Origem e conferência","Risco e cadeia"},Frame(evidence),Frame(signalReport,8),Frame(holderGrid),Frame(manual),BuildTrace(),BuildIndicators());evidencePages.Changed=i=>ShowDetail();
-   research=new Deck(true,8);research.Add(Frame(canvas),1.25,180).Add(evidencePages,1,140);MapMode(false);return Stack(research,bar);
+   research=new Deck(true,1);research.Add(Stack(canvas,tokenHead,tools),1.25,280).Add(evidencePages,1,140);MapMode(false);return Stack(new ScrollPage(research,480),bar);
   }
   void MapMode(bool on){showMap=on;map.Visible=on;chart.Visible=!on;candlesButton.On=!on;mapButton.On=on;candlesButton.Invalidate();mapButton.Invalidate();ShowChart();}
-  void WideChart(bool on){chartWide=on;research.Show(evidencePages,!on);wideButton.Set(on?"Reduzir":"Expandir",Tone.Quiet,"maximize-2");wideButton.On=on;wideButton.Fit();PlaceInspector();}
+  void WideChart(bool on){chartWide=on;research.Show(evidencePages,!on);wideButton.Set(on?"Reduzir":"Expandir",Tone.Ghost,"maximize-2");wideButton.On=on;wideButton.Fit();PlaceInspector();}
   void ShowChart(){
-   if(chart==null)return;var t=selected;capButton.On=showCap;capButton.Invalidate();chartTitle.Text=t==null?"Nenhum token":(t.Symbol??"Sem ticker")+"  "+(showCap?"MC "+Fmt.Usd(t.MC):Fmt.Price(t.Price));map.Token=t;map.Invalidate();
+   if(chart==null)return;var t=selected;capButton.On=showCap;capButton.Invalidate();tokenHead.Set(t==null?null:ViewOf(t));map.Token=t;map.Invalidate();
    if(t==null){chart.EmptyText="Escolha um token no Pulse ou busque com Ctrl+K.";chart.Set(null,null);return;}
    chart.EmptyText=(t.ChartEvidence??"").StartsWith("GeckoTerminal OHLCV ND",StringComparison.Ordinal)?"A fonte de candles não respondeu para este pool.":t.Bars!=null&&!t.FreshChart?"Os candles têm mais de 5 minutos. Use Atualizar evidências.":"Candles ainda não consultados. Use Atualizar evidências.";
    chart.Set(ObservationResearch.Key(t),t.FreshChart?t.Bars:null);chart.Last=Fresh(t)?t.Price:null;chart.Supply=t.MC>0&&t.Price>0?t.MC/t.Price:null;chart.MarketCap=showCap&&chart.Supply.HasValue;
    chart.Caption="1 min"+(chart.Missing>0?"  "+chart.Missing+" min sem negócio":"")+"  consulta "+Fmt.Ago(t.ChartSeen);
-   chart.Levels.Clear();chart.Marks.Clear();if(t.Support>0)chart.Levels.Add(new ChartLevel{Price=t.Support.Value,Label="Suporte",Tint=Theme.Cyan});if(t.Resistance>0)chart.Levels.Add(new ChartLevel{Price=t.Resistance.Value,Label="Resistência",Tint=Theme.Amber});
+   chart.Levels.Clear();chart.Marks.Clear();if(t.Support>0)chart.Levels.Add(new ChartLevel{Price=t.Support.Value,Label="Suporte",Tint=Theme.Text2});if(t.Resistance>0)chart.Levels.Add(new ChartLevel{Price=t.Resistance.Value,Label="Resistência",Tint=Theme.Text2});
    var p=book.Positions.FirstOrDefault(x=>string.Equals(x.Address,t.Address,StringComparison.OrdinalIgnoreCase)&&(string.IsNullOrEmpty(x.EntryPair)||ObservationResearch.SamePair(x.EntryPair,x.EntryDex,t)))
     ??books.Values.SelectMany(b=>b.Positions).FirstOrDefault(x=>string.Equals(x.Address,t.Address,StringComparison.OrdinalIgnoreCase)&&ObservationResearch.SamePair(x.EntryPair,x.EntryDex,t));
    if(p!=null&&p.EntryPrice>0){
@@ -76,7 +77,7 @@ namespace BNBIntelligence {
   }
   List<GridRow> HolderEvidence(Token t){
    var rows=new List<GridRow>();if(t==null)return rows;foreach(var h in t.HolderRows)rows.Add(new GridRow(h,"Holder",h,"","GoPlus, "+At(t.SecuritySeen)));
-   if(t.Links!=null&&t.RecentChain)foreach(var g in t.Links.GroupBy(x=>x.Wallet).OrderByDescending(g=>g.Count()).Take(60))rows.Add(new GridRow(g.Key,"Transferência",g.Key,g.Count(),"Origem: "+string.Join(" e ",g.Select(x=>x.Origin=="Pool"?"pool":"criador").Distinct())).Tint(0,watchList.Contains(g.Key)?Theme.Gold:Theme.Text2));return rows;
+   if(t.Links!=null&&t.RecentChain)foreach(var g in t.Links.GroupBy(x=>x.Wallet).OrderByDescending(g=>g.Count()).Take(60))rows.Add(new GridRow(g.Key,"Transferência",g.Key,g.Count(),"Origem: "+string.Join(" e ",g.Select(x=>x.Origin=="Pool"?"pool":"criador").Distinct())).Tint(0,watchList.Contains(g.Key)?Theme.Focus:Theme.Text2));return rows;
   }
   string SignalText(Token t){
    if(t==null)return "Escolha um token no Pulse.";var s=ResearchTests.Analyze(t,null,Wallets(t).Any(w=>watchList.Contains(w)));
@@ -86,11 +87,11 @@ namespace BNBIntelligence {
   // ---- Descobrir: the full radar with the filters of the earlier builds, Axiom and other networks.
   TokenTable radar;Sections discoverPages;Label radarCount;
   Control BuildDiscover(){
-   radar=new TokenTable(this,()=>Prefs,Prefs.Radar);radar.Sorted=delegate{SavePrefs();RenderRadar(true);};radar.Columns=EditColumns;var sf=new TextField(210,"Ticker, nome ou CA","search");search=sf.Box;search.TextChanged+=delegate{RenderRadar(true);};radarCount=L("");
-   var bar=Strip(sf,new Picker(poolFilter,220,"Pool"),new Picker(migrationFilter,220,"Migração"),L("Liquidez mín."),new NumberField(minL,96,"US$"),B("Colunas",EditColumns,Tone.Quiet,"columns-3"),B("Atualizar",async delegate{await Scan();},Tone.Quiet,"refresh-cw"),radarCount);
+   radar=new TokenTable(this,()=>Prefs,Prefs.Radar);radar.Sorted=delegate{SavePrefs();RenderRadar(true);};radar.Columns=EditColumns;var sf=new TextField(260,"Ticker, nome ou CA","search");search=sf.Box;search.TextChanged+=delegate{RenderRadar(true);};radarCount=L("");
+   var bar=Strip(sf,new Picker(poolFilter,220,"Pool"),new Picker(migrationFilter,220,"Migração"),L("Liquidez mín."),new NumberField(minL,96,"US$"),radarCount);ActionButton look=null;look=B("Exibição",()=>OpenView(look),Tone.Ghost,"sliders-horizontal");
    axiomCandidates=new ListBox{Dock=DockStyle.Fill,BackColor=Theme.Panel,ForeColor=Theme.Text,Font=Theme.Mono(13),BorderStyle=BorderStyle.None,IntegralHeight=false};Theme.DarkScroll(axiomCandidates);var info=L("Lê só endereços públicos visíveis na aba Pulse. Não clica, não compra e não assina nada.");
    var axiom=Stack(Frame(axiomCandidates,8),Strip(B("Abrir Pulse no Brave",BraveReader.Open,Tone.Primary,"external-link"),B("Ler aba Pulse (experimental)",async delegate{await ReadBrave();},Tone.Quiet,"eye"),B("Investigar selecionado",async delegate{if(axiomCandidates.SelectedItem!=null)await Lookup(axiomCandidates.SelectedItem.ToString());},Tone.Quiet,"crosshair"),B("Copiar selecionado",delegate{if(axiomCandidates.SelectedItem!=null)CopyText(axiomCandidates.SelectedItem.ToString(),"Endereço copiado");},Tone.Quiet,"copy")),Strip(info));
-   discoverPages=new Sections(new[]{"Radar completo","Axiom / Brave","Outras redes"},Stack(Frame(radar),bar),axiom,BuildNetworks());discoverPages.Changed=i=>RenderRadar();return discoverPages;
+   discoverPages=new Sections(new[]{"Radar completo","Axiom / Brave","Outras redes"},Stack(Frame(radar),bar),axiom,BuildNetworks());discoverPages.Changed=i=>RenderRadar();return Stack(discoverPages,Page("Scanner",null,new Control[]{look,RefreshButton(),PanelButton()},true));
   }
   void RenderRadar(bool force=false){
    if(radar==null||!Showing("Descobrir")||discoverPages.Index!=0)return;string q=search.Text.Trim();double min=(double)minL.Value;IEnumerable<TokenView> rows=shownViews.Where(v=>Searched(v,q)&&(min==0||(v.T.Liquidity??0)>=min));
@@ -109,23 +110,21 @@ namespace BNBIntelligence {
   }
 
   // ---- Narrativas
-  Grid themes,newsGrid;RichTextBox socialReport;Sections narrativePages;Label newsLabel;
+  Grid newsGrid;RichTextBox socialReport;Sections narrativePages;Label newsLabel;
   Control BuildNarratives(){
-   themes=G("Tema","Tokens","Volume 5m","Participação","Índice médio","Em alta 5m","Líder","MC do líder").Widths(130,60,80,80,80,80,110,80).Right(1,2,3,4,5,7);themes.Empty="Sem cotações recentes para agrupar.";themes.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex<0)return;string name=Convert.ToString(themes.Rows[e.RowIndex].Tag);var lead=tokens.Values.Where(t=>Fresh(t)&&(t.Narrative??"Nao classificado")==name).OrderByDescending(t=>t.Volume??0).FirstOrDefault();if(lead!=null){Choose(lead);Go("Investigador");}};
    newsGrid=G("Tema","Título").Widths(40,220);newsGrid.Empty="O RSS é consultado durante a pesquisa automática, no máximo a cada 10 minutos.";newsLabel=L("");
-   var paste=new TextField(600,null);paste.Box.Multiline=true;paste.Box.MaxLength=40000;paste.Box.ScrollBars=ScrollBars.Vertical;paste.Dock=DockStyle.Fill;var holder=new Panel{Height=Theme.S(110),BackColor=Theme.Bg,Padding=Theme.Pad(0,0,0,8)};holder.Controls.Add(paste);paste.Resize+=delegate{paste.Box.SetBounds(Theme.S(9),Theme.S(7),paste.Width-Theme.S(16),paste.Height-Theme.S(14));};
+   var paste=new TextField(600,null);paste.Box.Multiline=true;paste.Box.MaxLength=40000;paste.Box.ScrollBars=ScrollBars.Vertical;paste.Dock=DockStyle.Fill;var holder=new Panel{Height=Theme.S(110),BackColor=Theme.Bg,Padding=Theme.Pad(Theme.Gutter,0,Theme.Gutter,10)};holder.Controls.Add(paste);paste.Resize+=delegate{paste.Box.SetBounds(Theme.S(9),Theme.S(7),paste.Width-Theme.S(16),paste.Height-Theme.S(14));};
    socialReport=R();socialReport.Text="Cole textos públicos no campo acima, um por linha. A análise local conta termos e repetições. A busca no X é opcional e usa a variável BNB_X_BEARER do Windows. Não cole segredos aqui.";var query=new TextField(240,null);query.Text="BNB OR Binance OR 币安";
    Action social=async delegate{
     string q=query.Text.Trim();if(q.Length==0||q.Length>400)return;if(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BNB_X_BEARER"))){socialReport.Text=PublicApi.Social(q);return;}
     if(!Confirm("Enviar a consulta à API do X? Seu plano pode cobrar por esta busca.","X, acesso opcional","Enviar consulta"))return;
     try{var text=await System.Threading.Tasks.Task.Run(()=>PublicApi.Social(q));if(!closing)socialReport.Text=text;}catch(Exception){if(!closing)socialReport.Text="X indisponível. Confira permissão, saldo e limite de acesso.";}
    };
-   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"}.Concat(SocialTabs).ToArray(),new Control[]{Stack(Frame(themes),Strip(L("Agrupamento local pelo nome e ticker. Mede atividade no radar, não viralidade. Clique duas vezes para abrir o líder."))),Stack(Frame(newsGrid),Strip(newsLabel)),
-    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder)}.Concat(SocialPages()).ToArray());narrativePages.Changed=i=>RenderNarratives();return narrativePages;
+   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"}.Concat(SocialTabs).ToArray(),new Control[]{BuildThemes(),Stack(Frame(newsGrid),Strip(newsLabel)),
+    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder)}.Concat(SocialPages()).ToArray());narrativePages.Changed=i=>RenderNarratives();themePanel=PanelButton();themePanel.On=false;return Stack(narrativePages,Page("Narrativas",new Control[]{new Mark("eye","Só observação",Theme.Blue),Note("Não gera compra. Mede atividade no radar, não viralidade.")},new Control[]{RefreshButton(),themePanel},true));
   }
   void RenderNarratives(){
-   if(themes==null||!Showing("Narrativas"))return;var list=tokens.Values.Where(t=>Fresh(t)).ToArray();double total=list.Sum(t=>t.Volume??0);
-   themes.Sync(list.GroupBy(t=>t.Narrative??"Nao classificado").OrderByDescending(g=>g.Sum(t=>t.Volume??0)).Select(g=>{var lead=g.OrderByDescending(t=>t.Volume??0).First();var score=g.Where(t=>t.NarrativeScore.HasValue).Select(t=>t.NarrativeScore).DefaultIfEmpty(null).Average();double volume=g.Sum(t=>t.Volume??0);return new GridRow(g.Key,Names.Label(g.Key),g.Count(),Fmt.Usd(volume),total>0?Fmt.Pct(100*volume/total,0):Fmt.None,Fmt.Score(score),g.Count(t=>t.Change>0)+" de "+g.Count(t=>t.Change.HasValue),lead.Symbol,Fmt.Usd(lead.MC)).Tint(4,score.HasValue?Theme.Purple:Theme.Text3);}).ToArray());
+   if(themeList==null||!Showing("Narrativas"))return;RenderThemes(tokens.Values.Where(t=>Fresh(t)).ToArray());
    newsLabel.Text=Names.Human(newsState)+". Contexto, não comprova narrativa.";newsGrid.Sync(newsHeadlines.Select(h=>new GridRow(h,Names.Label(PublicApi.Classify(h)),h)).ToArray());RenderSocial();
   }
   void ShowThemes(){

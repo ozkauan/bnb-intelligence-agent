@@ -12,8 +12,8 @@ namespace BNBIntelligence {
   Grid sheetList,sheetDetail;Label sheetNote;string sheetPick;bool sheetFilling;
   Control BuildSheets(){
    sheetList=G("Encerrada","Token","Líquido","Maior bruto","Pico em","Principal indício").Widths(85,75,65,75,60,130).Right(2,3,4);sheetList.Empty="Nenhuma posição encerrada nesta carteira.";sheetDetail=G("Dado","Valor","Natureza").Widths(150,300,80);sheetDetail.Fixed=true;sheetDetail.Empty="Escolha uma posição encerrada.";
-   sheetList.SelectionChanged+=delegate{if(sheetFilling||sheetList.SelectedRows.Count==0||!sheetList.Focused)return;sheetPick=Convert.ToString(sheetList.SelectedRows[0].Tag);ShowSheet();};sheetNote=L("");sheetNote.MaximumSize=new Size(Theme.S(1050),0);
-   var body=new Deck(false,8);body.Add(Frame(sheetList),1,320).Add(Frame(sheetDetail),1.5,420);return Stack(body,Strip(sheetNote));
+   sheetList.SelectionChanged+=delegate{if(sheetFilling||sheetList.SelectedRows.Count==0||!sheetList.Focused)return;sheetPick=Convert.ToString(sheetList.SelectedRows[0].Tag);ShowSheet();};sheetNote=L("");sheetNote.MaximumSize=new Size(Theme.S(1000),0);
+   var body=new Deck(false,8);body.Add(Frame(sheetList),1,320).Add(Frame(sheetDetail),1.5,420);return Stack(body,Strip(B("Investigar operação",OpenCaseSheet,Tone.Quiet,"search"),sheetNote));
   }
   List<TradeSheet> sheetRows=new List<TradeSheet>();
   void RenderSheets(){

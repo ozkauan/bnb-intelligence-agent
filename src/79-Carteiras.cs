@@ -21,7 +21,7 @@ namespace BNBIntelligence {
    }
    if(w.Unvalued==0){w.Equity=w.Cash+value;w.OpenPnl=value-w.Allocated+w.Isolated;double peak=Math.Max(b.HighWater,b.Cash+w.Allocated);if(peak>0)w.Drawdown=Math.Max(0,(1-w.Equity.Value/peak)*100);}
    var last=b.Equity.LastOrDefault(x=>!x.Pending.HasValue);if(last!=null){w.LastConfirmed=last.Value;w.LastConfirmedAt=last.Time.ToUniversalTime();}
-   ViewBook(name,()=>{w.Places=MaxPositions(name);w.Issue=BookIssue(b,InitialCash(name));w.Halt=RiskStop();});return w;
+   ViewBook(name,()=>{w.Places=MaxPositions(name);w.Issue=BookIssue(b,InitialCash(name))??IntegrityHold(name);w.Halt=RiskStop();});return w;
   }
 
   // ---- Which wallet is on the screen. The agent's wallet is chosen only in strategyMode; nothing here changes it, the queue or a position.

@@ -34,7 +34,9 @@ namespace BNBIntelligence {
   void Count(string what,int n=1){int v;Counts.TryGetValue(what,out v);Counts[what]=v+n;}
 
   // Background task of the store: the records of the last days, and then each new one.
-  void Learn(HistoryEvent e){lock(gate){
+  // Kept = who also wants each new record, after it is on the disk. A failure there never comes back here, or the store would write the same record again.
+  internal Action<HistoryEvent> Kept;
+  void Learn(HistoryEvent e){if(ready){var k=Kept;if(k!=null)try{k(e);}catch(Exception){}return;}lock(gate){
    if(ready)return;if(e.Type==LearnSchema.Coverage){covered.Add(e.Id);return;}if(e.Type==LearnSchema.Outcome){open.Remove(e.Text("amostra"));return;}if(e.Type!=LearnSchema.Sample)return;open[e.Id]=e;
    string pool=ObservationResearch.Key(e.Text("ca"),e.Text("par"),e.Text("dex"));Episode x;if(!episodes.TryGetValue(pool,out x)||x.Id!=e.Text("oportunidade"))episodes[pool]=x=new Episode{Id=e.Text("oportunidade"),Start=e.When};
    Remember(x,e.When,e.Text("momento"),Filters(e));

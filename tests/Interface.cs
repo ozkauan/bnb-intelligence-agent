@@ -59,9 +59,10 @@ namespace BNBIntelligence {
   string Contradicted;void ShowContradiction(){Token t;if(tokens.TryGetValue(Contradicted,out t))Choose(t);}
   void DemoCycle(){autoPaper.Checked=true;RenderGrid();RunPaper();int k=0;foreach(var t in tokens.Values.Where(t=>t.RecentSecurity&&t.ConfirmedPrice==null&&!books.Any(b=>b.Value.Positions.Any(p=>p.Address==t.Address))).ToArray())if(k++%6==0)t.Honey=t.Honey==1?0:1;RunPaper();var shown=tokens.Values.FirstOrDefault(t=>t.ConfirmedPrice!=null);if(shown!=null)Choose(shown);RenderBook();RenderResearch();UpdateAgent();}
   static Bitmap Snap(Form f){
-   f.Refresh();for(int i=0;i<4;i++){Application.DoEvents();System.Threading.Thread.Sleep(15);}f.Refresh();var size=f.ClientSize;var b=new Bitmap(size.Width,size.Height+Theme.S(28));
+   // What is on the screen is the truth. A window larger than the screen is drawn by Windows into the image, which may miss a control that covers another.
+   f.TopMost=true;f.Refresh();for(int i=0;i<4;i++){Application.DoEvents();System.Threading.Thread.Sleep(15);}f.Refresh();var size=f.ClientSize;var b=new Bitmap(size.Width,size.Height+Theme.S(28));
    using(var g=Graphics.FromImage(b)){
-    if(Environment.OSVersion.Platform==PlatformID.Win32NT){using(var whole=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(whole,new Rectangle(0,0,f.Width,f.Height));var o=f.PointToScreen(Point.Empty);g.DrawImage(whole,new Rectangle(0,0,size.Width,size.Height),new Rectangle(o.X-f.Left,o.Y-f.Top,size.Width,size.Height),GraphicsUnit.Pixel);}}else g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,size);
+    bool seen=Screen.PrimaryScreen.Bounds.Contains(f.RectangleToScreen(f.ClientRectangle));if(!seen&&Environment.OSVersion.Platform==PlatformID.Win32NT){using(var whole=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(whole,new Rectangle(0,0,f.Width,f.Height));var o=f.PointToScreen(Point.Empty);g.DrawImage(whole,new Rectangle(0,0,size.Width,size.Height),new Rectangle(o.X-f.Left,o.Y-f.Top,size.Width,size.Height),GraphicsUnit.Pixel);}}else g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,size);
     g.FillRectangle(Brushes.Black,0,size.Height,size.Width,Theme.S(28));TextRenderer.DrawText(g,"DEMONSTRAÇÃO  ·  tokens, preços e operações fictícios, usados só nos testes  ·  "+size.Width+"×"+size.Height+" a "+Math.Round(Theme.Scale*100)+"%",Theme.Ui(12),new Rectangle(10,size.Height,size.Width,Theme.S(28)),Color.Gold,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
    }return b;
   }
@@ -88,7 +89,22 @@ namespace BNBIntelligence {
    one("17b-qualidade-rejeicoes",1920,1080,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});one("17c-qualidade-rejeicoes-1366",1366,768,1,f=>{f.DemoRejections();f.Go("Laboratório",4);});
    one("17d-evolucao",1920,1080,1,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});one("17e-evolucao-1366",1366,768,1,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});one("17i-filtros-1366",1366,768,1,f=>{f.DemoRejections();f.Go("Laboratório",10);});one("17f-tamanho",1920,1080,1,f=>{f.DemoEvolution(12,8);f.Go("Laboratório",9);});one("17g-tamanho-1366",1366,768,1,f=>{f.DemoEvolution(12,8);f.Go("Laboratório",9);});one("17h-evolucao-150",2560,1440,1.5f,f=>{f.DemoEvolution(12,8);f.DemoRejections();f.Go("Laboratório",8);});
    one("70-dados-aprendizado-1366",1366,768,1,f=>{f.DemoLearning();f.Go("Laboratório",11);});Captures524(one);Captures524b(folder,only,one);Captures524d(folder,only);Captures524c(one);CapturesLab524(one);
+   foreach(var x in new[]{new[]{1366,768,100},new[]{1920,1080,100},new[]{1920,1080,150}})one("72-prontidao-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{f.DemoReady();f.Go("Diagnósticos",7);});
+   for(int i=0;i<6;i++)foreach(int w in new[]{1366,1920}){int n=i;one("71-experimentos-"+n+"-"+w,w,w==1366?768:1080,1,f=>{f.Go("Laboratório",12);f.roundSections.Index=n;f.RenderRound();});}
+   CapturesCase(folder,only);
+   // Every page of the redesign at the four sizes that its reference pictures use.
+   one("zikao-11-parada-f12-1366-100",1366,768,1,f=>{f.Go("Agente");Press(f,Keys.F12);});one("zikao-12-pulse-tabela-1366-125",1366,768,1.25,f=>f.TableMode(true));
+   // What the independent review asked to see: every failing source, late prices, the panel at the foot and the panel of the token over the lists.
+   Action down=()=>DiagnosticsLog.Api("bsc-rpc.publicnode.com","eth_call","","Timeout",8000,0,true);Action<MainForm> over=f=>{f.Go("Pulse");f.Pick(f.pulseColumns[1].List.Rows[1]);};
+   one("zikao-13-fontes-com-falha-1366-125",1366,768,1.25,f=>{down();f.Go("Pulse");f.UpdateAgent();});one("zikao-14-precos-atrasados-1366-100",1366,768,1,f=>{f.Go("Pulse");f.late.Set("DEX Screener sem resposta válida há 3min 34s. Os preços na tela são os da última leitura, às "+DateTime.Now.AddSeconds(-214).ToString("HH:mm:ss")+".","Ver fontes");});one("zikao-19-posicoes-sem-monitor-e-precos-atrasados-1366-100",1366,768,1,f=>{f.Go("Pulse");f.exitSwitch.Checked=false;f.UpdateAgent();f.late.Set("DEX Screener sem resposta válida há 3min 34s. Os preços na tela são os da última leitura, às "+DateTime.Now.AddSeconds(-214).ToString("HH:mm:ss")+".","Ver fontes");});
+   foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100}}){string tail="-"+x[0]+"-"+x[2];one("zikao-15-decisoes"+tail,x[0],x[1],x[2]/100.0,f=>{f.Go("Pulse");f.ToggleDock(0);});one("zikao-16-posicoes"+tail,x[0],x[1],x[2]/100.0,f=>{f.Go("Agente");f.ToggleDock(1);});if(x[0]==1366)one("zikao-17-painel-por-cima"+tail,x[0],x[1],x[2]/100.0,over);}
+   one("zikao-18-patrimonio-sem-preco-1366-100",1366,768,1,f=>{var p=f.book.Positions[0];var t=f.tokens[p.Address].Copy();t.Seen=DateTime.UtcNow.AddHours(-1);f.tokens[p.Address]=t;f.trackedQuotes.Clear();f.Go("Portfólio",0);});
+   int nth=0;foreach(var page in HeaderBar.Pages){string p=page,plain=new string(p.Normalize(System.Text.NormalizationForm.FormD).Where(ch=>ch<128).ToArray()).ToLowerInvariant();nth++;foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100},new[]{1920,1080,125}})one("zikao-"+nth.ToString("00")+"-"+plain+"-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{if(p=="Investigador")f.Pick(f.ViewOf(f.selected));if(p=="Replay")f.DemoReplay();f.Go(p);});}
    Theme.Scale=1;
+  }
+  // Invented captures, so the page of the replay has something to compare.
+  void DemoReplay(){
+   var start=DateTime.UtcNow.AddHours(-20);frames.Clear();var random=new Random(4);double price=1;for(int i=0;i<1400;i++){price*=1+(random.NextDouble()-.497)*.05;var x=ReplayTests.Frame(start.AddSeconds(30*i),false,price,100000,i);x.Key=ReplayKey();frames.Add(x);}RunReplay();ShowReplay();
   }
   void DemoCase(){var p=book.Positions[0];var now=DateTime.UtcNow;var x=new EmptyPool{First=now.AddMinutes(-47),Last=PoolStub(p,now),Count=300};emptyPools[PoolKey(p)]=x;p.Suspicion=new LiquidityCase{Since=now.AddMinutes(-47),LastReading=now,Quarantined=now.AddMinutes(-17),Reason=ZeroPool,Reading="sem confirmacao (nenhum no respondeu)",OtherSeen=now.AddMinutes(-2),OtherIssue="ND"};}
   void DemoSheet(){
@@ -106,8 +122,8 @@ namespace BNBIntelligence {
    }
   }
   static void LayoutTest(){
-   foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1440,H=900,D=1.0},new{W=1536,H=864,D=1.0},new{W=1920,H=1080,D=1.0},new{W=2560,H=1440,D=1.0},new{W=3840,H=2160,D=1.0},new{W=1920,H=1080,D=1.25},new{W=1920,H=1080,D=1.5},new{W=3840,H=2160,D=1.5},new{W=3840,H=2160,D=2.0}})
-    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where+", ficou "+f.ClientSize);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?6:3),"navegacao em "+s.W);f.closing=true;}
+   foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1366,H=768,D=1.25},new{W=1440,H=900,D=1.0},new{W=1536,H=864,D=1.0},new{W=1920,H=1080,D=1.0},new{W=2560,H=1440,D=1.0},new{W=3840,H=2160,D=1.0},new{W=1920,H=1080,D=1.25},new{W=1920,H=1080,D=1.5},new{W=3840,H=2160,D=1.5},new{W=3840,H=2160,D=2.0}})
+    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where+", ficou "+f.ClientSize);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?5:3)&&f.header.Shown.Concat(f.header.Rest).OrderBy(x=>x).SequenceEqual(HeaderBar.Pages.OrderBy(x=>x)),"navegacao em "+s.W+": "+f.header.ShownPages);f.closing=true;}
    Theme.Scale=1;
   }
   // The interface must never change what the engine decides or stores.
@@ -132,7 +148,7 @@ namespace BNBIntelligence {
    double n;Check(FilterPanel.TryNumber("10k",out n)&&n==10000&&FilterPanel.TryNumber("1,5M",out n)&&n==1500000&&!FilterPanel.TryNumber("abc",out n),"numeros dos filtros");
    var f=new VisualFilter();f.Min["liquidez"]=1;Check(!f.Pass(v("x")),"filtro nao aprova valor desconhecido");Check(TokenImages.Trusted("https://cdn.dexscreener.com/x.png")&&!TokenImages.Trusted("http://cdn.dexscreener.com/x.png")&&!TokenImages.Trusted("https://exemplo.com/x.png"),"origem das imagens");
   }
-  public static void Interface(){FrozenTest();EngineUntouchedTest();LayoutTest();}
+  public static void Interface(){FrozenTest();EngineUntouchedTest();Zikao();LayoutTest();}
 
   // Time to refresh the list with new quotes and paint it, plus growth of resources after many cycles.
   public static void Performance(){

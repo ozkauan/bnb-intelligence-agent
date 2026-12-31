@@ -2,7 +2,7 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 29/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
+Atualizado em 31/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
 
 ## Numeração
 
@@ -14,7 +14,9 @@ Atualizado em 29/12/2026. Este documento diz o que vem depois. O que está publi
 |---|---|---|---|---|---|
 | 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Publicada na 526. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
 | 1b | **Rodada P0:** [prevenção de rug pulls](#prevenção-de-rug-pulls), [inteligência on-chain](#inteligência-on-chain), RPC e dados para aprendizado | | 526 | Nenhum | Publicada na 527, só medição e com as consultas desligadas. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0) |
-| 2 | Medir os sinais da P0 com dados reais e decidir quais merecem virar regra | 525 | P0 revisada e semanas de coleta | Grátis. Parte pode exigir chave | Planejada |
+| 1c | **Rodada P1:** confiabilidade, observação de três redes, execução realista, investigação de operações, sinais forenses e modelos em Shadow | | Transição do atualizador publicada | Nenhum | Na build 529, com as opções desligadas. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p1) |
+| 1d | **Rodada P1.1:** integridade financeira, saídas isoladas do 429, scanner corrigido, conferência dos custos e central de prontidão | | Rodada P1 aceita | Nenhum | Na build 529, com as opções do motor desligadas. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p11) |
+| 2 | Medir os sinais da P0 e da P1 com dados reais e decidir quais merecem virar regra | 525 | P0 revisada e semanas de coleta | Grátis. Parte pode exigir chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
 | 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
 | 5 | [Smart money](#sem-número-smart-money) | Sem número | On-chain | Pode exigir serviço pago | Planejada |
@@ -283,22 +285,35 @@ Pedido pelo Kauan em 28/12/2026, **só como plano**. Nada foi implementado nem c
 | N6 | Servidor só em observação, por 7 dias | N5, conta e custo aprovados |
 | N7 | Servidor como motor principal e Windows como interface | N6, coorte própria |
 | Aprendizado de máquina | Treino fora do motor, com modelos primeiro em Shadow | Relatório de prontidão dos dados e decisão do Kauan |
-| Base, Ethereum e Solana | Uma rede por vez, com custos, estratégias e calibração próprios | Resposta sobre vantagem na BNB Chain |
+| Base, Ethereum e Solana | Uma rede por vez, com custos, estratégias e calibração próprios. A P1 já observa Solana e Ethereum, desligada e sem compra | Resposta sobre vantagem na BNB Chain |
 
 **Recomendação:** começar por N1 e N2. Custam zero, servem mesmo sem servidor e são o que mais reduz o risco das seguintes.
 
 ## Depois da 527
 
-Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. D1, D2 e D3 foram autorizados e implementados na [rodada de infraestrutura](docs/memoria/PROJECT_STATE.md#rodada-de-infraestrutura), sem publicação. **D4 a D6 não foram iniciados.** Cada um precisa de autorização própria.
+Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. D1, D2 e D3 foram autorizados e implementados na [rodada de infraestrutura](docs/memoria/PROJECT_STATE.md#rodada-de-infraestrutura), publicada na 528. **D4 a D6 não foram iniciados.** Cada um precisa de autorização própria.
 
 | # | Item | O que se sabe | Cuidado |
 |---|---|---|---|
-| D1 | Correção dos cortes temporais coincidentes na primeira exportação congelada | **Implementado**, aguardando revisão: [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) | Quem usa a 527 não deve congelar com poucas amostras |
-| D2 | Verificação estruturada do manifesto quando `cortes.json` estiver ausente | **Implementado**, aguardando revisão: PR 36 | Na dúvida, a exportação recusa e não altera a pasta |
-| D3 | Ampliação segura da capacidade do atualizador | **Implementado**, aguardando revisão: [PR 35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35). De 2 MiB para 16 MiB. Ver [REVISAO-INFRAESTRUTURA](REVISAO-INFRAESTRUTURA.md) | A primeira versão publicada com ele **precisa ter até 2 MiB**. Só depois dela o código pode crescer |
+| D1 | Correção dos cortes temporais coincidentes na primeira exportação congelada | **Publicado na 528**: [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) | Quem usa a 527 não deve congelar com poucas amostras |
+| D2 | Verificação estruturada do manifesto quando `cortes.json` estiver ausente | **Publicado na 528**: PR 36 | Na dúvida, a exportação recusa e não altera a pasta |
+| D3 | Ampliação segura da capacidade do atualizador | **Publicado na 528**: [PR 35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35). De 2 MiB para 16 MiB. Ver [REVISAO-INFRAESTRUTURA](REVISAO-INFRAESTRUTURA.md) | A primeira versão publicada com ele **precisa ter até 2 MiB**. Só depois dela o código pode crescer |
 | D4 | Separação do motor da interface, para execução futura em servidor 24 horas | Desenho em [nuvem](#nuvem-motor-separado-e-outras-redes), etapas N1 a N7 | Mesmas decisões antes e depois. Servidor e custo têm autorização à parte |
-| D5 | Diagnósticos automáticos e notificações móveis | Os relatórios automáticos locais existem desde a 524. Avisos fora do computador são a P13 | Nada sai do computador sem opção ligada pelo Kauan. Credencial protegida e fora dos registros |
+| D5 | Diagnósticos automáticos e notificações móveis | Os relatórios automáticos locais existem desde a 524. Avisos fora do computador são a P13. Há um protótipo offline do Claude Duet (laboratório 47): observador em outra máquina, que avisa depois de 150 s de silêncio, e resumo com lista fechada de campos. Nunca foi aberto em um celular | Nada sai do computador sem opção ligada pelo Kauan. Credencial protegida e fora dos registros |
 | D6 | Dimensionamento inteligente, entradas progressivas, Multi-Wallet e análise da capacidade de saída | O tamanho da entrada foi estudado nos PRs 16 e 19, experimentais. A P0 já estima a saída para a posição | Muda decisões. Exige medição, autorização e coorte nova. A entrada segue em US$ 5 |
+
+## Depois da P1
+
+E1 e E2 ficaram prontos na rodada P1.1, desligados. O resto não foi iniciado. Os quatro primeiros mudam decisões e pedem autorização e coorte nova.
+
+| # | Item | Depende de |
+|---|---|---|
+| E1 | Filas separadas para o monitor de saídas, para que uma recusa ao scanner não o cale | **Pronto**, opção `filas_saida`. Autorização para ligar |
+| E2 | Renovação da página de pools novos a cada 120 s, sem mais consultas à GeckoTerminal | **Pronto**, opção `scanner_corrigido`. Autorização para ligar |
+| E3 | Descartar candle com unidade errada | Medição com o estudo ligado |
+| E4 | BNB Chain como segunda origem para as saídas | Dados reais do estudo da frente A |
+| E5 | Custo do Paper Mode por rede e por pool | Transações reais de terceiros para conferir as premissas |
+| E6 | Primeiro modelo candidato | 14 dias de coleta, parentesco conhecido em metade das amostras e teste aberto uma só vez |
 
 ## Propostas futuras
 

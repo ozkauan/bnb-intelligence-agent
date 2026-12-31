@@ -8,13 +8,23 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 |---|---|---|
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
+| A página de pools novos só é baixada a cada 180 a 240 s, com ciclo de 30 s. É por ela que 99% dos pools são descobertos | Desde a 510 | **Confirmado** na P1. Causa: resposta da memória (120 s) reinicia a espera de 90 s. Teste `p1 descoberta renovacao do scanner atual`. **Corrigido atrás da opção `scanner_corrigido`**, desligada de fábrica (P1.1). Ligar abre outra coorte. [Relatório](../../REVISAO-P11-SCANNER.md) |
+| Um pedido do scanner sem resposta apaga do radar até 30 tokens e a auditoria deles. Quando uma das duas páginas da GeckoTerminal falha, o que ela tinha trazido antes é jogado fora | Motor, até a 527 | **Confirmado** na P1.1 (`p1.1 scanner janela` e `falhas`). Corrigido atrás da mesma opção `scanner_corrigido` |
+| A fila experimental de pools novos alongava a espera depois de uma recusa, prendia o token por 48 horas, seguia só o primeiro pool e perdia o que chegava com o estudo cheio | Só o estudo da P1, desligado | **Confirmado** com os vetores do laboratório 44 do Duet. Corrigido na P1.1 (`p1.1 scanner vetores do Duet`). O scanner corrigido repetia três dos erros, também resolvidos (`vetores no corrigido`) |
+| O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
+| Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. **Corrigido atrás da opção `filas_saida`**, desligada de fábrica (P1.1, [saídas](../../REVISAO-P11-SAIDAS.md)). Ligar abre outra coorte |
+| Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 528, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender, contra 5 s. 60 s atrás, 55 s. Raro. Corrigir mexe no motor e espera autorização |
+| Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
+| O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | **Sem sinal de dano** com o limitador atual: uma recusa em cerca de 1.630 pedidos da 521. 78 das 79 recusas citadas na P1 vieram de uma build antiga, sem limitador (P1.1). O limite continua em 6 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+| `p1.1 scanner mesmas regras` falha com a máquina carregada ou a página lenta | Testes, e a coluna de motivo de `motor_experimental.csv` com `scanner_corrigido` ligado | **Causa provada** em 31/12/2026: o modelo do scanner atual não conta a demora da página, e três ciclos caem em cima do limite de 90 s. Nenhum julgamento muda. Corrigir o modelo antes de ligar a opção. [Medidas](../../REVISAO-529.md#4-o-teste-instável-p11-scanner-mesmas-regras) |
+| O grupo de teste `526 marcadores e operacoes` falhava às vezes com a máquina ocupada | Testes | **Corrigido** na rodada P1. O teste lia as marcas antes de gravados os eventos que a leitura das sessões antigas põe na fila. Provado com um atraso forçado |
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
-## Corrigidos depois da 527, ainda não publicados
+## Corrigidos e publicados na 528
 
 | Defeito | Causa raiz |
 |---|---|
@@ -23,10 +33,41 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | O atualizador antigo perde a versão anterior guardada se o computador cair no meio da troca | Grava o código novo antes do número da versão, sem registro da troca. Corrigido só no atualizador 2. Teste `defeito conhecido do antigo` |
 | Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
+| Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
+| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais onze pontos. O limite "o impacto fica no pool" chegava a mostrar lucro numa retirada de liquidez | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
 | Depois da perda de todos os registros, exportar para a pasta antiga apagava a última cópia das tabelas. Já existia na 527 | A base nova recomeça do número 1 e não tem salto. Teste `aprendizado ultima copia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
+## Corrigidos na 529
+
+Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).
+
+| Defeito | Causa raiz |
+|---|---|
+| Venda feita com o disco recusando sumia ao fechar, e a posição voltava aberta | O fechamento não gravava durante a espera de 20 s, mesmo com o disco já de volta |
+| Cópia antiga aceita como atual: a mesma posição podia ser vendida outra vez, e o token, comprado de novo | Nada fora do arquivo dizia qual era a última operação |
+| Quantidade ou custo alterado no arquivo passava sem aviso | A conferência via caixa e resultado, e não a quantidade |
+| Pico da venda parcial perdido em uma queda | Duas gravações para um só passo |
+| Falha no registro de custos deixava caixa creditado sem a venda no histórico | O caixa mudava antes de um passo que podia falhar |
+| Dois danos no mesmo segundo paravam a simulação | Nome repetido para o arquivo danificado |
+| Os estudos ouviam uma compra ou venda antes de ela entrar na carteira (A1 do laboratório 46) | O aviso saía no começo da operação. Agora sai depois da gravação |
+| Operação que só existia na memória ia para o histórico permanente, e a sessão era marcada como bem encerrada (A4) | O histórico não olhava se a carteira tinha gravado |
+| Troca de arquivo interrompida com o `.tmp` completo, e queda na primeira compra de uma carteira (A5) | A abertura não lia o `.tmp`, e parava quando só havia o diário |
+
+Revisão do PR 47 pelo Claude, 31/12/2026, grupos `p1.1 revisao`. Detalhe: [seção 14](../../REVISAO-RODADA-P11.md#14-revisão-do-claude).
+
+| Defeito | Causa raiz |
+|---|---|
+| Bloqueio de integridade sumia ao reabrir quando o disco recusava a linha dele | A linha recusada não era tentada de novo. Agora também espera na pasta de emergência |
+| Diário ocupado por outro programa na abertura parava a simulação | Leitura sem nova tentativa |
+| Duas posições iguais sem identidade paravam todas as gravações | Chave repetida em um dicionário |
+| Cópia de emergência: bloqueava de novo depois de liberada, podia ser sobrescrita pela linha do bloqueio, e a venda guardada nela se perdia se o arquivo estivesse ocupado | A cópia julgada ficava no lugar, era lida sem nova tentativa e só o número de operações era comparado |
+| Relógio atrasado calava as consultas das saídas, só com `filas_saida`. A venda ainda espera, ver os abertos | A cota e as pausas usavam a hora do computador sem notar a volta |
+| A execução simulada (P1) nunca usava o preço das cotações | O estudo ouvia a cotação antes de ela ser classificada, e o teste a entregava já classificada |
+
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
+
+Rodada P1, no acesso web dos estudos (`src/201`): a soma das redes passava da cota da fonte, `Retry-After` em data era ignorado e a cota da GeckoTerminal estava acima da documentada. Teste `p1 cotacoes acesso web`. Relatório: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
 
 ## Corrigidos na rodada P0, publicados na 527
 

@@ -10,11 +10,18 @@ namespace BNBIntelligence {
  // Nothing here is read by the engine: these types only carry what was already seen, and what a study asked with its own budget.
 
  // ---- Which market a reading belongs to. The chain is part of the key, so another chain can never share a sample with BNB Chain.
+ // An address of Solana keeps its letters as they are: there, upper and lower case are two different assets. BNB Chain keeps the same text that every file already has.
  public sealed class AssetKey {
-  public const string Bsc="bsc";public readonly string Chain,Address,Pair,Dex;
-  public AssetKey(string address,string pair,string dex,string chain=Bsc){if(!PublicApi.IsAddress(address)&&chain==Bsc)throw new ArgumentException("contrato invalido");Chain=chain;Address=(address??"").ToLowerInvariant();Pair=(pair??"").ToLowerInvariant();Dex=(dex??"").ToLowerInvariant();}
+  public const string Bsc=Chains.Bsc;public readonly string Chain,Address,Pair,Dex;
+  public AssetKey(string address,string pair,string dex,string chain=Bsc){
+   if(chain==Bsc){if(!PublicApi.IsAddress(address))throw new ArgumentException("contrato invalido");Address=address.ToLowerInvariant();Pair=(pair??"").ToLowerInvariant();}
+   else{if(Chains.Find(chain)==null)throw new ArgumentException("rede desconhecida");Address=Chains.Address(chain,address);if(Address==null)throw new ArgumentException("contrato invalido em "+chain);Pair=string.IsNullOrEmpty(pair)?"":Chains.Market(chain,pair);if(Pair==null)throw new ArgumentException("par invalido em "+chain);}
+   Chain=chain;Dex=(dex??"").ToLowerInvariant();
+  }
   public static AssetKey Of(Token t){return new AssetKey(t.Address,t.Pair,t.Dex);}
-  public override string ToString(){return Chain+"|"+ObservationResearch.Key(Address,Pair,Dex);}
+  // The asset alone, in any market of its network. It adds exposure and keeps the same asset out of two parts of a sample. The symbol is never an identity.
+  public string AssetId{get{return Chain+"|"+Address;}}
+  public override string ToString(){return AssetId+"|"+Pair+"|"+Dex;}
   public override bool Equals(object o){var k=o as AssetKey;return k!=null&&k.ToString()==ToString();}
   public override int GetHashCode(){return ToString().GetHashCode();}
  }
@@ -103,6 +110,7 @@ namespace BNBIntelligence {
   internal static void Judged(Token t,string wallet,string reason,bool refused){Raise(()=>new Moment{Kind=refused?MomentKind.Refusal:MomentKind.Decision,Token=t,Address=t.Address,Pair=t.Pair,Dex=t.Dex,Price=t.Price,Wallet=wallet,Reason=reason});}
   // Trades and orders are heard from their own records, so no code of the orders has to know the studies.
   internal static void Logged(string file,object[] v){
+   LogTaps.Raise(file,v);
    if(list.Length==0||file!="position_events"&&file!="execution")return;
    Raise(()=>{Func<int,string> s=i=>Convert.ToString(v[i],CultureInfo.InvariantCulture);
     if(file=="execution")return new Moment{Kind=MomentKind.Order,Wallet=s(0),Flow=s(3),Reason=s(4),Address=s(5),Pair=s(6),Dex=s(7),Price=v[13] as double?,Token=Find(s(5))};
@@ -160,7 +168,7 @@ namespace BNBIntelligence {
  public sealed class StudySwitch {public string Key,Front,Title,Note;public bool Asks,Default;}
  public static class Studies {
   public const string Access="acesso_cadeia",Liquidity="liquidez",Sales="vendas",Emergency="emergencia",Buyers="compradores",Creators="criadores",Coverage="cobertura_shadow",Collection="coleta";
-  public static readonly StudySwitch[] All={
+  public static readonly StudySwitch[] All=new[]{
    new StudySwitch{Key=Access,Front="C",Title="Acesso experimental à BNB Chain",Note="Os estudos abaixo só consultam a cadeia com esta opção ligada.",Asks=true},
    new StudySwitch{Key=Liquidity,Front="A",Title="Auditoria da liquidez",Note="Quem controla a liquidez, o que está bloqueado e o que foi retirado.",Asks=true},
    new StudySwitch{Key=Sales,Front="A",Title="Vendas efetivas",Note="Compras e vendas reais no pool, lidas dos eventos.",Asks=true},
@@ -168,7 +176,7 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Buyers,Front="B",Title="Bundles, insiders e snipers",Note="Compradores do início e carteiras possivelmente ligadas.",Asks=true},
    new StudySwitch{Key=Creators,Front="B",Title="Criadores e financiadores",Note="Memória por endereço, com o destino dos tokens anteriores.",Asks=true},
    new StudySwitch{Key=Coverage,Front="C",Title="Cobertura ampliada do Shadow",Note="Usa só a sobra da cota para acompanhar mais rejeitados.",Asks=true},
-   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}};
+   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}}.Concat(StudiesP1.All).ToArray();
   static Dictionary<string,bool> chosen=new Dictionary<string,bool>();
   public static StudySwitch Find(string key){var s=All.FirstOrDefault(x=>x.Key==key);if(s==null)throw new ArgumentException("estudo desconhecido: "+key);return s;}
   public static bool On(string key){var s=Find(key);bool on;return chosen.TryGetValue(key,out on)?on:s.Default;}

@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace BNBIntelligence {
  public partial class MainForm:ITokenHost {
-  HeaderBar header;StatusBar bar;Panel host;Deck work;Inspector inspector;Toast toast;TokenImages images;
+  HeaderBar header;StatusBar bar;AlertStrip alert;Panel host;Deck work;Inspector inspector;Toast toast;TokenImages images;
   readonly Dictionary<string,Control> pages=new Dictionary<string,Control>();string page="Pulse";bool chartWide;
   public bool Refreshing{get{return scanRunning;}} public string Offline{get{return tokens.Count==0&&scanFailed?"As fontes não responderam. "+(autoScan.Checked?"O scanner tenta de novo a cada 30 segundos.":"Use Atualizar para tentar de novo."):null;}} public bool FirstLoad{get{return tokens.Count==0&&!scanFailed&&(scanRunning||lastSuccessfulCycle==DateTime.MinValue&&autoScan.Checked);}}
   public string SelectedAddress{get{return selected==null?null:selected.Address;}}
@@ -25,7 +25,7 @@ namespace BNBIntelligence {
   void WireEngine(){
    foreach(var v in new[]{amount,fee,gas,slip})v.ValueChanged+=delegate{ShowQuote();RenderBook();};
    amount.ValueChanged+=delegate{bool on=autoPaper.Checked;autoPaper.Checked=false;CancelQueues("Valor da entrada alterado");CaptureConfiguration();if(on)Notify("Entrada alterada. O Auto Paper foi pausado: confira e inicie de novo.","pause",Theme.Amber);};
-   exitSwitch.CheckedChanged+=delegate{ServiceSwitched(exitSwitch,"monitor de saídas",ServiceState.ExitsOff);if(!exitSwitch.Checked)autoPaper.Checked=false;UpdateAgent();};
+   exitSwitch.CheckedChanged+=delegate{ServiceSwitched(exitSwitch,"monitor de saídas",ServiceState.ExitsOff);if(!exitSwitch.Checked)autoPaper.Checked=false;else emergency=false;UpdateAgent();};
    strategyMode.SelectedIndexChanged+=delegate{autoPaper.Checked=false;CancelQueues("Modo de carteira alterado");SyncWallet();UpdateMetrics();CaptureConfiguration();RenderFunnel();};
    portfolioView.SelectedIndexChanged+=delegate{var name=Convert.ToString(portfolioView.SelectedItem);if(books.ContainsKey(name)){book=books[name];if(!selectingWallet)WalletPicked(name);UpdateMetrics();RenderBook();ShowDetail();lastBar=DateTime.MinValue;UpdateLiveUi();}};followWallet.CheckedChanged+=delegate{FollowChanged();};
    autoPaper.CheckedChanged+=delegate{if(!autoPaper.Checked){CancelQueues("Ordem cancelada: auto paper pausado");if(!storageFault)SaveAll();}else{emergency=false;exitSwitch.Checked=true;}if(autoPaper.Checked&&storageFault){autoPaper.Checked=false;return;}UpdateAgent();};
@@ -34,13 +34,13 @@ namespace BNBIntelligence {
   }
 
   void Build(){
-   LoadPrefs();BuildEngine();BackColor=Theme.Bg;ForeColor=Theme.Text;KeyPreview=true;DoubleBuffered=true;Ui.Failure=e=>{Log(e.Message);Notify(e.Message,"triangle-alert",Theme.Amber);};
+   LoadPrefs();BuildEngine();BackColor=Theme.Bg;ForeColor=Theme.Text;KeyPreview=true;DoubleBuffered=true;Ui.Dress(tips);Ui.Failure=e=>{Log(e.Message);Notify(e.Message,"triangle-alert",Theme.Amber);};
    images=new TokenImages(this){Enabled=Prefs.Images};images.Arrived=delegate{foreach(var c in pulseColumns)c.List.Invalidate();if(inspector!=null)inspector.Invalidate();};
-   header=new HeaderBar{Go=name=>Go(name),Search=OpenPalette,Bell=OpenNotices,StartPause=StartOrPause,AgentMenu=AgentMenu,WalletMenu=()=>WalletMenu(header)};bar=new StatusBar{Open=name=>Go(name),WalletMenu=()=>WalletMenu(bar),PresetMenu=PresetMenu};
-   inspector=new Inspector(this){Close=()=>ToggleInspector(false),Evidence=()=>Go("Investigador",0),Buy=()=>OpenTicket(),Audit=async delegate{await Audit();},Auditing=()=>busy};
-   host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0),Padding=Theme.Pad(12,0,12,8)};work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
+   header=new HeaderBar{Go=name=>Go(name),Search=OpenPalette,Bell=OpenNotices,StartPause=StartOrPause,AgentMenu=AgentMenu,WalletMenu=()=>WalletMenu(header)};bar=new StatusBar{Open=name=>Go(name),WalletMenu=()=>WalletMenu(bar),PresetMenu=PresetMenu,OpenList=ToggleDock};
+   inspector=new Inspector(this){Close=()=>ToggleInspector(false),Evidence=()=>{Go("Investigador");evidencePages.Index=0;},Buy=()=>OpenTicket(),Audit=async delegate{await Audit();},Auditing=()=>busy};
+   host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0)};alert=new AlertStrip("Religar saídas",RestoreExits);work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
    Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
-   toast=new Toast();Controls.Add(toast);Controls.Add(work);Controls.Add(bar);Controls.Add(header);WireEngine();Go("Pulse");
+   toast=new Toast();Controls.Add(toast);Controls.Add(work);BuildDock();foot=new Stack(DockStyle.Bottom,new Control[]{dock,bar},()=>DockOpen?DockHeight():0,()=>Theme.S(StatusBar.High));Controls.Add(foot);strips=new Stack(DockStyle.Top,new Control[]{alert,late},()=>alert.Showing?Theme.S(38):0,()=>late.Showing?Theme.S(38):0);Controls.Add(strips);Controls.Add(header);FloatPanel();WireEngine();Go("Pulse");
    Log(BuildLabel+" • motor "+ObservationResearch.CurrentEngine+". Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
    RenderBook();UpdateAgent();
   }
@@ -51,8 +51,8 @@ namespace BNBIntelligence {
    if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
    host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
   }
-  void PlaceInspector(){work.Show(inspector,Prefs.InspectorOpen&&!chartWide&&TokenPages.Contains(page));}
-  void ToggleInspector(bool open){Prefs.InspectorOpen=open;PlaceInspector();SavePrefs();RenderInspector();if(panelButton!=null){panelButton.On=open;panelButton.Invalidate();}}
+  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));work.PerformLayout();}
+  void ToggleInspector(bool open){PanelOn=open;PlaceInspector();SavePrefs();RenderInspector();PanelButtons();}
   // Only the page on the screen is drawn; the others are brought up to date when they open.
   void RenderPage(){
    switch(page){
@@ -66,7 +66,8 @@ namespace BNBIntelligence {
    switch(k){
     case Keys.Control|Keys.K:OpenPalette();return true;case Keys.Control|Keys.F:FocusFilter();return true;
     case Keys.Control|Keys.D1:Go("Pulse");return true;case Keys.Control|Keys.D2:Go("Portfólio");return true;case Keys.Control|Keys.D3:Go("Agente");return true;case Keys.Control|Keys.D4:Go("Laboratório");return true;
-    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase)&&Prefs.InspectorOpen&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
+    case Keys.Control|Keys.J:ToggleDock(dockPages.Index);return true;
+    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase&&ActiveControl.Visible)&&PanelOn&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
    }
    return base.ProcessCmdKey(ref msg,k);
   }
