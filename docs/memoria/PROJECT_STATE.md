@@ -80,6 +80,17 @@ Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O 
 
 Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59). Revisada pelo Claude e aprovada visualmente pelo Kauan em 31/12. Sai na build 529. Decisões idênticas às da base e mesma coorte: [relatório](../../REVISAO-ZIKAO.md).
 
+## Rodada P2
+
+Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Implementada e integrada no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), em rascunho, aguardando revisão e autorização.** Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
+
+| Frente | Conteúdo |
+|---|---|
+| A | Ciclo, carteiras, custos e tela Redes, e a integração |
+| B e C | [Scanner](../../REVISAO-P2-SCANNER.md) e [auditoria de segurança](../../REVISAO-P2-SEGURANCA.md) |
+| D | [Análise pós-operação e relatórios](../../REVISAO-P2-ANALISE.md), nas três redes |
+| E (P2.1) | [Hipóteses em Shadow](../../REVISAO-P2-HIPOTESES.md), desligadas |
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
@@ -100,6 +111,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Instalar a 528 e trocar o atualizador | Kauan | Confirmar saldo, posições e horas, e só então trocar. [Relatório](../../REVISAO-INFRAESTRUTURA.md#20-publicação-da-build-528) |
 | Corrigir o atraso das saídas quando o relógio do Windows volta | Kauan | Muda o motor. Ver [BUG_HISTORY](BUG_HISTORY.md) |
+| Publicar a P2 | Kauan | Revisão do PR 66 e autorização |
+| Entrada na Ethereum: US$ 5 ou US$ 25 | Kauan | Com US$ 5, a ida e volta custou cerca de 9% em 31/12/2026, e quase tudo é gas. Muda a coorte dela |
 | Instalar a 529 | Kauan | Depois da 528 e da troca do atualizador. [Passos](../../REVISAO-529.md#5-como-atualizar) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |

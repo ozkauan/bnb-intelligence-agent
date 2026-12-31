@@ -45,6 +45,21 @@ namespace BNBIntelligence {
   public TradeEntry[] Entries(string c){return Of<TradeEntry>(c,x=>x.Asset.Chain);}public TradeSale[] Sales(string c){return Of<TradeSale>(c,x=>x.Chain);}
   public string Said(string c){var v=Desk[c].View();return c+": "+v.State+" | "+string.Join("; ",v.Reasons.Select(x=>x.Key+" "+x.Value))+" | "+Scan[c].Health().LastFault;}
  }
+ // Only for the proof with the real internet. The market, the price, the depth, the sales and the time are the real ones. What makes a market interesting (age, volume, rise and purchases) is written here, so that one purchase happens and its path can be seen.
+ // The result of these purchases says nothing about the strategy, and never enters the data of the program.
+ sealed class ProofScan:INetScanner {
+  readonly NetScanner s;public ProofScan(NetScanner s){this.s=s;}public string Chain{get{return s.Chain;}}public string Rules{get{return "PROVA-"+s.Rules;}}
+  static NetQuote Busy(NetQuote q,double volume){if(q==null)return null;var c=q.Copy();c.Volume5=volume;c.Change5=25;c.Buys5=q.Sells5.HasValue?q.Sells5*5+20:null;c.Cap=200000;return c;}
+  static NetPrice Busy(NetPrice p){return p==null||p.Quote==null?p:new NetPrice{Quote=Busy(p.Quote,12000),Price=p.Price,At=p.At,Origin=p.Origin,Why=p.Why};}
+  public NetSeen[] Candidates(){return s.Candidates().Select(x=>new NetSeen{Key=x.Key,Quote=Busy(x.Quote,12000),Discovered=x.Discovered,Created=DateTime.UtcNow.AddMinutes(-30),From=x.From,Why=x.Why,KnownMoney=x.KnownMoney,Series=x.Series.Select(q=>Busy(q,10000)).ToArray()}).ToArray();}
+  public void Hold(AssetKey[] keys){s.Hold(keys);}public void Follow(AssetKey key,DateTime until){s.Follow(key,until);}public NetPrice Price(AssetKey k){return Busy(s.Price(k));}public NetPrice Fresh(AssetKey k){return Busy(s.Fresh(k));}public NetPrice Cross(AssetKey k){return s.Cross(k);}public NetHealth Health(){return s.Health();}
+ }
+ // The real audit answers and is written. In Ethereum its answer is replaced by an approval without taxes, because almost no contract passes there: this proves prices, costs and sales, and not the audit.
+ sealed class ProofSafe:ISafetyDesk {
+  readonly SafetyDesk real;readonly Action<string> say;readonly HashSet<string> told=new HashSet<string>();public ProofSafe(SafetyDesk real,Action<string> say){this.real=real;this.say=say;}public string RulesOf(string c){return "PROVA-"+real.RulesOf(c);}
+  SafetyVerdict Stand(SafetyVerdict v,AssetKey k){if(v==null)return null;lock(told)if(told.Add(k+"|"+v.State))say("auditoria real de "+k.Chain+" "+k.Address+": "+SafetyDesk.StateName(v.State)+" | "+string.Join("; ",v.Reasons.Take(4)));if(k.Chain!=Chains.Ethereum||v.State==SafetyState.Approved)return v;var now=DateTime.UtcNow;return new SafetyVerdict{Asset=k,State=SafetyState.Approved,Rules=RulesOf(k.Chain),KnownAt=now,ExpiresAt=now.AddMinutes(5),BuyTaxPct=0,SellTaxPct=0,Checks=new[]{new SafetyCheck{Key="suposta",Title="Auditoria suposta para a prova",State=SafetyMark.Passed,KnownAt=now}}};}
+  public SafetyVerdict Audit(AssetKey k,NetQuote q,StudyPriority p){return Stand(real.Audit(k,q,p),k);}public SafetyVerdict Last(AssetKey k){return Stand(real.Last(k),k);}
+ }
  public partial class MainForm {
   static partial void JointP2(Dictionary<string,Action> to,FakeNet net){to.Add("p2 conjunto ciclo",JointCycle);to.Add("p2 conjunto recusa",JointRefuse);to.Add("p2 conjunto isolamento",JointApart);to.Add("p2 conjunto custo",JointCost);}
   static void Joint(Action<JointWorld> test){P2Clean();string d=Desk2Folder();try{test(new JointWorld(d));Check(TradeFeed.Refused==0,"nenhum fato malformado: "+TradeFeed.LastFlaw);}finally{NetBook.Broken=null;Studies.Use(null);P2Clean();try{Directory.Delete(d,true);}catch(Exception){}}}
@@ -95,6 +110,22 @@ namespace BNBIntelligence {
     }
     foreach(var r in f.ChainReports().Where(r=>r.Front!=null&&r.Front.StartsWith("P2")))Console.WriteLine("-- "+r.Front+" "+r.Title+"\n"+r.Text);Console.WriteLine("falhas de fatos: "+TradeFeed.Refused+" "+TradeFeed.LastFlaw);f.closing=true;
    }
+  }
+
+  // Testes.exe --prova-ciclo <folder> <minutes>: see ProofScan. Positions last at most eight minutes, so that the sales are seen too.
+  internal static void ProofCycle(string to,double minutes){
+   ServicePointManager.DefaultConnectionLimit=32;ServicePointManager.SecurityProtocol=(SecurityProtocolType)3072;Directory.CreateDirectory(to);DiagnosticsLog.Init(Path.Combine(to,"registros"));var clock=System.Diagnostics.Stopwatch.StartNew();Action<string> say=x=>{lock(clock)Console.WriteLine(clock.Elapsed.TotalSeconds.ToString("F0")+"s "+x);};
+   Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.Ethereum,true},{StudiesP2.After,true}});Func<double> mono=()=>clock.Elapsed.TotalSeconds;var radar=new NetRadar(StudiesP2.Networks,mono);NetDesks.Safety=new ProofSafe(new SafetyDesk(c=>Path.Combine(to,"seguranca",c)),say);
+   var record=new PostKeeper(Path.Combine(to,"registro"),StudiesP2.Networks);TradeFeed.Listen("registro",record.Hear);
+   TradeFeed.Listen("prova",x=>{var e=x as TradeEntry;var m=x as TradeMark;var v=x as TradeSale;if(e!=null)say("COMPRA "+e.Asset+" preco "+e.Price+" gasto "+e.Spent+" quantidade "+e.Quantity+" liquidez "+e.Liquidity+" custos "+NetWorld.Json(e.Costs));if(v!=null)say("VENDA "+v.Chain+" "+v.Reason+" final "+v.Final+" preco "+v.Price+" recebido "+v.Received+" resultado "+v.Pnl+" custos "+NetWorld.Json(v.Costs));if(m!=null)say("marca "+m.Asset.Chain+" "+NetWorld.Json(m));});
+   var turns=new List<NetTurns>();var desks=new List<NetTrader>();bool end=false;var threads=new List<System.Threading.Thread>();
+   foreach(var c in StudiesP2.Networks){
+    var scan=new NetScanner(c,radar,Path.Combine(to,"scanner",c),null,mono);NetDesks.Register(new ProofScan(scan));var t=new NetTurns(scan,()=>true,(w,e)=>say("FALHA "+w+": "+e));turns.Add(t);var rules=NetRules.For(c);rules.MaxMinutes=8;rules.MaxPositions=2;var desk=new NetTrader(c,Path.Combine(to,"carteira",c),"prova",rules,DeskCost(c),null,mono);desks.Add(desk);
+    foreach(var job in new[]{Tuple.Create(4000,(Action)(()=>desk.EntryStep(clock.Elapsed.TotalMinutes<minutes-10))),Tuple.Create(5000,(Action)(()=>desk.ExitStep()))}){var j=job;var th=new System.Threading.Thread(()=>{while(!end){try{j.Item2();}catch(Exception e){say("FALHA ciclo: "+e);}System.Threading.Thread.Sleep(j.Item1);}}){IsBackground=true};threads.Add(th);th.Start();}
+   }
+   double next=0;while(clock.Elapsed.TotalMinutes<minutes){foreach(var t in turns)t.Wake(true);record.Turn(false);System.Threading.Thread.Sleep(1000);if(clock.Elapsed.TotalSeconds<next)continue;next+=60;foreach(var d in desks){var v=d.View();say(d.Chain+": "+v.State+", caixa "+d.Book.Cash.ToString("F4")+", posicoes "+v.Held.Length+" | "+string.Join("; ",v.Reasons.Take(5).Select(x=>x.Key+" "+x.Value)));}}
+   end=true;foreach(var t in threads)t.Join(30000);foreach(var t in turns)t.Stop();record.Turn(true);foreach(var d in desks){var cases=record.Of(d.Chain).Cases();say(d.Chain+" fim: caixa "+d.Book.Cash.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+", abertas "+d.Book.Positions.Count+", no registro "+cases.Length+", soma do registro "+cases.Sum(x=>x.Net??0).ToString("R",System.Globalization.CultureInfo.InvariantCulture)+", falhas "+turns.Sum(t=>t.Faults));}
+   DiagnosticsLog.Close();
   }
  }
 }

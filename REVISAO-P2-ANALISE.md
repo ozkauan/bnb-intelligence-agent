@@ -15,7 +15,7 @@ O programa passa a guardar cada operação simulada das três redes, seguir o me
 | Rejeitadas que subiram | Rejeitadas |
 | Relatórios de 1h, 6h, 12h, 24h e acumulado | Relatórios, e a pasta `pos-operacao/<rede>` |
 
-Código em `src/270` a `src/275`, testes em `tests/PosOperacao.cs`. As opções `pos_operacao` e `depois_da_venda` nascem ligadas e podem ser desligadas em Configurações. A segunda consulta o DEX Screener só para os mercados da BNB já vendidos ou recusados, no máximo 12 pedidos por minuto, pela cota dos estudos.
+Código em `src/270` a `src/275`, testes em `tests/PosOperacao.cs`. A opção `pos_operacao` nasce ligada e não consulta nada. A `depois_da_venda` nasce desligada, porque consulta a rede, e liga junto com as redes no botão da tela Redes. As duas ficam em Configurações. A segunda consulta o DEX Screener só para os mercados da BNB já vendidos ou recusados, no máximo 12 pedidos por minuto, pela cota dos estudos.
 
 ## Como cada conclusão é tirada
 

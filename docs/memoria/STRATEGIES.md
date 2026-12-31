@@ -81,6 +81,17 @@ Verificada a cada 5 s, com cotação de até 15 s. A primeira que valer encerra.
 
 Os limites bloqueiam entradas. Não garantem preço de saída. Posição sem avaliação deixa o risco desconhecido e bloqueia compras. Os custos são premissas, e nenhum foi medido em transação real.
 
+## Solana e Ethereum (rodada P2, não publicada)
+
+Ciclo próprio, com carteira de US$ 300 por rede e os mesmos valores da tabela acima: entrada de US$ 5, até três posições, stop líquido de 20%, alvo de 30% com venda de metade, trailing de 12 pontos, 120 minutos e os três perfis. Os valores são editáveis na tela Redes, e mudar um deles abre outra coorte daquela rede.
+
+- **Custos:** gas ou taxa lidos na rede há até 15 minutos, taxa do pool, impacto pelas reservas lidas, desvio de 1% e, onde existe, autorização, depósito e falhas. A premissa da tabela de custos é o piso.
+- **Compra a mais só com:** pool de formato lido na cadeia, segundo preço de outra fonte a até 15%, 12 minutos de gráfico observado e auditoria aprovada na hora da compra.
+- **Custo de ida e volta igual ou maior que o stop não compra.** Na Ethereum isso acontece com US$ 5 quando o gas sobe para perto de 2 gwei.
+- **Saídas:** as mesmas da BNB, mais alerta crítico da auditoria. Sem preço por 30 minutos, a posição fica isolada, conta como perda total nos limites e não é vendida por um valor inventado.
+
+As trocas em relação à BNB estão em [CONTRACTS-P2](CONTRACTS-P2.md#regras-de-compra-e-saída-nas-redes-novas).
+
 ## Quarentena de liquidez
 
 Até 30 minutos de suspeita, a carteira não compra. Depois, a posição é isolada e conta como **perda total** nos limites, e outras compras só voltam se todos passarem assim. A regra completa está em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 3.

@@ -51,6 +51,8 @@ Tomadas pelo Kauan. Só ele muda.
 | T25 | Correção que muda o que o motor vê, ou quando age, nasce desligada, abre coorte própria e grava cada diferença (30/12/2026, pedido do Kauan, P1.1) | Sem isso, o efeito se mistura com o mercado | [CONTRACTS-P11](CONTRACTS-P11.md) |
 | T26 | Uma janela de avaliação é registrada antes, tem fim fixo e não pode ser encerrada, estendida ou apagada. Repetir exige prova mais forte (31/12/2026, proposta, P1.1) | Parar no melhor dia aprovaria 13,4% de estratégias sem vantagem, e não 2,7% | [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md) |
 | T27 | A identidade da interface é a ZIKAO, com a logo Vigília 06 nos arquivos originais. Onde o protótipo e o código divergem no comportamento, o código manda: o F12 não pede confirmação (31/12/2026, pedido do Kauan, em revisão) | Trocar a aparência não pode mudar o que um comando faz | [REVISAO-ZIKAO](../../REVISAO-ZIKAO.md) |
+| T28 | A BNB fica no motor V7.4, e Solana e Ethereum têm um ciclo novo, com carteira, coorte, custos e arquivos por rede (31/12/2026, P2, em revisão) | Operar as três sem mudar as decisões e a amostra da BNB | [CONTRACTS-P2](CONTRACTS-P2.md) |
+| T29 | O que consulta a rede nasce desligado, e "Ligar as três redes" liga tudo de uma vez, inclusive o preço depois da venda (31/12/2026, P2, em revisão) | Atualizar o programa não pode começar consultas sozinho | [REVISAO-RODADA-P2](../../REVISAO-RODADA-P2.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas
