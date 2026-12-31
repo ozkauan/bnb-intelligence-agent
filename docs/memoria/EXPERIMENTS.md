@@ -179,5 +179,7 @@ Relatório: [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md). Nenhuma jan
 
 | Hipótese | Situação | Evidência |
 |---|---|---|
-| Escolher o dia de parar aprova estratégias sem vantagem | **Confirmada, em simulação** (30/12/2026) | 2,7% passam com data fixa e 13,4% passariam parando no melhor dia, em 2.000 estratégias de média zero |
+| Escolher o dia de parar aprova estratégias sem vantagem | **Confirmada, em simulação** (30/12/2026) | 2,7% passam com data fixa e 13,4% passariam parando no melhor dia, em 2.000 estratégias de média zero. No mundo do laboratório 45 do Duet, refeito em C#, são 37% parando cedo e 0,2% no fim, em 10.000 janelas |
+| Agrupar só por contrato e dia basta para medir a incerteza | **Refutada, em simulação** (31/12/2026) | O limite inferior errava até 13,1%, contra 2,5% prometidos. Com semana e criador, até 5,2%. Ver a [seção 8](../../REVISAO-P11-PRONTIDAO.md#8-laboratório-45-do-duet-o-que-foi-conferido) |
+| Uma única grande vitória aprova um motor que perde | **Refutada para a central** (31/12/2026) | 0 em 10.000 janelas, contra 14% só com as dez condições do roteiro |
 | As 72 h somadas valem como 72 h seguidas | **Refutada como critério** | Duas respostas separadas, com teste |

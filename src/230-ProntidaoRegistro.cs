@@ -27,8 +27,8 @@ namespace BNBIntelligence {
 
  // The file of the windows: only appended, each line with the hash of the line before it. Nothing is written before the first window.
  public sealed class ReadyBook {
-  public const string Opened="prontidao_janela",Evidence="prontidao_evidencia",Touched="prontidao_intervencao",Result="prontidao_resultado",Listener="prontidao";const int WhyKinds=12;
-  readonly object gate=new object();readonly List<ReadyWindow> windows=new List<ReadyWindow>();readonly Dictionary<string,HistoryEvent> results=new Dictionary<string,HistoryEvent>(StringComparer.Ordinal);readonly List<ReadySum> stored=new List<ReadySum>();readonly List<ReadyTouch> touches=new List<ReadyTouch>();
+  public const string Opened="prontidao_janela",Evidence="prontidao_evidencia",Touched="prontidao_intervencao",Made="prontidao_criador",Result="prontidao_resultado",Listener="prontidao";const int WhyKinds=12;
+  readonly object gate=new object();readonly List<ReadyWindow> windows=new List<ReadyWindow>();readonly Dictionary<string,HistoryEvent> results=new Dictionary<string,HistoryEvent>(StringComparer.Ordinal);readonly List<ReadySum> stored=new List<ReadySum>();readonly List<ReadyTouch> touches=new List<ReadyTouch>();readonly Dictionary<string,string> creators=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
   readonly Dictionary<string,ReadySum> pending=new Dictionary<string,ReadySum>(StringComparer.Ordinal),session=new Dictionary<string,ReadySum>(StringComparer.Ordinal);DateTime since=DateTime.MinValue;bool urgent;
   public readonly HistoryStore Store;internal Func<DateTime> Clock=()=>DateTime.UtcNow;public Func<RunContext> Who=()=>new RunContext();
   public ReadyBook(string folder){Store=new HistoryStore(folder){Seen=Learn};Store.Open();}
@@ -36,6 +36,7 @@ namespace BNBIntelligence {
    if(e.Type==Opened){var w=ReadyWindow.Of(e);if(w!=null&&windows.All(x=>x.Id!=w.Id))windows.Add(w);}
    else if(e.Type==Evidence)stored.Add(new ReadySum{Key=e.Text("chave"),Chain=e.Text("rede"),Strategy=e.Text("estrategia"),Cohort=e.Run.Cohort??"",Build=e.Run.Build??"",At=e.When,Good=e.Number("bom")??0,Total=e.Number("total")??0,Why=Reasons(e["motivos"])});
    else if(e.Type==Touched)touches.Add(new ReadyTouch{Wallet=e.Text("carteira"),Address=e.Text("ca"),At=e.When});
+   else if(e.Type==Made){string ca=e.Text("ca");if(!creators.ContainsKey(ca))creators[ca]=e.Text("criador");} // the first one, known at the purchase
    else if(e.Type==Result&&!results.ContainsKey(e.Text("janela")))results[e.Text("janela")]=e; // the first answer is the answer
   }}
   static Dictionary<string,int> Reasons(object o){var d=new Dictionary<string,int>();var m=o as System.Collections.IDictionary;if(m!=null)foreach(System.Collections.DictionaryEntry x in m)d[Convert.ToString(x.Key)]=Convert.ToInt32(x.Value,CultureInfo.InvariantCulture);return d;}
@@ -71,6 +72,9 @@ namespace BNBIntelligence {
     if(good<total&&ReadyRules.Grave.Contains(key))urgent=true;}
   }
   public void Touch(string wallet,string address,DateTime at,RunContext run){if(Working)Store.Add(new HistoryEvent{Type=Touched,At=History.Text(at),Run=run.Copy(),Data=new Dictionary<string,object>{{"carteira",wallet},{"ca",address}}});}
+  // Who created the token, as it was known when the agent bought it. The address of a service or of a launchpad is not a person: it would join tokens that have nothing in common.
+  public void Creator(string address,string creator,DateTime at,RunContext run){if(!Working||!PublicApi.IsAddress(creator)||AddressBook.KindOf(creator)!=AddressKind.Unknown||CreatorOf(address)!=null)return;Store.Add(new HistoryEvent{Type=Made,At=History.Text(at),Run=run.Copy(),Data=new Dictionary<string,object>{{"ca",address},{"criador",creator.ToLowerInvariant()}}});}
+  public string CreatorOf(string address){lock(gate){string c;return address!=null&&creators.TryGetValue(address,out c)?c:null;}}
   // Once an hour, at the closing, and right away when the money did not match.
   public void Step(DateTime now,bool force=false){
    List<ReadySum> all;lock(gate){if(since==DateTime.MinValue||now<since)since=now;if(!force&&!urgent&&now-since<TimeSpan.FromHours(1))return;since=now;urgent=false;all=pending.Values.ToList();pending.Clear();}
