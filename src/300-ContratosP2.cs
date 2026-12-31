@@ -25,8 +25,8 @@ namespace BNBIntelligence {
  // ---- Front B, the scanner. One object for each network. Everything but Fresh and Cross answers from the memory, at once.
  // A price of now. Price null = there is none, and Why says the reason: an old price is never returned as a new one.
  public sealed class NetPrice {public NetQuote Quote;public double? Price;public DateTime At;public string Origin,Why;public bool Ok{get{return ObservationResearch.Positive(Price)&&Why==null;}}}
- // One market that was found. Series = usable readings of this same market, oldest first, for the chart. Why = it has no usable price now.
- public sealed class NetSeen {public AssetKey Key;public NetQuote Quote;public DateTime Discovered;public DateTime? Created;public string From,Why;public NetQuote[] Series=new NetQuote[0];}
+ // One market that was found. Series = usable readings of this same market, oldest first, for the chart. Why = it has no usable price now. KnownMoney = what pays is the coin of the network or a dollar, and not another token.
+ public sealed class NetSeen {public AssetKey Key;public NetQuote Quote;public DateTime Discovered;public DateTime? Created;public string From,Why;public bool KnownMoney;public NetQuote[] Series=new NetQuote[0];}
  public sealed class NetHealth {public string State,LastFault;public bool Working;public DateTime LastGood,PausedUntil;public int PerMinute,Known;}
  public interface INetScanner {
   string Chain{get;}string Rules{get;} // Rules enters the cohort

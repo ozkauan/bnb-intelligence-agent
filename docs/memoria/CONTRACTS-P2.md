@@ -55,7 +55,7 @@ As telas são abas da tela **Redes**: cada frente entrega `…Page`. O código d
 
 Partem dos padrões da carteira única da BNB: US$ 300, entrada de US$ 5, três posições, os três perfis com os limites de fábrica, stop líquido de 20%, alvo de 30% com venda de metade, trailing de 12 pontos, 120 minutos. Todas as ordens de verificação de [STRATEGIES](STRATEGIES.md#entrada) continuam, com estas trocas:
 
-1. **Só pool de produto constante** (Uniswap V2 e similares, PumpSwap). Nos outros não se conhece a profundidade, e um impacto inventado seria um preço inventado.
+1. **Só pool com profundidade conhecida:** a frente B lê na cadeia e põe na cotação `DepthUsd`, `RealUsd` e `FeePct`. O PumpSwap tem reserva virtual, e sem ela lida não há compra. Pool concentrado (V3, V4) só com profundidade e taxa lidas. Um impacto inventado seria um preço inventado.
 2. **Segundo preço:** as reservas lidas na cadeia (`Cross`), com até 15% de diferença. Sem ele, não compra.
 3. **Gráfico:** candles de um minuto montados com as cotações do próprio mercado. São exigidos 12 minutos observados. Falha no meio não é preenchida.
 4. **Segurança:** o laudo da frente C, refeito na execução. Desconhecido espera e nunca libera.

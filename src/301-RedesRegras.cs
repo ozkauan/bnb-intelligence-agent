@@ -41,18 +41,19 @@ namespace BNBIntelligence {
  // The accounts of a purchase, of a sale and of an exit. Pure: the operation and the hypotheses use these same functions.
  public static class NetMath {
   public const string Version="C1";
-  // Only a pool of constant product with its two balances declared: in the others the depth is not known, and an invented impact would be an invented price.
-  public static ExecPool Pool(NetQuote q,out string why){
-   why=null;if(q==null||!ObservationResearch.Positive(q.Price)||!ObservationResearch.Positive(q.Liquidity)){why="sem preço ou liquidez";return null;}if(!NetQuality.Constant(q)){why="formato do pool sem profundidade conhecida";return null;}
-   double? fee=ExecRules.FeeOf(q.Key.Chain,q.Key.Dex,q.Key.Pair);if(!fee.HasValue){why="taxa do pool desconhecida";return null;}
-   // The smaller side of the two readings counts: half of the declared liquidity, or what the balances really hold.
-   double usd=q.Liquidity.Value/2;if(q.LiqBase>0)usd=Math.Min(usd,q.LiqBase.Value*q.Price.Value);if(q.LiqQuote>0&&q.PriceNative>0)usd=Math.Min(usd,q.LiqQuote.Value*q.Price.Value/q.PriceNative.Value);
-   if(!(usd>0)){why="pool vazio";return null;}return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=q.LiqBase>0&&q.LiqQuote>0?PoolTrust.Derived:PoolTrust.Assumed,Source=q.Origin,Fee=fee.Value/100,Usd=usd,Tokens=usd/q.Price.Value};
+  // The depth comes from the chain. Without it, only a V2 can be calculated from the declared balances, and the smaller of the readings counts. In the others an invented impact
+  // would be an invented price. leaving = a sale: a PumpSwap without the reading of its virtual reserve is calculated only with the real balance, which charges more impact and never less.
+  public static ExecPool Pool(NetQuote q,bool leaving,out string why){
+   why=null;if(q==null||!ObservationResearch.Positive(q.Price)){why="sem preço";return null;}double? fee=q.FeePct>=0&&q.FeePct<100?q.FeePct:NetQuality.Constant(q)?ExecRules.FeeOf(q.Key.Chain,q.Key.Dex,q.Key.Pair):null;if(!fee.HasValue){why="taxa do pool desconhecida";return null;}
+   double price=q.Price.Value;if(q.DepthUsd>0&&q.RealUsd>0)return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=PoolTrust.Read,Source=q.Origin,Fee=fee.Value/100,Usd=q.RealUsd.Value,GhostUsd=q.DepthUsd.Value-q.RealUsd.Value,Tokens=q.DepthUsd.Value/price};
+   if(!NetQuality.Constant(q)){why="profundidade do pool desconhecida";return null;}if(!leaving&&q.Key.Dex=="pumpswap"){why="reserva virtual do pool não lida";return null;}if(!ObservationResearch.Positive(q.Liquidity)){why="sem liquidez informada";return null;}
+   double usd=q.Liquidity.Value/2;if(q.LiqBase>0)usd=Math.Min(usd,q.LiqBase.Value*price);if(q.LiqQuote>0&&q.PriceNative>0)usd=Math.Min(usd,q.LiqQuote.Value*price/q.PriceNative.Value);if(!(usd>0)){why="pool vazio";return null;}
+   return new ExecPool{Kind=AmmKind.ConstantProduct,Trust=q.LiqBase>0&&q.LiqQuote>0?PoolTrust.Derived:PoolTrust.Assumed,Source=q.Origin,Fee=fee.Value/100,Usd=usd,Tokens=usd/price};
   }
   static double Part(double pct){return Math.Max(0,Math.Min(100,pct))/100;}
   // usd = everything that leaves the wallet, with the costs and the deposit inside.
   public static NetFill Buy(double usd,NetQuote q,double? taxPct,NetCharge charge,double slipPct){
-   string why;var p=Pool(q,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de compra desconhecido"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(!(usd>0))return new NetFill{Why="valor inválido"};
+   string why;var p=Pool(q,false,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de compra desconhecido"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(!(usd>0))return new NetFill{Why="valor inválido"};
    double x=usd-charge.SwapUsd-charge.FailureUsd-charge.DepositUsd;if(!(x>0))return new NetFill{Why="a rede cobra mais que a entrada"};var c=new OrderCosts{Network=charge.SwapUsd+charge.FailureUsd,Deposit=charge.DepositUsd};
    c.PoolFee=x*p.Fee;x-=c.PoolFee.Value;c.Slippage=x*slipPct/100;x-=c.Slippage.Value;double price=q.Price.Value,ideal=x/price,tokens=p.Out(x);c.Impact=(ideal-tokens)*price;double kept=tokens*(1-Part(taxPct.Value));c.Tax=(tokens-kept)*price;
    return !(kept>0)?new NetFill{Why="a compra não entregaria nada"}:new NetFill{Tokens=kept,Usd=usd,Deposit=charge.DepositUsd,Price=usd/kept,Costs=c};
@@ -61,7 +62,7 @@ namespace BNBIntelligence {
   // blocked = the contract does not let anyone sell: nothing is received, the deposit neither.
   public static NetFill Sell(double tokens,NetQuote q,double? taxPct,NetCharge charge,double slipPct,bool approve,double deposit,bool blocked=false){
    if(!(tokens>0))return new NetFill{Why="quantidade inválida"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(blocked)return new NetFill{Tokens=tokens,Usd=0,Price=0,Costs=new OrderCosts{Network=0,PoolFee=0,Tax=0,Impact=0,Slippage=0}};
-   string why;var p=Pool(q,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de venda desconhecido"};
+   string why;var p=Pool(q,true,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de venda desconhecido"};
    double price=q.Price.Value,net=charge.SwapUsd+(approve?charge.ApprovalUsd:0);var c=new OrderCosts{Network=net+charge.FailureUsd,Deposit=deposit};double sent=tokens*(1-Part(taxPct.Value));c.Tax=(tokens-sent)*price;double after=sent*(1-p.Fee);c.PoolFee=(sent-after)*price;
    double got=p.Back(after);c.Impact=after*price-got;c.Slippage=got*slipPct/100;double x=got-c.Slippage.Value-net-charge.FailureUsd;
    // Nobody pays the network to receive less than it charges: the tokens stay and are worth nothing.
