@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 29/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -59,11 +59,11 @@ O ChatGPT fez três revisões e aprovou `c0ea5a1`. O Kauan autorizou a publicaç
 
 ## Rodada de infraestrutura
 
-Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada no Windows (commit `10f391a`), já com os três apontamentos da revisão independente corrigidos. Aguarda nova revisão.** Não autoriza merge, publicação nem instalação. Motor, coorte, parâmetros e decisões não mudaram.
+Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMAP.md#depois-da-527). **Implementada e testada no Windows (commit `10f391a`), já com os três apontamentos da revisão independente corrigidos.** O Claude revisou e aprovou tecnicamente em 31/12/2026, no lugar do ChatGPT. **Preparada como build 528, com mais uma correção na exportação, e aguardando a autorização do Kauan** para merge e publicação. Motor, coorte, parâmetros e decisões não mudaram.
 
 | Frente | Conteúdo | PR |
 |---|---|---|
-| Integração | Tudo junto, com os testes finais. [Relatório](../../REVISAO-INFRAESTRUTURA.md) | [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37), o único a mesclar |
+| Integração | Tudo junto, com os testes finais. [Relatório](../../REVISAO-INFRAESTRUTURA.md) | [37](https://github.com/ozkauan/bnb-intelligence-agent/pull/37). Sai pelo PR da build 528, que o contém |
 | A (D3) | Atualizador 2, com código de até 16 MiB, e o canal em dois formatos | [35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35) |
 | B e C (D1 e D2) | Cortes temporais e integridade da pasta exportada | [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) |
 
@@ -87,7 +87,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
+| Publicar a build 528, da rodada de infraestrutura | Kauan | Autorização. [Relatório](../../REVISAO-INFRAESTRUTURA.md#19-preparação-da-build-528) |
 | Próxima rodada | Kauan | Escolher entre D4, D5 e D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
 | Ligar os estudos de cadeia na rede real | Kauan | Instalar a 527 e acompanhar as primeiras horas |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |

@@ -40,7 +40,7 @@ Fora desses, há uma linha em `33` e uma em `84-JanelaRejeicoes`, para saber dos
 - Endereço comum a mais de 20 contratos é plataforma e não liga ninguém. Isso é decidido uma vez, no primeiro período em que ele aparece.
 - Peso = 1 / amostras do grupo incluídas na mesma parte. O que está fora pesa zero e não divide o peso de ninguém.
 
-**Exportação.** O botão acrescenta à pasta escolhida só o que é novo. São arquivos separados para amostras, resultados, indicadores, cobertura, divisão e dicionário, mais o manifesto e o relatório. Arquivo cortado ou de outra base faz tudo ser refeito, e o programa avisa. O pacote de diagnóstico leva só o relatório, sem amostras. Uma pasta é nova só quando não tem nenhum arquivo da exportação. A primeira exportação começa por um manifesto que diz isso.
+**Exportação.** O botão acrescenta à pasta escolhida só o que é novo. São arquivos separados para amostras, resultados, indicadores, cobertura, divisão e dicionário, mais o manifesto e o relatório. Arquivo cortado faz tudo ser refeito, e o programa avisa. Uma pasta com linhas que o programa não tem mais nunca é refeita: a exportação recusa e nada muda. O pacote de diagnóstico leva só o relatório, sem amostras. Uma pasta é nova só quando não tem nenhum arquivo da exportação. A primeira exportação começa por um manifesto que diz isso.
 
 **Cortes congelados.** Sem congelar, os cortes andam com os dados. Ao começar um estudo, a exportação grava `cortes.json` na pasta, uma vez, e as próximas mantêm os mesmos cortes, mesmo quando refazem os arquivos. Ele leva um selo sobre o próprio conteúdo. Antes de mudar qualquer arquivo, a exportação confere as datas, o selo, os cortes do manifesto anterior e se há amostra congelada na hora exata de cada corte. Se algo não confere, ou se ele sumiu, está ilegível ou é de outros registros ou regra, nada é escrito e o programa explica. Amostra registrada depois do congelamento com hora anterior ao corte, por relógio atrasado, fica fora.
 
@@ -89,6 +89,7 @@ Itens D1 e D2 do roadmap. Implementado em branch, **não publicado**. Só `src/1
 | Sem `cortes.json`, e o relatório prova que não havia estudo | Continua, ou refaz e avisa |
 | Tabelas que não são as que o manifesto guardou | Todas são escritas de novo, a partir dos registros do programa, e a mensagem avisa |
 | Tabelas com linhas que precisam ser refeitas, e faltam registros no programa | Recusa |
+| Tabelas de outros registros, com alguma linha que o programa não tem | Recusa, também sem manifesto |
 | Datas diferentes das do manifesto ou, sem ele, das partes da última divisão | Recusa |
 | Manifesto de outra base, de outra regra ou anterior ao congelamento | Recusa |
 
@@ -127,6 +128,7 @@ Em `resultados.csv`, com zero, ficavam 6 de 206 linhas.
 **Refazer com registros incompletos. Confirmado,** achado na conferência desta correção. Com um dia apagado ou uma linha ilegível nos registros do programa, refazer trocava a tabela boa por uma menor, e as linhas que só existiam na pasta se perdiam.
 
 - **Correção.** Os registros são numerados sem salto. Se falta um número, ou se o último registro da exportação anterior não está mais lá, uma tabela que já tem linhas não é refeita, por nenhum motivo: a exportação recusa antes de escrever e orienta a usar outra pasta. Um estudo pode seguir em outra pasta só com a cópia do `cortes.json`, se as amostras dos cortes ainda existirem.
+- **Perda total, corrigida na revisão da 528.** Se todos os registros se perdiam, a base nova começava do número 1, sem salto, e a pasta antiga era refeita só com ela. Agora, quando o manifesto não prova que a pasta veio dos registros atuais, cada linha das tabelas precisa existir no programa. Registros que voltaram em outra ordem continuam podendo refazer a pasta, porque nada se perde.
 - **Não muda:** pasta nova, pasta com as tabelas conferidas, e registros cuja última linha ficou pela metade em uma queda, porque ela nunca foi exportada.
 
 **Manifesto e relatório em contradição. Confirmado.** O relatório só era lido quando o manifesto não servia. Sem `cortes.json`, um manifesto com `CortesCongelados` em falso, ou o manifesto verdadeiro de antes do congelamento, bastava para o estudo virar provisório sem aviso.

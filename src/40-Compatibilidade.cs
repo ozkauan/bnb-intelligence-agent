@@ -23,12 +23,13 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"8c24708cb11ba975"}};
+   {Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
    {"525",new Dictionary<string,string>{{Decision,"cc1dafadfd4059be"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // 0120187
-   {"526",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"18823eeb06489e39"},{Study,"012cf2bfe8837a00"}}}  // c0e001a
+   {"526",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"18823eeb06489e39"},{Study,"012cf2bfe8837a00"}}}, // c0e001a
+   {"527",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"f700f3166a3e787c"}}}  // 09ec19d
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
