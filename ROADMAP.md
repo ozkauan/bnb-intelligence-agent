@@ -291,13 +291,13 @@ Pedido pelo Kauan em 28/12/2026, **só como plano**. Nada foi implementado nem c
 
 ## Depois da 527
 
-Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. D1, D2 e D3 foram autorizados e implementados na [rodada de infraestrutura](docs/memoria/PROJECT_STATE.md#rodada-de-infraestrutura), sem publicação. **D4 a D6 não foram iniciados.** Cada um precisa de autorização própria.
+Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. D1, D2 e D3 foram autorizados e implementados na [rodada de infraestrutura](docs/memoria/PROJECT_STATE.md#rodada-de-infraestrutura), publicada na 528. **D4 a D6 não foram iniciados.** Cada um precisa de autorização própria.
 
 | # | Item | O que se sabe | Cuidado |
 |---|---|---|---|
-| D1 | Correção dos cortes temporais coincidentes na primeira exportação congelada | **Implementado**, aguardando revisão: [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) | Quem usa a 527 não deve congelar com poucas amostras |
-| D2 | Verificação estruturada do manifesto quando `cortes.json` estiver ausente | **Implementado**, aguardando revisão: PR 36 | Na dúvida, a exportação recusa e não altera a pasta |
-| D3 | Ampliação segura da capacidade do atualizador | **Implementado**, aguardando revisão: [PR 35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35). De 2 MiB para 16 MiB. Ver [REVISAO-INFRAESTRUTURA](REVISAO-INFRAESTRUTURA.md) | A primeira versão publicada com ele **precisa ter até 2 MiB**. Só depois dela o código pode crescer |
+| D1 | Correção dos cortes temporais coincidentes na primeira exportação congelada | **Publicado na 528**: [PR 36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) | Quem usa a 527 não deve congelar com poucas amostras |
+| D2 | Verificação estruturada do manifesto quando `cortes.json` estiver ausente | **Publicado na 528**: PR 36 | Na dúvida, a exportação recusa e não altera a pasta |
+| D3 | Ampliação segura da capacidade do atualizador | **Publicado na 528**: [PR 35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35). De 2 MiB para 16 MiB. Ver [REVISAO-INFRAESTRUTURA](REVISAO-INFRAESTRUTURA.md) | A primeira versão publicada com ele **precisa ter até 2 MiB**. Só depois dela o código pode crescer |
 | D4 | Separação do motor da interface, para execução futura em servidor 24 horas | Desenho em [nuvem](#nuvem-motor-separado-e-outras-redes), etapas N1 a N7 | Mesmas decisões antes e depois. Servidor e custo têm autorização à parte |
 | D5 | Diagnósticos automáticos e notificações móveis | Os relatórios automáticos locais existem desde a 524. Avisos fora do computador são a P13. Há um protótipo offline do Claude Duet (laboratório 47): observador em outra máquina, que avisa depois de 150 s de silêncio, e resumo com lista fechada de campos. Nunca foi aberto em um celular | Nada sai do computador sem opção ligada pelo Kauan. Credencial protegida e fora dos registros |
 | D6 | Dimensionamento inteligente, entradas progressivas, Multi-Wallet e análise da capacidade de saída | O tamanho da entrada foi estudado nos PRs 16 e 19, experimentais. A P0 já estima a saída para a posição | Muda decisões. Exige medição, autorização e coorte nova. A entrada segue em US$ 5 |

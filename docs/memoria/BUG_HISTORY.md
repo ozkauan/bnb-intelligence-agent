@@ -13,7 +13,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | A fila experimental de pools novos alongava a espera depois de uma recusa, prendia o token por 48 horas, seguia só o primeiro pool e perdia o que chegava com o estudo cheio | Só o estudo da P1, desligado | **Confirmado** com os vetores do laboratório 44 do Duet. Corrigido na P1.1 (`p1.1 scanner vetores do Duet`). O scanner corrigido repetia três dos erros, também resolvidos (`vetores no corrigido`) |
 | O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. **Corrigido atrás da opção `filas_saida`**, desligada de fábrica (P1.1, [saídas](../../REVISAO-P11-SAIDAS.md)). Ligar abre outra coorte |
-| Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 527, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender. Raro. Corrigir mexe no motor e espera autorização |
+| Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 528, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender, contra 5 s. 60 s atrás, 55 s. Raro. Corrigir mexe no motor e espera autorização |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | **Sem sinal de dano** com o limitador atual: uma recusa em cerca de 1.630 pedidos da 521. 78 das 79 recusas citadas na P1 vieram de uma build antiga, sem limitador (P1.1). O limite continua em 6 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
@@ -23,7 +23,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
-## Corrigidos depois da 527, ainda não publicados
+## Corrigidos e publicados na 528
 
 | Defeito | Causa raiz |
 |---|---|

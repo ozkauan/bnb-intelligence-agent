@@ -31,7 +31,7 @@ Os PRs das frentes existem para revisão por assunto. **O GitHub os mostra como 
 | E, prontidão | [51](https://github.com/ozkauan/bnb-intelligence-agent/pull/51) | `10c0356` e `cc282d9` | [Prontidão](REVISAO-P11-PRONTIDAO.md) |
 | **F, base e conjunto** | [**47**](https://github.com/ozkauan/bnb-intelligence-agent/pull/47) | `claude/project-thread-0xb81h` | Este documento e os [contratos](docs/memoria/CONTRACTS-P11.md) |
 
-A ordem até a `main` é uma pilha: PR 57 (build 528, o PR 37 mais uma correção), depois PR 46, depois PR 47. O conteúdo do PR 47 contém os outros.
+A ordem até a `main` é uma pilha: PR 57 (build 528, já publicada em 31/12), depois PR 46, depois PR 47. O PR 47 já traz a `main` com a 528 e contém o PR 46.
 
 ## 3. O que passou a existir
 
@@ -281,7 +281,7 @@ O caminho 527, P1.1, transição, 527 e P1.1 foi feito com o código real de cad
 
 **Recuperação.** Queda em quatro pontos de cada operação: sempre inteira ou nenhuma. Em 140 passos sorteados com quedas, recusas do disco e cópias antigas, nenhuma operação se perdeu ou se repetiu depois de o disco voltar.
 
-**Tamanho.** O código reunido tem 2.729.163 bytes. **A versão de transição, PR 57, precisa ser publicada antes.** O empacotador recusa a ordem contrária.
+**Tamanho.** O código reunido tem 2.729.163 bytes. **A versão de transição, build 528, já foi publicada.** O código da P1.1 só chega a quem trocar o atualizador em Configurações. O empacotador recusa a ordem contrária.
 
 ## 10. Consumo de recursos
 
@@ -336,7 +336,7 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 
 | Decisão | Efeito | Recomendação |
 |---|---|---|
-| Publicar antes a transição, build 528, PR 57 | Sem ela, nem a P1 nem a P1.1 podem sair | Primeiro passo |
+| Instalar a 528, já publicada, e trocar o atualizador em Configurações | Sem isso, nem a P1 nem a P1.1 chegam ao computador | Primeiro passo |
 | Aceitar as duas rodadas em uma só publicação | O PR 47 contém o 46 | Sim, com tudo desligado e a mesma coorte |
 | Ligar `filas_saida` | Coorte nova | Primeira a ligar, sozinha |
 | Ligar `scanner_corrigido` | Outra coorte, e outros tokens | Depois, para não misturar os dois efeitos |
@@ -413,4 +413,4 @@ Também foi procurado o defeito da execução simulada nos outros estudos que ou
 
 ### Parecer
 
-**Aprovado para entrar na fila de publicação, com todas as opções desligadas, depois da build 528 (PR 57)**. O PR 46 já foi revisado e aprovado à parte, e o defeito achado nele está corrigido aqui. O parecer vale com a suíte do Windows verde no commit final. Isto não autoriza merge nem publicação, que dependem do Kauan. Ligar `filas_saida` ou `scanner_corrigido` é outra decisão, uma de cada vez.
+**Aprovado para entrar na fila de publicação, com todas as opções desligadas, depois da build 528, já publicada**. O PR 46 já foi revisado e aprovado à parte, e o defeito achado nele está corrigido aqui. O parecer vale com a suíte do Windows verde no commit final. Isto não autoriza merge nem publicação, que dependem do Kauan. Ligar `filas_saida` ou `scanner_corrigido` é outra decisão, uma de cada vez.
