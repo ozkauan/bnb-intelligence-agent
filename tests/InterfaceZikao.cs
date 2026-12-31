@@ -20,7 +20,7 @@ namespace BNBIntelligence {
    Check(Brand.WindowIcon()!=null&&ReferenceEquals(AppIcon(),Brand.WindowIcon()),"icone da janela");
   }
   static void NavigationTest(MainForm f){
-   foreach(int w in new[]{1920,1366,1080}){f.ClientSize=new Size(w,768);Application.DoEvents();foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Check(f.header.Shown.Concat(f.header.Rest).OrderBy(x=>x).SequenceEqual(HeaderBar.Pages.OrderBy(x=>x)),"toda tela esta no cabecalho ou no menu Mais, em "+w+" "+page);Check(f.pages[page].Visible&&f.pages.Count(p=>p.Value.Visible)==1,"uma tela por vez: "+page);}}
+   foreach(int w in new[]{1920,1366,1080}){Resize(f,w,768);foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Check(f.header.Shown.Concat(f.header.Rest).OrderBy(x=>x).SequenceEqual(HeaderBar.Pages.OrderBy(x=>x)),"toda tela esta no cabecalho ou no menu Mais, em "+w+" "+page);Check(f.pages[page].Visible&&f.pages.Count(p=>p.Value.Visible)==1,"uma tela por vez: "+page);}}
    var tabs=new Dictionary<string,int>{{"Portfólio",9},{"Laboratório",13},{"Diagnósticos",8}};
    foreach(var t in tabs){var s=f.pages[t.Key] as Sections??All(f.pages[t.Key]).OfType<Sections>().First();Check(s.Count==t.Value,"abas de "+t.Key+": "+s.Count);}
    Check(Press(f,Keys.Control|Keys.D1)&&f.page=="Pulse"&&Press(f,Keys.Control|Keys.D2)&&f.page=="Portfólio"&&Press(f,Keys.Control|Keys.D3)&&f.page=="Agente"&&Press(f,Keys.Control|Keys.D4)&&f.page=="Laboratório","atalhos de tela");
@@ -67,8 +67,12 @@ namespace BNBIntelligence {
    Check(f.events.Count==events&&f.completedCycles==cycles&&f.ReplayKey()==key&&State(f)==books,"pintar nao gera evento, ciclo nem ordem");
    Check(f.groups.Count==groups.Count&&f.groups.All(g=>ReferenceEquals(groups[g.Key],g.Value)),"pintar nao avalia de novo");
   }
+  // Windows cuts a window that is larger than the screen, and ClientSize keeps answering the size that was asked for. MoveWindow is not cut.
+  static void Resize(MainForm f,int w,int h){
+   f.ClientSize=new Size(w,h);if(Environment.OSVersion.Platform==PlatformID.Win32NT)MoveWindow(f.Handle,0,0,w,h,true);Application.DoEvents();Check(f.ClientSize==new Size(w,h)&&f.work.Width==w,"janela no tamanho pedido "+w+"x"+h+", ficou "+f.ClientSize+", area "+f.work.Width);
+  }
   static void ResizeTest(MainForm f){
-   foreach(var s in new[]{new Size(1920,1080),new Size(1366,768),new Size(1080,640),new Size(1366,768),new Size(1920,1080)}){f.ClientSize=s;Application.DoEvents();foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Fits(f,"redimensionada "+s.Width+"x"+s.Height+" "+page);}Check(f.bar.Bottom==f.ClientSize.Height&&f.bar.Height>0&&f.work.Bottom<=f.bar.Top,"rodape sem sobrepor a tela em "+s);}
+   foreach(var s in new[]{new Size(1920,1080),new Size(1366,768),new Size(1080,640),new Size(1366,768),new Size(1920,1080)}){Resize(f,s.Width,s.Height);foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();Fits(f,"redimensionada "+s.Width+"x"+s.Height+" "+page);}Check(f.bar.Bottom==f.ClientSize.Height&&f.bar.Height>0&&f.work.Bottom<=f.bar.Top,"rodape sem sobrepor a tela em "+s);}
   }
   // First day: no token, no history, no source answered. Every page opens and shows it as missing.
   static void EmptyTest(){
