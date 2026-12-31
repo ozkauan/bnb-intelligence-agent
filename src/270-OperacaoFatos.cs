@@ -17,11 +17,18 @@ namespace BNBIntelligence {
   internal bool Valid{get{return Parts.Concat(new[]{Deposit}).All(p=>!p.HasValue||TradeFeed.Good(p.Value)&&p>=0);}}
  }
 
+ // What was read in the chain about the pool, at that moment, as the quote carries it. Null = not read, and then nobody can calculate another purchase there.
+ public sealed class OrderPool {
+  public double? DepthUsd,RealUsd,FeePct;public string[] Labels=new string[0];
+  public static OrderPool Of(NetQuote q){return q==null||!q.DepthUsd.HasValue&&!q.RealUsd.HasValue&&!q.FeePct.HasValue&&(q.Labels==null||q.Labels.Length==0)?null:new OrderPool{DepthUsd=q.DepthUsd,RealUsd=q.RealUsd,FeePct=q.FeePct,Labels=(q.Labels??new string[0]).ToArray()};}
+  internal bool Valid{get{return new[]{DepthUsd,RealUsd,FeePct}.All(v=>!v.HasValue||TradeFeed.Good(v.Value)&&v>=0)&&Labels!=null;}}
+ }
+
  // One simulated purchase. Price = the price of the market that the simulation used, before the costs. Spent = everything that left the wallet, costs inside.
  public sealed class TradeEntry {
   [ScriptIgnore] public AssetKey Asset;public string Cohort,Wallet,Strategy,PositionId,Symbol,Reason,Creator,Origin; // Creator = who made the contract, when known. Origin = null for a live operation
   public DateTime? PairCreatedAt,DiscoveredAt,DecidedAt;public DateTime At;
-  public double? DiscoveryPrice,DecisionPrice,Liquidity;public double Price,Spent,Quantity;public OrderCosts Costs;
+  public double? DiscoveryPrice,DecisionPrice,Liquidity;public double Price,Spent,Quantity;public OrderCosts Costs;public OrderPool Pool;
   public int MaxMinutes; // the longest time that the rules let the position stay open. 0 = not known
   public Dictionary<string,double?> Traits=new Dictionary<string,double?>(); // what was known at the decision. The names are in TradeTraits
   public Dictionary<string,string> Labels=new Dictionary<string,string>();   // the same for what is not a number: dex, narrative, profile
@@ -29,7 +36,7 @@ namespace BNBIntelligence {
  // One quote of an asset that is held, was sold or was refused. Price null = there is no reliable price, and Why says the reason.
  // Net = the result of the whole position, in dollars, if what is left were sold now with every cost. Only while it is open. Alert = a critical alert of the contract, known at that moment.
  public sealed class TradeMark {
-  [ScriptIgnore] public AssetKey Asset;public string PositionId,Source,Why,Alert;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;
+  [ScriptIgnore] public AssetKey Asset;public string PositionId,Source,Why,Alert;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;public OrderPool Pool;
  }
  // One simulated sale, of a part or of what was left. Received = what came back to the wallet, costs already out. Pnl = the result of this part.
  public sealed class TradeSale {
@@ -44,7 +51,7 @@ namespace BNBIntelligence {
  }
  // A token that was evaluated and not bought. Every reason that is known, not only the first one.
  public sealed class TradeRefusal {
-  [ScriptIgnore] public AssetKey Asset;public string Cohort,Wallet,Strategy,Symbol,Creator;public DateTime At;public DateTime? PairCreatedAt;public double? Price,Liquidity,RoundTripPct; // RoundTripPct = what buying and selling would cost, in percent of the entry
+  [ScriptIgnore] public AssetKey Asset;public string Cohort,Wallet,Strategy,Symbol,Creator;public DateTime At;public DateTime? PairCreatedAt;public double? Price,Liquidity,RoundTripPct;public OrderPool Pool; // RoundTripPct = what buying and selling would cost, in percent of the entry
   // True only when the audit of the contract had approved it and the approval was still valid at that moment. Null = not audited, or not known.
   public bool? Audited;
   public List<RefusalReason> Reasons=new List<RefusalReason>();public Dictionary<string,double?> Traits=new Dictionary<string,double?>();public Dictionary<string,string> Labels=new Dictionary<string,string>();
@@ -89,10 +96,10 @@ namespace BNBIntelligence {
   public static string Flaw(TradeEntry e){
    if(e==null||e.Asset==null)return "compra sem mercado";if(string.IsNullOrEmpty(e.PositionId)||string.IsNullOrEmpty(e.Wallet)||string.IsNullOrEmpty(e.Cohort))return "compra sem posição, carteira ou coorte";
    if(Local(e.At)||Local(e.PairCreatedAt)||Local(e.DiscoveredAt)||Local(e.DecidedAt))return "compra com hora sem fuso UTC";if(Bad(e.Price,false)||Bad(e.Spent,false)||Bad(e.Quantity,false))return "compra sem preço, valor ou quantidade";
-   if(Bad(e.DiscoveryPrice,false)||Bad(e.DecisionPrice,false)||Bad(e.Liquidity))return "compra com número inválido";if(e.Costs!=null&&!e.Costs.Valid)return "compra com custo inválido";return Traits(e.Traits)&&e.Labels!=null?null:"compra com característica inválida";
+   if(Bad(e.DiscoveryPrice,false)||Bad(e.DecisionPrice,false)||Bad(e.Liquidity))return "compra com número inválido";if(e.Costs!=null&&!e.Costs.Valid)return "compra com custo inválido";if(e.Pool!=null&&!e.Pool.Valid)return "compra com pool inválido";return Traits(e.Traits)&&e.Labels!=null?null:"compra com característica inválida";
   }
   public static string Flaw(TradeMark m){
-   if(m==null||m.Asset==null)return "cotação sem mercado";if(Local(m.KnownAt)||Local(m.SourceAt))return "cotação com hora sem fuso UTC";if(Bad(m.Price,false)||Bad(m.Liquidity)||m.Net.HasValue&&!Good(m.Net.Value))return "cotação com número inválido";
+   if(m==null||m.Asset==null)return "cotação sem mercado";if(Local(m.KnownAt)||Local(m.SourceAt))return "cotação com hora sem fuso UTC";if(Bad(m.Price,false)||Bad(m.Liquidity)||m.Net.HasValue&&!Good(m.Net.Value)||m.Pool!=null&&!m.Pool.Valid)return "cotação com número inválido";
    return !m.Price.HasValue&&string.IsNullOrEmpty(m.Why)?"cotação sem preço e sem motivo":null;
   }
   public static string Flaw(TradeSale s){
@@ -101,7 +108,7 @@ namespace BNBIntelligence {
   }
   public static string Flaw(TradeRefusal r){
    if(r==null||r.Asset==null)return "recusa sem mercado";if(string.IsNullOrEmpty(r.Cohort)||r.Reasons==null||r.Reasons.Count==0||r.Reasons.Any(x=>x==null||string.IsNullOrEmpty(x.Text)))return "recusa sem coorte ou sem motivo";
-   if(Local(r.At)||Local(r.PairCreatedAt))return "recusa com hora sem fuso UTC";if(Bad(r.Price,false)||Bad(r.Liquidity)||Bad(r.RoundTripPct))return "recusa com número inválido";return Traits(r.Traits)&&r.Labels!=null?null:"recusa com característica inválida";
+   if(Local(r.At)||Local(r.PairCreatedAt))return "recusa com hora sem fuso UTC";if(Bad(r.Price,false)||Bad(r.Liquidity)||Bad(r.RoundTripPct)||r.Pool!=null&&!r.Pool.Valid)return "recusa com número inválido";return Traits(r.Traits)&&r.Labels!=null?null:"recusa com característica inválida";
   }
  }
 }

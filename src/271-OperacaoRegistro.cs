@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  // ---- The record of every simulated operation and of every refusal, one network apart from the other. A price that nobody quoted stays a hole: nothing here is interpolated.
 
  // One quote as it was kept. At = when the program knew it. Source = the time that the source declared, if it did. Price null = not reliable, and Why says the reason.
- public sealed class PostReading {public DateTime At;public DateTime? Source;public double? Price,Liquidity,Net;public string Why,From,Alert,Position;}
+ public sealed class PostReading {public DateTime At;public DateTime? Source;public double? Price,Liquidity,Net;public string Why,From,Alert,Position;public OrderPool Pool;}
  public sealed class PostHorizon {public int Minutes;public DateTime? At;public double? Price,Change,Liquidity;public string Why;} // Change = percent over the price of the beginning. Why = there was no quote, and then no number
 
  // What an asset did after a moment: the sale or the refusal.
@@ -107,7 +107,7 @@ namespace BNBIntelligence {
 
  // The files and the memory of one network. Every method is quick but Load, Flush and Path, which read or write the disk and run outside the window.
  public sealed class PostStore {
-  public const int Schema=1,MostOpen=2000,KeptCases=5000,KeptRefusals=6000,SaveSeconds=60,RefusalSaveSeconds=600,EpisodeHours=24,HoursKept=24*120;public const long ReadingBytes=157286400; // 150 MB of quotes in each network
+  public const int Schema=1,MostOpen=2000,KeptCases=5000,KeptRefusals=6000,SaveSeconds=60,RefusalSaveSeconds=600,EpisodeHours=24,HoursKept=24*120;public const long MostBytes=34603008,CompactBytes=6291456; // 33 MB in each network: the folder of the three stays under 100 MB
   sealed class State {public int V;public DateTime Saved;public List<PostCase> Cases;public Dictionary<string,int> Hours,Counts;public Dictionary<string,DateTime> Reports;}
   sealed class Waiting {public int V;public List<PostRefusal> Refusals;}
   public readonly string Chain;readonly string folder;readonly object gate=new object();
@@ -153,7 +153,7 @@ namespace BNBIntelligence {
    if(best>55)foreach(var r in refusals.Values)if(!r.Trail.Done&&market==r.Chain+"|"+r.Address+"|"+r.Pair+"|"+r.Dex)best=Math.Min(best,r.First.Audited==true&&(at-r.First.At).TotalMinutes<=120?55:290);return best;
   }
   void Quote(TradeMark m){
-   if(!watched.Contains(m.Asset.AssetId))return;string market=m.Asset.ToString();var r=new PostReading{At=m.KnownAt,Source=m.SourceAt,Price=m.Price,Liquidity=m.Liquidity,Net=m.Net,Why=m.Why,From=m.Source,Alert=m.Alert,Position=m.PositionId};bool mine=false;
+   if(!watched.Contains(m.Asset.AssetId))return;string market=m.Asset.ToString();var r=new PostReading{At=m.KnownAt,Source=m.SourceAt,Price=m.Price,Liquidity=m.Liquidity,Net=m.Net,Why=m.Why,From=m.Source,Alert=m.Alert,Position=m.PositionId,Pool=m.Pool};bool mine=false;
    foreach(var c in cases.Values.Where(c=>!c.Done&&c.Address==m.Asset.Address&&c.Asset.ToString()==market)){mine=true;var x=r;if(r.Net.HasValue&&m.PositionId!=c.Entry.PositionId)x=new PostReading{At=r.At,Source=r.Source,Price=r.Price,Liquidity=r.Liquidity,Why=r.Why,From=r.From,Alert=r.Alert};c.Take(x);dirty=true;}
    foreach(var x in refusals.Values.Where(x=>!x.Trail.Done&&x.Address==m.Asset.Address&&x.Asset.ToString()==market)){mine=true;x.Trail.Take(r);dirtyRefusals=true;}if(!mine)return;
    Dictionary<string,PostReading> by;if(!lastKept.TryGetValue(market,out by))lastKept[market]=by=new Dictionary<string,PostReading>(StringComparer.Ordinal);string who=m.PositionId??"";PostReading old;
@@ -164,7 +164,10 @@ namespace BNBIntelligence {
   static string N(double? v){return v.HasValue?v.Value.ToString("R",CultureInfo.InvariantCulture):"null";}
   static string Pack(string market,PostReading r){
    var js=new JavaScriptSerializer();var b=new StringBuilder("{\"a\":").Append(js.Serialize(market)).Append(",\"t\":\"").Append(History.Text(r.At)).Append("\",\"p\":").Append(N(r.Price)).Append(",\"l\":").Append(N(r.Liquidity));
-   if(r.Source.HasValue)b.Append(",\"s\":\"").Append(History.Text(r.Source.Value)).Append('"');if(r.Net.HasValue)b.Append(",\"n\":").Append(N(r.Net));foreach(var x in new[]{new[]{"w",r.Why},new[]{"o",r.From},new[]{"x",r.Alert},new[]{"i",r.Position}})if(x[1]!=null)b.Append(",\"").Append(x[0]).Append("\":").Append(js.Serialize(x[1]));return b.Append('}').ToString();
+   if(r.Source.HasValue)b.Append(",\"s\":\"").Append(History.Text(r.Source.Value)).Append('"');if(r.Net.HasValue)b.Append(",\"n\":").Append(N(r.Net));foreach(var x in new[]{new[]{"w",r.Why},new[]{"o",r.From},new[]{"x",r.Alert},new[]{"i",r.Position}})if(x[1]!=null)b.Append(",\"").Append(x[0]).Append("\":").Append(js.Serialize(x[1]));if(r.Pool!=null)b.Append(",\"b\":[").Append(N(r.Pool.DepthUsd)).Append(',').Append(N(r.Pool.RealUsd)).Append(',').Append(N(r.Pool.FeePct)).Append(',').Append(js.Serialize(string.Join(",",r.Pool.Labels))).Append(']');return b.Append('}').ToString();
+  }
+  static OrderPool Unpack(object v){
+   var a=v as object[];if(a==null||a.Length!=4)return null;Func<int,double?> n=i=>a[i]==null?(double?)null:Convert.ToDouble(a[i],CultureInfo.InvariantCulture);return new OrderPool{DepthUsd=n(0),RealUsd=n(1),FeePct=n(2),Labels=(a[3] as string??"").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries)};
   }
 
   // ---- Once a second or slower, in the background
@@ -190,9 +193,18 @@ namespace BNBIntelligence {
     Fault=null;Trim();
    }catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;Fault="gravação falhou: "+e.GetType().Name;lock(gate)lines.InsertRange(0,all);}
   }
-  // Over the limit, the oldest day of quotes leaves. Operations, refusals and reports never do.
-  void Trim(){
-   var all=new DirectoryInfo(folder).GetFiles("leituras-*.ndjson").OrderBy(f=>f.Name,StringComparer.Ordinal).ToArray();long sum=all.Sum(f=>f.Length);foreach(var f in all.Take(Math.Max(0,all.Length-2))){if(sum<=ReadingBytes)break;sum-=f.Length;f.Delete();Count("dias de cotações removidos por espaço");}
+  // Over the limit, the oldest day of quotes leaves. Operations, refusals and reports never do: what is left of the space is what the quotes may use.
+  internal long Limit=MostBytes;
+  internal void Trim(){
+   var files=new DirectoryInfo(folder).GetFiles("*",SearchOption.AllDirectories);long sum=files.Sum(f=>f.Length);if(sum<=Limit)return;var all=files.Where(f=>f.Name.StartsWith("leituras-",StringComparison.Ordinal)).OrderBy(f=>f.Name,StringComparer.Ordinal).ToArray();
+   foreach(var f in all.Take(Math.Max(0,all.Length-2))){if(sum<=Limit)break;long size=f.Length;f.Delete();sum-=size;Count("dias de cotações removidos por espaço");}
+  }
+  // The file of the operations keeps every version of each one. When it grows, only the newest version of each stays. The old file leaves only after the new one is whole on the disk.
+  internal long CompactAt=CompactBytes;
+  void Compact<T>(string name,Func<T,string> id,Func<T,int> rev)where T:class{
+   string path=Path.Combine(folder,name);if(!File.Exists(path)||new FileInfo(path).Length<CompactAt)return;var last=new Dictionary<string,int>(StringComparer.Ordinal);var bad=Damaged;foreach(var x in Rows<T>(name)){string k=id(x);if(k==null)continue;int r;if(!last.TryGetValue(k,out r)||rev(x)>=r)last[k]=rev(x);}
+   string tmp=path+".tmp";var js=Js();using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None))using(var w=new StreamWriter(f,new UTF8Encoding(false))){foreach(var x in Rows<T>(name)){string k=id(x);int r;if(k!=null&&last.TryGetValue(k,out r)&&rev(x)==r){last.Remove(k);w.Write(js.Serialize(x));w.Write('\n');}}w.Flush();f.Flush(true);}
+   Damaged=bad;File.Replace(tmp,path,null);
   }
   void Save(bool waiting){
    string text,path=Path.Combine(folder,waiting?"recusas-andamento.json":"andamento.json");
@@ -216,6 +228,7 @@ namespace BNBIntelligence {
   void Load(DateTime now){
    lock(gate){
     if(Loaded)return;Directory.CreateDirectory(folder);
+    Compact<PostCase>("operacoes.ndjson",c=>c.Id,c=>c.Rev);Compact<PostRefusal>("recusas.ndjson",r=>r.Id,r=>r.Rev);
     // The newest version of each case. With the same number, the file of the ones in progress has more quotes.
     Action<PostCase> keep=c=>{if(!Whole(c)){Damaged++;return;}PostCase old;if(cases.TryGetValue(c.Id,out old)&&old.Rev>c.Rev)return;c.Entry.Asset=c.Asset;cases[c.Id]=c;};
     foreach(var c in Rows<PostCase>("operacoes.ndjson"))keep(c);var state=Read<State>("andamento.json");if(state!=null){if(state.Cases!=null)foreach(var c in state.Cases)keep(c);Hours=state.Hours??Hours;Counts=state.Counts??Counts;Reports=state.Reports??Reports;}
@@ -237,7 +250,7 @@ namespace BNBIntelligence {
     string path=Path.Combine(folder,"leituras-"+day.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+".ndjson");if(!File.Exists(path))continue;
     using(var r=new StreamReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete),Encoding.UTF8)){string line;while((line=r.ReadLine())!=null){
      if(line.IndexOf(mark,StringComparison.Ordinal)<0)continue;Dictionary<string,object> x;try{x=js.DeserializeObject(line) as Dictionary<string,object>;}catch(ArgumentException){continue;}if(x==null)continue;Func<string,string> s=k=>{object v;return x.TryGetValue(k,out v)?v as string:null;};Func<string,double?> n=k=>{object v;return x.TryGetValue(k,out v)&&v!=null?(double?)Convert.ToDouble(v,CultureInfo.InvariantCulture):null;};
-     var at=History.Time(s("t"));if(at<from||at>to)continue;string who=s("i");var source=History.Time(s("s")??"");list.Add(new PostReading{At=at,Source=source==DateTime.MinValue?(DateTime?)null:source,Price=n("p"),Liquidity=n("l"),Net=position==null||who==position?n("n"):null,Why=s("w"),From=s("o"),Alert=s("x"),Position=who});}}
+     var at=History.Time(s("t"));if(at<from||at>to)continue;string who=s("i");var source=History.Time(s("s")??"");list.Add(new PostReading{At=at,Source=source==DateTime.MinValue?(DateTime?)null:source,Price=n("p"),Liquidity=n("l"),Net=position==null||who==position?n("n"):null,Why=s("w"),From=s("o"),Alert=s("x"),Position=who,Pool=x.ContainsKey("b")?Unpack(x["b"]):null});}}
    }
    return list.OrderBy(r=>r.At).ToArray();
   }
