@@ -26,6 +26,7 @@ jobs:
           - {nome: Escrita que falha, args: '-Grupo queda -Modo falha'}
           - {nome: Codigo real da 526 e da 527, args: '-Grupo real'}
           - {nome: Rodada P1 depois da transicao, args: '-Grupo p1'}
+          - {nome: Da versao publicada para esta, args: '-Grupo publicada'}
           - {nome: Tempo e memoria, args: '-Grupo medidas'}
     steps:
       - uses: actions/checkout@v4

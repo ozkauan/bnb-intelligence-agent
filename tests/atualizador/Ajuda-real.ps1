@@ -1,4 +1,4 @@
-# Usado pelos grupos que abrem o programa de verdade: Grupo-real e Grupo-p1.
+# Usado pelos grupos que abrem o programa de verdade: Grupo-real, Grupo-p1 e Grupo-publicada.
 $dados=Join-Path $env:LOCALAPPDATA 'BNBIntelligenceAgentV2'
 if(Test-Path -LiteralPath $dados){throw 'Ja existe uma pasta de dados aqui'}
 function Ler-Estado([int]$v,[string]$pasta,[int]$s=6,[string]$o=''){$r=& "$m\passo$v.exe" $pasta $s $o|Out-String;$h=@{};if($r -notmatch 'ESTADO (.*)'){throw "passo sem estado: $r"};foreach($x in $Matches[1].Trim() -split ' '){$k,$w=$x -split '=',2;$h[$k]=$w};Write-Host "    $($Matches[1].Trim())";return $h}
