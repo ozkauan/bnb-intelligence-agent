@@ -81,11 +81,13 @@ namespace BNBIntelligence {
    if(Closed.HasValue||Sales.Any(x=>x.SaleId==s.SaleId))return false;Sales.Add(s);if(!s.Final)return true;Closed=s.At;
    After=PostTrail.Start(s.At,s.Price>0?s.Price:s.TriggerPrice??0,s.Liquidity,AfterMinutes);if(!(After.Base>0)){After.Done=true;return true;}return true;
   }
+  // What the network gave back when the account of the token was closed (Solana). It is inside what was received, and it does not follow the price.
+  public static double Refund(TradeSale s){return s.Received>0&&s.Costs!=null?Math.Min(s.Received,s.Costs.Deposit??0):0;}
   // The result, in dollars, if the last part had been kept until that quote and sold then with the same costs. It is an estimate: nobody knows if the sale would be possible.
   public double? Held(PostHorizon h){
-   var x=Exit;if(x==null||h==null||!h.Price.HasValue||!(x.Price>0)||x.Drained)return null;double fixedCost=x.Costs==null?0:x.Costs.Network??0,before=x.Received+fixedCost,ratio=h.Price.Value/x.Price;
+   var x=Exit;if(x==null||h==null||!h.Price.HasValue||!(x.Price>0)||x.Drained)return null;double fixedCost=x.Costs==null?0:x.Costs.Network??0,deposit=Refund(x),before=x.Received+fixedCost-deposit,ratio=h.Price.Value/x.Price;
    double gross=x.Quantity*x.Price,impact=x.Costs!=null&&gross>0?(x.Costs.Impact??0)/gross:0,later=impact>0&&x.Liquidity>0&&h.Liquidity>0?Math.Min(1,impact*ratio*x.Liquidity.Value/h.Liquidity.Value):impact;
-   double part=impact<1?Math.Max(0,before*ratio*(1-later)/(1-impact)-fixedCost):0;return Sales.Where(s=>s!=x).Sum(s=>s.Received)+part-Entry.Spent;
+   double part=impact<1?Math.Max(0,before*ratio*(1-later)/(1-impact)-fixedCost+deposit):0;return Sales.Where(s=>s!=x).Sum(s=>s.Received)+part-Entry.Spent;
   }
   public PostCase Copy(){var c=(PostCase)MemberwiseClone();c.Sales=Sales.ToList();c.Alerts=Alerts.ToList();c.After=After==null?null:After.Copy();return c;}
  }

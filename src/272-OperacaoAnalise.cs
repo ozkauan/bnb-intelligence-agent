@@ -37,7 +37,7 @@ namespace BNBIntelligence {
   static string Span(int minutes){return minutes<60?minutes+" min":minutes/60+"h";}
 
   // How much of the result the price lost between two moments cost, in points of what was spent. The same dollars would buy more tokens at the older price. The cost of the network is the same in both.
-  public static double? DriftPoints(PostCase c,double? before){return c.Closed.HasValue&&before>0?(double?)(c.Sales.Sum(s=>s.Received)*(c.Entry.Price/before.Value-1)/c.Entry.Spent*100):null;}
+  public static double? DriftPoints(PostCase c,double? before){return c.Closed.HasValue&&before>0?(double?)(c.Sales.Sum(s=>s.Received-PostCase.Refund(s))*(c.Entry.Price/before.Value-1)/c.Entry.Spent*100):null;}
 
   // Everything that can be said about a closed operation. A conclusion that does not apply is left out; one that applies and has no data has Hit null.
   public static List<PostFinding> Of(PostCase c){
@@ -105,7 +105,6 @@ namespace BNBIntelligence {
    foreach(var r in rows)r.Contracts=seen[r.Code].Count;return rows;
   }
 
-  static double LogFactorial(int n){double s=0;for(int i=2;i<=n;i++)s+=Math.Log(i);return s;}
   // Exact test of Fisher, both sides, for the table a b / c d.
   internal static double Fisher(int a,int b,int c,int d){
    int r1=a+b,r2=c+d,c1=a+c,n=r1+r2;if(n==0)return 1;var f=new double[n+1];for(int i=0;i<=n;i++)f[i]=i<2?0:f[i-1]+Math.Log(i);

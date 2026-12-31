@@ -14,7 +14,7 @@ namespace BNBIntelligence {
   // The windows that ended after the last report of each size. The program that was closed makes the ones of the last day, and the older ones stay without a report.
   public static List<PostWindow> Ended(DateTime now,TimeZoneInfo zone,Func<string,DateTime?> last){
    var list=new List<PostWindow>();var local=TimeZoneInfo.ConvertTimeFromUtc(now.AddSeconds(-WaitSeconds),zone);
-   foreach(int h in Sizes){string name=h+"h";var done=last(name);var end=local.Date.AddHours(local.Hour/h*h);for(int i=0;i<=BackHours/h;i++){var to=Utc(end.AddHours(-i*h),zone);if(done.HasValue&&to<=done||to<now.AddHours(-BackHours-1))break;list.Add(new PostWindow{Name=name,Hours=h,From=Utc(end.AddHours(-(i+1)*h),zone),To=to});}}
+   foreach(int h in Sizes){string name=h+"h";var done=last(name);var end=local.Date.AddHours(local.Hour/h*h);for(int i=0;i<=BackHours/h;i++){var to=Utc(end.AddHours(-i*h),zone);if(done.HasValue&&to<=done||to<now.AddHours(-BackHours-1))break;var from=Utc(end.AddHours(-(i+1)*h),zone);if(to<=from||to>now.AddSeconds(-WaitSeconds))continue;list.Add(new PostWindow{Name=name,Hours=h,From=from,To=to});}} // The day the clock changes: the hour that does not exist has no window, and the repeated one waits until it really ends
    return list.OrderBy(w=>w.To).ThenBy(w=>w.Hours).ToList();
   }
   public PostWindow Previous{get{return new PostWindow{Name=Name,Hours=Hours,From=From-(To-From),To=From};}}
