@@ -34,6 +34,9 @@ namespace BNBIntelligence {
   public static string Name(ExitResult r){switch(r){case ExitResult.AvoidedLoss:return "evitou prejuízo";case ExitResult.KeptGain:return "protegeu lucro";case ExitResult.GaveUpGain:return "sacrificou lucro";case ExitResult.Missed:return "vendeu antes de uma recuperação";case ExitResult.Neutral:return "não fez diferença";default:return "sem resposta";}}
   public static string Code(ExitResult r){switch(r){case ExitResult.AvoidedLoss:return "saida_evitou_prejuizo";case ExitResult.KeptGain:return "saida_protegeu_lucro";case ExitResult.GaveUpGain:return "saida_sacrificou_lucro";case ExitResult.Missed:return "saida_antes_da_recuperacao";default:return "saida_sem_diferenca";}}
   static readonly ExitResult[] Exits={ExitResult.AvoidedLoss,ExitResult.KeptGain,ExitResult.GaveUpGain,ExitResult.Missed,ExitResult.Neutral};
+  // The highest and the lowest price while the position was open, against the price of the purchase. A price that never went below it is not a fall.
+  public static string Rise(PostCase c){return c.BestGross<=0?"nenhuma":C(c.BestGross);}
+  public static string Fall(PostCase c){return c.WorstGross>=0?"nenhuma":C(c.WorstGross);}
   static string Span(int minutes){return minutes<60?minutes+" min":minutes/60+"h";}
 
   // How much of the result the price lost between two moments cost, in points of what was spent. The same dollars would buy more tokens at the older price. The cost of the network is the same in both.
@@ -130,7 +133,7 @@ namespace BNBIntelligence {
   static void Test(PostPattern r){r.Enough=r.Winners>=Least&&r.Losers>=Least;r.P=Fisher(r.HitWinners,r.Winners-r.HitWinners,r.HitLosers,r.Losers-r.HitLosers);}
   static string Say(PostPattern r){
    string what=r.Cut.HasValue?"mediana de "+Number(r.MedianWin)+" nas vencedoras e "+Number(r.MedianLose)+" nas perdedoras":r.HitWinners+" de "+r.Winners+" vencedoras e "+r.HitLosers+" de "+r.Losers+" perdedoras";
-   return what+(r.Confirmed?". Diferença com sinal estatístico nesta amostra. Ainda precisa se repetir em operações novas":r.Enough?". Sem diferença que resista à correção":". Amostra insuficiente: faltam "+Math.Max(0,Least-r.Winners)+" vencedoras e "+Math.Max(0,Least-r.Losers)+" perdedoras independentes")+(r.Unknown>0?". Desconhecida em "+r.Unknown:"")+".";
+   return what+(r.Confirmed?". Diferença com sinal estatístico nesta amostra. Ainda precisa se repetir em operações novas":r.Enough?". Sem diferença que resista à correção":". Amostra insuficiente, falta: "+Math.Max(0,Least-r.Winners)+" para vencedoras e "+Math.Max(0,Least-r.Losers)+" para perdedoras, contando contratos independentes")+(r.Unknown>0?". Desconhecida em "+r.Unknown:"")+".";
   }
   internal static string Number(double? v){return !Fmt.Known(v)?Fmt.None:Math.Abs(v.Value)>=1000?Fmt.Count(v):v.Value.ToString(Math.Abs(v.Value)>=100?"0":"0.##",CultureInfo.InvariantCulture);}
 

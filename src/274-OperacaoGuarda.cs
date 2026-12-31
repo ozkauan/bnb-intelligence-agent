@@ -35,7 +35,8 @@ namespace BNBIntelligence {
 
   // Once a second, in the thread of the window.
   public Task Step(){if(closed||System.Threading.Interlocked.CompareExchange(ref running,1,0)!=0)return null;return Task.Run(()=>{try{lock(work)if(!closed)Turn(true);}finally{System.Threading.Interlocked.Exchange(ref running,0);}});}
-  internal void Turn(bool reports){
+  internal void Turn(bool reports){lock(work)TurnAlone(reports);}
+  void TurnAlone(bool reports){
    var now=Clock();Steps++;
    try{
     // Nothing is taken from the line before the files were read, so nothing old can hide something new.

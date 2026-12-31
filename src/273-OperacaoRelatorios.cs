@@ -48,9 +48,9 @@ namespace BNBIntelligence {
    foreach(var s in c.Sales)b.Append("  Venda ").Append(When(s.At,zone)).Append(" a ").Append(s.Price>0?Fmt.Price(s.Price):Fmt.None).Append(s.Final?"":" (parte)").Append(". Motivo: ").Append(string.IsNullOrEmpty(s.Reason)?"não registrado":Names.Human(s.Reason)).Append(Line);
    if(c.Closed.HasValue){
     b.Append("  Resultado líquido ").Append(Fmt.Signed(c.Net)).Append(" (").Append(C(c.NetPct)).Append("), em ").Append(Fmt.Age(c.Minutes)).Append(". Custos ").Append(Fmt.Money(c.Costs)).Append(Line);
-    b.Append("  Durante a posição: maior alta ").Append(C(c.BestGross)).Append(", maior queda ").Append(C(c.WorstGross)).Append(", ").Append(N(c.Readings,"cotação","cotações")).Append(Line).Append("  Depois da venda: ").Append(PostReview.After(c)).Append(Line);
+    b.Append("  Durante a posição: maior alta ").Append(PostReview.Rise(c)).Append(", maior queda ").Append(PostReview.Fall(c)).Append(", ").Append(N(c.Readings,"cotação","cotações")).Append(Line).Append("  Depois da venda: ").Append(PostReview.After(c)).Append(Line);
     foreach(var f in PostReview.Of(c).Where(f=>f.Hit==true))b.Append("  > ").Append(f.Name).Append(" [").Append(Finding.Label(f.Nature).ToLowerInvariant()).Append("]. ").Append(f.Text).Append(Line);
-   }else b.Append("  Ainda aberta. Maior alta ").Append(C(c.BestGross)).Append(", maior queda ").Append(C(c.WorstGross)).Append(Line);
+   }else b.Append("  Ainda aberta. Maior alta ").Append(PostReview.Rise(c)).Append(", maior queda ").Append(PostReview.Fall(c)).Append(Line);
    if(e.Origin!=null)b.Append("  Refeita a partir do histórico: ").Append(e.Origin).Append(Line);return b.ToString();
   }
   static string Exits(PostCase[] judged){
