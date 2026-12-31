@@ -6,7 +6,18 @@ Atualizado em 29/12/2026, sobre a build 527.
 
 Um único executável WinForms, em C# 5 e .NET Framework 4.5 ou mais novo. O código fica em `src/`, dividido por responsabilidade, e o `juntar.ps1` reúne tudo em um só `Agent.cs` na publicação.
 
-**Por que um arquivo só:** os atualizadores já instalados baixam o código-fonte assinado, conferem hash e versão e compilam na máquina do usuário, com referências fixas. Aceitam um arquivo de até 2 MB. A 527 tem cerca de 2,02 MB, e o limite exato é 2.097.152 bytes: restam cerca de 74 mil. Por isso não há NuGet, WPF nem WebView2.
+**Por que um arquivo só:** o atualizador baixa o código-fonte assinado, confere hash e versão e compila na máquina do usuário, com referências fixas. Por isso não há NuGet, WPF nem WebView2.
+
+**Atualizador e canal** (rodada de infraestrutura, ainda não publicada). O código fica em `atualizador/`, e os testes em `tests/atualizador/`.
+
+| | Atualizador antigo | Atualizador 2 |
+|---|---|---|
+| Arquivo no canal `updates` | `update.json`, formato 1 | `v2/manifesto.json` e `v2/codigo-N.gz`, formato 2 |
+| Código, no máximo | 2.097.152 bytes | 16.777.216 bytes, com pacote de até 6.291.456 |
+| Sem versão nova | Baixa o pacote inteiro e compila de novo | Baixa cerca de 1 KB e não compila |
+| Queda no meio da troca | Pode perder a versão anterior | Conclui ou volta na próxima abertura |
+
+Os dois recebem a mesma versão enquanto o código couber em 2 MiB. Acima disso, `update.json` para na última versão compatível, que precisa trazer o atualizador 2 dentro do programa (`src/140` a `142`). `empacotar.ps1` recusa publicar sem isso. A troca do atualizador é pedida pelo usuário, em **Configurações**.
 
 ## Ciclos
 
@@ -48,6 +59,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `95`, `96` | Relatórios automáticos e preparo para análise externa, sem envio |
 | `97`, `98` | Laboratório de estratégias |
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
+| `140` a `142` | Atualizador novo embutido e a troca dele. `140` é gerado por `atualizador/embutir.ps1` |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
@@ -69,7 +81,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 
 | Comando | Uso |
 |---|---|
-| `BNB-Intelligence-App.exe --self-test-quiet` | Autoteste, também usado pelo atualizador. Limite de 20 s |
+| `BNB-Intelligence-App.exe --self-test-quiet` | Autoteste, também usado pelo atualizador. Limite de 20 s no antigo e nos workflows, e de 60 s no atualizador 2 |
 | `Testes.exe` | Suíte completa |
 | `Testes.exe --so "522,interface"` | Só os grupos com esses prefixos |
 | `Testes.exe --longo` | Versão demorada, com muitos reinícios |
@@ -88,6 +100,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
+| `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |
 | `ContratosP0`, `RiscoRug*`, `CadeiaCarteiras`, `Rpc*`, `HorariosCadeia`, `Aprendizado`, `IntegracaoP0` | Estudos da rodada P0, por frente e em conjunto |
 
 **No Linux** dá para compilar com Mono (`mcs -langversion:5`) e rodar com `xvfb-run`. É preciso um stub de `System.Windows.Automation`, que não está no repositório. A prova que vale é a do Windows.
@@ -104,5 +117,6 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 - **O servidor de teste do Windows recusa** trechos de endereço acima de 260 caracteres.
 - **Grupos de teste dividem um processo**, então estado estático vaza de um para outro.
 - **Um push cancela a verificação em curso** do mesmo PR.
+- **`Atualizador.ps1` é só ASCII e sem CR.** O PowerShell 5.1 lê o arquivo sem BOM. Existe em três cópias (pasta, `src/140` e ZIP), e testes comparam as três.
 - **`csc` está nos dois workflows.** Alterar `publicar.yml` na `main` inicia uma publicação.
 - **O teste do PR não bloqueia o merge**, porque a `main` não exige a verificação.

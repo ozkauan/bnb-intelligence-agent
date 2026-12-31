@@ -12,7 +12,7 @@ namespace BNBIntelligence {
   static partial void DataTests(Dictionary<string,Action> to,FakeNet net){
    to["aprendizado amostra"]=LearnSampleTest;to["aprendizado resultado"]=LearnOutcomeTest;to["aprendizado coleta"]=LearnKeeperTest;to["aprendizado retomada"]=LearnResumeTest;to["aprendizado arquivos por dia"]=LearnDaysTest;to["aprendizado divisao"]=LearnSplitTest;to["aprendizado futuro"]=LearnFutureTest;
    to["aprendizado exportacao"]=LearnExportTest;to["aprendizado relatorio"]=LearnReportTest;to["aprendizado janela"]=()=>LearnWindowTest(net);to["aprendizado consumo"]=LearnLoadTest;
-   to["aprendizado extremo"]=LearnExtremeTest;to["aprendizado corte congelado"]=LearnFrozenTest;to["aprendizado partes"]=LearnPartsTest;to["aprendizado falha de gravacao"]=LearnLostTest;to["aprendizado colapso na cadeia"]=LearnChainTest;ReviewTests(to);
+   to["aprendizado extremo"]=LearnExtremeTest;to["aprendizado corte congelado"]=LearnFrozenTest;to["aprendizado partes"]=LearnPartsTest;to["aprendizado falha de gravacao"]=LearnLostTest;to["aprendizado colapso na cadeia"]=LearnChainTest;ExportTests(to);ReviewTests(to);
   }
   static readonly DateTime L0=new DateTime(2026,1,5,12,0,0,DateTimeKind.Utc);static readonly RunContext LRun=new RunContext{Build="1",Engine="V1",Session="s",Config="c",Cohort="k"};static readonly LearnCosts LCosts=new LearnCosts{Amount=5,Gas=.02,Fee=.25,Slip=1,TakeProfit=30,Stop=15};
   static string LCa(int n){return "0xc"+n.ToString("x").PadLeft(39,'0');}
@@ -150,7 +150,7 @@ namespace BNBIntelligence {
    var rows=CsvFile.Rows(new StringReader(File.ReadAllText(Path.Combine(to,"amostras.csv")))).ToArray();Check(rows.Length==31&&rows.All(r=>r.Length==rows[0].Length)&&rows[0].Contains("liquidez")&&!rows[0].Any(h=>h.Contains("liquido")||h.Contains("bruto")),"tabela de amostras inteira e sem resultado");
    int lp=Array.IndexOf(rows[0].ToArray(),"lp_informada"),mint=Array.IndexOf(rows[0].ToArray(),"mint");Check(rows[1][lp]==""&&rows[1][mint]=="0","ausente vazio, zero e zero");Check(CsvFile.Rows(new StringReader(File.ReadAllText(Path.Combine(to,"resultados.csv")))).Count()==1+30*5&&CsvFile.Rows(new StringReader(File.ReadAllText(Path.Combine(to,"divisao.csv")))).Count()==31,"resultados e divisao");
    Check(LearnSet.Export(s,to,out set).StartsWith("0 "),"nada novo");File.WriteAllText(Path.Combine(to,"resultados.csv"),"cortado");Check(LearnSet.Export(s,to,out set).Contains("escrito de novo")&&File.ReadAllText(Path.Combine(to,"resultados.csv"))==File.ReadAllText(Path.Combine(full,"resultados.csv")),"arquivo cortado e refeito");
-   var other=new HistoryStore(Path.Combine(root,"d2"),2);foreach(var e in LearnPair(77,L0,LCa(7)))other.Add(e);other.Flush();Check(LearnSet.Export(other,to,out set).Contains("outros registros")&&set.Rows.Count==1,"pasta de outros registros nao se mistura");
+   var other=new HistoryStore(Path.Combine(root,"d2"),2);foreach(var e in LearnPair(77,L0,LCa(7)))other.Add(e);other.Flush();string photo=LearnPhoto(to);said=LearnTry(other,to,out set);Check(said.StartsWith("recusada")&&said.Contains("outros registros")&&LearnPhoto(to)==photo,"pasta de outros registros nao muda: "+said);Check(LearnSet.Export(other,Path.Combine(root,"z"),out set).StartsWith("2 ")&&set.Rows.Count==1,"e a outra base vai para outra pasta");
   }
 
   static void LearnReportTest(){

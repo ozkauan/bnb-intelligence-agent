@@ -29,9 +29,10 @@ jobs:
             .\juntar.ps1 -Saida $fonte
             if(!(Test-Path $fonte)){throw 'juntar.ps1 nao gerou Agent.cs'}
           }
-          # Os atualizadores instalados recusam um arquivo maior. publicar.yml confere de novo.
-          $bytes=(Get-Item $fonte).Length; Write-Host "Agent.cs: $bytes de 2097152 bytes"
-          if($bytes -gt 2097152){throw 'Agent.cs passou do limite do atualizador'}
+          # Mesma conferencia da publicacao: ate 2 MiB vai para todos. Acima disso, so depois da versao de transicao estar no canal.
+          git fetch --quiet --depth=1 origin updates; if($LASTEXITCODE -ne 0){throw 'Nao foi possivel ler o canal'}
+          git -c core.autocrlf=false worktree add --quiet --detach "$env:RUNNER_TEMP\canal" FETCH_HEAD; if($LASTEXITCODE -ne 0){throw 'Nao foi possivel ler o canal'}
+          .\atualizador\empacotar.ps1 -Fonte $fonte -Canal "$env:RUNNER_TEMP\canal" -SoConferir
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
           & "$fx\csc.exe" /nologo /codepage:65001 /langversion:5 /target:winexe /platform:x64 /optimize+ "/out:$env:RUNNER_TEMP\Candidate.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\WindowsBase.dll" $fonte
           if($LASTEXITCODE -ne 0){throw 'Compilacao falhou'}

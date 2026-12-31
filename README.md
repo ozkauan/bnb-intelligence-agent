@@ -103,17 +103,31 @@ O workflow:
 
 1. Junta os arquivos de `src/` em um único `Agent.cs`, compila no Windows e roda o autoteste, com limite de 20 segundos.
 2. Assina o pacote com a chave RSA guardada no secret `BNB_RELEASE_SIGNING_KEY`.
-3. Grava o `update.json` na branch `updates`. O arquivo contém o **código-fonte** do `Agent.cs`, a versão, o hash SHA-256 e a assinatura.
+3. Grava o canal na branch `updates`, em dois formatos com a mesma versão e a mesma chave:
+
+| Arquivo | Para quem | Conteúdo |
+|---|---|---|
+| `update.json` | Atualizador antigo | Manifesto assinado e código em Base64, até **2 MiB** (2.097.152 bytes) |
+| `v2/manifesto.json` e `v2/codigo-N.gz` | Atualizador 2 | Manifesto assinado e pequeno, e o código compactado, até **16 MiB** (16.777.216 bytes) |
+
+Código acima de 2 MiB sai só no formato novo. O `update.json` fica parado na última versão que o atualizador antigo aceita, e a publicação só deixa isso acontecer se essa versão já trouxer o atualizador novo. Assim, quem passou meses sem abrir o programa ainda tem um caminho.
 
 Para publicar, aumente o número em `release-version.txt` no mesmo pull request que altera o código. Se o número não for maior que o publicado, o workflow falha e nada chega aos usuários.
 
 Quem usa o atualizador recebe a versão nova na próxima vez que abrir o aplicativo. O atualizador confere a assinatura, o hash e o número da versão, compila o código na própria máquina e roda o autoteste antes de trocar o programa. Se algo falhar, mantém a versão atual.
 
-O pacote tem **um único arquivo de código, com até 2 MB**. Os atualizadores já instalados só aceitam esse formato, por isso o `juntar.ps1` faz parte da publicação.
+O pacote tem **um único arquivo de código**, por isso o `juntar.ps1` faz parte da publicação.
 
 ## Atualizador
 
 [`downloads/BNB-AutoUpdater-Windows.zip`](downloads/BNB-AutoUpdater-Windows.zip) adiciona a atualização automática a uma instalação que já tenha `Agent.cs` e `iniciar.cmd`. Extraia na pasta do aplicativo e siga o `LEIA-PRIMEIRO.txt`. O ZIP também traz `Restaurar-versao.cmd`, que volta à versão anterior.
+
+**Quem tem o atualizador antigo** pode trocar de dois jeitos. Os dados, a versão instalada e a configuração do canal não mudam:
+
+- No programa, em **Configurações › Interface › Atualizador**. Ele confere o arquivo novo no seu computador, guarda o antigo e só então troca. `Restaurar-atualizador.cmd` desfaz.
+- Com o programa fechado, extraindo o ZIP por cima e executando `Instalar.cmd`.
+
+O código fica em `atualizador/`. Depois de mudar o `Atualizador.ps1`, rode `atualizador/embutir.ps1`, que o copia para `src/140-AtualizadorTexto.cs`, e atualize o ZIP. Testes conferem as três cópias.
 
 A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos de `src/`.
 
@@ -125,9 +139,11 @@ A cópia do `Agent.cs` dentro do ZIP é antiga. Para compilar, use os arquivos d
 | `juntar.ps1` | Junta `src/` em um único `Agent.cs` para a publicação |
 | `DESIGN-SYSTEM.md`, `UI-REDESIGN.md` | Regras visuais e mapa da interface |
 | `docs/interface/` | Capturas com dados fictícios |
+| `atualizador/` | Atualizador do Windows e a montagem do pacote publicado |
 | `tests/` | Testes de falhas e de interface, compilados só na verificação de pull requests |
 | `release-version.txt` | Número da versão a publicar |
 | `.github/workflows/publicar.yml` | Compilação, teste, assinatura e publicação |
+| `.github/workflows/verificar-atualizador.yml` | Testes do atualizador, com pacotes fictícios e servidor local |
 | `.github/workflows/verificar.yml` | Compilação e testes em cada pull request, sem publicar |
 | `ROADMAP.md`, `REVISAO-*.md` | Planejamento e notas de cada versão |
 | `AGENTS.md`, `CLAUDE.md`, `docs/memoria/` | Memória do projeto, para pessoas e agentes de IA |

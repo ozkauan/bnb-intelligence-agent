@@ -1,21 +1,32 @@
 # Histórico de defeitos
 
-Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
 | Defeito ou limite | Onde afeta | Situação |
 |---|---|---|
-| Compra e venda com cotação repetida ou antiga | 521 | Corrigido na 524, publicada |
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
-| O ZIP completo podia incluir relatórios automáticos feitos depois do instante de referência | 524 e 525 | Corrigido na 526 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
-| Medianas do Shadow deixam de fora perdas quase totais | 521 e 524 | Corrigido na 526 |
-| Contrato comprado vira estudo de rejeição, e lote sem resposta conta como par ausente | 521 e 524 | Corrigido na 526 |
-| Relógio errado recusa a prova de pool vazio, e atrasado descarta os candles mais novos | 521 | Corrigido na 524, publicada |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+
+Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
+
+## Corrigidos depois da 527, ainda não publicados
+
+| Defeito | Causa raiz |
+|---|---|
+| Estudo congelado com os dois cortes na mesma hora, e recusado na exportação seguinte (D1) | A hora das amostras em 60% e 80% podia ser a mesma, e o congelamento não conferia |
+| Com `cortes.json` perdido, a base podia ser dividida de novo sem aviso (D2) | O manifesto era procurado por um trecho exato, e a pasta sem ele parecia nova |
+| O atualizador antigo perde a versão anterior guardada se o computador cair no meio da troca | Grava o código novo antes do número da versão, sem registro da troca. Corrigido só no atualizador 2. Teste `defeito conhecido do antigo` |
+| Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
+| Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
+| Depois da perda de todos os registros, exportar para a pasta antiga apagava a última cópia das tabelas. Já existia na 527 | A base nova recomeça do número 1 e não tem salto. Teste `aprendizado ultima copia` |
+| Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
+
+Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 
 ## Corrigidos na rodada P0, publicados na 527
 
@@ -26,7 +37,7 @@ Atualizado em 29/12/2026. Resume causa e correção. A prova completa está no r
 | Rejeitados sem vaga ou interrompidos sumiam das contas | Não entravam em nenhum denominador | `rpc rejeitados casos` |
 | Shadow seguia com lotes de 30 depois de um limite da fonte | Sem pausa nem retomada gradual | `rpc rejeitados no programa` |
 
-A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em 29/12/2026: colapso tratado como fato com um só operador, preço extremo isolado como retorno, peso que dependia de amostra excluída, zero vendas com leitura incompleta, nó sem prova de rede e hora anterior à do conhecimento. Tabela na [seção 13 do relatório](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026). A segunda revisão, sobre `0f8dce9`, achou mais cinco, também corrigidos: [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026).
+A revisão independente de `0fcc758` achou defeitos nos próprios estudos novos, corrigidos em duas rodadas: [seção 13](../../REVISAO-RODADA-P0.md#13-rodada-corretiva-de-29122026) e [seção 14](../../REVISAO-RODADA-P0.md#14-segunda-revisão-independente-de-29122026) do relatório.
 
 **Aberto, espera autorização:** bloco ausente dentro de um lote é aceito como leitura parcial. A correção (`StrictBlocks`) existe, está desligada e exige coorte nova.
 
