@@ -42,7 +42,7 @@ Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REV
 
 ### Rodada P1, execução simulada
 
-Regras X2 desde a P1.1, que não se misturam com as X1. Desligada por padrão, nada publicado. Relatórios: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) e [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md), que confere a conta com uma referência independente. O laboratório 43 do Duet não está no projeto.
+Regras X3 desde a P1.1, que não se misturam com as X1 e as X2. Desligada por padrão, nada publicado. Relatórios: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) e [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md), que confere a conta com uma referência independente. Os 78 valores do laboratório 43 do Duet foram reproduzidos em C# (`p1.1 custos duet 43`). A proximidade com o estudo 10 na BNB Chain vem de premissas que se cancelam e não confirma nenhum dos dois.
 
 | Hipótese | Situação | O que falta |
 |---|---|---|

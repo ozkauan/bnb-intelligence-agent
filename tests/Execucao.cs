@@ -85,9 +85,12 @@ namespace BNBIntelligence {
    var text=ExecSizesText();Check(text.Contains("US$ 1.000")&&text.Split('\n').Length>25,"tabela da tela");string to=Environment.GetEnvironmentVariable("BNB_EXECUCAO_CSV");if(!string.IsNullOrEmpty(to))File.WriteAllLines(to,ExecTable.Csv(),new UTF8Encoding(true));Check(ExecTable.Csv().First().Split(',').Length==ExecTable.Csv().Skip(1).First().Split(',').Length,"colunas da tabela");
   }
   static void ExecJoint(){
-   Func<string,string,string,double,HeldLot> lot=(w,ca,pair,tokens)=>new HeldLot{Wallet=w,Chain="bsc",Address=ca,Pair=pair,Dex="pancakeswap",Tokens=tokens,Cost=tokens,Price=1,Liquidity=10000,SellTax=0};string other="0x"+new string('9',40);
+   Func<string,string,string,double,HeldLot> lot=(w,ca,pair,n)=>new HeldLot{Wallet=w,Chain="bsc",Address=ca,Pair=pair,Dex="pancakeswap",Tokens=n,Cost=n,Price=1,Liquidity=10000,SellTax=0};string other="0x"+new string('9',40);
    var g=JointRisk.Of(new[]{lot("a",CA,PoolA,100),lot("b",CA,PoolA,100),lot("c",CA,PoolB,50),lot("c",other,PoolA,10)});var pool=g.Single(x=>x.Kind==JointRisk.ByPool&&x.Key.Contains(CA)&&x.Key.EndsWith(PoolA.ToLowerInvariant(),StringComparison.OrdinalIgnoreCase));var token=g.Single(x=>x.Kind==JointRisk.ByAsset&&x.Key.Contains(CA));var all=g[0];
-   Check(all.Kind==JointRisk.All&&all.Lots==4&&all.Wallets==3&&all.Cost==260,"total");Check(pool.Wallets==2&&token.Wallets==3&&token.Lots==3,"o mesmo token em tres carteiras e um risco so");var p=ExecPool.Of(1,10000,0);double together=p.Back(200*.9975);Check(Near(pool.Joined.Value,together,1e-9)&&pool.Alone>pool.Joined&&pool.Crowding>0,"vender junto paga menos: "+pool.Alone+" e "+pool.Joined);
+   Check(all.Kind==JointRisk.All&&all.Lots==4&&all.Wallets==3&&all.Cost==260,"total");Check(pool.Wallets==2&&token.Wallets==3&&token.Lots==3,"o mesmo token em tres carteiras e um risco so");
+   double tokens=5000,usd=5000,together=0;foreach(double q in new double[]{100,100}){double paid=usd*q*.9975/(tokens+q*.9975);tokens+=q;usd-=paid;together+=paid;}
+   // The formula of the contract, one sale after the other: the fee of the first one stays in the pool.
+   Check(Near(pool.Joined.Value,together,1e-9)&&pool.Alone>pool.Joined&&pool.Crowding>0,"vender junto paga menos: "+pool.Alone+" e "+pool.Joined);
    var gap=lot("d",CA,PoolA,5);gap.Price=null;g=JointRisk.Of(new[]{lot("a",CA,PoolA,100),gap});Check(g.All(x=>!x.Alone.HasValue&&!x.Joined.HasValue&&x.Unpriced==1),"uma parte sem preco deixa a soma desconhecida, e nao menor");
    var dry=lot("a",CA,PoolA,100);dry.Liquidity=0;Check(JointRisk.Of(new[]{dry})[0].Alone==0&&JointRisk.Of(null).Count==0,"pool vazio vale zero, e isso e conhecido");
    Check(JointRisk.Of(new[]{lot("a","x",PoolA,1),new HeldLot{Wallet="a",Chain="solana",Address="x",Pair=PoolA,Tokens=1,Cost=1}}).Count(x=>x.Kind==JointRisk.ByAsset)==2,"a rede faz parte do ativo");

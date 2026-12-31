@@ -1,6 +1,6 @@
 # Rodada P1, frente D: realismo do Paper Mode
 
-> Corrigido na rodada P1.1, com as regras X2: a curva de lançamento, as carteiras juntas e outros seis pontos. Onde os dois divergirem, vale [REVISAO-P11-CUSTOS](REVISAO-P11-CUSTOS.md).
+> Corrigido na rodada P1.1, com as regras X2 e X3: a curva de lançamento, as carteiras juntas, o limite em que o impacto fica no pool e outros pontos. Onde os dois divergirem, vale [REVISAO-P11-CUSTOS](REVISAO-P11-CUSTOS.md).
 
 30/12/2026. Situação: **em revisão**, sem merge, publicação ou número de build. As opções vêm **desligadas**. Nada daqui muda saldo, ordem, entrada de US$ 5 ou parâmetro.
 
@@ -62,11 +62,11 @@ A tabela completa tem 1.440 linhas (5 mercados, 3 liquidezes, 12 cenários e 8 e
 | O mesmo cálculo serve para outras redes | **Refutada**: em US$ 5, a Ethereum custa 16,76%, quase três vezes o que o agente cobraria | Gas de 30/12/2026 | O gas da Ethereum muda muito em um dia |
 | O custo menor torna o agente rentável | **Inconclusiva**. Custo mais exato não é vantagem | | Três operações reais |
 | O desvio fixo de 1% representa o preço da execução | **Inconclusiva, com sinal contra**. Nas três operações reais com custos gravados, a linha do preço foi a maior de todas em uma delas e inverteu o ganho das outras linhas. A causa provável foi uma venda com cotação que já tinha mudado | Diagnóstico da 521, conferido à parte | 6 de 8 ordens com preço medido, uma sessão, motor antigo. A 524 já corrigiu a cotação repetida |
-| O impacto calculado é exato | **Refutada para entradas grandes**. O agente cobra o impacto nos dois lados. Se ninguém negociar no meio, a venda recebe de volta o próprio impacto, e em US$ 1.000 o custo cai de 9,61% para 2,47% | Conta do pool V2, à mão e em teste | A verdade fica entre os dois limites, e a tela mostra os dois |
+| O impacto calculado é exato | **Refutada para entradas grandes**. O agente cobra o impacto nos dois lados. Se ninguém negociar no meio, a venda recebe de volta o próprio impacto, e em US$ 1.000 o custo cai de 9,61% para 2,46% | Conta do pool V2, à mão e em teste | A verdade fica entre os dois limites, e a tela mostra os dois |
 | Carteiras que compram juntas não se afetam | **Refutada**: três carteiras de US$ 100 no mesmo pool levam o custo da última de 3,25% para 6,24%, com média de 4,75% | Cenário "juntas" | O motor trata cada carteira sozinha |
 | Trocas revertidas são frequentes nas ordens do agente | **Inconclusiva**. Só há taxas de todas as carteiras, com robôs | Fornecedor de robôs, 25/12/2026 | Por isso a falha é um cenário, e não entra na conta principal |
 
-**Estudos do Duet.** Só o PDF da revisão estava acessível, sem os ZIPs originais. No estudo 10, US$ 5 em pool de US$ 10 mil custava 3,29% na BNB, 9,42% na Solana e 9,73% na Ethereum. Aqui: 2,88%, 4,74% e 16,90%. A BNB confere em ordem de grandeza. As outras duas não foram reproduzidas: dependem do gas do dia, do preço da moeda e, na Solana, de o depósito de 0,00204 SOL voltar ou não. O estudo 28 (dividir a ordem multiplica o custo de rede) é a conta das primeiras colunas da tabela, e o risco por ativo, pool e rede virou o "risco somado". O estudo 42 não é usado como prova de resultado. Nenhum código do Duet foi copiado.
+**Estudos do Duet.** Só o PDF da revisão estava acessível, sem os ZIPs originais. No estudo 10, US$ 5 em pool de US$ 10 mil custava 3,29% na BNB, 9,42% na Solana e 9,73% na Ethereum. Aqui: 2,88%, 4,74% e 16,90%. **Nenhum dos três confirma o outro estudo** (corrigido em 31/12/2026, com o laboratório 43). Na BNB os números só ficam próximos porque duas premissas se cancelam: o terminal de 0,95% por lado, que só o estudo 10 cobra, e o desvio fixo de 1%, que só esta conta tem. Na Solana a diferença vem da prioridade com gorjeta e do terminal, e não do depósito de 0,00204 SOL, que o estudo 10 não cobra. Na Ethereum vem do gas. A [comparação](REVISAO-P11-CUSTOS.md#laboratório-43-do-duet) tem os números. O estudo 28 (dividir a ordem multiplica o custo de rede) é a conta das primeiras colunas da tabela, e o risco por ativo, pool e rede virou o "risco somado". O estudo 42 não é usado como prova de resultado. Nenhum código do Duet foi copiado.
 
 ## Como o preço é medido
 

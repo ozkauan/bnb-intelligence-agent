@@ -31,7 +31,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | Tamanho menor no manifesto cortava a tabela, e a exportação dizia que deu certo | O tamanho não era conferido com o conteúdo nem com a sequência |
 | Refazer uma tabela com registros incompletos apagava linhas que só a pasta tinha | Refazer não conferia se faltavam registros |
 | Dois ativos da Solana podiam virar uma só chave (P1). Sem dado afetado | `AssetKey` passava todo endereço para minúsculas. Teste `p1 redes identidade` |
-| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais sete pontos | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
+| O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais onze pontos. O limite "o impacto fica no pool" chegava a mostrar lucro numa retirada de liquidez | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
 
 Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).

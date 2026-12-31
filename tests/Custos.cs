@@ -8,7 +8,7 @@ using System.Threading;
 namespace BNBIntelligence {
  public partial class MainForm {
   static partial void CostTests(Dictionary<string,Action> to,FakeNet net){
-   to["p1.1 custos referencia"]=CostReference;to["p1.1 custos simulador"]=CostSettle;to["p1.1 custos conta"]=CostAccounts;to["p1.1 custos no programa"]=()=>CostLive(net);
+   to["p1.1 custos referencia"]=CostReference;to["p1.1 custos simulador"]=CostSettle;to["p1.1 custos duet 43"]=CostDuet;to["p1.1 custos conta"]=CostAccounts;to["p1.1 custos no programa"]=()=>CostLive(net);
   }
   // Points of the reconciliation that are not a matter of numbers alone.
   static void CostSettle(){
@@ -18,6 +18,8 @@ namespace BNBIntelligence {
    Check(ExecRules.IsCurve(null,CA+":4meme")&&ExecRules.IsCurve("fourmeme",PoolA)&&!ExecRules.IsCurve("pancakeswap",PoolA)&&!ExecRules.IsCurve(null,null)&&new ExecRules{Chain=ChainCosts.Find("solana"),Curve=true}.CurveMinUsd==0,"o minimo e so da curva da BNB Chain");
    // The wallets of a queue: the first pays what it would pay alone, and the last one the most. The mean stays between them.
    double alone=ExecTable.One(v2,calm,50000,100).Net,first=ExecTable.One(v2,three,50000,100,0,0).Net,last=ExecTable.One(v2,three,50000,100).Net,mean=ExecTable.Mean(v2,three,50000,100);Check(Near(alone,first)&&last<mean&&mean<first,"fila: "+first+" "+mean+" "+last);
+   // Without a rise there is no profit, not even when the impact of our purchase stays in the pool and somebody withdraws the liquidity.
+   var gain=ExecTable.Rows().Where(x=>x.Scene.ExitPrice<=1&&x.Scene.ExitSlide<=1&&!(x.Result.Stays<0)).ToArray();Check(gain.Length==0,gain.Length+" linhas com lucro sem alta: "+string.Join(", ",gain.Take(3).Select(x=>x.Result.Id+" "+x.Size+" "+x.Result.Stays)));
    // The limit of the order counts the price that moved and our own other wallets.
    Check(ExecTable.One(v2,three,50000,5).OverBuy==0&&ExecTable.One(v2,three,50000,1000).OverBuy==1&&ExecTable.One(v2,three,50000,1000).OverSell==1&&ExecTable.One(v2,three,50000,1000,0,0).OverBuy==0,"outras carteiras passam do desvio");
    var b=EngineOrder.New(true,5,1,50000,0);var s=EngineOrder.New(false,b.Recorded,1,50000,0);var rules=ExecRules.For("bsc");Func<double?,double?,ExecResult> at=(x,y)=>ExecAccount.Compare(new[]{new ExecLeg{Order=b,FillPrice=x},new ExecLeg{Order=s,FillPrice=y}},rules);
