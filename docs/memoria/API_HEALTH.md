@@ -14,8 +14,8 @@ Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial ant
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
-| `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
-| `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
+| `api.mainnet-beta.solana.com` | Observação (P1) e operação simulada (P2) da Solana, **desligadas** | Não | Só essa rede para. Testado na rede real em 31/12/2026, por minutos |
+| `ethereum-rpc.publicnode.com` | Observação (P1) e operação simulada (P2) da Ethereum, **desligadas** | Não | `eth.drpc.org` assume, depois `rpc.flashbots.net`, os dois nunca testados na rede real. O primeiro foi testado em 31/12/2026, por minutos |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -52,13 +52,17 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 
 - **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto. Elas só contam o que este programa pergunta: outro programa no mesmo endereço de internet fica fora da conta. Depois de um 429 sem prazo, os estudos ficam 610 s sem perguntar, com ou sem a opção (medido em 31/12/2026).
 - **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
+- **As listas do DEX Screener são quase só da Solana:** 26 de 30 perfis, nenhum da Ethereum (31/12/2026). `/latest/dex/pairs/{rede}` aceita 20 a 30 mercados por consulta, e a resposta vale 30 s.
+- **PumpSwap tem reserva virtual.** O preço é (saldo real + reserva virtual) dividido pelo saldo do ativo. Sem ela, o erro foi de 6% a 21%. Ver [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
+
 ## Limites dos nós das outras redes
 
 Vistos em 12/2026. Os da Ethereum vêm de um [teste de terceiros](https://chainstack.com/learn/compare/free-ethereum-rpc/).
 
 | Nó | Limite | O que o programa usa |
 |---|---|---|
-| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção | Até 30 pedidos por minuto |
+| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção. `getTokenAccountsByOwner` em lote foi recusado com 429, e `getMultipleAccounts` não | Até 60 pedidos por minuto |
+| `ethereum-rpc.publicnode.com` | Não publica. Respondeu 10 perguntas por pedido e milhares de blocos de eventos | Até 60 pedidos por minuto, 20 perguntas e 300 blocos |
 | `eth.drpc.org` | 3 perguntas por pedido e 100 blocos de eventos | Até 30 pedidos por minuto |
 | `rpc.flashbots.net` | 200 `eth_call` em 5 minutos | Só reserva, até 4 pedidos por minuto |
 

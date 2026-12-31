@@ -16,6 +16,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 528, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender, contra 5 s. 60 s atrás, 55 s. Raro. Corrigir mexe no motor e espera autorização |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | **Sem sinal de dano** com o limitador atual: uma recusa em cerca de 1.630 pedidos da 521. 78 das 79 recusas citadas na P1 vieram de uma build antiga, sem limitador (P1.1). O limite continua em 6 |
+| A observação da Solana (P1) compara o preço com os saldos sem a reserva virtual do PumpSwap, e aponta diferença onde não há | Só o estudo `rede_solana`, desligado | **Confirmado** em pools reais em 31/12/2026: 0,79 a 0,94. O scanner da P2 já soma a reserva. O estudo antigo não foi corrigido |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |

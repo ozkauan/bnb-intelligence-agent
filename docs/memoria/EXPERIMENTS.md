@@ -116,6 +116,16 @@ Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REV
 | P1-E2 | O custo da rede inviabiliza operações de US$ 5 na Solana ou na Ethereum | Inconclusiva | Dias de leitura real do custo, somados à taxa do pool e ao impacto |
 | P1-E3 | As fontes gratuitas bastam para comparar as três redes | Inconclusiva | Cobertura real por rede. A amostra é só de projetos divulgados |
 
+### Rodada P2: scanner das redes
+
+Evidência em [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| P2-B1 | Uma rede parada prejudica a outra ou as saídas | **Refutada na simulação** | `p2 scanner isolamento`. Falta uma falha real |
+| P2-B2 | As listas do DEX Screener bastam para a Ethereum | **Refutada** na amostra de 31/12/2026 | Nenhum perfil da rede. Os contratos da Uniswap trazem os mercados novos |
+| P2-B3 | Os nós gratuitos aguentam as três redes por dias | Inconclusiva | Só minutos de uso real, sem nenhuma recusa |
+
 ### Rodada P1, investigação de cada operação
 
 Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVISAO-P1-OPERACOES](../../REVISAO-P1-OPERACOES.md).
