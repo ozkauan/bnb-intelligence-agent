@@ -50,11 +50,16 @@ namespace BNBIntelligence {
   public static int S(double v){return Theme.S(v);}
   public static Rectangle Inset(Rectangle r,int x,int y){return new Rectangle(r.X+x,r.Y+y,Math.Max(0,r.Width-2*x),Math.Max(0,r.Height-2*y));}
   public static ContextMenuStrip Menu(params ToolStripItem[] items){
-   var m=new ContextMenuStrip{Renderer=new MenuPainter(),BackColor=Theme.Card,ForeColor=Theme.Text,Font=Theme.Ui(13),ShowImageMargin=true,ShowCheckMargin=false,Padding=Theme.Pad(2,4,2,4)};m.ImageScalingSize=new Size(S(14),S(14));
-   m.Items.AddRange(items);m.Closed+=delegate{if(m.IsHandleCreated)m.BeginInvoke((Action)m.Dispose);};return m;
+   var m=new ContextMenuStrip{Renderer=new MenuPainter(),BackColor=Theme.Over,ForeColor=Theme.Text,Font=Theme.Ui(13),ShowImageMargin=true,ShowCheckMargin=false,Padding=Theme.Pad(4,6,4,6)};m.ImageScalingSize=new Size(S(14),S(14));
+   Theme.RoundCorners(m);m.Items.AddRange(items);m.Closed+=delegate{if(m.IsHandleCreated)m.BeginInvoke((Action)m.Dispose);};return m;
   }
   public static ToolStripMenuItem Item(string text,Action click,bool on=false,bool enabled=true,string keys=null){
-   var i=new ToolStripMenuItem(text){ForeColor=enabled?Theme.Text:Theme.Text3,Checked=on,Enabled=enabled,Padding=Theme.Pad(0,3,0,3),ShortcutKeyDisplayString=keys};i.Click+=delegate{Try(click);};return i;
+   var i=new ToolStripMenuItem(text){ForeColor=enabled?Theme.Text:Theme.Text3,Checked=on,Enabled=enabled,Padding=Theme.Pad(0,5,0,5),ShortcutKeyDisplayString=keys};i.Click+=delegate{Try(click);};return i;
+  }
+  // The short explanations of the native buttons, with the same look of the others.
+  public static void Dress(ToolTip t){
+   t.OwnerDraw=true;t.InitialDelay=380;t.Popup+=delegate(object s,PopupEventArgs e){string text=t.GetToolTip(e.AssociatedControl);int w=Math.Min(S(300),Draw.Width(text,Theme.Ui(12))+2);e.ToolTipSize=new Size(w+S(20),Draw.WrapHeight(text,Theme.Ui(12),w)+S(14));};
+   t.Draw+=delegate(object s,DrawToolTipEventArgs e){Draw.Fill(e.Graphics,e.Bounds,Theme.Over);e.Graphics.DrawRectangle(Theme.Pen(Theme.BorderStrong),e.Bounds.X,e.Bounds.Y,e.Bounds.Width-1,e.Bounds.Height-1);Draw.Wrap(e.Graphics,e.ToolTipText,Theme.Ui(12),new Rectangle(e.Bounds.X+S(10),e.Bounds.Y+S(6),e.Bounds.Width-S(18),e.Bounds.Height-S(8)),Theme.Text);};
   }
   public static ToolStripItem Line(){return new ToolStripSeparator();}
   public static ToolStripItem Head(string text){return new ToolStripMenuItem(text){Enabled=false,ForeColor=Theme.Text3,Font=Theme.Ui(11,true)};}
@@ -63,12 +68,12 @@ namespace BNBIntelligence {
 
  public sealed class MenuPainter:ToolStripProfessionalRenderer {
   public MenuPainter(){RoundedEdges=false;}
-  protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Theme.Card);}
+  protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Theme.Over);}
   protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){}
   protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){e.Graphics.DrawRectangle(Theme.Pen(Theme.BorderStrong),0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);}
-  protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){Draw.LineH(e.Graphics,Theme.S(8),e.Item.Height/2,e.Item.Width-Theme.S(16),Theme.Border);}
-  protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){if(e.Item.Selected&&e.Item.Enabled)Draw.Box(e.Graphics,new Rectangle(Theme.S(3),0,e.Item.Width-Theme.S(6),e.Item.Height),Theme.Hover,null,4);}
-  protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){Icons.Paint(e.Graphics,"check",Theme.S(8),(e.Item.Height-Theme.S(14))/2,14,Theme.Gold);}
+  protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){Draw.LineH(e.Graphics,Theme.S(12),e.Item.Height/2,e.Item.Width-Theme.S(24),Theme.BorderStrong);}
+  protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){if(e.Item.Selected&&e.Item.Enabled)Draw.Box(e.Graphics,new Rectangle(Theme.S(6),0,e.Item.Width-Theme.S(12),e.Item.Height),Theme.Pressed,null,8);}
+  protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){Icons.Paint(e.Graphics,"check",Theme.S(13),(e.Item.Height-Theme.S(14))/2,14,Theme.Focus);}
   protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.ForeColor;base.OnRenderItemText(e);}
   protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){e.ArrowColor=Theme.Text2;base.OnRenderArrow(e);}
  }
@@ -77,7 +82,7 @@ namespace BNBIntelligence {
  public sealed class TipWindow:Form {
   static TipWindow current;static readonly Timer Delay=new Timer{Interval=380};static Control owner;static HitArea area;static bool wired;
   Tip tip;const int Wide=292;
-  TipWindow(){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Card;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);}
+  TipWindow(){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Over;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);Theme.RoundCorners(this);}
   protected override bool ShowWithoutActivation{get{return true;}}
   protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x00000080|0x00000020|0x00000008;return p;}}
   public static void Request(Control from,HitArea h){
@@ -102,7 +107,7 @@ namespace BNBIntelligence {
   static int RowHeight(TipRow r,int width){return Math.Max(Theme.S(20),Draw.WrapHeight(r.Value,Theme.Ui(12),width-Theme.S(84))+Theme.S(4));}
   protected override void OnPaint(PaintEventArgs e){if(tip!=null)Paint(e.Graphics,tip,ClientRectangle);}
   internal static void Paint(Graphics g,Tip t,Rectangle box){
-   Draw.Fill(g,box,Theme.Card);g.DrawRectangle(Theme.Pen(Theme.BorderStrong),box.X,box.Y,box.Width-1,box.Height-1);
+   Draw.Fill(g,box,Theme.Over);g.DrawRectangle(Theme.Pen(Theme.BorderStrong),box.X,box.Y,box.Width-1,box.Height-1);
    int pad=Theme.S(12),x=box.X+pad,y=box.Y+pad,w=box.Width-2*pad;
    if(t.Rows.Count==0&&t.Body==null){Draw.Wrap(g,t.Title,Theme.Ui(12),new Rectangle(box.X+Theme.S(10),box.Y+Theme.S(6),box.Width-Theme.S(16),box.Height-Theme.S(8)),Theme.Text);return;}
    Draw.Text(g,t.Title,Theme.Ui(13,true),new Rectangle(x,y,w,Theme.S(16)),Theme.Text);y+=Theme.S(20);
@@ -145,7 +150,7 @@ namespace BNBIntelligence {
  public sealed class Deck:Panel {
   sealed class Slot {public Control Item;public double Weight;public int Size,Min;public bool Fixed;}
   readonly List<Slot> slots=new List<Slot>();readonly bool column;int gap;int drag=-1,start;Point origin;public Action Resized;public bool Locked;
-  public Deck(bool vertical,int spacing=6){column=vertical;gap=spacing;DoubleBuffered=true;BackColor=Theme.Bg;Dock=DockStyle.Fill;Margin=new Padding(0);}
+  public Deck(bool vertical,int spacing=6){column=vertical;gap=spacing;DoubleBuffered=true;ResizeRedraw=true;BackColor=Theme.Bg;Dock=DockStyle.Fill;Margin=new Padding(0);}
   public Control Priority; // gets at least its minimum, taken from the others
   public Deck Add(Control c,double weight,int min=80){c.Dock=DockStyle.None;slots.Add(new Slot{Item=c,Weight=weight,Min=min});Controls.Add(c);return this;}
   public Deck AddFixed(Control c,int size,int min=0){c.Dock=DockStyle.None;slots.Add(new Slot{Item=c,Size=size,Min=min==0?size:min,Fixed=true});Controls.Add(c);return this;}
@@ -163,7 +168,11 @@ namespace BNBIntelligence {
    int rest=left,last=-1;for(int i=0;i<open.Length;i++)if(!open[i].Fixed){size[i]=Math.Max(0,(int)(left*open[i].Weight/total));rest-=size[i];last=i;}
    if(last>=0)size[last]=Math.Max(0,size[last]+rest);
    for(int i=0;i<open.Length;i++)if(open[i].Item==Priority){int missing=Theme.S(open[i].Min)-size[i];for(int j=0;j<open.Length&&missing>0;j++){if(j==i||open[j].Fixed)continue;int take=Math.Min(missing,Math.Max(0,size[j]-Theme.S(open[j].Min)));size[j]-=take;size[i]+=take;missing-=take;}}
-   int at=0;for(int i=0;i<open.Length;i++){open[i].Item.Bounds=column?new Rectangle(0,at,ClientSize.Width,size[i]):new Rectangle(at,0,size[i],ClientSize.Height);at+=size[i]+space;}
+   int at=0;for(int i=0;i<open.Length;i++){open[i].Item.Bounds=column?new Rectangle(0,at,ClientSize.Width,size[i]):new Rectangle(at,0,size[i],ClientSize.Height);at+=size[i]+space;}Invalidate();
+  }
+  // The parts are told apart by one thin line in the middle of the space, which is also where the divider is dragged.
+  protected override void OnPaint(PaintEventArgs e){
+   base.OnPaint(e);var open=Open();for(int i=0;i<open.Length-1;i++){var b=open[i].Item.Bounds;int at=(column?b.Bottom:b.Right)+Theme.S(gap)/2;if(column)Draw.LineH(e.Graphics,0,at,Width,Theme.Border);else Draw.LineV(e.Graphics,at,0,Height,Theme.Border);}
   }
   int Divider(Point p){if(Locked)return -1;var open=Open();int v=column?p.Y:p.X;for(int i=0;i<open.Length-1;i++){var b=open[i].Item.Bounds;int end=column?b.Bottom:b.Right;if(v>=end-1&&v<=end+Theme.S(gap)+1&&!(open[i].Fixed&&open[i].Min==open[i].Size)&&!(open[i+1].Fixed&&open[i+1].Min==open[i+1].Size))return i;}return -1;}
   protected override void OnMouseMove(MouseEventArgs e){

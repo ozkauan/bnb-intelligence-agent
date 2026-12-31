@@ -57,32 +57,39 @@ namespace BNBIntelligence {
   }
 
   // ---- Pulse
-  readonly List<TokenColumn> pulseColumns=new List<TokenColumn>();TokenTable pulseTable;TextField pulseSearch;ActionButton panelButton,cardsButton,tableButton,ignoredButton,densityButton,columnsButton,metricsButton;Deck pulseDeck;Panel pulseBody;int pulseWaiting;
+  readonly List<TokenColumn> pulseColumns=new List<TokenColumn>();TokenTable pulseTable;TextField pulseSearch;ActionButton panelButton,cardsButton,tableButton,ignoredButton,viewButton;PageBar pulseBar;Deck pulseDeck;Panel pulseBody;int pulseWaiting;
   Control BuildPulse(){
-   pulseDeck=new Deck(false,8);foreach(var p in Prefs.Columns){var c=new TokenColumn(this,p);pulseColumns.Add(c);pulseDeck.Add(c,1,300);}if(Prefs.ColumnWeights!=null)pulseDeck.Weights=Prefs.ColumnWeights;foreach(var c in pulseColumns)pulseDeck.Show(c,!c.Settings.Hidden);pulseDeck.Resized=delegate{Prefs.ColumnWeights=pulseDeck.Weights;SavePrefs();};
+   pulseDeck=new Deck(false,1){BackColor=Theme.Border};foreach(var p in Prefs.Columns){var c=new TokenColumn(this,p);pulseColumns.Add(c);pulseDeck.Add(c,1,300);}if(Prefs.ColumnWeights!=null)pulseDeck.Weights=Prefs.ColumnWeights;foreach(var c in pulseColumns)pulseDeck.Show(c,!c.Settings.Hidden);pulseDeck.Resized=delegate{Prefs.ColumnWeights=pulseDeck.Weights;SavePrefs();};
    pulseTable=new TokenTable(this,()=>Prefs,Prefs.Radar){Visible=false};pulseTable.Sorted=delegate{SavePrefs();RenderPulse(true);};pulseTable.Columns=EditColumns;
    pulseBody=new Panel{BackColor=Theme.Bg};pulseBody.Controls.Add(pulseDeck);pulseBody.Controls.Add(pulseTable);
-   cardsButton=B("Cards",()=>TableMode(false),Tone.Quiet,"layout-grid");tableButton=B("Tabela",()=>TableMode(true),Tone.Quiet,"list");densityButton=B(Prefs.Density,OpenDensity,Tone.Quiet,"layers");metricsButton=B("Métricas",()=>EditMetrics(),Tone.Quiet,"sliders-horizontal");columnsButton=B("Colunas",OpenColumns,Tone.Quiet,"columns-3");
-   ignoredButton=B("",ToggleIgnored,Tone.Quiet,"eye-off");pulseSearch=new TextField(230,"Ticker, nome, CA ou pool","search");pulseSearch.Box.TextChanged+=delegate{RenderPulse(true);};panelButton=B("Painel",()=>ToggleInspector(!Prefs.InspectorOpen),Tone.Quiet,"panel-right");panelButton.On=Prefs.InspectorOpen;
-   var bar=Strip(cardsButton,tableButton,pulseSearch,densityButton,metricsButton,columnsButton,B("Atualizar",async delegate{await Scan();},Tone.Quiet,"refresh-cw"),ignoredButton,panelButton);bar.Padding=Theme.Pad(0,8,0,4);
+   cardsButton=B("Cartões",()=>TableMode(false),Tone.Segment,"layout-grid");tableButton=B("Tabela",()=>TableMode(true),Tone.Segment,"list");viewButton=B("Exibição",()=>OpenView(viewButton),Tone.Ghost,"sliders-horizontal");
+   ignoredButton=B("",ToggleIgnored,Tone.Quiet,"eye-off");pulseSearch=new TextField(280,"Ticker, nome, CA ou pool","search");pulseSearch.Box.TextChanged+=delegate{RenderPulse(true);};panelButton=PanelButton();
+   pulseBar=Page("Pulse",null,new Control[]{ignoredButton,pulseSearch,new SegmentBar(cardsButton,tableButton),viewButton,RefreshButton(),panelButton},true);var bar=pulseBar;
    PulseMode();return Stack(pulseBody,bar);
   }
+  // The same two commands exist on every page that shows tokens.
+  ActionButton RefreshButton(){var b=B("",async delegate{await Scan();},Tone.Quiet,"refresh-cw");b.AccessibleName="Atualizar agora";tips.SetToolTip(b,"Atualizar agora");return b;}
+  readonly List<ActionButton> panelButtons=new List<ActionButton>();
+  ActionButton PanelButton(){var b=B("",()=>ToggleInspector(!Prefs.InspectorOpen),Tone.Quiet,"panel-right");b.On=Prefs.InspectorOpen;b.AccessibleName="Painel do token";tips.SetToolTip(b,"Mostrar ou recolher o painel do token (Esc recolhe)");panelButtons.Add(b);return b;}
   void PulseMode(){
-   bool table=Prefs.TableMode;pulseDeck.Visible=!table;pulseTable.Visible=table;cardsButton.On=!table;tableButton.On=table;pulseSearch.Visible=table;densityButton.Set(Prefs.Density,Tone.Quiet,"layers");densityButton.Fit();int n=Prefs.Ignored.Count;ignoredButton.Visible=n>0;ignoredButton.On=Prefs.ShowIgnored;ignoredButton.Set((Prefs.ShowIgnored?"Mostrando ocultos ":"Ocultos ")+n,Tone.Quiet,"eye-off");ignoredButton.Fit();foreach(var b in new[]{cardsButton,tableButton,ignoredButton})b.Invalidate();
+   bool table=Prefs.TableMode;pulseDeck.Visible=!table;pulseTable.Visible=table;cardsButton.On=!table;tableButton.On=table;int n=Prefs.Ignored.Count;ignoredButton.On=Prefs.ShowIgnored;ignoredButton.Set((Prefs.ShowIgnored?"Mostrando ocultos ":"Ocultos ")+n,Tone.Quiet,"eye-off");ignoredButton.Fit();pulseBar.Show(pulseSearch,table);pulseBar.Show(ignoredButton,n>0);foreach(var b in new[]{cardsButton,tableButton,ignoredButton})b.Invalidate();
   }
   void TableMode(bool table){Prefs.TableMode=table;SavePrefs();PulseMode();RenderPulse(true);}
   void ToggleIgnored(){Prefs.ShowIgnored=!Prefs.ShowIgnored;SavePrefs();PulseMode();RenderTokens();}
-  void OpenDensity(){Ui.Drop(densityButton,Ui.Menu(new[]{"Compacto","Normal","Expandido"}.Select(d=>(ToolStripItem)Ui.Item(d,()=>{Prefs.Density=d;SavePrefs();PulseMode();RenderPulse(true);},Prefs.Density==d)).ToArray()),densityButton.ClientRectangle);}
-  void OpenColumns(){
-   if(Prefs.TableMode){EditColumns();return;}
-   var items=new List<ToolStripItem>{Ui.Head("Colunas visíveis")};foreach(var c in pulseColumns){var x=c;items.Add(Ui.Item(x.Settings.View,()=>ShowColumn(x,x.Settings.Hidden),!x.Settings.Hidden,x.Settings.Hidden||pulseColumns.Count(y=>!y.Settings.Hidden)>1));}
-   items.Add(Ui.Line());items.Add(Ui.Item("Restaurar colunas e larguras",()=>{var d=UiPrefs.DefaultColumns();for(int i=0;i<pulseColumns.Count;i++){var s=pulseColumns[i].Settings;s.View=d[i].View;s.Sort=d[i].Sort;s.Ascending=false;s.Preset="Todos";s.Filter=new VisualFilter();ShowColumn(pulseColumns[i],true);}pulseDeck.Weights=new double[]{1,1,1};Prefs.ColumnWeights=null;SavePrefs();RenderPulse(true);}));Ui.Drop(columnsButton,Ui.Menu(items.ToArray()),columnsButton.ClientRectangle);
+  // Everything about how the lists look, in one menu. None of it reaches the agent.
+  void OpenView(ActionButton near){
+   bool table=Prefs.TableMode||!Showing("Pulse");var items=new List<ToolStripItem>{Ui.Head("Densidade")};foreach(var d in new[]{"Compacto","Normal","Expandido"}){string name=d;items.Add(Ui.Item(d,()=>{Prefs.Density=name;SavePrefs();PulseMode();RenderPage();},Prefs.Density==d));}
+   items.Add(Ui.Line());items.Add(Ui.Item("Métricas dos cartões…",EditMetrics));items.Add(Ui.Item("Colunas da tabela…",EditColumns));
+   if(!table){items.Add(Ui.Line());items.Add(Ui.Head("Colunas visíveis"));foreach(var c in pulseColumns){var x=c;items.Add(Ui.Item(x.Settings.View,()=>ShowColumn(x,x.Settings.Hidden),!x.Settings.Hidden,x.Settings.Hidden||pulseColumns.Count(y=>!y.Settings.Hidden)>1));}
+    items.Add(Ui.Item("Restaurar colunas e larguras",()=>{var d=UiPrefs.DefaultColumns();for(int i=0;i<pulseColumns.Count;i++){var s=pulseColumns[i].Settings;s.View=d[i].View;s.Sort=d[i].Sort;s.Ascending=false;s.Preset="Todos";s.Filter=new VisualFilter();ShowColumn(pulseColumns[i],true);}pulseDeck.Weights=new double[]{1,1,1};Prefs.ColumnWeights=null;SavePrefs();RenderPulse(true);}));}
+   viewNear=near;Ui.Drop(near,Ui.Menu(items.ToArray()),near.ClientRectangle);
   }
+  Control viewNear;
   void ShowColumn(TokenColumn c,bool on){c.Settings.Hidden=!on;pulseDeck.Show(c,on);SavePrefs();RenderPulse(false);}
   internal void HideColumn(ColumnPrefs p){var c=pulseColumns.FirstOrDefault(x=>x.Settings==p);if(c!=null)ShowColumn(c,false);}
   internal static string[] SetupNames{get{return StrategyNames;}}
-  internal void EditMetrics(){Choices("Métricas dos cards",TokenMetrics.All.Select(m=>m.Key).ToArray(),Prefs.Metrics,0,k=>TokenMetrics.Get(k).Label,TokenMetrics.Defaults,metricsButton);}
-  void EditColumns(){Choices("Colunas da tabela",TokenTable.All.Select(f=>f.Key).ToArray(),Prefs.TableColumns,1,k=>TokenTable.All.First(f=>f.Key==k).Label,TokenTable.Defaults,columnsButton);}
+  internal void EditMetrics(){Choices("Métricas dos cards",TokenMetrics.All.Select(m=>m.Key).ToArray(),Prefs.Metrics,0,k=>TokenMetrics.Get(k).Label,TokenMetrics.Defaults,viewNear);}
+  void EditColumns(){Choices("Colunas da tabela",TokenTable.All.Select(f=>f.Key).ToArray(),Prefs.TableColumns,1,k=>TokenTable.All.First(f=>f.Key==k).Label,TokenTable.Defaults,viewNear);}
   void Choices(string title,string[] all,List<string> on,int least,Func<string,string> name,string[] defaults,Control near){var f=new ChoiceList(title,all,on,least,name,defaults,()=>{SavePrefs();RenderPage();});if(near==null||!near.Visible)near=header;f.Place(near,near.ClientRectangle);f.Show(this);}
   void RenderPulse(bool force=false){
    if(pulseTable==null||!Showing("Pulse"))return;if(!Prefs.TableMode){foreach(var c in pulseColumns)if(!c.Settings.Hidden){if(force)c.Refresh(true);else c.Load(shownViews);}return;}
@@ -100,7 +107,7 @@ namespace BNBIntelligence {
   void Choose(Token t){selected=t;string a=t.Address;foreach(var c in pulseColumns){c.List.Selected=a;c.List.Invalidate();}foreach(var table in new[]{pulseTable,radar})if(table!=null){table.Selected=a;table.Invalidate();}ShowQuote();RenderInspector();if(Showing("Investigador"))ShowDetail();}
   public void Pick(TokenView v){Choose(Live(v));}
   public void OpenToken(TokenView v){Choose(Live(v));Go("Investigador");}
-  public void ToggleFavorite(TokenView v){bool on=UiPrefs.Flip(Prefs.Favorites,v.Address);SavePrefs();Notify(on?v.Symbol+" nos favoritos":v.Symbol+" saiu dos favoritos","star",Theme.Gold,false);RenderTokens();RenderInspector();}
+  public void ToggleFavorite(TokenView v){bool on=UiPrefs.Flip(Prefs.Favorites,v.Address);SavePrefs();Notify(on?v.Symbol+" nos favoritos":v.Symbol+" saiu dos favoritos","star",Theme.Focus,false);RenderTokens();RenderInspector();}
   public void CopyText(string text,string what){if(string.IsNullOrEmpty(text))return;Clipboard.SetText(text);Notify(what,"check",Theme.Green,false);}
   public void OpenLink(string url){Uri u;if(Uri.TryCreate(url,UriKind.Absolute,out u)&&(u.Scheme=="https"||u.Scheme=="http"))using(Process.Start(u.AbsoluteUri)){}}
   public Bitmap Picture(Token t){return images==null?null:images.Get(t.Image);}
@@ -109,6 +116,7 @@ namespace BNBIntelligence {
    Ui.Menu(Ui.Head(v.Symbol+"  "+Fmt.Short(v.Address)),Ui.Item("Investigar",()=>OpenToken(v)),Ui.Item("Por que o agente decidiu assim",()=>Explain(v)),Ui.Item("Simular compra…",OpenTicket),Ui.Line(),
     Ui.Item("Copiar contrato",()=>CopyText(v.Address,"Contrato copiado")),Ui.Item("Copiar pool",()=>CopyText(t.Pair,"Pool copiado"),false,!string.IsNullOrEmpty(t.Pair)),Ui.Line(),
     Ui.Item(v.Favorite?"Remover dos favoritos":"Favoritar",()=>ToggleFavorite(v)),Ui.Item(followed?"Parar de acompanhar":"Acompanhar na lista",()=>{UiPrefs.Flip(Prefs.Follow,low);SavePrefs();RenderTokens();}),Ui.Item(hidden?"Voltar a mostrar":"Ocultar da interface",()=>{UiPrefs.Flip(Prefs.Ignored,low);SavePrefs();PulseMode();RenderTokens();Notify(hidden?v.Symbol+" voltou às listas":v.Symbol+" oculto só na interface. O agente continua avaliando.","eye-off",Theme.Cyan,false);}),Ui.Line(),
+    Ui.Item("Site declarado pelo projeto",()=>OpenLink(t.Site),false,!string.IsNullOrEmpty(t.Site)),Ui.Item("Perfil no X declarado",()=>OpenLink(t.Twitter),false,!string.IsNullOrEmpty(t.Twitter)),Ui.Item("Telegram declarado",()=>OpenLink(t.Telegram),false,!string.IsNullOrEmpty(t.Telegram)),Ui.Line(),
     Ui.Item("Abrir no DexScreener",()=>OpenLink("https://dexscreener.com/bsc/"+(pool?t.Pair:v.Address))),Ui.Item("Abrir no BscScan",()=>OpenLink("https://bscscan.com/token/"+v.Address)),Ui.Item("Abrir na Axiom",()=>OpenLink("https://axiom.trade/meme/"+(pool?t.Pair:v.Address)+"?chain=bnb"))).Show(Cursor.Position);
   }
   void Explain(TokenView v){
@@ -122,6 +130,7 @@ namespace BNBIntelligence {
   void RenderInspector(){if(inspector==null||!work.Shown(inspector))return;inspector.Set(selected==null?null:Report(selected));}
   // Blocks of this token in the wallet of the agent that got furthest with it.
   internal List<Blocker> TokenBlockers(Token t){List<Blocker> list=null;foreach(var n in ActiveBookNames())ViewBook(n,()=>{var x=KnownBlockers(t);if(list==null||x.Count<list.Count)list=x;});return list??new List<Blocker>();}
+  static readonly string[] ReportCosts={"Análise indisponível","Custo de entrar e sair","Alta para empatar","Alta até o take profit","Queda até o stop"};
   internal TokenReport Report(Token t){
    var r=new TokenReport{View=ViewOf(t)};var active=ActiveBookNames();string name=active.Length==0?"Conservador":active.FirstOrDefault(n=>{bool ok=false;ViewBook(n,()=>ok=MarketPrefilter(t)==null);return ok;})??active[0];
    ViewBook(name,()=>{
@@ -149,7 +158,7 @@ namespace BNBIntelligence {
    var bt=t.EffectiveBuyTax;var st=t.EffectiveSellTax;safe("Impostos",!bt.HasValue||!st.HasValue?(bool?)null:bt<=5&&st<=5,Fmt.Pct(bt)+" compra, "+Fmt.Pct(st)+" venda");safe("Poderes do dono",!string.IsNullOrEmpty(t.OwnerRisks)?false:audit&&string.IsNullOrEmpty(t.OwnerMissing)?(bool?)true:null,!string.IsNullOrEmpty(t.OwnerRisks)?t.OwnerRisks:audit&&string.IsNullOrEmpty(t.OwnerMissing)?"sem alerta":"não verificado");
    var pm=t.Permission;bool rpc=pm!=null&&pm.Fresh(t);safe("Leitura direta no RPC",!rpc?(bool?)null:pm.NoCode||pm.Paused==true?false:pm.HasCode?(bool?)true:null,!rpc?"não consultado":pm.NoCode?"endereço sem contrato":pm.Paused==true?"pausado":pm.Proxy?"indício de proxy":pm.HasCode?"contrato encontrado":"sem resposta");
    safe("Top holders",!t.EffectiveTop.HasValue?(bool?)null:t.EffectiveTop<=(double)agentTop.Value,Fmt.Pct(t.EffectiveTop)+" / máx. "+agentTop.Value+"%");var hs=HolderState(t);safe("Leitura dos holders",hs.Stage==HolderStage.Done?(bool?)true:hs.Stage==HolderStage.Rejected||hs.Stage==HolderStage.Contradictory?(bool?)false:null,hs.Label+". "+hs.Detail);safe("Criador",!t.Dev.HasValue?(bool?)null:t.Dev<=(double)agentDev.Value,Fmt.Pct(t.Dev)+" / máx. "+agentDev.Value+"%");safe("LP bloqueada",!t.LP.HasValue?(bool?)null:t.LP>=80,t.LP.HasValue?Fmt.Pct(t.LP,0)+" informado, não é regra do agente":"não informado");
-   string shown=Convert.ToString(portfolioView.SelectedItem);foreach(var b in books.OrderByDescending(b=>b.Key==shown)){var pos=b.Value.Positions.FirstOrDefault(x=>string.Equals(x.Address,t.Address,StringComparison.OrdinalIgnoreCase));if(pos==null)continue;r.Position=pos;r.Wallet=Names.Label(b.Key);r.PositionPnl=MarkValue(pos)-pos.Cost;break;}
+   r.Costs=ViableRows(Viable(t)).Where(x=>ReportCosts.Contains(Convert.ToString(x.Cells[0]))).ToList();string shown=Convert.ToString(portfolioView.SelectedItem);foreach(var b in books.OrderByDescending(b=>b.Key==shown)){var pos=b.Value.Positions.FirstOrDefault(x=>string.Equals(x.Address,t.Address,StringComparison.OrdinalIgnoreCase));if(pos==null)continue;r.Position=pos;r.Wallet=Names.Label(b.Key);r.PositionPnl=MarkValue(pos)-pos.Cost;break;}
    return r;
   }
  }

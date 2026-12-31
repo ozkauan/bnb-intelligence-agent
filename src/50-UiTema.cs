@@ -10,10 +10,17 @@ namespace BNBIntelligence {
  // Design tokens. Every color, size and font of the interface comes from here; screens never create their own.
  // Sizes are logical pixels (96 dpi) converted by S(). See DESIGN-SYSTEM.md.
  public static class Theme {
-  public static readonly Color Bg=Hex(0x0B0D10),BgAlt=Hex(0x101217),Panel=Hex(0x15181E),Card=Hex(0x191C23),Hover=Hex(0x20242D),Pressed=Hex(0x272C37);
-  public static readonly Color Border=Hex(0x282D37),BorderStrong=Hex(0x363D49);
-  public static readonly Color Text=Hex(0xF1F3F6),Text2=Hex(0xA0A8B8),Text3=Hex(0x858DA0);
-  public static readonly Color Gold=Hex(0xF3BA2F),Blue=Hex(0x5277FF),BlueText=Hex(0x8AA2FF),Green=Hex(0x22D3A1),Red=Hex(0xFF5268),Amber=Hex(0xF5B942),Purple=Hex(0xA78BFA),Cyan=Hex(0x38BDF8);
+  // Black and orange of ZIKAO. Panels sit on the background and are told apart by thin lines, not by boxes.
+  public static readonly Color Bg=Hex(0x0B0706),BgAlt=Hex(0x15110F),Panel=Bg,Card=Hex(0x1C1816),Over=Hex(0x1F1B19),Hover=Hex(0x231F1D),Pressed=Hex(0x38322F),Selected=Hex(0x2C1A0D),Soft=Hex(0x3E210D);
+  public static readonly Color Border=Hex(0x23201D),BorderStrong=Hex(0x312D2B),Track=Hex(0x4B4745);
+  public static readonly Color Text=Hex(0xEEECEB),Text2=Hex(0xB5B0AD),Text3=Hex(0x979290),Off=Hex(0x706A67),Ivory=Hex(0xE3D5CB);
+  // Gold is the orange of the actions (the name is older than the brand). Focus is the same orange, light enough to be read as text.
+  public static readonly Color Gold=Hex(0xFE6B04),GoldHover=Hex(0xFE7F27),GoldDown=Hex(0xD05703),OnGold=Hex(0x0B0706),Focus=Hex(0xFE843D);
+  // Meanings. A state is never told only by its color: there is always a sign, an icon or a word beside it.
+  public static readonly Color Blue=Hex(0x7F9FDB),BlueText=Blue,Cyan=Blue,Green=Hex(0x5BEDC9),Red=Hex(0xEB4E75),Amber=Hex(0xFAEB66),Purple=Hex(0xAD85DA),Danger=Hex(0xD22B42);
+  // The simulation badge has a color of its own, that nothing else uses. ChainMark is only for the sign of BNB Chain.
+  public static readonly Color Paper=Hex(0xC6BDA9),OnPaper=Hex(0x17150F),ChainMark=Hex(0xF0B90B);
+  public const int Gutter=20;
   public static float Scale=1f;
   public static bool Animations=true;
 
@@ -60,6 +67,12 @@ namespace BNBIntelligence {
   public static void DarkTitle(Form f){
    if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return;
    int on=1;try{if(DwmSetWindowAttribute(f.Handle,20,ref on,4)!=0)DwmSetWindowAttribute(f.Handle,19,ref on,4);}catch(Exception){}
+  }
+  // Rounded corners of the floating windows. Windows 11 draws them; older versions ignore the call and keep the corners square.
+  public static void RoundCorners(Control c){
+   if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return;
+   EventHandler apply=delegate{int round=2;try{DwmSetWindowAttribute(c.Handle,33,ref round,4);}catch(Exception){}};
+   if(c.IsHandleCreated)apply(c,EventArgs.Empty);c.HandleCreated+=apply;
   }
   // Dark native scroll bars (Windows 10 1809 or newer). Older versions ignore it and keep the light ones.
   public static void DarkScroll(Control c){
@@ -133,7 +146,7 @@ namespace BNBIntelligence {
    var p=new GraphicsPath();int d=Math.Min(radius*2,Math.Min(r.Width,r.Height));if(d<2){p.AddRectangle(r);return p;}
    p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;
   }
-  public static void Box(Graphics g,Rectangle r,Color fill,Color? border=null,double radius=6,bool dash=false){
+  public static void Box(Graphics g,Rectangle r,Color fill,Color? border=null,double radius=8,bool dash=false){
    if(g==null||r.Width<=1||r.Height<=1)return;
    var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
    using(var p=Round(new Rectangle(r.X,r.Y,r.Width-1,r.Height-1),Theme.S(radius))){
@@ -147,6 +160,15 @@ namespace BNBIntelligence {
   public static void LineV(Graphics g,int x,int y,int height,Color c){Fill(g,new Rectangle(x,y,1,height),c);}
   public static void Dot(Graphics g,int x,int y,int size,Color c){
    if(g==null)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;g.FillEllipse(Theme.Brush(c),x,y,size,size);g.SmoothingMode=old;
+  }
+  // Sign of BNB Chain in the lists: a small diamond, not the logo of the network.
+  public static void Diamond(Graphics g,Rectangle r){
+   if(g==null)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;float x=r.X,y=r.Y,w=r.Width,h=r.Height;
+   g.FillPolygon(Theme.Brush(Theme.ChainMark),new[]{new PointF(x+w/2,y),new PointF(x+w,y+h/2),new PointF(x+w/2,y+h),new PointF(x,y+h/2)});g.SmoothingMode=old;
+  }
+  // Focus of the keyboard, the same in every control.
+  public static void Ring(Graphics g,Rectangle r,double radius){
+   if(g==null)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;using(var p=Round(new Rectangle(r.X+1,r.Y+1,r.Width-3,r.Height-3),Theme.S(radius)))g.DrawPath(Theme.Pen(Theme.Focus,20),p);g.SmoothingMode=old;
   }
   public static void Bar(Graphics g,Rectangle r,double? percent,Color c){
    if(g==null)return;Box(g,r,Theme.Border,null,2);if(!Fmt.Known(percent))return;

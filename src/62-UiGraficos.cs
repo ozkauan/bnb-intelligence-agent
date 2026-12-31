@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 
 namespace BNBIntelligence {
+ // Now = the last price, which is a line across the chart with its value on an ivory label. The other levels are dotted, with the name on the left and the price on the axis.
  public sealed class ChartLevel {public double Price;public string Label;public Color Tint;public bool Dash=true;}
  public sealed class ChartMark {public DateTime Time;public double Price;public bool Buy;public string Text;}
 
@@ -28,38 +29,38 @@ namespace BNBIntelligence {
   string Money(double v){return MarketCap&&Supply.HasValue?Fmt.Usd(v*Unit):Fmt.Price(v);}
   protected override void Render(Graphics g){
    if(bars.Length<2){Icons.Paint(g,"chart-candlestick",Width/2-Theme.S(12),Height/2-Theme.S(34),24,Theme.BorderStrong);TextRenderer.DrawText(g,EmptyText,Theme.Ui(13),new Rectangle(Theme.S(20),Height/2,Math.Max(10,Width-Theme.S(40)),Theme.S(60)),Theme.Text3,TextFormatFlags.HorizontalCenter|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);return;}
-   int axis=Theme.S(82),foot=Theme.S(22),top=Theme.S(30),w=Math.Max(10,Width-axis),h=Math.Max(10,Height-foot-top),vol=h/5,price=h-vol-Theme.S(6);long t0=bars[0].Time;double from=end-span;Func<double,float> X=m=>(float)((m-from)/span*w);
+   int axis=Theme.S(82),foot=Theme.S(24),top=Theme.S(30),w=Math.Max(10,Width-axis),h=Math.Max(10,Height-foot-top),vol=h/5,price=h-vol-Theme.S(6);long t0=bars[0].Time;double from=end-span;Func<double,float> X=m=>(float)((m-from)/span*w);
    var seen=bars.Where(c=>{double m=(c.Time-t0)/60.0;return m>=from-1&&m<=end;}).ToArray();if(seen.Length==0){Draw.Text(g,"Sem candles neste trecho. Duplo clique volta ao fim.",Theme.Ui(13),new Rectangle(0,0,w,Height),Theme.Text3,1);return;}
    double hi=seen.Max(c=>c.High),lo=seen.Min(c=>c.Low),room=hi-lo;if(Last.HasValue&&follow){hi=Math.Max(hi,Last.Value);lo=Math.Min(lo,Last.Value);}
    foreach(var l in Levels)if(l.Price<hi+room*1.2&&l.Price>lo-room*1.2){hi=Math.Max(hi,l.Price);lo=Math.Min(lo,l.Price);}
    if(hi<=lo){hi*=1.01;lo*=.99;}double pad=(hi-lo)*.07;hi+=pad;lo=Math.Max(0,lo-pad);Func<double,int> Y=p=>top+(int)((hi-p)/(hi-lo)*price);
-   int rows=Math.Max(2,price/Theme.S(48));for(int i=0;i<=rows;i++){double p=lo+(hi-lo)*i/rows;int y=Y(p);Draw.LineH(g,0,y,w,Theme.Mix(Theme.Border,Theme.Panel,.6));Draw.Text(g,Money(p),Theme.Ui(11),new Rectangle(w+Theme.S(6),y-Theme.S(8),axis-Theme.S(8),Theme.S(16)),Theme.Text3);}
+   int rows=Math.Max(2,price/Theme.S(48));for(int i=0;i<=rows;i++){double p=lo+(hi-lo)*i/rows;int y=Y(p);Draw.LineH(g,0,y,w,Theme.Border);Draw.Text(g,Money(p),Theme.Ui(12),new Rectangle(w+Theme.S(9),y-Theme.S(8),axis-Theme.S(10),Theme.S(16)),Theme.Text3);}
    int step=new[]{1,2,5,10,15,30,60,120,240}.FirstOrDefault(s=>s/span*w>=Theme.S(64));if(step==0)step=480;
-   for(double m=Math.Ceiling(from/step)*step;m<=end;m+=step){int x=(int)X(m);if(x<0||x>w-Theme.S(30))continue;Draw.LineV(g,x,top,h,Theme.Mix(Theme.Border,Theme.Panel,.4));Draw.Text(g,Local(t0+(long)(m*60)).ToString("HH:mm"),Theme.Ui(11),new Rectangle(x-Theme.S(20),Height-foot,Theme.S(40),foot),Theme.Text3,1);}
+   for(double m=Math.Ceiling(from/step)*step;m<=end;m+=step){int x=(int)X(m);if(x<0||x>w-Theme.S(30))continue;Draw.LineV(g,x,top,h,Theme.Border);Draw.Text(g,Local(t0+(long)(m*60)).ToString("HH:mm"),Theme.Ui(12),new Rectangle(x-Theme.S(20),Height-foot,Theme.S(40),foot),Theme.Text3,1);}
    var clip=g.Save();g.SetClip(new Rectangle(0,0,w,Height-foot));
    double top5=seen.Max(c=>c.Volume);float body=Math.Max(1f,(float)(w/span*.66));
    foreach(var c in seen){float x=X((c.Time-t0)/60.0+.5);var ink=c.Close>=c.Open?Theme.Green:Theme.Red;int yh=Y(c.High),yl=Y(c.Low),yo=Y(c.Open),yc=Y(c.Close);g.FillRectangle(Theme.Brush(ink),(int)x,yh,1,Math.Max(1,yl-yh));g.FillRectangle(Theme.Brush(ink),x-body/2,Math.Min(yo,yc),body,Math.Max(1,Math.Abs(yo-yc)));
     if(top5>0){int vh=(int)(c.Volume/top5*vol);g.FillRectangle(Theme.Brush(Theme.Mix(ink,Theme.Panel,.35)),x-body/2,top+h-vh,body,vh);}}
    double sum=0,total=0;var vwap=new List<PointF>();foreach(var c in bars){sum+=(c.High+c.Low+c.Close)/3*c.Volume;total+=c.Volume;double m=(c.Time-t0)/60.0+.5;if(total>0&&m>=from-1&&m<=end+1)vwap.Add(new PointF(X(m),Y(sum/total)));}
-   var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;if(vwap.Count>1)g.DrawLines(Theme.Pen(Theme.Purple,13),vwap.ToArray());
+   var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;if(vwap.Count>1)g.DrawLines(Theme.Pen(Theme.Blue,14),vwap.ToArray());
    foreach(var k in Marks){double m=(k.Time.ToUniversalTime()+WorldClock.Shift-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds;m=(m-t0)/60;if(m<from||m>end)continue;float x=X(m);int y=Y(k.Price),s=Theme.S(6);g.FillPolygon(Theme.Brush(k.Buy?Theme.Green:Theme.Red),k.Buy?new[]{new PointF(x,y+2),new PointF(x-s,y+s+4),new PointF(x+s,y+s+4)}:new[]{new PointF(x,y-2),new PointF(x-s,y-s-4),new PointF(x+s,y-s-4)});}
    g.SmoothingMode=smooth;g.Restore(clip);
-   foreach(var l in Levels)Level(g,Y,l.Price,l.Label,l.Tint,w,axis,l.Dash,top,price,hi,lo);if(Last.HasValue)Level(g,Y,Last.Value,null,Theme.Gold,w,axis,true,top,price,hi,lo);
+   foreach(var l in Levels)Level(g,Y,l.Price,l.Label,l.Tint,w,axis,l.Dash,top,price,hi,lo);if(Last.HasValue)Level(g,Y,Last.Value,null,Theme.Text3,w,axis,false,top,price,hi,lo);
    Candle at=null;if(mouse.X>=0&&mouse.X<w&&mouse.Y>top&&mouse.Y<Height-foot&&!dragging){double m=from+(double)mouse.X/w*span;at=bars.FirstOrDefault(c=>(c.Time-t0)/60==(long)Math.Floor(m));Draw.LineV(g,mouse.X,top,h,Theme.Text3);g.DrawLine(Theme.Pen(Theme.Text3,10,true),0,mouse.Y,w,mouse.Y);
     if(mouse.Y<top+price){double p=hi-(mouse.Y-top)*(hi-lo)/price;Tag(g,Money(p),mouse.Y,w,axis,Theme.BorderStrong,Theme.Text);}
     string when=Local(t0+(long)Math.Floor(m)*60).ToString("dd/MM HH:mm");int tw=Draw.Width(when,Theme.Ui(11))+Theme.S(12);int tx=Math.Max(0,Math.Min(w-tw,mouse.X-tw/2));Draw.Box(g,new Rectangle(tx,Height-foot+2,tw,foot-4),Theme.BorderStrong,null,3);Draw.Text(g,when,Theme.Ui(11),new Rectangle(tx,Height-foot+2,tw,foot-4),Theme.Text,1);
-    if(at==null)Draw.Text(g,Caption+"   Sem negócio registrado neste minuto",Theme.Ui(12),new Rectangle(Theme.S(12),0,w,top),Theme.Text3);}
+    if(at==null)Draw.Text(g,Caption+"   Sem negócio registrado neste minuto",Theme.Ui(12),new Rectangle(Theme.S(Theme.Gutter),0,w,top),Theme.Text3);}
    if(at==null&&(mouse.X<0||mouse.X>=w||mouse.Y<=top||mouse.Y>=Height-foot))at=seen.Last();
-   if(at!=null){int x=Theme.S(12);x=Word(g,Caption,x,top,Theme.Text2,w)+Theme.S(12);var ink=at.Close>=at.Open?Theme.Green:Theme.Red;foreach(var p in new[]{new{K="A",V=Money(at.Open)},new{K="M",V=Money(at.High)},new{K="m",V=Money(at.Low)},new{K="F",V=Money(at.Close)},new{K="Vol",V=Fmt.Usd(at.Volume)},new{K="",V=Fmt.Change((at.Close/at.Open-1)*100)}}){if(p.K.Length>0)x=Word(g,p.K,x,top,Theme.Text3,w)+Theme.S(4);x=Word(g,p.V,x,top,ink,w)+Theme.S(10);}
-    if(x<w-Theme.S(110)){Draw.Fill(g,new Rectangle(x+Theme.S(6),top/2-1,Theme.S(12),2),Theme.Purple);Draw.Text(g,"VWAP",Theme.Ui(11),new Rectangle(x+Theme.S(22),0,Theme.S(50),top),Theme.Text3);}}
-   Draw.LineV(g,w,0,Height,Theme.Border);Draw.LineH(g,0,Height-foot,Width,Theme.Border);
+   if(at!=null){int x=Theme.S(Theme.Gutter);x=Word(g,Caption,x,top,Theme.Text2,w)+Theme.S(12);var ink=at.Close>=at.Open?Theme.Green:Theme.Red;foreach(var p in new[]{new{K="A",V=Money(at.Open)},new{K="M",V=Money(at.High)},new{K="m",V=Money(at.Low)},new{K="F",V=Money(at.Close)},new{K="Vol",V=Fmt.Usd(at.Volume)},new{K="",V=Fmt.Change((at.Close/at.Open-1)*100)}}){if(p.K.Length>0)x=Word(g,p.K,x,top,Theme.Text3,w)+Theme.S(4);x=Word(g,p.V,x,top,p.K.Length==0?ink:Theme.Text,w)+Theme.S(10);}
+    if(x<w-Theme.S(110)){Draw.Fill(g,new Rectangle(x+Theme.S(6),top/2-1,Theme.S(12),2),Theme.Blue);Draw.Text(g,"VWAP",Theme.Ui(11),new Rectangle(x+Theme.S(22),0,Theme.S(50),top),Theme.Text3);}}
   }
   static int Word(Graphics g,string s,int x,int h,Color c,int limit){int w=Draw.Width(s,Theme.Ui(12));if(x+w>limit)return limit;Draw.Text(g,s,Theme.Ui(12),new Rectangle(x,0,w+2,h),c);return x+w;}
   static DateTime Local(long unix){return new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(unix).ToLocalTime();}
   void Level(Graphics g,Func<double,int> Y,double price,string label,Color tint,int w,int axis,bool dash,int top,int room,double hi,double lo){
-   if(price>hi||price<lo)return;int y=Y(price);g.DrawLine(Theme.Pen(tint,10,dash),0,y,w,y);Tag(g,Money(price),y,w,axis,tint,Theme.Bg);if(label!=null){int lw=Draw.Width(label,Theme.Ui(11))+Theme.S(10);Draw.Text(g,label,Theme.Ui(11),new Rectangle(w-lw,y-Theme.S(16),lw,Theme.S(15)),tint);}
+   if(price>hi||price<lo)return;int y=Y(price);bool now=label==null;if(dash)using(var pen=new Pen(tint,Math.Max(1f,Theme.Scale))){pen.DashPattern=new[]{1f,4f};g.DrawLine(pen,0,y,w,y);}else Draw.LineH(g,0,y,w,tint);
+   if(now){Tag(g,Money(price),y,w,axis,Theme.Ivory,Theme.OnGold);return;}Tag(g,Money(price),y,w,axis,Theme.Panel,tint);int lw=Draw.Width(label,Theme.Ui(12))+Theme.S(6);var box=new Rectangle(Theme.S(Theme.Gutter-4),y-Theme.S(17),lw,Theme.S(16));Draw.Fill(g,box,Theme.Panel);Draw.Text(g,label,Theme.Ui(12),box,tint);
   }
-  static void Tag(Graphics g,string text,int y,int w,int axis,Color back,Color ink){var box=new Rectangle(w+1,y-Theme.S(9),axis-1,Theme.S(18));Draw.Fill(g,box,back);Draw.Text(g,text,Theme.Ui(11,true),new Rectangle(box.X+Theme.S(5),box.Y,box.Width-Theme.S(6),box.Height),ink);}
+  static void Tag(Graphics g,string text,int y,int w,int axis,Color back,Color ink){var box=new Rectangle(w+Theme.S(3),y-Theme.S(10),axis-Theme.S(6),Theme.S(20));Draw.Box(g,box,back,null,5);Draw.Text(g,text,Theme.Ui(12),new Rectangle(box.X+Theme.S(6),box.Y,box.Width-Theme.S(8),box.Height),ink);}
   protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);mouse=e.Location;if(dragging){int w=Math.Max(10,Width-Theme.S(82));end=Bound(grabEnd-(double)(e.X-grab.X)/w*span);follow=end>=Total;}Cursor=dragging?Cursors.SizeWE:Cursors.Cross;Invalidate();}
   protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);mouse=new Point(-1,-1);Invalidate();}
   protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);Focus();if(e.Button==MouseButtons.Left){dragging=true;grab=e.Location;grabEnd=end;}}
@@ -77,20 +78,20 @@ namespace BNBIntelligence {
   public List<LineSeries> Series=new List<LineSeries>();public string Title="",Note="",EmptyText="Sem histórico neste período";public Func<double,string> Format=v=>Fmt.Money(v);public double? Base;Point mouse=new Point(-1,-1);
   public LineChart(){Dock=DockStyle.Fill;}
   protected override void Render(Graphics g){
-   int pad=Theme.S(12),head=Theme.S(34);Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(pad,0,Width/2,head),Theme.Text);var list=Series.Where(s=>s.Points!=null&&s.Points.Length>1).ToList();
+   int pad=Theme.S(Theme.Gutter),head=Theme.S(40);Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(pad,0,Width/2,head),Theme.Text);var list=Series.Where(s=>s.Points!=null&&s.Points.Length>1).ToList();
    if(list.Count==0){Draw.Wrap(g,EmptyText,Theme.Ui(12.5),new Rectangle(pad,head,Math.Max(10,Width-2*pad),Math.Max(10,Height-head)),Theme.Text3);return;}
    if(list.Count>1){int lx=pad,ly=head-Theme.S(4);foreach(var s in list){int lw=Draw.Width(s.Name,Theme.Ui(11))+Theme.S(26);if(lx+lw>Width-pad){lx=pad;ly+=Theme.S(16);}Draw.Fill(g,new Rectangle(lx,ly+Theme.S(6),Theme.S(10),Theme.S(3)),s.Tint);Draw.Text(g,s.Name,Theme.Ui(11),new Rectangle(lx+Theme.S(14),ly,lw,Theme.S(16)),Theme.Text2);lx+=lw;}head=ly+Theme.S(20);}
    int axis=Theme.S(66),foot=Theme.S(20),w=Math.Max(10,Width-axis),h=Math.Max(10,Height-head-foot-Theme.S(4));
    long a=list.Min(s=>s.Points[0].Key.Ticks),b=list.Max(s=>s.Points.Last().Key.Ticks);double hi=list.Max(s=>s.Points.Max(p=>p.Value)),lo=list.Min(s=>s.Points.Min(p=>p.Value));if(Base.HasValue){hi=Math.Max(hi,Base.Value);lo=Math.Min(lo,Base.Value);}
    if(b<=a)b=a+1;if(hi-lo<Math.Abs(hi)*1e-4+1e-9){hi+=Math.Max(.5,Math.Abs(hi)*.01);lo-=Math.Max(.5,Math.Abs(lo)*.01);}double gap=(hi-lo)*.08;hi+=gap;lo-=gap;
    Func<DateTime,float> X=t=>(float)((double)(t.Ticks-a)/(b-a)*(w-1));Func<double,float> Y=v=>head+(float)((hi-v)/(hi-lo)*h);
-   int rows=Math.Max(2,h/Theme.S(44));for(int i=0;i<=rows;i++){double v=lo+(hi-lo)*i/rows;int y=(int)Y(v);Draw.LineH(g,0,y,w,Theme.Mix(Theme.Border,Theme.Panel,.6));Draw.Text(g,Format(v),Theme.Ui(11),new Rectangle(w+Theme.S(6),y-Theme.S(8),axis-Theme.S(8),Theme.S(16)),Theme.Text3);}
+   int rows=Math.Max(2,h/Theme.S(44));for(int i=0;i<=rows;i++){double v=lo+(hi-lo)*i/rows;int y=(int)Y(v);Draw.LineH(g,0,y,w,Theme.Border);Draw.Text(g,Format(v),Theme.Ui(11),new Rectangle(w+Theme.S(6),y-Theme.S(8),axis-Theme.S(8),Theme.S(16)),Theme.Text3);}
    if(Base.HasValue)g.DrawLine(Theme.Pen(Theme.Text3,10,true),0,Y(Base.Value),w,Y(Base.Value));var span=new TimeSpan(b-a);string when=span.TotalHours<=36?"HH:mm":"dd/MM";int marks=Math.Max(2,w/Theme.S(110));for(int i=0;i<=marks;i++){int x=w*i/marks;string s=new DateTime(a+(b-a)/marks*i,DateTimeKind.Utc).ToLocalTime().ToString(when);Draw.Text(g,s,Theme.Ui(11),new Rectangle(i==0?Theme.S(4):i==marks?x-Theme.S(60):x-Theme.S(30),Height-foot,Theme.S(60),foot),Theme.Text3,i==0?0:i==marks?2:1);}
    g.SmoothingMode=SmoothingMode.AntiAlias;foreach(var s in list){var pts=Thin(s.Points,w).Select(p=>new PointF(X(p.Key),Y(p.Value))).ToArray();if(pts.Length<2)continue;if(s.Area){var poly=pts.Concat(new[]{new PointF(pts.Last().X,head+h),new PointF(pts[0].X,head+h)}).ToArray();g.FillPolygon(Theme.Brush(Theme.Mix(s.Tint,Theme.Panel,.09)),poly);}g.DrawLines(Theme.Pen(s.Tint,15),pts);}g.SmoothingMode=SmoothingMode.None;
    if(mouse.X>=0&&mouse.X<w&&mouse.Y>=head){var at=new DateTime(a+(long)((double)mouse.X/w*(b-a)),DateTimeKind.Utc);Draw.LineV(g,mouse.X,head,h,Theme.Text3);var read=new List<KeyValuePair<LineSeries,KeyValuePair<DateTime,double>>>();foreach(var s in list){var p=s.Points.Where(q=>q.Key<=at).DefaultIfEmpty(s.Points[0]).Last();if(p.Key<=at)read.Add(new KeyValuePair<LineSeries,KeyValuePair<DateTime,double>>(s,p));}
-    int bw=Theme.S(196),row=Theme.S(17),bh=row*(read.Count+1)+Theme.S(12),bx=mouse.X+Theme.S(12);if(bx+bw>w)bx=mouse.X-bw-Theme.S(12);int by=Math.Max(0,Math.Min(Height-bh,mouse.Y-bh/2));Draw.Box(g,new Rectangle(bx,by,bw,bh),Theme.Card,Theme.BorderStrong);Draw.Text(g,at.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),Theme.Ui(11),new Rectangle(bx+Theme.S(8),by+Theme.S(5),bw,row),Theme.Text3);
+    int bw=Theme.S(196),row=Theme.S(17),bh=row*(read.Count+1)+Theme.S(12),bx=mouse.X+Theme.S(12);if(bx+bw>w)bx=mouse.X-bw-Theme.S(12);int by=Math.Max(0,Math.Min(Height-bh,mouse.Y-bh/2));Draw.Box(g,new Rectangle(bx,by,bw,bh),Theme.Over,Theme.BorderStrong);Draw.Text(g,at.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),Theme.Ui(11),new Rectangle(bx+Theme.S(8),by+Theme.S(5),bw,row),Theme.Text3);
     int y=by+Theme.S(5)+row;foreach(var r in read){Draw.Dot(g,(int)X(r.Value.Key)-Theme.S(3),(int)Y(r.Value.Value)-Theme.S(3),Theme.S(6),r.Key.Tint);Draw.Fill(g,new Rectangle(bx+Theme.S(8),y+Theme.S(7),Theme.S(8),Theme.S(3)),r.Key.Tint);Draw.Text(g,r.Key.Name,Theme.Ui(11.5),new Rectangle(bx+Theme.S(21),y,bw-Theme.S(95),row),Theme.Text2);Draw.Text(g,Format(r.Value.Value),Theme.Ui(12,true),new Rectangle(bx+bw-Theme.S(88),y,Theme.S(80),row),Theme.Text,2);y+=row;}}
-   if(Note.Length>0)Draw.Text(g,Note,Theme.Ui(11),new Rectangle(Width/2,0,Width/2-pad,Theme.S(34)),Theme.Text3,2);
+   if(Note.Length>0)Draw.Text(g,Note,Theme.Ui(11),new Rectangle(Width/2,0,Width/2-pad,Theme.S(40)),Theme.Text3,2);
   }
   // At most two points per pixel: the lowest and the highest, so that no fall disappears.
   static IEnumerable<KeyValuePair<DateTime,double>> Thin(KeyValuePair<DateTime,double>[] p,int width){
@@ -106,7 +107,7 @@ namespace BNBIntelligence {
   public List<BarItem> Items=new List<BarItem>();public string Title="",Note="",EmptyText="Sem operações encerradas";public int Enough=20;
   public BarChart(){Dock=DockStyle.Fill;}
   protected override void Render(Graphics g){
-   int pad=Theme.S(12),head=Theme.S(34);Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(pad,0,Width-2*pad,head),Theme.Text);int tw=Draw.Width(Title,Theme.Ui(13,true))+Theme.S(24);if(Note.Length>0)Draw.Text(g,Note,Theme.Ui(11),new Rectangle(pad+tw,0,Math.Max(0,Width-2*pad-tw),head),Theme.Text3,2);
+   int pad=Theme.S(Theme.Gutter),head=Theme.S(40);Draw.Text(g,Title,Theme.Ui(13,true),new Rectangle(pad,0,Width-2*pad,head),Theme.Text);int tw=Draw.Width(Title,Theme.Ui(13,true))+Theme.S(24);if(Note.Length>0)Draw.Text(g,Note,Theme.Ui(11),new Rectangle(pad+tw,0,Math.Max(0,Width-2*pad-tw),head),Theme.Text3,2);
    var list=Items.Where(i=>i.Value.HasValue).ToList();if(list.Count==0||Width<Theme.S(80)){Draw.Wrap(g,EmptyText,Theme.Ui(12.5),new Rectangle(pad,head,Math.Max(10,Width-2*pad),Math.Max(10,Height-head)),Theme.Text3);return;}
    int foot=Theme.S(34),h=Math.Max(10,Height-head-foot-Theme.S(16)),slot=Math.Max(1,(Width-2*pad)/list.Count),bar=Math.Min(Theme.S(44),Math.Max(3,slot*7/10));double hi=Math.Max(0,list.Max(i=>i.Value.Value)),lo=Math.Min(0,list.Min(i=>i.Value.Value));if(hi==lo)hi=1;int zero=head+Theme.S(12)+(int)(hi/(hi-lo)*(h-Theme.S(12)));
    Draw.LineH(g,pad,zero,Width-2*pad,Theme.BorderStrong);for(int i=0;i<list.Count;i++){var it=list[i];int x=pad+i*slot+(slot-bar)/2,len=(int)(Math.Abs(it.Value.Value)/(hi-lo)*(h-Theme.S(12)));bool up=it.Value>=0;var tint=it.Tint??(up?Theme.Green:Theme.Red);var box=new Rectangle(x,up?zero-len:zero+1,bar,Math.Max(2,len));
@@ -123,11 +124,11 @@ namespace BNBIntelligence {
   public TransferMap(){Dock=DockStyle.Fill;}
   protected override void Render(Graphics g){
    var t=Token;if(t==null||t.Links==null||!t.RecentChain||t.Links.Count==0){Draw.Text(g,"Sem transferências recentes verificadas. Use Atualizar evidências.",Theme.Ui(13),ClientRectangle,Theme.Text3,1);return;}
-   Draw.Text(g,"Raio = número de transferências na amostra, não é saldo. Mesma origem não prova relação entre carteiras.",Theme.Ui(11.5),new Rectangle(Theme.S(12),0,Width-Theme.S(20),Theme.S(28)),Theme.Text3);
+   Draw.Text(g,"Raio = número de transferências na amostra, não é saldo. Mesma origem não prova relação entre carteiras.",Theme.Ui(11.5),new Rectangle(Theme.S(Theme.Gutter),0,Width-Theme.S(40),Theme.S(28)),Theme.Text3);
    var groups=t.Links.GroupBy(x=>x.Wallet).OrderByDescending(x=>x.Count()).Take(20).ToArray();int cx=Width/2,cy=Height/2+Theme.S(10);var pool=new Point(cx-Theme.S(60),cy);var maker=new Point(cx+Theme.S(60),cy);g.SmoothingMode=SmoothingMode.AntiAlias;
-   var at=new Point[groups.Length];for(int i=0;i<groups.Length;i++){double a=i*2*Math.PI/groups.Length-.3;at[i]=new Point((int)(cx+Width*.38*Math.Cos(a)),(int)(cy+(Height-Theme.S(100))*.46*Math.Sin(a)));foreach(var o in groups[i].Select(v=>v.Origin).Distinct())g.DrawLine(Theme.Pen(Theme.Mix(o=="Pool"?Theme.Green:Theme.Gold,Theme.Panel,.45),12),o=="Pool"?pool:maker,at[i]);}
-   g.SmoothingMode=SmoothingMode.None;foreach(var n in new[]{new{P=pool,L="Pool",C=Theme.Green},new{P=maker,L="Criador",C=Theme.Gold}}){var box=new Rectangle(n.P.X-Theme.S(32),n.P.Y-Theme.S(13),Theme.S(64),Theme.S(26));Draw.Box(g,box,Theme.Card,n.C);Draw.Text(g,n.L,Theme.Ui(12,true),box,n.C,1);}
-   for(int i=0;i<groups.Length;i++){var w=groups[i];int r=Theme.S(Math.Min(15,5+w.Count()));bool both=w.Select(v=>v.Origin).Distinct().Count()>1;Draw.Dot(g,at[i].X-r,at[i].Y-r,2*r,both?Theme.Red:Hot(w.Key)?Theme.BlueText:Theme.Blue);Draw.Text(g,Fmt.Short(w.Key),Theme.Ui(11),new Rectangle(at[i].X-Theme.S(50),at[i].Y+r,Theme.S(100),Theme.S(16)),Theme.Text2,1);string wallet=w.Key;int n=w.Count();string from=string.Join(" e ",w.Select(v=>v.Origin).Distinct());
+   var at=new Point[groups.Length];for(int i=0;i<groups.Length;i++){double a=i*2*Math.PI/groups.Length-.3;at[i]=new Point((int)(cx+Width*.38*Math.Cos(a)),(int)(cy+(Height-Theme.S(100))*.46*Math.Sin(a)));foreach(var o in groups[i].Select(v=>v.Origin).Distinct())g.DrawLine(Theme.Pen(Theme.Mix(o=="Pool"?Theme.Blue:Theme.Ivory,Theme.Panel,.45),12),o=="Pool"?pool:maker,at[i]);}
+   g.SmoothingMode=SmoothingMode.None;foreach(var n in new[]{new{P=pool,L="Pool",C=Theme.Blue},new{P=maker,L="Criador",C=Theme.Ivory}}){var box=new Rectangle(n.P.X-Theme.S(32),n.P.Y-Theme.S(13),Theme.S(64),Theme.S(26));Draw.Box(g,box,Theme.Card,n.C);Draw.Text(g,n.L,Theme.Ui(12,true),box,n.C,1);}
+   for(int i=0;i<groups.Length;i++){var w=groups[i];int r=Theme.S(Math.Min(15,5+w.Count()));bool both=w.Select(v=>v.Origin).Distinct().Count()>1;Draw.Dot(g,at[i].X-r,at[i].Y-r,2*r,both?Theme.Purple:Hot(w.Key)?Theme.Text:Theme.Text3);Draw.Text(g,Fmt.Short(w.Key),Theme.Ui(11),new Rectangle(at[i].X-Theme.S(50),at[i].Y+r,Theme.S(100),Theme.S(16)),Theme.Text2,1);string wallet=w.Key;int n=w.Count();string from=string.Join(" e ",w.Select(v=>v.Origin).Distinct());
     Hit(new Rectangle(at[i].X-r,at[i].Y-r,2*r,2*r+Theme.S(16)),wallet,()=>{if(Copy!=null)Copy(wallet);},()=>new Tip(wallet,both?"Recebeu do pool e do criador. É um indício, não uma prova.":"Clique copia o endereço.").Row("Transferências",n.ToString()).Row("Origem",from));}
   }
  }
