@@ -25,17 +25,10 @@ namespace BNBIntelligence {
  }
 
  public static class ReadyMath {
-  // Quantile of the normal (Acklam), error under 1.2e-9. The studies need other confidences than 95 and 99.
-  public static double Normal(double p){
-   if(!(p>0&&p<1))throw new ArgumentOutOfRangeException("p");
-   double[] a={-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00},b={-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01},c={-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00},d={7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00};
-   if(p>.97575)return -Normal(1-p);double q,r;if(p<.02425){q=Math.Sqrt(-2*Math.Log(p));return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
-   q=p-.5;r=q*q;return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
-  }
-  // Student's t by the same expansion of Sampling.T. The smallest sample here is the nine weeks of 60 days: with 8 degrees of freedom it is under the exact value by 0.1% in the third attempt and 0.5% in the tenth.
-  public static double T(double p,int freedom){double z=Normal(p),v=Math.Max(1,freedom),z3=z*z*z,z5=z3*z*z;return z+(z3+z)/(4*v)+(5*z5+16*z3+3*z)/(96*v*v)+(3*z5*z*z+19*z5+17*z3-15*z)/(384*v*v*v);}
+  // The calculation is in Quantile (src/291), shared with the hypotheses in Shadow. The smallest sample here is the nine weeks of 60 days.
+  public static double Normal(double p){return Quantile.Normal(p);}public static double T(double p,int freedom){return Quantile.T(p,freedom);}
   // The return on what was spent, and the least and the most it can be with that error. The groups are what may be independent: the token, its creator, the day or the week.
-  public static double[] Range(IEnumerable<Tuple<string,double,double>> rows,double alpha){var e=Sampling.Ratio(rows,95);if(!e.Error.HasValue)return null;double far=T(1-alpha,e.N-1)*e.Error.Value;return new[]{e.Value.Value-far,e.Value.Value+far};}
+  public static double[] Range(IEnumerable<Tuple<string,double,double>> rows,double alpha){return Quantile.Range(rows,alpha);}
   public static double? Least(IEnumerable<Tuple<string,double,double>> rows,double alpha){var r=Range(rows,alpha);return r==null?(double?)null:r[0];}
   // Largest loss from a top of the money, in dollars.
   public static double Fall(IEnumerable<double> nets){double sum=0,top=0,fall=0;foreach(var v in nets){sum+=v;top=Math.Max(top,sum);fall=Math.Max(fall,top-sum);}return fall;}
