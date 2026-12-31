@@ -11,7 +11,7 @@ namespace BNBIntelligence {
   // ---- Diagnostics
   Sections diagnosticPages;Label diagSummary;FigureStrip sourceFigures;
   Control BuildDiagnostics(){
-   sourceGrid=G("Fonte","Estado","Consultas","Respondeu","Resposta útil","Média","Mediana","P95","Parciais","Vazias","Sem conteúdo","Erros HTTP","Sem resposta","Do cache","Evitadas","Tokens vencidos","Última válida").Widths(122,116,72,78,88,68,70,68,58,50,84,72,82,64,62,96,86).Right(2,3,4,5,6,7,8,9,10,11,12,13,14,15);
+   sourceGrid=G("Fonte","Estado","Consultas","Respondeu","Resposta útil","Média","Mediana","P95","Parciais","Vazias","Sem conteúdo","Erros HTTP","Sem resposta","Do cache","Evitadas","Tokens vencidos","Última válida").Widths(122,116,72,78,88,68,70,68,58,50,84,72,82,64,62,96,86).Names(122,106).Right(2,3,4,5,6,7,8,9,10,11,12,13,14,15);
    apiGrid=G("Fonte","Endpoint","Consultas","Falhas","429","Vazias","Média","Última","Último estado").Widths(130,190,65,55,45,55,60,60,170).Right(2,3,4,5,6,7);apiGrid.Empty="Nenhuma consulta nesta sessão.";diagReasons=G("Motivo registrado no último ciclo","Tokens e perfis").Widths(320,70).Right(1);diagReasons.Empty="Nenhuma avaliação neste ciclo.";
    logs=R();diagSummary=Note("");exportDiagnosticButton=B("Exportar diagnóstico completo (.zip)",async delegate{await ExportDiagnostics();},Tone.Primary,"download");sourceFigures=new FigureStrip(150){Lead=1,First=20,Rule=false};
    var telemetry=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=Theme.Pad(14,8,14,8),BackColor=Theme.Panel};Theme.DarkScroll(telemetry);foreach(var x in new[]{status,auditState,monitorState,regimeLabel}){x.AutoSize=true;x.ForeColor=Theme.Text2;x.Font=Theme.Ui(13);x.Margin=Theme.Pad(0,2,0,14);x.MaximumSize=new Size(Theme.S(900),0);}

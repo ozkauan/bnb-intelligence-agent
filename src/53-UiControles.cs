@@ -200,12 +200,21 @@ namespace BNBIntelligence {
    var h=ColumnHeadersDefaultCellStyle;h.BackColor=h.SelectionBackColor=Theme.Panel;h.ForeColor=h.SelectionForeColor=Theme.Text3;h.Font=Theme.Ui(12);h.Padding=Theme.Pad(10,0,0,0);h.WrapMode=DataGridViewTriState.False;
    foreach(var x in cols)Columns.Add(new DataGridViewTextBoxColumn{HeaderText=x,SortMode=DataGridViewColumnSortMode.NotSortable,MinimumWidth=Theme.S(44)});
    if(Columns.Count>0){Columns[Columns.Count-1].DefaultCellStyle.Padding=Theme.Pad(10,0,18,0);/* room for the scroll bar */Columns[0].DefaultCellStyle.Padding=Theme.Pad(Theme.Gutter,0,8,0);Columns[0].HeaderCell.Style.Padding=Theme.Pad(Theme.Gutter,0,0,0);}
-   bar=new Bar(this);Controls.Add(bar);RowsAdded+=delegate{Mark();};RowsRemoved+=delegate{Mark();};Scroll+=delegate{Mark();};
+   ShowCellToolTips=false;Ui.Dress(tip);bar=new Bar(this);Controls.Add(bar);RowsAdded+=delegate{Mark();};RowsRemoved+=delegate{Mark();};Scroll+=delegate{Mark();};
   }
   void Mark(){if(bar!=null)bar.Invalidate();}
+  // The tip of a cell in the colors of the program: what was written for the cell or, when the text does not fit, all of it. The one of Windows is white and stayed on the screen after a change of page.
+  readonly ToolTip tip=new ToolTip();
+  internal string TipOf(int row,int column){
+   if(column<0||column>=Columns.Count||row>=RowCount)return "";var cell=row<0?Columns[column].HeaderCell:Rows[row].Cells[column];if(cell.ToolTipText.Length>0)return cell.ToolTipText;string text=Convert.ToString(row<0?cell.Value:cell.FormattedValue);var style=cell.InheritedStyle;
+   return text.Length>0&&Draw.Width(text,style.Font)+style.Padding.Horizontal>Columns[column].Width?text:"";
+  }
+  protected override void OnCellMouseLeave(DataGridViewCellEventArgs e){base.OnCellMouseLeave(e);tip.SetToolTip(this,"");}
+  protected override void OnVisibleChanged(EventArgs e){base.OnVisibleChanged(e);if(tip!=null&&!Visible)tip.SetToolTip(this,"");}
+  protected override void Dispose(bool all){if(all&&tip!=null)tip.Dispose();base.Dispose(all);}
   public void SortBy(int column){if(Fixed||source==null||column<0||column>=Columns.Count)return;if(sortColumn!=column){sortColumn=column;sortUp=false;}else if(!sortUp)sortUp=true;else sortColumn=-1;Sync(source);Invalidate();}
   protected override void OnColumnHeaderMouseClick(DataGridViewCellMouseEventArgs e){base.OnColumnHeaderMouseClick(e);if(e.Button==MouseButtons.Left)SortBy(e.ColumnIndex);}
-  protected override void OnCellMouseEnter(DataGridViewCellEventArgs e){base.OnCellMouseEnter(e);Cursor=IsLink(e.RowIndex,e.ColumnIndex)||e.RowIndex<0&&e.ColumnIndex>=0&&!Fixed&&source!=null?Cursors.Hand:Cursors.Default;}
+  protected override void OnCellMouseEnter(DataGridViewCellEventArgs e){base.OnCellMouseEnter(e);tip.SetToolTip(this,TipOf(e.RowIndex,e.ColumnIndex));Cursor=IsLink(e.RowIndex,e.ColumnIndex)||e.RowIndex<0&&e.ColumnIndex>=0&&!Fixed&&source!=null?Cursors.Hand:Cursors.Default;}
   protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);Cursor=Cursors.Default;}
   static readonly System.Text.RegularExpressions.Regex Figure=new System.Text.RegularExpressions.Regex(@"^(?:há )?([+-]?)(?:US?\$|\$)?([+-]?\d[\d,]*(?:\.\d+)?)\s*(K|M|B|%|ms|MB|GB|s|min|m|h|d|mo|a|×)?(?=$|[\s,/|])",System.Text.RegularExpressions.RegexOptions.Compiled);
   // Number behind a formatted text. Null for a text or an unknown value.
@@ -244,6 +253,8 @@ namespace BNBIntelligence {
    if(RowCount>0||string.IsNullOrEmpty(Empty))return;
    Draw.Wrap(e.Graphics,Empty,Theme.Ui(13),new Rectangle(Theme.S(Theme.Gutter),ColumnHeadersHeight+Theme.S(12),Math.Max(10,Width-Theme.S(2*Theme.Gutter)),Math.Max(0,Height-ColumnHeadersHeight-Theme.S(16))),Theme.Text3);
   }
+  // The first columns name the row: they keep this width, in logical pixels, when the others get narrow.
+  public Grid Names(params int[] least){for(int i=0;i<least.Length&&i<Columns.Count;i++)Columns[i].MinimumWidth=Theme.S(least[i]);return this;}
   public Grid Widths(params int[] weights){for(int i=0;i<weights.Length&&i<Columns.Count;i++)Columns[i].FillWeight=weights[i];return this;}
   public Grid Right(params int[] columns){foreach(int i in columns){Columns[i].DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleRight;Columns[i].HeaderCell.Style.Alignment=DataGridViewContentAlignment.MiddleRight;Columns[i].HeaderCell.Style.Padding=Theme.Pad(0,0,i==Columns.Count-1?18:8,0);}return this;}
 

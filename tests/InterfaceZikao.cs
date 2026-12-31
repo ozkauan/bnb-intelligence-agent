@@ -55,6 +55,11 @@ namespace BNBIntelligence {
    for(int y=Theme.S(20);y<list.Height;y+=Theme.S(60)){var at=new Point(list.Width/3,y);foreach(var act in new[]{"OnMouseMove","OnMouseDown","OnMouseUp"})Mouse_(list,act,at);}
    Check(State(f)==books&&f.stops==orders,"clicar em tokens nao envia ordem");
   }
+  // A text that does not fit in its cell is still readable: the tip has all of it, and the tip written for a cell wins.
+  static void TipTest(){
+   using(var g=new Grid("Curta","Longa"){Width=Theme.S(200),Height=Theme.S(120)})using(var f=new Form{ClientSize=new Size(Theme.S(200),Theme.S(120))}){f.Controls.Add(g);f.Show();string text=new string('m',80);g.Sync(new[]{new GridRow(1,"a",text),new GridRow(2,"b",text).Tip(1,"explicado")});Application.DoEvents();
+    Check(!g.ShowCellToolTips&&g.TipOf(0,0)==""&&g.TipOf(0,1)==text&&g.TipOf(1,1)=="explicado"&&g.TipOf(9,1)==""&&g.TipOf(0,-1)=="","texto cortado da tabela aparece inteiro na dica");}
+  }
   // Painting shows what already exists. It never evaluates again.
   static void PaintTest(MainForm f){
    int events=f.events.Count,cycles=f.completedCycles;string key=f.ReplayKey(),books=State(f);var groups=f.groups.ToDictionary(g=>g.Key,g=>g.Value);
@@ -83,7 +88,7 @@ namespace BNBIntelligence {
     f.closing=true;}
   }
   public static void Zikao(){
-   BrandTest();EmptyTest();using(var f=Window(1366,768,1,60)){f.Show();NavigationTest(f);PaintTest(f);ClickTest(f);StopTest(f);PauseTest(f);ResizeTest(f);f.closing=true;}
+   BrandTest();TipTest();EmptyTest();using(var f=Window(1366,768,1,60)){f.Show();NavigationTest(f);PaintTest(f);ClickTest(f);StopTest(f);PauseTest(f);ResizeTest(f);f.closing=true;}
   }
  }
 }
