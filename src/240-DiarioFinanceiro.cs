@@ -112,15 +112,17 @@ namespace BNBIntelligence {
    if(Lines==0&&n+b.Positions.Count==0&&b.Legacy==null)return list; // a wallet that was never used needs no file
    if(n<N){wrong="a carteira tem "+n+" operações e o diário financeiro tem "+N;return list;}
    if(Lines==0){var first=make(LedgerEntry.Start);first.Cash=Cash;first.Open=new List<OpenLine>();first.Base=new LedgerBase{Cash=Cash,HighWater=Cash};list.Add(first);}
-   double cash=Cash;var open=Open.ToDictionary(x=>x.Id,StringComparer.Ordinal);var now=new Dictionary<string,Position>(StringComparer.Ordinal);foreach(var p in b.Positions){if(now.ContainsKey(OpenLine.Key(p)))wrong="posição repetida";now[OpenLine.Key(p)]=p;}var moved=new HashSet<string>(StringComparer.Ordinal);
+   double cash=Cash;var open=Open.ToDictionary(x=>x.Id,StringComparer.Ordinal);var now=new Dictionary<string,Position>(StringComparer.Ordinal);foreach(var p in b.Positions){if(now.ContainsKey(OpenLine.Key(p)))wrong="posição repetida";now[OpenLine.Key(p)]=p;}HashSet<string> moved=new HashSet<string>(StringComparer.Ordinal),bought=new HashSet<string>(StringComparer.Ordinal);
    for(int i=N;i<n;i++){
     var t=b.History[i];bool buy=t.Side==Ledger.Purchase;string id=OpenLine.Key(t.PositionId,t.Address);cash+=buy?-t.Amount:t.Amount;Position p;now.TryGetValue(id,out p);moved.Add(id);
-    if(buy){if(open.ContainsKey(id)&&wrong==null)wrong="compra repetida de "+t.Symbol;open[id]=new OpenLine{Id=id,Address=t.Address,Cost=t.Amount};}
+    if(buy){bought.Add(id);if(open.ContainsKey(id)&&wrong==null)wrong="compra repetida de "+t.Symbol;open[id]=new OpenLine{Id=id,Address=t.Address,Cost=t.Amount};}
     else{OpenLine x;if(!open.TryGetValue(id,out x)){if(wrong==null)wrong="venda de "+t.Symbol+" sem posição aberta";}else if(t.OutcomePnl.HasValue)open.Remove(id);else open[id]=new OpenLine{Id=id,Address=t.Address,Cost=x.Cost-(t.Amount-(t.Pnl??0)),Proceeds=x.Proceeds+t.Amount};}
     var e=make(buy?LedgerEntry.Buy:LedgerEntry.Sell);e.N=i+1;e.Cash=cash;e.Trade=t;e.After=p;list.Add(e);
    }
    // Every position is the one of the last line, or the one that the new operations give.
    if(wrong==null)foreach(var x in open.Values){Position p;if(!now.TryGetValue(x.Id,out p)){wrong="uma posição sumiu sem venda";break;}if(Math.Abs(p.Cost-x.Cost)>.005||Math.Abs(p.Proceeds-x.Proceeds)>.005||!moved.Contains(x.Id)&&!Near(p.Qty,x.Qty)){wrong="a posição "+p.Symbol+" mudou sem operação";break;}}
+   // A partial sale takes the same share of the quantity and of the cost. The history has no quantity, so only here a wrong cost would be seen.
+   if(wrong==null)foreach(var x in Open){Position p;if(moved.Contains(x.Id)&&open.ContainsKey(x.Id)&&now.TryGetValue(x.Id,out p)&&x.Qty>0&&!bought.Contains(x.Id)&&Math.Abs(p.Cost-x.Cost*p.Qty/x.Qty)>.005+1e-9){wrong="a venda parcial de "+p.Symbol+" baixou um custo que não corresponde à quantidade";break;}}
    if(wrong==null)foreach(var p in b.Positions)if(!open.ContainsKey(OpenLine.Key(p))){wrong="a posição "+p.Symbol+" apareceu sem compra";break;}
    if(!(Math.Abs(cash-b.Cash)<.005)&&wrong==null)wrong="o caixa difere das operações em "+(b.Cash-cash).ToString("0.00",CultureInfo.InvariantCulture)+" US$";
    if(b.Legacy!=null&&(!HasLegacy||!Near(LegacyCash,b.Legacy.Cash))&&(list.Count>0||Lines>0)){var e=make(LedgerEntry.Accept);e.N=n;e.Cash=cash;e.Legacy=b.Legacy;list.Add(e);}

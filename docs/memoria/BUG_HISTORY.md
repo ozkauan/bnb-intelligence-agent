@@ -44,6 +44,9 @@ Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integri
 | Pico da venda parcial perdido em uma queda | Duas gravações para um só passo |
 | Falha no registro de custos deixava caixa creditado sem a venda no histórico | O caixa mudava antes de um passo que podia falhar |
 | Dois danos no mesmo segundo paravam a simulação | Nome repetido para o arquivo danificado |
+| Os estudos ouviam uma compra ou venda antes de ela entrar na carteira (A1 do laboratório 46) | O aviso saía no começo da operação. Agora sai depois da gravação |
+| Operação que só existia na memória ia para o histórico permanente, e a sessão era marcada como bem encerrada (A4) | O histórico não olhava se a carteira tinha gravado |
+| Troca de arquivo interrompida com o `.tmp` completo, e queda na primeira compra de uma carteira (A5) | A abertura não lia o `.tmp`, e parava quando só havia o diário |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 

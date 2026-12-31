@@ -64,11 +64,14 @@ namespace BNBIntelligence {
    // A file that cannot be opened is not a damaged file: ReadText throws and nothing is replaced.
    if(exists){string text=ReadText(path);try{return parse(text);}catch(Exception e){damage=e;}}
    T best=null;string source=null;long newest=0;var copies=Copies(path).ToArray();
+   // The program stopped while the new file took the place of the old one: the old one is already the copy, and the new one is whole beside it.
+   T late=null;long lateRank=0;if(!exists&&File.Exists(path+".tmp")){string text=ReadText(path+".tmp");try{late=parse(text);lateRank=revision==null?0:revision(late);if(lateRank<=0)lateRank=File.GetLastWriteTimeUtc(path+".tmp").Ticks;}catch(Exception){late=null;}}
    foreach(var copy in copies){
     T value;string text=ReadText(copy);try{value=parse(text);}catch{continue;}
     long rank=revision==null?0:revision(value);if(rank<=0)rank=File.GetLastWriteTimeUtc(copy).Ticks;
     if(best==null||rank>newest){best=value;source=copy;newest=rank;}
    }
+   if(late!=null&&(best==null||lateRank>=newest)){File.Move(path+".tmp",path);integrityNotes.Add(label+": a troca do arquivo foi interrompida, a versão nova estava completa e a troca terminou agora.");return late;}
    if(best!=null){
     var saved=File.GetLastWriteTime(source);string kept="";if(exists){kept=Aside(path);File.Move(path,kept);}
     File.Copy(source,path,false);recoveries.Add(label+": arquivo "+(exists?"danificado":"ausente")+", recuperado da copia de "+saved.ToString("dd/MM HH:mm")+". Operacoes feitas depois disso podem faltar."+(exists?" Original guardado em "+Path.GetFileName(kept)+".":""));
@@ -154,7 +157,10 @@ namespace BNBIntelligence {
   }
   // Several changes of the same step reach the disk together, so a crash never separates them.
   bool together;
-  void Together(Action step){bool outer=together;together=true;try{step();}finally{together=outer;if(!outer)SaveBook();}}
+  void Together(Action step){bool outer=together;together=true;try{step();}finally{together=outer;if(!outer){SaveBook();var told=afterSave.ToArray();afterSave.Clear();foreach(var x in told)x();}}}
+  // The studies and the log hear about an operation only after it is in the wallet and the save was tried. Inside Together they wait for the end of the step.
+  readonly List<Action> afterSave=new List<Action>();
+  void AfterSave(string wallet,Action<string> tell){if(together)afterSave.Add(()=>tell(wallet));else tell(wallet);}
   void SaveBook(){if(together)return;using(ui.Step("Gravacao das carteiras"))SaveBookNow();}
   void SaveBookNow(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){
    var now=DateTime.UtcNow;DateTime last;if(!exporting&&(!archiveAttempts.TryGetValue(match.Key,out last)||now-last>=TimeSpan.FromMinutes(10))){ // an export reads these files outside the window thread, so nothing moves meanwhile
