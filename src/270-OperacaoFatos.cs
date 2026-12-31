@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Web.Script.Serialization;
 
 namespace BNBIntelligence {
  // ---- What the cycle of each network tells about its simulated operations. It is told after it happened, and nothing comes back to who decides.
@@ -18,7 +19,7 @@ namespace BNBIntelligence {
 
  // One simulated purchase. Price = the price of the market that the simulation used, before the costs. Spent = everything that left the wallet, costs inside.
  public sealed class TradeEntry {
-  public AssetKey Asset;public string Cohort,Wallet,Strategy,PositionId,Symbol,Reason,Creator,Origin; // Creator = who made the contract, when known. Origin = null for a live operation
+  [ScriptIgnore] public AssetKey Asset;public string Cohort,Wallet,Strategy,PositionId,Symbol,Reason,Creator,Origin; // Creator = who made the contract, when known. Origin = null for a live operation
   public DateTime? PairCreatedAt,DiscoveredAt,DecidedAt;public DateTime At;
   public double? DiscoveryPrice,DecisionPrice,Liquidity;public double Price,Spent,Quantity;public OrderCosts Costs;
   public int MaxMinutes; // the longest time that the rules let the position stay open. 0 = not known
@@ -26,9 +27,9 @@ namespace BNBIntelligence {
   public Dictionary<string,string> Labels=new Dictionary<string,string>();   // the same for what is not a number: dex, narrative, profile
  }
  // One quote of an asset that is held, was sold or was refused. Price null = there is no reliable price, and Why says the reason.
- // Net = the result of the whole position, in dollars, if what is left were sold now with every cost. Only while it is open.
+ // Net = the result of the whole position, in dollars, if what is left were sold now with every cost. Only while it is open. Alert = a critical alert of the contract, known at that moment.
  public sealed class TradeMark {
-  public AssetKey Asset;public string PositionId,Source,Why;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;
+  [ScriptIgnore] public AssetKey Asset;public string PositionId,Source,Why,Alert;public DateTime KnownAt;public DateTime? SourceAt;public double? Price,Liquidity,Net;
  }
  // One simulated sale, of a part or of what was left. Received = what came back to the wallet, costs already out. Pnl = the result of this part.
  public sealed class TradeSale {
@@ -37,10 +38,15 @@ namespace BNBIntelligence {
  }
  // Safety = the contract, the concentration or the locked liquidity. Data = something was not known, and that blocks too. Portfolio = no room, no money or already bought.
  public enum RefusalKind {Safety,Data,Market,Cost,Portfolio}
- public sealed class RefusalReason {public RefusalKind Kind;public string Text;}
+ public sealed class RefusalReason {
+  public RefusalKind Kind;public string Text,Code; // Code = the rule, always the same and without the numbers of the moment. Null = made from the text
+  public string Key{get{return string.IsNullOrEmpty(Code)?Rejections.Filter(Text):Code;}}
+ }
  // A token that was evaluated and not bought. Every reason that is known, not only the first one.
  public sealed class TradeRefusal {
-  public AssetKey Asset;public string Cohort,Wallet,Strategy,Symbol,Creator;public DateTime At;public DateTime? PairCreatedAt;public double? Price,Liquidity,RoundTripPct; // RoundTripPct = what buying and selling would cost, in percent of the entry
+  [ScriptIgnore] public AssetKey Asset;public string Cohort,Wallet,Strategy,Symbol,Creator;public DateTime At;public DateTime? PairCreatedAt;public double? Price,Liquidity,RoundTripPct; // RoundTripPct = what buying and selling would cost, in percent of the entry
+  // True only when the audit of the contract had approved it and the approval was still valid at that moment. Null = not audited, or not known.
+  public bool? Audited;
   public List<RefusalReason> Reasons=new List<RefusalReason>();public Dictionary<string,double?> Traits=new Dictionary<string,double?>();public Dictionary<string,string> Labels=new Dictionary<string,string>();
  }
 
