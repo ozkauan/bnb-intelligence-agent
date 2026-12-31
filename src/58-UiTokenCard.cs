@@ -24,7 +24,10 @@ namespace BNBIntelligence {
    bool stale=DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2)||v.Gone,flash=DateTime.UtcNow<v.FlashUntil;
    // Line 1: ticker and name, then the market cap. The commands of the token appear beside it, under the mouse.
    var big=Theme.Ui(15,true);int stop=Value(g,"MC",Fmt.Usd(t.MC),big,flash?(v.FlashUp?Theme.Green:Theme.Red):stale?Theme.Text3:Theme.Text,end,line,Theme.S(20));Add(hits,new Rectangle(stop,line,end-stop,Theme.S(20)),id+"mc",null,()=>Money("Market cap",t.MC,"Preço vezes oferta informada pela fonte.",t).Row("Preço",Fmt.Price(t.Price)));
-   if(hot){stop=Tool(g,hits,hotId,id+"open","chart-candlestick",stop-Theme.S(4),line,()=>host.OpenToken(v),"Investigar");stop=Tool(g,hits,hotId,id+"menu","more-vertical",stop,line,()=>host.TokenMenu(v),"Mais ações");stop=Tool(g,hits,hotId,id+"star","star",stop,line,()=>host.ToggleFavorite(v),v.Favorite?"Remover dos favoritos":"Favoritar",v.Favorite);}
+   // In a narrow list the ticker comes first: only the menu, which has every command, stays beside it.
+   bool roomy=stop-Theme.S(12+3*24)-left>=Math.Min(Draw.Width(v.Symbol,big),Theme.S(90));
+   if(hot&&!roomy)stop=Tool(g,hits,hotId,id+"menu","more-vertical",stop-Theme.S(4),line,()=>host.TokenMenu(v),"Mais ações");
+   if(hot&&roomy){stop=Tool(g,hits,hotId,id+"open","chart-candlestick",stop-Theme.S(4),line,()=>host.OpenToken(v),"Investigar");stop=Tool(g,hits,hotId,id+"menu","more-vertical",stop,line,()=>host.TokenMenu(v),"Mais ações");stop=Tool(g,hits,hotId,id+"star","star",stop,line,()=>host.ToggleFavorite(v),v.Favorite?"Remover dos favoritos":"Favoritar",v.Favorite);}
    int cx=left,room=stop-Theme.S(8);bool mark=v.Favorite&&!hot;if(mark)room-=Theme.S(18);
    int sw=Math.Min(Draw.Width(v.Symbol,big)+2,Math.Max(Theme.S(24),room-cx));Draw.Text(g,v.Symbol,big,new Rectangle(cx,line,sw,Theme.S(20)),v.Gone?Theme.Text2:Theme.Text);cx+=sw+Theme.S(6);if(mark){Icons.Paint(g,"star",cx,line+Theme.S(4),12,Theme.Focus,true);cx+=Theme.S(18);room+=Theme.S(18);}
    int nw=Math.Min(Draw.Width(v.Name,Theme.Ui(12.5))+2,room-cx);if(nw>Theme.S(34)&&v.Name!=v.Symbol)Draw.Text(g,v.Name,Theme.Ui(12.5),new Rectangle(cx,line+1,nw,Theme.S(20)),Theme.Text3);
@@ -40,7 +43,9 @@ namespace BNBIntelligence {
    // Line 3: contract and distribution, as many as fit. What is unknown goes to one mark, which lists it.
    if(!compact){line=r.Y+Theme.S(61);Metrics(g,hits,id,t,metrics,left,line,h,Trade(g,hits,id,v,stale,end,line,h)-Theme.S(10),back);}
    // Line 4: the decision and its reason, then the two scores.
-   line=r.Y+Theme.S(compact?46:84);stop=Score(g,hits,id+"risk","shield-alert",Fmt.Score(t.Risk),TokenMetrics.RiskTint(t.Risk),end,line,h,()=>TokenMetrics.Risk(t));stop=Score(g,hits,id+"opp","target",Fmt.Score(t.Opportunity),TokenMetrics.ScoreTint(t.Opportunity),stop-Theme.S(11),line,h,()=>TokenMetrics.Opportunity(t))-Theme.S(10);
+   // The state is never cut to make room for a score. A score that does not fit is in the tip of the state and in the panel.
+   line=r.Y+Theme.S(compact?46:84);int need=left+ReasonWidth(v)+Theme.S(6);stop=end;bool risk=end-ScoreWidth(Fmt.Score(t.Risk))>=need;if(risk)stop=Score(g,hits,id+"risk","shield-alert",Fmt.Score(t.Risk),TokenMetrics.RiskTint(t.Risk),end,line,h,()=>TokenMetrics.Risk(t));
+   if(risk&&stop-Theme.S(11)-ScoreWidth(Fmt.Score(t.Opportunity))>=need)stop=Score(g,hits,id+"opp","target",Fmt.Score(t.Opportunity),TokenMetrics.ScoreTint(t.Opportunity),stop-Theme.S(11),line,h,()=>TokenMetrics.Opportunity(t));if(risk)stop-=Theme.S(10);
    cx=Reason(g,v,left,line,stop-left,hits,id,!compact);if(compact)Metrics(g,hits,id,t,metrics,cx+Theme.S(12),line,h,stop,back);
    if(density!="Expandido")return;
    // Expanded: the pool, the age of the quote and the real closes of the last candles.
@@ -63,11 +68,13 @@ namespace BNBIntelligence {
   // Label in gray and value, both ending at the given edge. Returns where the label starts.
   static int Value(Graphics g,string label,string value,Font f,Color c,int right,int y,int h){int w=Draw.Width(value,f),lw=Draw.Width(label,Theme.Ui(12)),x=right-w;Draw.Text(g,value,f,new Rectangle(x-1,y,w+2,h),c);x-=lw+Theme.S(4);Draw.Text(g,label,Theme.Ui(12),new Rectangle(x,y,lw+2,h),Theme.Text3);return x;}
   static int Tool(Graphics g,List<HitArea> hits,string hotId,string id,string icon,int right,int y,Action click,string tip,bool on=false){int s=Theme.S(24);var box=new Rectangle(right-s,y-Theme.S(2),s,s);if(hotId==id)Draw.Box(g,box,Theme.Pressed,null,6);Icons.Paint(g,icon,box.X+Theme.S(4),box.Y+Theme.S(4),16,on?Theme.Focus:hotId==id?Theme.Text:Theme.Text2,on);Add(hits,box,id,click,()=>new Tip(tip));return box.X;}
+  static int ReasonWidth(TokenView v){return Theme.S(19)+Draw.Width(v.Gone?"Fora do radar":TokenView.Label(v.State),Theme.Ui(12.5,true))+2;}
+  static int ScoreWidth(string value){return Draw.Width(value,Theme.Ui(12.5,true))+Theme.S(18);}
   static int Reason(Graphics g,TokenView v,int x,int y,int width,List<HitArea> hits,string id,bool full){
    var tint=v.Gone?Theme.Text3:TokenView.Tint(v.State);string label=v.Gone?"Fora do radar":TokenView.Label(v.State);var bold=Theme.Ui(12.5,true);int h=Theme.S(18),lead=Theme.S(19),w=Math.Min(Math.Max(0,width-lead),Draw.Width(label,bold)+2);
    Icons.Paint(g,v.Gone?"clock":TokenView.Icon(v.State),x,y+Theme.S(2),14,tint);Draw.Text(g,label,bold,new Rectangle(x+lead,y,w,h),tint);int end=x+lead+w;
    if(full){int rx=end+Theme.S(8);if(x+width-rx>Theme.S(24))Draw.Text(g,v.Reason,Theme.Ui(12.5),new Rectangle(rx,y,x+width-rx,h),Theme.Text3);end=x+width;}
-   Add(hits,new Rectangle(x,y,end-x,h),id+"why",null,()=>new Tip("Agente: "+label,v.Reason.Length==0?"Sem motivo registrado neste ciclo.":v.Reason));return end;
+   Add(hits,new Rectangle(x,y,end-x,h),id+"why",null,()=>new Tip("Agente: "+label,v.Reason.Length==0?"Sem motivo registrado neste ciclo.":v.Reason).Row("Oportunidade",Fmt.Score(v.T.Opportunity)).Row("Risco",Fmt.Score(v.T.Risk)));return end;
   }
   static Tip Money(string name,double? value,string text,Token t){return new Tip(name+"  "+Fmt.Full(value),text).Row("Fonte",t.Source??Fmt.None).Row("Consulta",Fmt.Ago(t.Seen)).Row("Confiança",Reading.Label(!value.HasValue?Nature.Missing:DateTime.UtcNow-t.Seen<TimeSpan.FromMinutes(2)?Nature.Reported:Nature.Stale));}
   static void Add(List<HitArea> hits,Rectangle box,string id,Action click,Func<Tip> tip){if(hits!=null)hits.Add(new HitArea{Box=box,Id=id,Click=click,Tip=tip});}

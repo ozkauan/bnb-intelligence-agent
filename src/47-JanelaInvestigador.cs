@@ -22,7 +22,7 @@ namespace BNBIntelligence {
    var bf=new TextField(90);bundle=bf.Box;var inf=new TextField(90);insider=inf.Box;var nf=new TextField(200);manualNarrative=nf.Box;var note=L("Anotações suas, marcadas como não verificadas. Percentuais manuais aparecem só na interface. Uma narrativa manual tira o token do setup Narrativa.");note.MaximumSize=new Size(Theme.S(640),0);
    manual.Controls.AddRange(new Control[]{L("Bundle %"),bf,L("Insider %"),inf,L("Narrativa"),nf,B("Salvar",Manual,Tone.Primary,"save")});manual.SetFlowBreak(manual.Controls[6],true);manual.Controls.Add(note);
    evidencePages=new Sections(new[]{"Evidências técnicas","Sinais e cenários","Holders e transferências","Dados manuais","Origem e conferência","Risco e cadeia"},Frame(evidence),Frame(signalReport,8),Frame(holderGrid),Frame(manual),BuildTrace(),BuildIndicators());evidencePages.Changed=i=>ShowDetail();
-   research=new Deck(true,1);research.Add(Stack(canvas,tokenHead,tools),1.25,280).Add(evidencePages,1,140);MapMode(false);return Stack(research,bar);
+   research=new Deck(true,1);research.Add(Stack(canvas,tokenHead,tools),1.25,280).Add(evidencePages,1,140);MapMode(false);return Stack(new ScrollPage(research,480),bar);
   }
   void MapMode(bool on){showMap=on;map.Visible=on;chart.Visible=!on;candlesButton.On=!on;mapButton.On=on;candlesButton.Invalidate();mapButton.Invalidate();ShowChart();}
   void WideChart(bool on){chartWide=on;research.Show(evidencePages,!on);wideButton.Set(on?"Reduzir":"Expandir",Tone.Ghost,"maximize-2");wideButton.On=on;wideButton.Fit();PlaceInspector();}
