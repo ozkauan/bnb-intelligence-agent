@@ -33,11 +33,12 @@ namespace BNBIntelligence {
   }
  }
  public partial class MainForm {
-  // The rules in force and the cohort of a network with its own cycle. While nobody says them, that network has no hypotheses.
-  partial void IdeaNet(string chain,ref NetRules rules,ref NetCharge charge,ref string cohort);
   static IEnumerable<IIdeaSource> IdeaLive(MainForm f){
    var s=f.ReplayConfig(f.ActiveBookNames().FirstOrDefault());var all=new List<IIdeaSource>{new PostIdeas(Chains.Bsc,new IdeaSettings{Chain=Chains.Bsc,Cohort=f.ActiveCohort(),Amount=s.Amount,TakeProfit=s.TakeProfit,Stop=s.Stop,Trail=s.Trail,Dynamic=s.Dynamic},new BnbDesk(s))};
-   foreach(var chain in StudiesP2.Networks.Where(n=>n!=Chains.Bsc)){NetRules r=null;NetCharge g=null;string cohort=null;f.IdeaNet(chain,ref r,ref g,ref cohort);if(r!=null&&!string.IsNullOrEmpty(cohort))all.Add(new PostIdeas(chain,new IdeaSettings{Chain=chain,Cohort=cohort,Amount=r.Entry,TakeProfit=r.TakeProfit,Stop=r.Stop,Trail=r.Trail,Share=r.PartialPct/100,Minutes=r.MaxMinutes},new NetDesk(r,g)));}
+   foreach(var chain in StudiesP2.Networks.Where(n=>n!=Chains.Bsc)){
+    // Copies of what the cycle of that network uses now. Without them, that network has no hypotheses.
+    var now=DeskForce(f,chain);if(now==null||now.Rules==null||string.IsNullOrEmpty(now.Cohort))continue;var r=now.Rules;all.Add(new PostIdeas(chain,new IdeaSettings{Chain=chain,Cohort=now.Cohort,Amount=r.Entry,TakeProfit=r.TakeProfit,Stop=r.Stop,Trail=r.Trail,Share=r.PartialPct/100,Minutes=r.MaxMinutes},new NetDesk(r,now.Charge)));
+   }
    return all;
   }
  }

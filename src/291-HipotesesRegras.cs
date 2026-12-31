@@ -34,8 +34,7 @@ namespace BNBIntelligence {
   }
  }
 
- // Student's t, for any confidence. It is the calculation of the readiness page, in one place for both.
- // The same numbers of the readiness page, whose files nobody outside may name. A test keeps both equal.
+ // Student's t, for any confidence. The same numbers of the readiness page, whose files nobody outside may name. A test keeps both equal.
  public static class Quantile {
   // Quantile of the normal (Acklam), error under 1.2e-9. The studies need other confidences than 95 and 99.
   public static double Normal(double p){

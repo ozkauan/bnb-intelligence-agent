@@ -58,6 +58,7 @@ namespace BNBIntelligence {
   }
   public static string Networks(IdeaBook book,bool on,string fault){
    var b=new StringBuilder(on?"Hipóteses em teste, por rede.\r\n":"As hipóteses estão desligadas. Ligue Hipóteses de melhoria em Configurações.\r\n");
+   if(on&&!Studies.On(StudiesP2.Review))b.Append("Elas nascem do registro das operações e das recusas. Ligue também \""+Studies.Find(StudiesP2.Review).Title+"\" em Configurações.\r\n");
    foreach(var c in new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum}){var mine=book.All.Where(i=>i.Chain==c).ToArray();string note=book.Note(c);b.Append("\r\n"+Chains.Find(c).Name+": "+mine.Count(i=>!i.Done)+" em teste, "+mine.Count(i=>i.Done)+" encerradas. "+(note??"Nenhum exame feito ainda.")+"\r\n");}
    if(book.Damage.Length>0)b.Append("\r\nO arquivo das hipóteses está danificado, e nada novo é escrito: "+string.Join(" ",book.Damage)+"\r\n");else if(book.Store.Issue!=null)b.Append("\r\n"+book.Store.Issue+"\r\n");if(fault!=null)b.Append("\r\nA última passada falhou ("+fault+"). O agente não é afetado, e há nova tentativa em alguns minutos.\r\n");
    return b.ToString();

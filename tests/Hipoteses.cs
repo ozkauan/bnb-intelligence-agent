@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  // Hypotheses in Shadow. Every contract, price and result here is made up by formulas.
  public partial class MainForm {
   static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net){
-   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
+   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses ciclo"]=IdeaCycle;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
   }
   static readonly DateTime Idea0=new DateTime(2026,3,2,0,0,0,DateTimeKind.Utc);
   static IdeaDesk BDesk(){return new BnbDesk(new ReplaySettings());}
@@ -177,6 +177,17 @@ namespace BNBIntelligence {
      string dir=Path.Combine(NewFolder(),"hipoteses");var book=IBook(dir,()=>Idea0.AddDays(2));book.Step(new[]{src});Check(book.All.Length==0&&book.Note(chain).Contains("1 de 30"),"uma operacao nao escreve hipotese: "+book.Note(chain));book.Close();
     }
    }finally{PostBook.Use(null);foreach(var st in stores)st.Close();}
+  }
+
+  // The real cycle of each network buys and sells on random prices. Shadow, with the same rules, has to end in the same place, from the record alone.
+  static void IdeaCycle(){
+   int same=0;var why=new HashSet<string>();foreach(var chain in StudiesP2.Networks)for(int seed=1;seed<=12;seed++){int n=seed;string net=chain;Desk2((d,facts)=>{
+    var w=new DeskWorld(net,Path.Combine(d,"ciclo"),facts);var store=new PostStore(net,Path.Combine(d,"registro"));PostBook.Use(new[]{store});try{
+     var first=w.T;store.Work(w.T);w.Buy();Check(w.Desk.View().Held.Length==1,"comprou");var dice=new Random(n);double x=1;for(int i=0;i<900&&w.Desk.View().Held.Length>0;i++)w.At(x*=Math.Exp((dice.NextDouble()-.5+(n%3-1)*.05)*.08));Check(w.Desk.View().Held.Length==0,"vendeu");
+     foreach(var f in facts)store.Take(f);store.Work(w.T);var now=w.Desk.InForce();var src=new PostIdeas(net,new IdeaSettings{Chain=net,Cohort=now.Cohort,Amount=now.Rules.Entry,TakeProfit=now.Rules.TakeProfit,Stop=now.Rules.Stop,Trail=now.Rules.Trail,Share=now.Rules.PartialPct/100,Minutes=now.Rules.MaxMinutes},new NetDesk(now.Rules,now.Charge),()=>first.AddDays(1));
+     var c=src.Cases(first.AddDays(-1)).Single(z=>z.Entered);var o=IdeaRun.Of(c,new IdeaChange(),src.Settings(),src.Desk());Check(o.State==IdeaState.Closed&&Math.Abs(o.Percent-100*c.Recorded.Value/5)<.5,net+" "+n+": Shadow "+o.State+" "+o.Why+" "+o.Percent+", ciclo "+100*c.Recorded.Value/5+" "+facts.OfType<TradeSale>().Last().Reason);why.Add(o.Why.Split(' ')[0]);same++;
+    }finally{PostBook.Use(null);store.Close();}});}
+   Check(same==24&&why.Count>=2,"saidas de tipos diferentes: "+string.Join(", ",why));
   }
 
   static void IdeaApart(){

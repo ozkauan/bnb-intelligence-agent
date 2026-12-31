@@ -128,6 +128,16 @@ Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVIS
 
 As comparações "E se" são só retrospectivas e nunca entram em decisão ou aprendizado.
 
+### Rodada P2.1, hipóteses em Shadow
+
+Em 31/12/2026, em PR rascunho e desligado por padrão. O programa escreve as próprias hipóteses a partir das operações e recusas encerradas de cada rede, e testa cada uma só com oportunidades posteriores. **Nenhuma hipótese foi escrita com dado real ainda.** Detalhes em [REVISAO-P2-HIPOTESES](../../REVISAO-P2-HIPOTESES.md).
+
+| Pergunta sobre o método | Situação | Evidência |
+|---|---|---|
+| O Shadow refaz as saídas do ciclo de Solana e Ethereum só com o registro | Confirmada **com preços fictícios**: 24 de 24 operações, com menos de 0,5 ponto de distância | Teste `p2 hipoteses ciclo` |
+| O acaso aprova uma hipótese sem diferença real | Em 1,0% de 1.500 amostras fictícias, com erro aceito de 2,5% | Teste `p2 hipoteses acaso` |
+| 60 contratos bastam para ver uma vantagem pequena | **Refutada**: 5 pontos por oportunidade só são reconhecidos em 18% das vezes, 10 pontos em 64% e 20 pontos em 98% | O mesmo teste. "Sem diferença provada" não quer dizer igual |
+
 ## Laboratórios
 
 | Onde | O que compara | Versão | PR |
