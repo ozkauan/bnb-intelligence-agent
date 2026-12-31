@@ -15,7 +15,7 @@ Este é o relatório único para a revisão. O detalhe de cada frente está no r
 - **Saídas:** o 429 do scanner calava o monitor das posições. Com a opção ligada, a detecção de uma queda cai de 283 s para 41 s no p95, em simulação.
 - **Scanner:** a página de pools novos passa a vir a cada 120 s, e não de 180 a 240 s, sem mais consultas. A primeira cotação cai de cerca de 120 s para 77 s na mediana, em simulação. Os 17 vetores do Duet rodaram em C#: os oito falhos se confirmaram, sete foram corrigidos e um, em parte.
 - **Custos:** 12 defeitos ou lacunas no simulador do PR 39, todos corrigidos. Os 78 valores do Duet conferem no C#. A fórmula do motor também confere.
-- **Prontidão:** nova aba em Diagnósticos, com critérios e janelas registrados antes. Hoje a resposta é **dados insuficientes**.
+- **Prontidão:** nova aba em Diagnósticos, com critérios e janelas registrados antes. O laboratório 45 mostrou que a nossa margem de erro era otimista, e os critérios foram para a versão 2. Hoje a resposta é **dados insuficientes**.
 - **Nada rodou com a rede real**, e **nenhum resultado mostra vantagem**. O ambiente de desenvolvimento não alcança as fontes.
 
 ## 2. PRs e commits
@@ -28,7 +28,7 @@ Os PRs das frentes existem para revisão por assunto. **O GitHub os mostra como 
 | B, saídas | [48](https://github.com/ozkauan/bnb-intelligence-agent/pull/48) e [53](https://github.com/ozkauan/bnb-intelligence-agent/pull/53) | `7737d46` e `19b2d42` | [Saídas](REVISAO-P11-SAIDAS.md) |
 | C, scanner | [52](https://github.com/ozkauan/bnb-intelligence-agent/pull/52) e [56](https://github.com/ozkauan/bnb-intelligence-agent/pull/56) | `52e3cae` e `b81462f` | [Scanner](REVISAO-P11-SCANNER.md) |
 | D, custos | [50](https://github.com/ozkauan/bnb-intelligence-agent/pull/50) e [54](https://github.com/ozkauan/bnb-intelligence-agent/pull/54) | `9d01f5c` e `93728ed` | [Custos](REVISAO-P11-CUSTOS.md) |
-| E, prontidão | [51](https://github.com/ozkauan/bnb-intelligence-agent/pull/51) | `10c0356` | [Prontidão](REVISAO-P11-PRONTIDAO.md) |
+| E, prontidão | [51](https://github.com/ozkauan/bnb-intelligence-agent/pull/51) | `10c0356` e `cc282d9` | [Prontidão](REVISAO-P11-PRONTIDAO.md) |
 | **F, base e conjunto** | [**47**](https://github.com/ozkauan/bnb-intelligence-agent/pull/47) | `claude/project-thread-0xb81h` | Este documento e os [contratos](docs/memoria/CONTRACTS-P11.md) |
 
 A ordem até a `main` é uma pilha: PR 37, depois PR 46, depois PR 47. O conteúdo do PR 47 contém os outros dois.
@@ -144,9 +144,9 @@ O pacote chegou completo, com as somas conferidas. **Nenhum C# dele tinha sido c
 | 43, custos | 78 valores, R1 a R8 | Iguais no PR 39 e na integração anterior. Depois da correção, 72 iguais e 6 diferentes de propósito, todos do R4 |
 | 44, scanner | 17 vetores | 9 passavam e 8 falhavam, como relatado. 7 corrigidos e 1 em parte |
 | 44, saídas | Pausas, cotas e posições abertas | Confirmado. No limite da fonte, as respostas às saídas vão de 96,6% a 100% com a opção |
-| 45, prontidão | @@45@@ | @@45r@@ |
+| 45, prontidão | Gerador de coortes, com 10.000 janelas por mundo fictício, e os casos do verificador que se aplicam | O gerador reproduz os números dele. Cinco falhas nos nossos critérios, corrigidas na versão 2 |
 | 46, queda na venda | 4 regressões, 12 contas, 16 sequências e 48 reaberturas | As 4 falham na 527 e no PR 46. Agora passam |
-| 47, avisos no celular | @@47@@ | @@47r@@ |
+| 47, avisos no celular | Nada. Não há o que corrigir no programa com ele | Fica no roteiro, etapa D5. O que servia à prontidão já existia |
 
 ### Os oito casos falhos do scanner
 
@@ -176,12 +176,27 @@ As duas perdas sem vetor, pool fora das fábricas V2 e V3 e par com moeda descon
 | A6, volta à cópia sem comparar | Confirmado. Já estava corrigido, menos na primeira abertura, corrigida agora |
 | A2 e até 150 s das 72 horas | Confirmados como limites do desenho. A contagem erra para menos |
 
+### Prontidão, laboratório 45
+
+| Falha confirmada nos nossos critérios | Correção |
+|---|---|
+| A margem só agrupava por contrato e dia. Prometia errar 2,5% e errava até 13,1% com perdas dependentes | Agrupa também por semana e criador, e vale o pior. O erro cai para até 5,2%, **ainda acima do prometido** em três mundos |
+| Intervalo que inclui zero aparecia como reprovação | Aparece como insuficiente |
+| Muitas operações sem desfecho ainda permitiam concluir | Acima de 5%, não conclui |
+| Operação sem o custo recalculado sumia da soma, e operação de outra coorte ficava de fora sem aviso | A primeira conta como perda total. A segunda impede a aprovação |
+| O tempo parado pelo limite de queda contava como agente ligado | Deixou de contar. O limite não mudou |
+
+- **Aprovação por engano com a central inteira:** no máximo 3,0% das janelas, no pior mundo fictício. Quem segura quase tudo é o PF acima de 1,5.
+- **Dez tentativas seguidas** chegam perto de 10% no pior mundo, por estimativa. O teto de 5% para a soma só vale sem dependência forte.
+- **O preço da exigência:** uma vantagem real de 5% por operação passa em 15% das janelas, e uma de 10%, em 83%. "Insuficiente" não prova falta de vantagem.
+
 ### O que não aceitamos dos laboratórios
 
 - **A diferença do R4 atribuída à taxa do pool.** Dos 0,11 ponto em US$ 500, a taxa explica 0,022. O resto é o desvio fixo, que é um preço pior, e não dinheiro no pool.
 - **Os percentuais de cobertura do 44**, que usam atrasos da Solana e da Ethereum. O próprio Duet avisa isso.
 - **Encurtar os cerca de 10 minutos de silêncio do estudo depois de um 429.** Ele cede a fonte às posições de propósito.
-@@45n@@
+- **Exigir lucro "sem as cinco melhores", do 45.** A vitória isolada de 6.000% engana 14% das janelas nas dez condições do roteiro e nenhuma em 10.000 na nossa central. O critério novo não reduziria o erro medido.
+- **Custos multiplicados por 1,5, do 45.** Mantivemos a conta por operação, com rede cheia e uma tentativa perdida.
 - **As 3.795 execuções do 46 como prova do aplicativo.** Elas são de um modelo em Python. O que vale aqui são os testes em C#.
 
 ## 7. Medidas
@@ -225,7 +240,7 @@ No cenário cheio, 3 dos 48 perdidos passariam no filtro de mercado. Em 3.816 av
 | Prova | O que cobre |
 |---|---|
 | `Testes.exe`, ou `--parte 1/3` a `3/3` | Suíte completa. No Windows, a cada push |
-| `--so "p1.1 "` | Os grupos da rodada. São 49 |
+| `--so "p1.1 "` | Os grupos da rodada. São 63 |
 | `--so "p1.1 conjunto"` | As cinco frentes juntas, oito grupos: motor igual, evidências, carteira bloqueada, disco cheio com 429, scanner no limite com saída aberta, coortes, 5 GB e telas |
 | `--decisoes`, `--decisoes-estudos` e `--decisoes-motor` | Seção 5 |
 | `--consumo 60` | Seção 10 |
@@ -240,10 +255,11 @@ No cenário cheio, 3 dos 48 perdidos passariam no filtro de mercado. Em 3.816 av
 | Cada frente sozinha | Windows | Todas aprovadas, com cerca de 353 mil verificações cada |
 | Decisões do conjunto | Linux e Windows | Idênticas às da 527 |
 
-Nenhum teste foi pulado ou enfraquecido. **Três mudaram de propósito**, e merecem conferência:
+Nenhum teste foi pulado ou enfraquecido. **Estes mudaram de propósito**, e merecem conferência:
 
 - `armazenamento` esperava uma instalação nova depois de apagar a carteira e as cópias. Com o diário inteiro, agora a carteira volta. O teste cobra a volta e depois apaga todos os vestígios.
 - `p1 execucao conta` exigia o defeito da rede cheia mais barata.
+- Dois testes da prontidão desta mesma rodada esperavam "não atende" com zero dentro do intervalo. Agora esperam "insuficiente". Nenhum dos dois estados aprova.
 - `p1 execucao risco somado` exigia a soma sem a taxa que fica no pool.
 
 ## 9. Migração, recuperação e atualizador
@@ -263,7 +279,7 @@ O caminho 527, P1.1, transição, 527 e P1.1 foi feito com o código real de cad
 
 **Recuperação.** Queda em quatro pontos de cada operação: sempre inteira ou nenhuma. Em 140 passos sorteados com quedas, recusas do disco e cópias antigas, nenhuma operação se perdeu ou se repetiu depois de o disco voltar.
 
-**Tamanho.** O código reunido tem 2.712.450 bytes. **A versão de transição do PR 37 precisa ser publicada antes.** O empacotador recusa a ordem contrária.
+**Tamanho.** O código reunido tem 2.729.163 bytes. **A versão de transição do PR 37 precisa ser publicada antes.** O empacotador recusa a ordem contrária.
 
 ## 10. Consumo de recursos
 
@@ -297,7 +313,7 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 9. **Recusa curta a todos.** Com `filas_saida`, o intervalo médio sem cotação numa recusa de 30 s sem prazo piora de 43 s para 55 s. Em recusas de 120 s ou mais, melhora.
 10. **Outro programa no mesmo endereço de internet** fica fora da conta das filas.
 11. **Pausa do Honeypot.is** depois de falhas continua comum a todos os usos.
-12. **Prontidão da amostra.** Pedir 500 contratos em 60 dias exige mais de oito compras diferentes por dia. No ritmo atual, uma janela pode terminar como insuficiente.
+12. **Prontidão da amostra.** Pedir 500 contratos em 60 dias exige mais de oito compras diferentes por dia. No ritmo atual, uma janela pode terminar como insuficiente. O mesmo vale se menos de 90% das compras trouxerem o endereço do criador, o que ainda não foi medido.
 13. **A cobertura do scanner** só chega à prontidão com a medição da P1 ligada. Sem ela, o critério fica insuficiente.
 14. **Custos** seguem premissas publicadas. Nenhuma transação real foi medida.
 
@@ -311,7 +327,7 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 4. **A reserva das saídas** (`src/162`, `src/251`): se alguma ordem de chamadas passa de 60 por minuto ou deixa as saídas sem vaga.
 5. **As vagas do scanner corrigido** (`src/182`): se o retorno dos recusados empurra pools novos para fora.
 6. **A janela da prontidão** (`src/230`, `src/231`): se há outro jeito de escolher o período, trocar de carteira ou repetir a tentativa.
-7. **Os três testes que mudaram**, na seção 8.
+7. **Os testes que mudaram de propósito**, na seção 8.
 8. **V07 contra V08**, na seção 6: a alternativa de perguntar a cada 60 s gastaria menos pedidos e resolveria o V08, mas mudaria o V07 e um teste da P1.
 
 **Decisões que dependem do Kauan**
@@ -322,8 +338,8 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 | Aceitar as duas rodadas em uma só publicação | O PR 47 contém o 46 | Sim, com tudo desligado e a mesma coorte |
 | Ligar `filas_saida` | Coorte nova | Primeira a ligar, sozinha |
 | Ligar `scanner_corrigido` | Outra coorte, e outros tokens | Depois, para não misturar os dois efeitos |
-| Aprovar os limites marcados como proposta na [prontidão](REVISAO-P11-PRONTIDAO.md#2-critérios-versão-1) | Valem só para janelas registradas depois | Antes da primeira janela |
-| Registrar a primeira janela | Conta como a primeira tentativa, e não pode ser apagada | Só depois de escolher as opções, porque trocar de coorte no meio a torna insuficiente |
+| Aprovar os limites marcados como proposta na [prontidão](REVISAO-P11-PRONTIDAO.md#2-critérios-versão-2) | Valem só para janelas registradas depois. Quatro são novos, do laboratório 45 | Antes da primeira janela |
+| Registrar a primeira janela | Conta como a primeira tentativa, e não pode ser apagada | Só depois de escolher as opções, porque trocar de coorte no meio a torna insuficiente. Duração de 90 dias |
 | Rever gas e taxa do motor | Muda saldo e decisões. Coorte nova | Esperar transações reais para conferir |
 | Impedir carteiras de comprar juntas no mesmo pool | Muda decisões | Em US$ 5 o efeito é de 0,16 ponto. Pode esperar |
 | Segunda origem de preço para as saídas | Muda vendas. É o que resolve fonte fora e 429 geral | Só depois de dados reais |
