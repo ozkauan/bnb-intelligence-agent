@@ -94,7 +94,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
 | Revisar e aceitar a rodada P1 | ChatGPT e Kauan | [Seção 15](../../REVISAO-RODADA-P1.md#15-pendências-para-revisão-independente) do relatório |
-| Revisar e aceitar a rodada P1.1 | ChatGPT e Kauan | [Seção 12](../../REVISAO-RODADA-P11.md#12-pendências-para-revisão-independente) do relatório |
+| Aceitar a rodada P1.1 | Kauan | Revisada pelo Claude em 31/12, no lugar do ChatGPT: [seção 14](../../REVISAO-RODADA-P11.md#14-revisão-do-claude) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |
 | Rodada depois da P1 | Kauan | D4 a D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |

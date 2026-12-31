@@ -43,6 +43,7 @@ namespace BNBIntelligence {
   // Torn = the last line was being written when the program stopped. It never counted. Damage = a line in the middle is unreadable or missing.
   public bool Torn{get;private set;}public string Damage{get;private set;}
   public bool Behind; // the last write was refused by the disk
+  public string OwedKind,OwedNote; // a line with the whole wallet that the disk refused: it is the next one to be written, before any operation
   public List<LedgerEntry> Entries=new List<LedgerEntry>(); // only until the wallet is compared, then empty
   internal static Func<string,string,Exception> Broken; // tests: (step, path) -> what the disk answers
 
@@ -59,8 +60,10 @@ namespace BNBIntelligence {
    LedgerEntry e;try{e=js.Deserialize<LedgerEntry>(body);}catch(Exception){return null;}if(e==null||e.Kind==null)return null;
    if(e.Trade!=null)e.Trade.Time=e.Trade.Time.ToLocalTime();if(e.Base!=null)foreach(var t in e.Base.History)t.Time=t.Time.ToLocalTime();hash=h;before=b;return e;
   }
+  // Another program, like an antivirus, may hold the file for a moment. Without these attempts the whole simulation would stop until the next opening.
+  static byte[] Bytes(string file){for(int i=0;;i++)try{using(var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))using(var m=new MemoryStream()){f.CopyTo(m);return m.ToArray();}}catch(IOException){if(i==4)throw;System.Threading.Thread.Sleep(100);}}
   public void Load(){
-   if(!File.Exists(path))return;byte[] data;using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))using(var m=new MemoryStream()){f.CopyTo(m);data=m.ToArray();}
+   if(!File.Exists(path))return;byte[] data=Bytes(path);
    int from=0,number=0;for(int i=0;i<data.Length;i++){if(data[i]!=(byte)'\n')continue;Take(Encoding.UTF8.GetString(data,from,i-from).TrimEnd('\r'),++number);from=i+1;}
    if(from<data.Length){Torn=true;tail=from;if(Lines==0&&Damage==null&&!Encoding.UTF8.GetString(data,from,Math.Min(A.Length,data.Length-from)).Equals(A.Substring(0,Math.Min(A.Length,data.Length-from)),StringComparison.Ordinal))Damage="nenhuma linha legível";} // a first line that was cut is not damage: nothing was in the journal yet
   }
@@ -112,7 +115,8 @@ namespace BNBIntelligence {
    if(Lines==0&&n+b.Positions.Count==0&&b.Legacy==null)return list; // a wallet that was never used needs no file
    if(n<N){wrong="a carteira tem "+n+" operações e o diário financeiro tem "+N;return list;}
    if(Lines==0){var first=make(LedgerEntry.Start);first.Cash=Cash;first.Open=new List<OpenLine>();first.Base=new LedgerBase{Cash=Cash,HighWater=Cash};list.Add(first);}
-   double cash=Cash;var open=Open.ToDictionary(x=>x.Id,StringComparer.Ordinal);var now=new Dictionary<string,Position>(StringComparer.Ordinal);foreach(var p in b.Positions){if(now.ContainsKey(OpenLine.Key(p)))wrong="posição repetida";now[OpenLine.Key(p)]=p;}HashSet<string> moved=new HashSet<string>(StringComparer.Ordinal),bought=new HashSet<string>(StringComparer.Ordinal);
+   double cash=Cash;var open=new Dictionary<string,OpenLine>(StringComparer.Ordinal);foreach(var x in Open)if(!open.ContainsKey(x.Id))open[x.Id]=x; // a damaged wallet may have two of the same, and that must never stop a save
+   var now=new Dictionary<string,Position>(StringComparer.Ordinal);foreach(var p in b.Positions){if(now.ContainsKey(OpenLine.Key(p)))wrong="posição repetida";now[OpenLine.Key(p)]=p;}HashSet<string> moved=new HashSet<string>(StringComparer.Ordinal),bought=new HashSet<string>(StringComparer.Ordinal);
    for(int i=N;i<n;i++){
     var t=b.History[i];bool buy=t.Side==Ledger.Purchase;string id=OpenLine.Key(t.PositionId,t.Address);cash+=buy?-t.Amount:t.Amount;Position p;now.TryGetValue(id,out p);moved.Add(id);
     if(buy){bought.Add(id);if(open.ContainsKey(id)&&wrong==null)wrong="compra repetida de "+t.Symbol;open[id]=new OpenLine{Id=id,Address=t.Address,Cost=t.Amount};}
@@ -127,6 +131,10 @@ namespace BNBIntelligence {
    if(!(Math.Abs(cash-b.Cash)<.005)&&wrong==null)wrong="o caixa difere das operações em "+(b.Cash-cash).ToString("0.00",CultureInfo.InvariantCulture)+" US$";
    if(b.Legacy!=null&&(!HasLegacy||!Near(LegacyCash,b.Legacy.Cash))&&(list.Count>0||Lines>0)){var e=make(LedgerEntry.Accept);e.N=n;e.Cash=cash;e.Legacy=b.Legacy;list.Add(e);}
    if(list.Count>0){var end=list[list.Count-1];end.Open=b.Positions.Select(OpenLine.Of).ToList();if(wrong==null)end.Cash=b.Cash;}return list;
+  }
+  // The whole wallet in one line. Refused, it is owed: a block or a beginning can't be forgotten because the disk was full.
+  public bool Begin(Book b,string kind,string build,string note){
+   try{Append(new List<LedgerEntry>{Whole(b,kind,build,note)});OwedKind=OwedNote=null;return true;}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;OwedKind=kind;OwedNote=note;return false;}
   }
   public LedgerEntry Whole(Book b,string kind,string build,string note){return new LedgerEntry{Kind=kind,Build=build,Note=note,N=b.History.Count,Cash=b.Cash,Open=b.Positions.Select(OpenLine.Of).ToList(),Base=LedgerBase.Of(b,b.History.Count)};}
 

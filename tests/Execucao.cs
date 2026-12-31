@@ -145,7 +145,7 @@ namespace BNBIntelligence {
    try{
     string off;using(var f=ExecOpen(NewFolder(),false))off=ExecSession(f);P1Clean();string id;int calls=net.Count("");
     using(var f=ExecOpen(dir,true)){
-     Check(ExecSession(f)==off,"a carteira e identica com o estudo ligado");Check(f.exec.Open==4,"quatro ordens ouvidas: "+f.exec.Open);var late=DateTime.UtcNow.AddSeconds(4);var q=Quote(PoolA,1.19,30000);q.Seen=late;q.Photo=Photo.New;Moments.Quote(q,"teste");
+     Check(ExecSession(f)==off,"a carteira e identica com o estudo ligado");Check(f.exec.Open==4,"quatro ordens ouvidas: "+f.exec.Open);var late=DateTime.UtcNow.AddSeconds(4);var q=Quote(PoolA,1.19,30000);q.Seen=late;f.TrackQuotes(new[]{q},"Monitor");Check(q.Photo==Photo.New,"a cotacao passa pelo caminho do programa, que so a classifica depois de avisar os estudos");
      f.ChainStudiesTick(DateTime.UtcNow.AddSeconds(40));Check(f.exec.Open==0&&f.exec.Count==4&&f.exec.Fault==null,"medidas guardadas: "+f.exec.Count);id=f.book.History.Last().PositionId;var o=ExecBook.Of(id);
      Check(o!=null&&o.Result.Known&&o.Result.Reconciled&&o.Result.Legs==3&&o.Result.Measured==3,"operacao comparada: "+(o==null?"nenhuma":o.Result.Why+" "+o.Result.Engine+" "+o.Result.Recorded+" "+o.Result.Measured));Check(Near(o.Result.Parts.Sum(p=>p.Usd),o.Result.Gap)&&Near(o.Result.Engine,f.book.History.Last().OutcomePnl.Value,1e-9),"a conta do agente e a da carteira: "+o.Result.Engine);
      Check(o.Hard.Net<o.Result.Net&&o.Slipped,"rede cheia e pior, e a compra passou do desvio");Check(ExecBook.Of("outra")==null&&f.ExecOps().Count==1,"a posicao aberta nao tem resultado");

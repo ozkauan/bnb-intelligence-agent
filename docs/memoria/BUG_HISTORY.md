@@ -13,6 +13,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | A fila experimental de pools novos alongava a espera depois de uma recusa, prendia o token por 48 horas, seguia só o primeiro pool e perdia o que chegava com o estudo cheio | Só o estudo da P1, desligado | **Confirmado** com os vetores do laboratório 44 do Duet. Corrigido na P1.1 (`p1.1 scanner vetores do Duet`). O scanner corrigido repetia três dos erros, também resolvidos (`vetores no corrigido`) |
 | O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. **Corrigido atrás da opção `filas_saida`**, desligada de fábrica (P1.1, [saídas](../../REVISAO-P11-SAIDAS.md)). Ligar abre outra coorte |
+| Relógio do computador atrasado durante uma pausa por 429 prolonga a pausa até a hora antiga, para todas as consultas | Motor, até a 527 | Pela leitura do código (`LimitPause`), sem reprodução. Raro. Corrigir mexe no motor e espera autorização |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | **Sem sinal de dano** com o limitador atual: uma recusa em cerca de 1.630 pedidos da 521. 78 das 79 recusas citadas na P1 vieram de uma build antiga, sem limitador (P1.1). O limite continua em 6 |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
@@ -48,6 +49,16 @@ Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integri
 | Os estudos ouviam uma compra ou venda antes de ela entrar na carteira (A1 do laboratório 46) | O aviso saía no começo da operação. Agora sai depois da gravação |
 | Operação que só existia na memória ia para o histórico permanente, e a sessão era marcada como bem encerrada (A4) | O histórico não olhava se a carteira tinha gravado |
 | Troca de arquivo interrompida com o `.tmp` completo, e queda na primeira compra de uma carteira (A5) | A abertura não lia o `.tmp`, e parava quando só havia o diário |
+
+Revisão do PR 47 pelo Claude, 31/12/2026, grupos `p1.1 revisao`. Detalhe: [seção 14](../../REVISAO-RODADA-P11.md#14-revisão-do-claude).
+
+| Defeito | Causa raiz |
+|---|---|
+| Bloqueio de integridade sumia ao reabrir quando o disco recusava a linha dele | A linha recusada não era tentada de novo |
+| Diário ocupado por outro programa na abertura parava a simulação | Leitura sem nova tentativa |
+| Duas posições iguais sem identidade paravam todas as gravações | Chave repetida em um dicionário |
+| Relógio atrasado calava as saídas, só com `filas_saida` | A cota e as pausas usavam a hora do computador sem notar a volta |
+| A execução simulada (P1) nunca usava o preço das cotações | O estudo ouvia a cotação antes de ela ser classificada, e o teste a entregava já classificada |
 
 Relatórios: [REVISAO-APRENDIZADO](../../REVISAO-APRENDIZADO.md#integridade-da-exportação-depois-da-527) e [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md).
 

@@ -44,7 +44,7 @@ Se uma tarefa depender de um item que você não tem, marque o resultado como "d
 
 1. O Kauan define o pedido e autoriza publicações.
 2. Um agente implementa em branch própria e abre o PR com um `REVISAO-*.md`.
-3. Outro agente revisa de forma independente. Em geral o Claude implementa e o ChatGPT revisa. A 525 foi revisada por outra sessão do Claude, a pedido do Kauan.
+3. Outro agente revisa de forma independente. Em geral o Claude implementa e o ChatGPT revisa. A 525 foi revisada por outra sessão do Claude, a pedido do Kauan, e a P1.1 também, porque o ChatGPT não estava disponível.
 4. Cada ponto da revisão é reproduzido no commit revisado **antes** de corrigir, e ganha teste de regressão.
 5. O Kauan decide. Só então há merge na `main`.
 

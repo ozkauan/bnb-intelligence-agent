@@ -76,11 +76,16 @@ namespace BNBIntelligence {
   public int Count{get{lock(gate)return fills.Count;}}public int Open{get{lock(gate)return waiting.Count;}}
   public ExecFill Of(string key){lock(gate){ExecFill f;return fills.TryGetValue(key,out f)?f:null;}}
 
+  // A quote as it arrived. The object belongs to the program, which may change it later: only its judgement is read then.
+  sealed class Heard {public Token T;public string Ca,Pair,Source;public double Price;public DateTime Seen;}const int MostHeard=2000;readonly List<Heard> heard=new List<Heard>();
+  static bool Fits(ExecFill w,string ca,string pair,DateTime seen){double s=(seen-w.Moment).TotalSeconds;return !w.Fill.HasValue&&s>=Delay&&s<=Delay+Window&&string.Equals(w.Ca,ca,StringComparison.OrdinalIgnoreCase)&&string.Equals(w.Pair,pair,StringComparison.OrdinalIgnoreCase);}
+  void Settle(){lock(gate){foreach(var h in heard)if(h.T.Photo==Photo.New)foreach(var w in waiting)if(Fits(w,h.Ca,h.Pair,h.Seen)){w.Fill=h.Price;w.After=(h.Seen-w.Moment).TotalSeconds;w.Source=h.Source;}heard.Clear();}}
+
   // Runs inside the engine: it only takes notes.
   public void Hear(Moment m){
    if(m.Kind==MomentKind.Quote){
-    var t=m.Token;if(t==null||t.Photo!=Photo.New||!(t.Price>0))return;
-    lock(gate)foreach(var w in waiting){if(w.Fill.HasValue||!string.Equals(w.Ca,t.Address,StringComparison.OrdinalIgnoreCase)||!string.Equals(w.Pair,t.Pair,StringComparison.OrdinalIgnoreCase))continue;double s=(t.Seen-w.Moment).TotalSeconds;if(s>=Delay&&s<=Delay+Window){w.Fill=t.Price;w.After=s;w.Source=t.Source;}}
+    // The program tells the studies first and says only after it whether the quote is new. So the note is kept, and the quote is judged in Settle.
+    var t=m.Token;if(t==null||!(t.Price>0))return;lock(gate)if(heard.Count<MostHeard&&waiting.Any(w=>Fits(w,t.Address,t.Pair,t.Seen)))heard.Add(new Heard{T=t,Ca=t.Address,Pair=t.Pair,Source=t.Source,Price=t.Price.Value,Seen=t.Seen});
     return;
    }
    if(m.Kind!=MomentKind.Entry&&m.Kind!=MomentKind.Exit||!PublicApi.IsAddress(m.Address)||!(m.Price>0))return;
@@ -88,7 +93,7 @@ namespace BNBIntelligence {
    lock(gate){if(waiting.Count>=Waiting){Lost++;return;}waiting.Add(f);}
   }
   // The next order whose pool can be read, after the time in which it would have entered in a block.
-  public ExecFill NextPool(DateTime now){lock(gate){var f=waiting.FirstOrDefault(w=>!w.Asked&&(now-w.Moment).TotalSeconds>=Delay);if(f!=null)f.Asked=f.Asking=true;return f;}}
+  public ExecFill NextPool(DateTime now){Settle();lock(gate){var f=waiting.FirstOrDefault(w=>!w.Asked&&(now-w.Moment).TotalSeconds>=Delay);if(f!=null)f.Asked=f.Asking=true;return f;}}
   // In a background task.
   public void ReadPool(ExecFill f){
    long? block=null;DateTime? at=null;string why;ExecPool p=null;
@@ -102,7 +107,7 @@ namespace BNBIntelligence {
   public void Skip(ExecFill f,string why){lock(gate){f.Asking=false;f.PoolWhy=why;}}
   // Orders whose time is over. find = the trade that the wallet wrote for this order, or null.
   public List<KeyValuePair<ExecFill,Trade>> Close(DateTime now,Func<ExecFill,Trade> find,bool all=false){
-   ExecFill[] done;lock(gate){done=waiting.Where(w=>all||!w.Asking&&(now-w.Moment).TotalSeconds>Delay+(w.Asked&&w.Pool==null&&w.PoolWhy==null?PoolWindow:Window)||now<w.Moment.AddMinutes(-1)).ToArray();foreach(var w in done)waiting.Remove(w);}
+   Settle();ExecFill[] done;lock(gate){done=waiting.Where(w=>all||!w.Asking&&(now-w.Moment).TotalSeconds>Delay+(w.Asked&&w.Pool==null&&w.PoolWhy==null?PoolWindow:Window)||now<w.Moment.AddMinutes(-1)).ToArray();foreach(var w in done)waiting.Remove(w);}
    var made=new List<KeyValuePair<ExecFill,Trade>>();if(done.Length==0)return made;var lines=new StringBuilder();var js=new JavaScriptSerializer();
    foreach(var f in done){var t=find(f);if(t==null){Orphans++;continue;}f.Key=ExecFill.KeyOf(t);if(!f.Fill.HasValue)f.Why=all?"o programa fechou antes da medida":"nenhum preço novo em "+(Delay+Window)+" s";Keep(f);lines.Append(js.Serialize(f)).Append('\n');made.Add(new KeyValuePair<ExecFill,Trade>(f,t));}
    if(lines.Length>0)try{Directory.CreateDirectory(folder);File.AppendAllText(Path.Combine(folder,"medidas-"+now.ToString("yyyyMM",CultureInfo.InvariantCulture)+".ndjson"),lines.ToString(),new UTF8Encoding(false));Fault=null;}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;Fault="medida não gravada: "+e.GetType().Name;}

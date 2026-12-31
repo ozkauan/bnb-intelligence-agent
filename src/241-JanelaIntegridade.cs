@@ -49,7 +49,7 @@ namespace BNBIntelligence {
     case LedgerMatch.Conflict:Block(name,value,v.Why);break;
     default:
      if(restored)Block(name,value,"o arquivo foi recuperado de uma cópia e não há diário financeiro que prove o que veio depois dela");
-     else if(value.History.Count+value.Positions.Count>0)try{j.Append(new List<LedgerEntry>{j.Whole(value,LedgerEntry.Start,BuildNumber,"primeira gravação do diário")});LogIntegrity(name,"Diário iniciado","",value.History.Count);}catch(IOException){}catch(UnauthorizedAccessException){}
+     else if(value.History.Count+value.Positions.Count>0){if(j.Begin(value,LedgerEntry.Start,BuildNumber,"primeira gravação do diário"))LogIntegrity(name,"Diário iniciado","",value.History.Count);}
      break;
    }
    return Compared(name,ledgers[name],value);
@@ -64,7 +64,7 @@ namespace BNBIntelligence {
   void Renew(string name,Book b,string why){
    string path=LedgerPath(name),kept=path+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture);string hold=ledgers[name].Hold;bool accepted=ledgers[name].ReleasedAt!=null;
    try{File.Move(path,kept);}catch(IOException){return;}catch(UnauthorizedAccessException){return;}
-   var j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));try{j.Append(new List<LedgerEntry>{j.Whole(b,hold!=null?LedgerEntry.Block:accepted?LedgerEntry.Release:LedgerEntry.Start,BuildNumber,hold??why)});}catch(IOException){}catch(UnauthorizedAccessException){}
+   var j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));if(!j.Begin(b,hold!=null?LedgerEntry.Block:accepted?LedgerEntry.Release:LedgerEntry.Start,BuildNumber,hold??why)&&hold!=null)heldInMemory[name]=hold;
   }
   void DropRescue(string name){try{string f=RescuePath(name);if(File.Exists(f))File.Delete(f);}catch(IOException){}catch(UnauthorizedAccessException){}}
 
@@ -73,7 +73,7 @@ namespace BNBIntelligence {
   void Block(string name,Book b,string why){
    LedgerFile j=ledgers[name];KeepEvidence(name,why,j);heldInMemory[name]=why;LogIntegrity(name,"Entradas bloqueadas",why,b.History.Count);integrityNotes.Add(WalletTitle(name)+": "+why+". As posições e as saídas continuam. Novas entradas ficam bloqueadas até você decidir.");
    if(j.Damage!=null){string path=j.Path;try{File.Move(path,path+"-anterior-"+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff",CultureInfo.InvariantCulture));j=ledgers[name]=new LedgerFile(path,js,InitialCash(name));}catch(IOException){}catch(UnauthorizedAccessException){}}
-   try{j.Append(new List<LedgerEntry>{j.Whole(b,LedgerEntry.Block,BuildNumber,why)});}catch(IOException){}catch(UnauthorizedAccessException){}
+   j.Begin(b,LedgerEntry.Block,BuildNumber,why);
   }
   // Null = the wallet may buy, as far as the money is concerned.
   string IntegrityHold(string name){
@@ -83,7 +83,7 @@ namespace BNBIntelligence {
   internal string Release(string name,string note){
    Book b=books[name];string issue=BookIssue(b,InitialCash(name));if(issue!=null)return "A conta da carteira não fecha: "+issue;var j=ledgers[name];var e=j.Whole(b,LedgerEntry.Release,BuildNumber,note);
    try{j.Append(new List<LedgerEntry>{e});}catch(Exception x){if(!(x is IOException||x is UnauthorizedAccessException))throw;return "A decisão não pode ser gravada: "+x.Message;}
-   heldInMemory.Remove(name);LogIntegrity(name,"Liberada pelo usuário",note,b.History.Count);Log(WalletTitle(name)+": liberada. "+note);return null;
+   j.OwedKind=j.OwedNote=null;heldInMemory.Remove(name);LogIntegrity(name,"Liberada pelo usuário",note,b.History.Count);Log(WalletTitle(name)+": liberada. "+note);return null;
   }
 
   // ---- Evidence. Everything that may explain the incident is copied once, before the next save writes over it. Nothing here is ever deleted by the program.
@@ -120,17 +120,17 @@ namespace BNBIntelligence {
   // ---- Before the file of the wallet. True = the journal has everything that this wallet did.
   bool CommitLedger(string name,Book b){
    LedgerFile j;if(!ledgers.TryGetValue(name,out j)){ledgers[name]=j=new LedgerFile(LedgerPath(name),js,InitialCash(name));j.Load();j.Forget();}
-   string wrong;var list=j.Pending(b,BuildNumber,null,out wrong);
+   string wrong=null;var list=j.OwedKind!=null?new List<LedgerEntry>{j.Whole(b,j.OwedKind,BuildNumber,j.OwedNote)}:j.Pending(b,BuildNumber,null,out wrong);
    try{
     if(wrong!=null){if(heldInMemory.ContainsKey(name)&&j.Hold==null||j.Hold!=null&&heldInMemory.ContainsKey(name)&&heldInMemory[name]==wrong)return false;j.Append(list);Block(name,b,wrong);Log("INTEGRIDADE: "+integrityNotes.Last());Notify(integrityNotes.Last(),"triangle-alert",Theme.Red);return !j.Behind;}
-    if(list.Count==0)return true;bool late=j.Behind;j.Append(list);if(late)DropRescue(name);return true;
+    if(list.Count==0)return true;bool late=j.Behind;j.Append(list);j.OwedKind=j.OwedNote=null;if(late)DropRescue(name);return true;
    }catch(Exception e){
     if(!(e is IOException||e is UnauthorizedAccessException))throw;if(!ledgerWarned){ledgerWarned=true;Log("Diário financeiro de "+Names.Label(name)+" não gravado: "+e.Message+". Novas entradas esperam a gravação voltar.");}writeFailing=true;LogIntegrity(name,"Diário sem gravação",e.GetType().Name,list.Count);return false;
    }
   }
   bool ledgerWarned;
   bool RescueLedger(string name,Book b){
-   LedgerFile j;if(!ledgers.TryGetValue(name,out j))return false;string wrong;var list=j.Pending(b,BuildNumber,"gravada na pasta de emergência",out wrong);if(list.Count==0)return true;
+   LedgerFile j;if(!ledgers.TryGetValue(name,out j))return false;string wrong;var list=j.OwedKind!=null?new List<LedgerEntry>{j.Whole(b,j.OwedKind,BuildNumber,j.OwedNote)}:j.Pending(b,BuildNumber,"gravada na pasta de emergência",out wrong);if(list.Count==0)return true;
    try{j.Rescue(list,RescuePath(name));LogIntegrity(name,"Cópia de emergência","",list.Count);return true;}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return false;}
   }
   bool lossTold;

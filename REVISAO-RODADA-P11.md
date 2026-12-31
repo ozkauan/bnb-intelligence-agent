@@ -1,6 +1,6 @@
 # Rodada P1.1: confiabilidade operacional e integridade financeira
 
-31/12/2026. Sobre a [rodada P1](REVISAO-RODADA-P1.md) (PR 46, `5c98c35`), que continua intocada, assim como o PR 37. Paper Mode. **Nada foi mesclado, publicado ou instalado, nenhum dado do usuário foi lido ou alterado e nenhum número de build foi dado.** Aguarda revisão independente.
+31/12/2026. Sobre a [rodada P1](REVISAO-RODADA-P1.md) (PR 46, `5c98c35`), que continua intocada, assim como o PR 37. Paper Mode. **Nada foi mesclado, publicado ou instalado, nenhum dado do usuário foi lido ou alterado e nenhum número de build foi dado.** Revisada pelo Claude em 31/12, no lugar do ChatGPT: o resultado está na [seção 14](#14-revisão-do-claude).
 
 Este é o relatório único para a revisão. O detalhe de cada frente está no relatório dela, citado na seção 2.
 
@@ -108,7 +108,7 @@ A entrada continua em US$ 5. Nenhum stop, alvo, limite, perfil ou bloqueio mudou
 |---|---|---|
 | Decisões com entradas fixas | 84.076 linhas | Idênticas, sem estudos e com todos ligados |
 | Chave da coorte | V7.4 | Igual, caractere por caractere |
-| Hash da parte que decide | `10463bed6ef8e08c` | `3da802442ba073b2`, com prova registrada a partir da 525, 526 e 527 |
+| Hash da parte que decide | `10463bed6ef8e08c` | `857464924a0d092f`, com prova registrada a partir da 525, 526 e 527 |
 | Hash da contagem das 72 horas | `18823eeb06489e39` | O mesmo |
 | Entrada, stops, alvos, limites e perfis | | Os mesmos |
 
@@ -240,7 +240,7 @@ No cenário cheio, 3 dos 48 perdidos passariam no filtro de mercado. Em 3.816 av
 | Prova | O que cobre |
 |---|---|
 | `Testes.exe`, ou `--parte 1/3` a `3/3` | Suíte completa. No Windows, a cada push |
-| `--so "p1.1 "` | Os grupos da rodada. São 63 |
+| `--so "p1.1 "` | Os grupos da rodada. São 68 |
 | `--so "p1.1 conjunto"` | As cinco frentes juntas, oito grupos: motor igual, evidências, carteira bloqueada, disco cheio com 429, scanner no limite com saída aberta, coortes, 5 GB e telas |
 | `--decisoes`, `--decisoes-estudos` e `--decisoes-motor` | Seção 5 |
 | `--consumo 60` | Seção 10 |
@@ -258,6 +258,8 @@ No cenário cheio, 3 dos 48 perdidos passariam no filtro de mercado. Em 3.816 av
 Nenhum teste foi pulado ou enfraquecido. **Estes mudaram de propósito**, e merecem conferência:
 
 - `armazenamento` esperava uma instalação nova depois de apagar a carteira e as cópias. Com o diário inteiro, agora a carteira volta. O teste cobra a volta e depois apaga todos os vestígios.
+- `p1 cotacoes filas` media as filas F1 da P1. As regras F2 têm reservas próprias, e o grupo foi reescrito para elas.
+- `p1 execucao no programa` entregava ao estudo uma cotação já classificada, o que o programa nunca faz. Agora ela passa pelo caminho real.
 - `p1 execucao conta` exigia o defeito da rede cheia mais barata.
 - Dois testes da prontidão desta mesma rodada esperavam "não atende" com zero dentro do intervalo. Agora esperam "insuficiente". Nenhum dos dois estados aprova.
 - `p1 execucao risco somado` exigia a soma sem a taxa que fica no pool.
@@ -319,7 +321,7 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 
 ## 12. Pendências para revisão independente
 
-**Pontos que merecem mais atenção do ChatGPT**
+**Pontos que merecem mais atenção de quem revisar.** O que a revisão do Claude concluiu sobre cada um está na seção 14.
 
 1. **A proteção sem opção** (`src/240`, `src/27`): se existe algum caso com a carteira íntegra em que ela muda uma decisão ou segura uma saída.
 2. **A prova de equivalência** registrada em `src/40` para o hash novo. É ela que mantém a coorte.
@@ -352,3 +354,45 @@ O uso por dias no Windows real, com antivírus, não foi medido.
 | Carteira bloqueada | **Portfólio › Histórico › Integridade**. Os originais ficam em `evidencias-integridade/` |
 | Versão com defeito | Fechar o programa e executar `Restaurar-versao.cmd`. Ver [RECOVERY](docs/memoria/RECOVERY.md) |
 | Antes do merge | Fechar o PR 47. Nada chegou à `main`, e o PR 46 continua como estava |
+
+## 14. Revisão do Claude
+
+31/12/2026, a pedido do Kauan, porque o ChatGPT não estava disponível. Ponto de partida: `6cceae0`.
+
+**Quanto ela é independente.** Não é a visão de outro modelo. As cinco frentes foram escritas por outras sessões do Claude, e a revisão as leu sem ter participado. Já a base, os contratos, as opções do motor (`src/250`), os testes conjuntos, a integração e este relatório foram feitos por quem revisou, assim como as correções abaixo. Essas partes merecem outra leitura quando possível. O PR 46 é revisado à parte.
+
+### Defeitos achados e corrigidos
+
+Cada um foi reproduzido antes, com um teste que falhava, e o mesmo teste passa depois.
+
+| Defeito | Alcance | Teste |
+|---|---|---|
+| O disco recusava a linha de um bloqueio, e o bloqueio sumia ao reabrir, sem decisão da pessoa | Proteção das carteiras, sempre ativa. Exige um dano e uma recusa do disco juntos | `p1.1 revisao bloqueio` |
+| Outro programa segurando o diário por um instante, na abertura, parava a simulação inteira até reabrir | Sempre ativa. É o que um antivírus pode fazer | `p1.1 revisao arquivo ocupado` |
+| Um arquivo com duas posições iguais e sem identidade fazia toda gravação falhar e parava as saídas de todas as carteiras | Sempre ativa. Só com arquivo muito antigo ou danificado | `p1.1 revisao posicoes repetidas` |
+| Relógio do computador atrasado em 3 h: as saídas ficavam sem perguntar o preço em 702 de 720 passadas, cerca de uma hora | Só com `filas_saida` ligada | `p1.1 revisao filas` |
+| A execução simulada nunca usava o preço das cotações: ouvia cada uma antes de o programa dizer se ela era nova. Zero de três ordens medidas | Só o estudo, que vem do PR 46. Sem a leitura da cadeia, a linha "preço na execução" ficava com o desvio fixo, e o critério de custos piores da prontidão também. Achado pela revisão do PR 46 | `p1 execucao no programa` |
+
+Nenhum deles muda uma compra ou venda simulada em uso normal. Depois das correções, as 84.076 linhas de decisão continuam idênticas às da 527.
+
+### Os pontos da seção 12
+
+| Ponto | Conclusão |
+|---|---|
+| 1. Proteção sem opção | Não segura nenhuma saída que possa ser gravada. Os três primeiros defeitos acima estavam aqui |
+| 2. Prova de equivalência | Refeita para o hash novo |
+| 3. Opções desligadas | O caminho é o de antes. As funções novas voltam sem agir |
+| 4. Reserva das saídas | Em 60 sorteios de 10 minutos, nenhum minuto passou de 60 e nenhuma saída ficou sem vaga. **Exceção:** os estudos têm cota própria, e pela leitura do código, as consultas deles podem somar algumas além do limite se caírem no mesmo instante |
+| 5. Vagas do scanner | Quem está nas páginas vem antes. Os recusados só ocupam lugar vazio |
+| 6. Janela da prontidão | Não foi achado outro jeito de escolher o período. Trocar de carteira conta como nova tentativa |
+| 7. Testes que mudaram | Nenhum foi enfraquecido. Faltavam dois na lista da seção 8, agora incluídos |
+| 8. V07 contra V08 | Manter como está. É um estudo desligado |
+
+### O que fica aberto
+
+- **Relógio atrasado na versão publicada.** A pausa única do motor também usa a hora do computador. Se o relógio voltar durante uma pausa por 429, todas as consultas esperam até a hora antiga, inclusive as saídas. É raro, já existe na 527 e foi visto na leitura do código, sem reprodução. Corrigir mexe no motor e depende de autorização.
+- **Rede real, antivírus e corte físico de energia** continuam sem teste.
+
+### Parecer
+
+**Aprovado para entrar na fila de publicação, com todas as opções desligadas, depois do PR 37 e da revisão do PR 46**, e com a suíte do Windows verde no commit final. Isto não autoriza merge nem publicação, que dependem do Kauan. Ligar `filas_saida` ou `scanner_corrigido` é outra decisão, uma de cada vez.
