@@ -110,9 +110,8 @@ namespace BNBIntelligence {
   }
 
   // ---- Narrativas
-  Grid themes,newsGrid;RichTextBox socialReport;Sections narrativePages;Label newsLabel;
+  Grid newsGrid;RichTextBox socialReport;Sections narrativePages;Label newsLabel;
   Control BuildNarratives(){
-   themes=G("Tema","Tokens","Volume 5m","Participação","Índice médio","Em alta 5m","Líder","MC do líder").Widths(130,60,80,80,80,80,110,80).Right(1,2,3,4,5,7);themes.Empty="Sem cotações recentes para agrupar.";themes.CellDoubleClick+=delegate(object s,DataGridViewCellEventArgs e){if(e.RowIndex<0)return;string name=Convert.ToString(themes.Rows[e.RowIndex].Tag);var lead=tokens.Values.Where(t=>Fresh(t)&&(t.Narrative??"Nao classificado")==name).OrderByDescending(t=>t.Volume??0).FirstOrDefault();if(lead!=null){Choose(lead);Go("Investigador");}};
    newsGrid=G("Tema","Título").Widths(40,220);newsGrid.Empty="O RSS é consultado durante a pesquisa automática, no máximo a cada 10 minutos.";newsLabel=L("");
    var paste=new TextField(600,null);paste.Box.Multiline=true;paste.Box.MaxLength=40000;paste.Box.ScrollBars=ScrollBars.Vertical;paste.Dock=DockStyle.Fill;var holder=new Panel{Height=Theme.S(110),BackColor=Theme.Bg,Padding=Theme.Pad(Theme.Gutter,0,Theme.Gutter,10)};holder.Controls.Add(paste);paste.Resize+=delegate{paste.Box.SetBounds(Theme.S(9),Theme.S(7),paste.Width-Theme.S(16),paste.Height-Theme.S(14));};
    socialReport=R();socialReport.Text="Cole textos públicos no campo acima, um por linha. A análise local conta termos e repetições. A busca no X é opcional e usa a variável BNB_X_BEARER do Windows. Não cole segredos aqui.";var query=new TextField(240,null);query.Text="BNB OR Binance OR 币安";
@@ -121,12 +120,11 @@ namespace BNBIntelligence {
     if(!Confirm("Enviar a consulta à API do X? Seu plano pode cobrar por esta busca.","X, acesso opcional","Enviar consulta"))return;
     try{var text=await System.Threading.Tasks.Task.Run(()=>PublicApi.Social(q));if(!closing)socialReport.Text=text;}catch(Exception){if(!closing)socialReport.Text="X indisponível. Confira permissão, saldo e limite de acesso.";}
    };
-   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"}.Concat(SocialTabs).ToArray(),new Control[]{Stack(Frame(themes),Strip(L("Agrupamento local pelo nome e ticker. Mede atividade no radar, não viralidade. Clique duas vezes para abrir o líder."))),Stack(Frame(newsGrid),Strip(newsLabel)),
-    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder)}.Concat(SocialPages()).ToArray());narrativePages.Changed=i=>RenderNarratives();return Stack(narrativePages,Page("Narrativas",new Control[]{Note("Só observação. Não gera compra. Mede atividade no radar, não viralidade.")},new Control[]{RefreshButton(),PanelButton()},true));
+   narrativePages=new Sections(new[]{"Temas","Notícias","Textos e X"}.Concat(SocialTabs).ToArray(),new Control[]{BuildThemes(),Stack(Frame(newsGrid),Strip(newsLabel)),
+    Stack(Frame(socialReport,8),Strip(B("Analisar textos",delegate{socialReport.Text=ResearchTests.TextStats(paste.Box.Lines);},Tone.Primary,"newspaper"),B("RSS e radar",ShowThemes),query,B("Consultar X",social,Tone.Quiet,"send")),holder)}.Concat(SocialPages()).ToArray());narrativePages.Changed=i=>RenderNarratives();themePanel=PanelButton();themePanel.On=false;return Stack(narrativePages,Page("Narrativas",new Control[]{new Mark("eye","Só observação",Theme.Blue),Note("Não gera compra. Mede atividade no radar, não viralidade.")},new Control[]{RefreshButton(),themePanel},true));
   }
   void RenderNarratives(){
-   if(themes==null||!Showing("Narrativas"))return;var list=tokens.Values.Where(t=>Fresh(t)).ToArray();double total=list.Sum(t=>t.Volume??0);
-   themes.Sync(list.GroupBy(t=>t.Narrative??"Nao classificado").OrderByDescending(g=>g.Sum(t=>t.Volume??0)).Select(g=>{var lead=g.OrderByDescending(t=>t.Volume??0).First();var score=g.Where(t=>t.NarrativeScore.HasValue).Select(t=>t.NarrativeScore).DefaultIfEmpty(null).Average();double volume=g.Sum(t=>t.Volume??0);return new GridRow(g.Key,Names.Label(g.Key),g.Count(),Fmt.Usd(volume),total>0?Fmt.Pct(100*volume/total,0):Fmt.None,Fmt.Score(score),g.Count(t=>t.Change>0)+" de "+g.Count(t=>t.Change.HasValue),lead.Symbol,Fmt.Usd(lead.MC)).Tint(4,score.HasValue?Theme.Text:Theme.Text3);}).ToArray());
+   if(themeList==null||!Showing("Narrativas"))return;RenderThemes(tokens.Values.Where(t=>Fresh(t)).ToArray());
    newsLabel.Text=Names.Human(newsState)+". Contexto, não comprova narrativa.";newsGrid.Sync(newsHeadlines.Select(h=>new GridRow(h,Names.Label(PublicApi.Classify(h)),h)).ToArray());RenderSocial();
   }
   void ShowThemes(){

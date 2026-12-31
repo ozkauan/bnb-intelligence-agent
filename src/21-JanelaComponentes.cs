@@ -19,7 +19,7 @@ namespace BNBIntelligence {
   static CheckBox Option(bool on){return new CheckBox{Checked=on};}
   FlowLayoutPanel Strip(params Control[] c){var p=new ToolStripRow{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=true,Padding=Theme.Pad(Theme.Gutter,8,12,5),BackColor=Theme.Bg,Margin=new Padding(0)};foreach(var x in c)x.Margin=new Padding(x.Margin.Left,x.Margin.Top,x.Margin.Right,Theme.S(4));p.Controls.AddRange(c);return p;}
   // Row of controls above a table, with a thin line under it. It wraps when the window is narrow.
-  sealed class ToolStripRow:FlowLayoutPanel {public ToolStripRow(){DoubleBuffered=true;ResizeRedraw=true;}protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);Draw.LineH(e.Graphics,0,Height-1,Width,Theme.Border);}}
+  sealed class ToolStripRow:FlowLayoutPanel {public bool Rule=true;public ToolStripRow(){DoubleBuffered=true;ResizeRedraw=true;}protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);if(Rule)Draw.LineH(e.Graphics,0,Height-1,Width,Theme.Border);}}
   // Name and commands of the page.
   static PageBar Page(string title,Control[] left,Control[] right,bool chain=false){return new PageBar(title,left,right,chain);}
   RichTextBox R(){var r=new RichTextBox{Dock=DockStyle.Fill,BackColor=Theme.Panel,ForeColor=Theme.Text2,ReadOnly=true,BorderStyle=BorderStyle.None,Font=Theme.Mono(12.5),DetectUrls=false,Margin=new Padding(0)};Theme.DarkScroll(r);return r;}

@@ -52,7 +52,7 @@ namespace BNBIntelligence {
    if(s.Unseen>0){string n=s.Unseen>99?"99+":s.Unseen.ToString();int bw=Math.Max(Theme.S(15),Draw.Width(n,Theme.Ui(11,true))+Theme.S(7));var bb=new Rectangle(bell-Theme.S(17),(h-Theme.S(32))/2+Theme.S(1),bw,Theme.S(15));Draw.Box(g,bb,Theme.Gold,null,8);Draw.Text(g,n,Theme.Ui(11,true),bb,Theme.OnGold,1);}
    if(Width-x-nav-(Width-right)<ww+sw+Theme.S(12))ww=slim;
    right-=ww+Theme.S(4);var wb=new Rectangle(right,(h-Theme.S(44))/2,ww,Theme.S(44));if(Hot("wallet"))Draw.Box(g,wb,Theme.Hover,null,9);int wi=ww-Theme.S(20);
-   if(ww>slim||other){string top=ww==full?first:s.Wallet;Draw.Text(g,top,Theme.Ui(12),new Rectangle(wb.X+Theme.S(10),wb.Y+Theme.S(5),wi,Theme.S(16)),other?Theme.Amber:Theme.Text3,2);Draw.Text(g,s.Balance,Theme.Ui(14,true),new Rectangle(wb.X+Theme.S(10)-2,wb.Y+Theme.S(21),wi+2,Theme.S(18)),Theme.Text,2);}else Draw.Text(g,s.Balance,Theme.Ui(14,true),new Rectangle(wb.X+Theme.S(10)-2,wb.Y,wi+2,wb.Height),Theme.Text,2);
+   if(ww>slim||other){string top=ww==full?first:s.Wallet;if(Draw.Width(top,Theme.Ui(12))>wi)top=other?"agente em "+s.AgentName:s.Wallet;if(Draw.Width(top,Theme.Ui(12))>wi)top=other?"outra carteira":s.Wallet;Draw.Text(g,top,Theme.Ui(12),new Rectangle(wb.X+Theme.S(10),wb.Y+Theme.S(5),wi,Theme.S(16)),other?Theme.Amber:Theme.Text3,2);Draw.Text(g,s.Balance,Theme.Ui(14,true),new Rectangle(wb.X+Theme.S(10)-2,wb.Y+Theme.S(21),wi+2,Theme.S(18)),Theme.Text,2);}else Draw.Text(g,s.Balance,Theme.Ui(14,true),new Rectangle(wb.X+Theme.S(10)-2,wb.Y,wi+2,wb.Height),Theme.Text,2);
    Hit(wb,"wallet",WalletMenu,()=>new Tip("Caixa virtual  "+s.Balance,other?"Você está só olhando esta carteira. As compras simuladas acontecem na carteira do agente.":s.Following?"A exibição acompanha a carteira do agente.":"Acompanhamento automático desligado. A carteira exibida é a do agente.").Row("Carteira exibida",s.Wallet).Row("Uso",s.Role).Row("Patrimônio",s.Equity).Row("Hoje nesta carteira",s.DayPnl+" realizado",s.Day>0?Theme.Green:s.Day<0?Theme.Red:(Color?)null).Row("PnL acumulado",s.Total+" realizado").Row("PnL aberto",s.Open).Row("Posições",s.Places).Row("Exposição",s.Exposed).Row("Liquidez pendente",s.Pending??"nenhuma",s.Pending==null?(Color?)null:Theme.Amber).Row("Carteira do agente",s.AgentName??Fmt.None,other?Theme.Amber:(Color?)null).Row("Hoje do agente",s.AgentDay==null?"veja Portfólio, Comparar carteiras":s.AgentDay+" realizado"));
    sw=Math.Max(Theme.S(36),Math.Min(sw,right-Theme.S(4)-x-nav));right-=sw+Theme.S(4);var sb=new Rectangle(right,(h-Theme.S(34))/2,sw,Theme.S(34));bool open=sw>=Theme.S(100);
    if(open){Draw.Box(g,sb,Hot("search")?Theme.Hover:Theme.BgAlt,null,17);Icons.Paint(g,"search",sb.X+Theme.S(12),sb.Y+Theme.S(9),16,Theme.Text2);Draw.Text(g,"Buscar",Theme.Ui(13),new Rectangle(sb.X+Theme.S(36),sb.Y,sw,sb.Height-1),Theme.Text3);if(sw>=Theme.S(160)){int kw=Draw.Width("Ctrl K",Theme.Ui(12))+Theme.S(12);var kb=new Rectangle(sb.Right-kw-Theme.S(12),sb.Y+Theme.S(7),kw,Theme.S(20));Draw.Box(g,kb,Theme.Card,null,5);Draw.Text(g,"Ctrl K",Theme.Ui(12),kb,Theme.Text2,1);}}
@@ -73,16 +73,19 @@ namespace BNBIntelligence {
  public sealed class PageBar:Panel {
   readonly string title;readonly Control[] left,right;readonly bool chain;readonly HashSet<Control> hidden=new HashSet<Control>();public const int Line=48;
   public PageBar(string name,Control[] first,Control[] last,bool network){
-   title=name;left=first??new Control[0];right=last??new Control[0];chain=network;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;BackColor=Theme.Bg;Margin=new Padding(0);Height=Theme.S(Line);AccessibleName=name;foreach(var c in left.Concat(right)){Controls.Add(c);c.SizeChanged+=delegate{PerformLayout();};}
+   title=name;left=first??new Control[0];right=last??new Control[0];chain=network;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;BackColor=Theme.Bg;Margin=new Padding(0);Height=Theme.S(Line);AccessibleName=name;AutoSize=true;foreach(var c in left.Concat(right)){Controls.Add(c);c.SizeChanged+=delegate{PerformLayout();};}
   }
   // Control.Visible is false while the page is not on the screen, so what is hidden on purpose is kept here.
   public void Show(Control c,bool on){c.Visible=on;if(on?hidden.Remove(c):hidden.Add(c))PerformLayout();}
   int Lead{get{return Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(12)+(chain?Theme.S(22)+Draw.Width("BNB Chain",Theme.Ui(13)):0);}}
-  protected override void OnLayout(LayoutEventArgs e){
-   base.OnLayout(e);if(Width<=0)return;int gap=Theme.S(10),line=Theme.S(Line),step=Theme.S(40),edge=Width-Theme.S(Theme.Gutter),x=Lead,row=0,start=x;Func<Control,bool> on=c=>!hidden.Contains(c);Action<Control,int> put=(c,at)=>{var p=new Point(at,row*step+(line-c.Height)/2);if(c.Location!=p)c.Location=p;};
+  // The bar asks for one more row when its controls do not fit side by side, so nothing is ever cut.
+  public override Size GetPreferredSize(Size proposed){int w=proposed.Width>1&&proposed.Width<30000?proposed.Width:Width;return new Size(w,Arrange(w,false));}
+  protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(Width>0){int h=Arrange(Width,true);if(h!=Height)Height=h;}}
+  int Arrange(int width,bool move){
+   int gap=Theme.S(10),line=Theme.S(Line),step=Theme.S(40),edge=width-Theme.S(Theme.Gutter),x=Lead,row=0,start=x;Func<Control,bool> on=c=>!hidden.Contains(c);Action<Control,int> put=(c,at)=>{var p=new Point(at,row*step+(line-c.Height)/2);if(move&&c.Location!=p)c.Location=p;};
    foreach(var c in left.Where(on)){if(x>start&&x+c.Width>edge||x+c.Width>edge&&row==0&&x==start&&start>Theme.S(Theme.Gutter)){row++;x=start=Theme.S(Theme.Gutter);}put(c,x);x+=c.Width+gap;}
    var last=right.Where(on).ToArray();if(last.Length>0){int all=last.Sum(c=>c.Width)+gap*(last.Length-1);if(x+Theme.S(10)+all<=edge){x=edge-all;foreach(var c in last){put(c,x);x+=c.Width+gap;}}else{if(x>start||row==0){row++;}x=start=Theme.S(Theme.Gutter);foreach(var c in last){if(x>start&&x+c.Width>edge){row++;x=start;}put(c,x);x+=c.Width+gap;}}}
-   int h=line+row*step;if(h!=Height)Height=h;
+   return line+row*step;
   }
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;int line=Theme.S(Line),x=Theme.S(Theme.Gutter),w=Draw.Width(title,Theme.Ui(17,true));Draw.Text(g,title,Theme.Ui(17,true),new Rectangle(x,0,w+2,line-1),Theme.Text);

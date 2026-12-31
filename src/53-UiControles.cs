@@ -49,7 +49,9 @@ namespace BNBIntelligence {
 
  // Switch for one of the program's options. The option itself stays in the original CheckBox.
  public sealed class Toggle:CheckBox {
-  readonly CheckBox source;
+  readonly CheckBox source;bool bare;
+  // Bare: only the switch. The text beside it is drawn by the line of the setting, and stays here for the screen reader.
+  public bool Bare{get{return bare;}set{bare=value;Width=value?Theme.S(36):Draw.Width(Text,Font)+Theme.S(50);Invalidate();}}
   public Toggle(string text,CheckBox option){
    SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.Opaque,true);
    source=option;AutoSize=false;Text=text;AccessibleName=text;Font=Theme.Ui(13);Cursor=Cursors.Hand;Margin=Theme.Pad(0,0,16,0);Size=new Size(Draw.Width(text,Font)+Theme.S(50),Theme.S(34));
@@ -59,7 +61,7 @@ namespace BNBIntelligence {
    var g=e.Graphics;g.Clear(Parent==null?Theme.Panel:Parent.BackColor);int w=Theme.S(34),h=Theme.S(20),y=(Height-h)/2,k=Theme.S(14);
    Draw.Box(g,new Rectangle(0,y,w,h),!Enabled?Theme.Border:Checked?Theme.GoldDown:Theme.Track,null,10);if(Focused&&ShowFocusCues)Draw.Ring(g,new Rectangle(0,y,w,h),10);
    Draw.Dot(g,Checked?w-k-Theme.S(3):Theme.S(3),y+Theme.S(3),k,Enabled?Color.White:Theme.Off);
-   Draw.Text(g,Text,Font,new Rectangle(w+Theme.S(10),0,Width-w-Theme.S(10),Height),Enabled?Theme.Text:Theme.Off);
+   if(!bare)Draw.Text(g,Text,Font,new Rectangle(w+Theme.S(10),0,Width-w-Theme.S(10),Height),Enabled?Theme.Text:Theme.Off);
   }
  }
 
@@ -96,25 +98,26 @@ namespace BNBIntelligence {
  // Editor of one of the program's numbers. The value, its limits and its events stay in the original NumericUpDown.
  // The wheel does nothing here on purpose: scrolling a screen must not change a risk limit.
  public sealed class NumberField:TextField {
-  readonly NumericUpDown source;readonly string unit;
-  public NumberField(NumericUpDown number,int width=96,string suffix=null):base(width){
-   source=number;unit=suffix;Name=number.Name;Box.TextAlign=HorizontalAlignment.Right;Box.Font=Theme.Ui(13,true);Show(null,null);
+  readonly NumericUpDown source;readonly string unit,caption;
+  public NumberField(NumericUpDown number,int width=96,string suffix=null,string label=null):base(width){
+   source=number;unit=suffix;caption=label;if(label!=null)Box.AccessibleName=label;Name=number.Name;Box.TextAlign=HorizontalAlignment.Right;Box.Font=Theme.Ui(13,true);Show(null,null);
    source.ValueChanged+=Show;Disposed+=delegate{source.ValueChanged-=Show;};Box.LostFocus+=delegate{Commit();};
    Box.KeyDown+=delegate(object s,KeyEventArgs e){
     if(e.KeyCode==Keys.Enter){Commit();e.SuppressKeyPress=true;}else if(e.KeyCode==Keys.Escape){Show(null,null);e.SuppressKeyPress=true;}
     else if(e.KeyCode==Keys.Up||e.KeyCode==Keys.Down){Commit();decimal v=source.Value+(e.KeyCode==Keys.Up?1:-1);source.Value=Math.Max(source.Minimum,Math.Min(source.Maximum,v));e.SuppressKeyPress=true;}
    };
-   Place();Box.Width-=Draw.Width(unit??"",Theme.Ui(11))+Theme.S(unit==null?0:4);
+   Place();Trim();
   }
   public decimal Value{get{return source.Value;}}
-  protected override void OnResize(EventArgs e){base.OnResize(e);if(Box!=null&&unit!=null)Box.Width-=Draw.Width(unit,Theme.Ui(11))+Theme.S(4);}
+  void Trim(){int before=caption==null?0:Draw.Width(caption,Theme.Ui(13))+Theme.S(6),after=unit==null?0:Draw.Width(unit,Theme.Ui(11))+Theme.S(4);Box.SetBounds(Box.Left+before,Box.Top,Math.Max(10,Box.Width-before-after),Box.Height);}
+  protected override void OnResize(EventArgs e){base.OnResize(e);if(Box!=null)Trim();}
   void Show(object s,EventArgs e){Box.Text=source.Value.ToString("0."+new string('#',Math.Max(1,source.DecimalPlaces)),CultureInfo.GetCultureInfo("pt-BR"));}
   internal void Commit(){
    decimal v;string t=Box.Text.Trim().Replace(" ","");t=t.IndexOf(',')>=0&&t.IndexOf('.')>=0?t.Replace(".","").Replace(',','.'):t.Replace(',','.');
    if(decimal.TryParse(t,NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out v)&&v>=source.Minimum&&v<=source.Maximum){v=decimal.Round(v,source.DecimalPlaces);if(v!=source.Value)Ui.Try(()=>source.Value=v);}
    Show(null,null);
   }
-  protected override void OnPaintBackground(PaintEventArgs e){base.OnPaintBackground(e);if(unit!=null)Draw.Text(e.Graphics,unit,Theme.Ui(11),new Rectangle(0,0,Width-Theme.S(12),Height),Theme.Text3,2);}
+  protected override void OnPaintBackground(PaintEventArgs e){base.OnPaintBackground(e);if(caption!=null)Draw.Text(e.Graphics,caption,Theme.Ui(13),new Rectangle(Theme.S(12),0,Width/2,Height),Theme.Text3);if(unit!=null)Draw.Text(e.Graphics,unit,Theme.Ui(11),new Rectangle(0,0,Width-Theme.S(12),Height),Theme.Text3,2);}
  }
 
  // Choice of one of the program's lists. The list and its events stay in the original ComboBox.
@@ -272,10 +275,21 @@ namespace BNBIntelligence {
   public GridRow Key(int column,double value){if(Keys==null)Keys=new Dictionary<int,double>();Keys[column]=value;return this;}
   public GridRow(object tag,params object[] cells){Tag=tag;Cells=cells;}
   public GridRow Tint(int column,Color c){if(Tints==null)Tints=new Dictionary<int,Color>();Tints[column]=c;return this;}
+  // Puts a cell in front of that column. What was told about the following columns goes with them.
+  public GridRow Insert(int column,object cell,Color tint,string tip=null){
+   var a=Cells.ToList();a.Insert(column,cell);Cells=a.ToArray();if(Tints!=null)Tints=Tints.ToDictionary(x=>x.Key>=column?x.Key+1:x.Key,x=>x.Value);if(Tips!=null)Tips=Tips.ToDictionary(x=>x.Key>=column?x.Key+1:x.Key,x=>x.Value);if(Keys!=null)Keys=Keys.ToDictionary(x=>x.Key>=column?x.Key+1:x.Key,x=>x.Value);Tint(column,tint);return tip==null?this:Tip(column,tip);
+  }
   public GridRow Tip(int column,string text){if(Tips==null)Tips=new Dictionary<int,string>();Tips[column]=text;return this;}
  }
 
  // Short notice at the bottom. Failures stay longer; the full list stays in the bell of the header.
+ // Icon and a short text of a state, in the line of the page. Not a command.
+ public sealed class Mark:Control {
+  readonly string icon;readonly Color tint;
+  public Mark(string sign,string text,Color color){icon=sign;tint=color;DoubleBuffered=true;SetStyle(ControlStyles.Selectable,false);TabStop=false;BackColor=Theme.Bg;Text=text;AccessibleName=text;Size=new Size(Draw.Width(text,Theme.Ui(13))+Theme.S(26),Theme.S(24));}
+  protected override void OnPaint(PaintEventArgs e){Icons.Paint(e.Graphics,icon,0,(Height-Theme.S(16))/2,16,tint);Draw.Text(e.Graphics,Text,Theme.Ui(13),new Rectangle(Theme.S(21),0,Width,Height),tint);}
+ }
+
  public sealed class Toast:Surface {
   readonly Timer timer=new Timer();string text;Color tint;string icon;
   public Toast(){Visible=false;timer.Tick+=delegate{timer.Stop();Visible=false;};Disposed+=delegate{timer.Dispose();};}

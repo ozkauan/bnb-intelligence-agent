@@ -52,7 +52,7 @@ namespace BNBIntelligence {
   void RenderDecisionGroups(){
    RenderTokens();int left=6;foreach(var v in views.Values){
     AgentState old;bool had=knownStates.TryGetValue(v.Key,out old);knownStates[v.Key]=v.State;if(!had&&v.State!=AgentState.Eligible||had&&old==v.State||left==0)continue;
-    if(v.State==AgentState.Eligible){Event(v.Symbol,v.Address,"Elegível: passou em todas as regras","check",Theme.Green,v.Strategy);left--;}else if(old==AgentState.Eligible&&v.State>AgentState.Suspect){Event(v.Symbol,v.Address,"Deixou de ser elegível","x",Theme.Amber,v.Reason);left--;}else if(v.State==AgentState.Rejected&&had){Event(v.Symbol,v.Address,"Rejeitado: "+v.Reason,"x",Theme.Red,v.Strategy);left--;}else if(v.State==AgentState.Suspect){Event(v.Symbol,v.Address,"Liquidez suspeita","triangle-alert",Theme.Red,v.Reason);Notify("Liquidez suspeita em "+v.Symbol+". O valor fica desconhecido até a confirmação na BNB Chain.","triangle-alert",Theme.Red);left--;}
+    if(v.State==AgentState.Eligible){Event(v.Symbol,v.Address,"Elegível: passou em todas as regras","check",Theme.Green,v.Strategy);left--;}else if(old==AgentState.Eligible&&v.State>AgentState.Suspect){Event(v.Symbol,v.Address,"Deixou de ser elegível","x",Theme.Text3,v.Reason);left--;}else if(v.State==AgentState.Rejected&&had){Event(v.Symbol,v.Address,"Rejeitado: "+v.Reason,"x",Theme.Text3,v.Strategy);left--;}else if(v.State==AgentState.Suspect){Event(v.Symbol,v.Address,"Liquidez suspeita","triangle-alert",Theme.Red,v.Reason);Notify("Liquidez suspeita em "+v.Symbol+". O valor fica desconhecido até a confirmação na BNB Chain.","triangle-alert",Theme.Red);left--;}
    }
   }
 
@@ -69,8 +69,11 @@ namespace BNBIntelligence {
   }
   // The same two commands exist on every page that shows tokens.
   ActionButton RefreshButton(){var b=B("",async delegate{await Scan();},Tone.Quiet,"refresh-cw");b.AccessibleName="Atualizar agora";tips.SetToolTip(b,"Atualizar agora");return b;}
-  readonly List<ActionButton> panelButtons=new List<ActionButton>();
-  ActionButton PanelButton(){var b=B("",()=>ToggleInspector(!Prefs.InspectorOpen),Tone.Quiet,"panel-right");b.On=Prefs.InspectorOpen;b.AccessibleName="Painel do token";tips.SetToolTip(b,"Mostrar ou recolher o painel do token (Esc recolhe)");panelButtons.Add(b);return b;}
+  readonly List<ActionButton> panelButtons=new List<ActionButton>();ActionButton themePanel;
+  // Narrativas has its own list of tokens where the panel would be, so there it starts closed. In the other pages the panel follows the preference.
+  bool PanelOn{get{return page=="Narrativas"?themePanel!=null&&themePanel.On:Prefs.InspectorOpen;}set{if(page=="Narrativas"&&themePanel!=null)themePanel.On=value;else Prefs.InspectorOpen=value;}}
+  void PanelButtons(){foreach(var b in panelButtons){if(b!=themePanel)b.On=Prefs.InspectorOpen;b.Invalidate();}}
+  ActionButton PanelButton(){var b=B("",()=>ToggleInspector(!PanelOn),Tone.Quiet,"panel-right");b.On=Prefs.InspectorOpen;b.AccessibleName="Painel do token";tips.SetToolTip(b,"Mostrar ou recolher o painel do token (Esc recolhe)");panelButtons.Add(b);return b;}
   void PulseMode(){
    bool table=Prefs.TableMode;pulseDeck.Visible=!table;pulseTable.Visible=table;cardsButton.On=!table;tableButton.On=table;int n=Prefs.Ignored.Count;ignoredButton.On=Prefs.ShowIgnored;ignoredButton.Set((Prefs.ShowIgnored?"Mostrando ocultos ":"Ocultos ")+n,Tone.Quiet,"eye-off");ignoredButton.Fit();pulseBar.Show(pulseSearch,table);pulseBar.Show(ignoredButton,n>0);foreach(var b in new[]{cardsButton,tableButton,ignoredButton})b.Invalidate();
   }

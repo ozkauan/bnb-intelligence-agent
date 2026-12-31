@@ -51,8 +51,8 @@ namespace BNBIntelligence {
    if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
    host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
   }
-  void PlaceInspector(){inspector.Deep=page=="Investigador";work.Show(inspector,Prefs.InspectorOpen&&!chartWide&&TokenPages.Contains(page));}
-  void ToggleInspector(bool open){Prefs.InspectorOpen=open;PlaceInspector();SavePrefs();RenderInspector();foreach(var b in panelButtons){b.On=open;b.Invalidate();}}
+  void PlaceInspector(){inspector.Deep=page=="Investigador";work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));}
+  void ToggleInspector(bool open){PanelOn=open;PlaceInspector();SavePrefs();RenderInspector();PanelButtons();}
   // Only the page on the screen is drawn; the others are brought up to date when they open.
   void RenderPage(){
    switch(page){
@@ -66,7 +66,7 @@ namespace BNBIntelligence {
    switch(k){
     case Keys.Control|Keys.K:OpenPalette();return true;case Keys.Control|Keys.F:FocusFilter();return true;
     case Keys.Control|Keys.D1:Go("Pulse");return true;case Keys.Control|Keys.D2:Go("Portfólio");return true;case Keys.Control|Keys.D3:Go("Agente");return true;case Keys.Control|Keys.D4:Go("Laboratório");return true;
-    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase)&&Prefs.InspectorOpen&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
+    case Keys.Escape:if(chartWide){WideChart(false);return true;}if(!(ActiveControl is TextBoxBase)&&PanelOn&&TokenPages.Contains(page)){ToggleInspector(false);return true;}break;
    }
    return base.ProcessCmdKey(ref msg,k);
   }

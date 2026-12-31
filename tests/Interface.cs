@@ -91,7 +91,13 @@ namespace BNBIntelligence {
    foreach(var x in new[]{new[]{1366,768,100},new[]{1920,1080,100},new[]{1920,1080,150}})one("72-prontidao-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{f.DemoReady();f.Go("Diagnósticos",7);});
    for(int i=0;i<6;i++)foreach(int w in new[]{1366,1920}){int n=i;one("71-experimentos-"+n+"-"+w,w,w==1366?768:1080,1,f=>{f.Go("Laboratório",12);f.roundSections.Index=n;f.RenderRound();});}
    CapturesCase(folder,only);
+   // Every page of the redesign at the four sizes that its reference pictures use.
+   int nth=0;foreach(var page in HeaderBar.Pages){string p=page,plain=new string(p.Normalize(System.Text.NormalizationForm.FormD).Where(ch=>ch<128).ToArray()).ToLowerInvariant();nth++;foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100},new[]{1920,1080,125}})one("zikao-"+nth.ToString("00")+"-"+plain+"-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{if(p=="Investigador")f.Pick(f.ViewOf(f.selected));if(p=="Replay")f.DemoReplay();f.Go(p);});}
    Theme.Scale=1;
+  }
+  // Invented captures, so the page of the replay has something to compare.
+  void DemoReplay(){
+   var start=DateTime.UtcNow.AddHours(-20);frames.Clear();var random=new Random(4);double price=1;for(int i=0;i<1400;i++){price*=1+(random.NextDouble()-.497)*.05;var x=ReplayTests.Frame(start.AddSeconds(30*i),false,price,100000,i);x.Key=ReplayKey();frames.Add(x);}RunReplay();ShowReplay();
   }
   void DemoCase(){var p=book.Positions[0];var now=DateTime.UtcNow;var x=new EmptyPool{First=now.AddMinutes(-47),Last=PoolStub(p,now),Count=300};emptyPools[PoolKey(p)]=x;p.Suspicion=new LiquidityCase{Since=now.AddMinutes(-47),LastReading=now,Quarantined=now.AddMinutes(-17),Reason=ZeroPool,Reading="sem confirmacao (nenhum no respondeu)",OtherSeen=now.AddMinutes(-2),OtherIssue="ND"};}
   void DemoSheet(){
