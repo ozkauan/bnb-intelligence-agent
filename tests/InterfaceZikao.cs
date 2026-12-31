@@ -78,7 +78,7 @@ namespace BNBIntelligence {
    System.IO.Directory.CreateDirectory(folder);var screen=Screen.PrimaryScreen;string size=screen.Bounds.Width+"x"+screen.Bounds.Height+"-"+Math.Round(Theme.Scale*100);Console.WriteLine("tela "+size+", escala lida do Windows "+Theme.Scale);
    using(var f=Window(1000,600,Theme.Scale,90)){
     f.MaximumSize=Size.Empty;f.FormBorderStyle=FormBorderStyle.Sizable;f.Text=Brand.Name+"  "+BuildLabel+"  DEMONSTRAÇÃO, dados fictícios";f.Icon=AppIcon();f.Show();f.Location=new Point(0,0);f.WindowState=FormWindowState.Maximized;f.TopMost=true;f.Activate();
-    foreach(var page in new[]{"Pulse","Investigador","Portfólio","Agente"}){f.Go(page);f.Refresh();for(int i=0;i<30;i++){Application.DoEvents();System.Threading.Thread.Sleep(20);}
+    foreach(var page in HeaderBar.Pages){f.Go(page);f.Refresh();for(int i=0;i<30;i++){Application.DoEvents();System.Threading.Thread.Sleep(20);}
      using(var b=new Bitmap(screen.Bounds.Width,screen.Bounds.Height)){using(var g=Graphics.FromImage(b))g.CopyFromScreen(screen.Bounds.Location,Point.Empty,screen.Bounds.Size);b.Save(System.IO.Path.Combine(folder,"janela-"+Names.Plain(page).ToLowerInvariant()+"-"+size+".png"),System.Drawing.Imaging.ImageFormat.Png);}}
     f.closing=true;}
   }

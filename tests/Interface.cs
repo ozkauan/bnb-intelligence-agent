@@ -59,9 +59,10 @@ namespace BNBIntelligence {
   string Contradicted;void ShowContradiction(){Token t;if(tokens.TryGetValue(Contradicted,out t))Choose(t);}
   void DemoCycle(){autoPaper.Checked=true;RenderGrid();RunPaper();int k=0;foreach(var t in tokens.Values.Where(t=>t.RecentSecurity&&t.ConfirmedPrice==null&&!books.Any(b=>b.Value.Positions.Any(p=>p.Address==t.Address))).ToArray())if(k++%6==0)t.Honey=t.Honey==1?0:1;RunPaper();var shown=tokens.Values.FirstOrDefault(t=>t.ConfirmedPrice!=null);if(shown!=null)Choose(shown);RenderBook();RenderResearch();UpdateAgent();}
   static Bitmap Snap(Form f){
-   f.Refresh();for(int i=0;i<4;i++){Application.DoEvents();System.Threading.Thread.Sleep(15);}f.Refresh();var size=f.ClientSize;var b=new Bitmap(size.Width,size.Height+Theme.S(28));
+   // What is on the screen is the truth. A window larger than the screen is drawn by Windows into the image, which may miss a control that covers another.
+   f.TopMost=true;f.Refresh();for(int i=0;i<4;i++){Application.DoEvents();System.Threading.Thread.Sleep(15);}f.Refresh();var size=f.ClientSize;var b=new Bitmap(size.Width,size.Height+Theme.S(28));
    using(var g=Graphics.FromImage(b)){
-    if(Environment.OSVersion.Platform==PlatformID.Win32NT){using(var whole=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(whole,new Rectangle(0,0,f.Width,f.Height));var o=f.PointToScreen(Point.Empty);g.DrawImage(whole,new Rectangle(0,0,size.Width,size.Height),new Rectangle(o.X-f.Left,o.Y-f.Top,size.Width,size.Height),GraphicsUnit.Pixel);}}else g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,size);
+    bool seen=Screen.PrimaryScreen.Bounds.Contains(f.RectangleToScreen(f.ClientRectangle));if(!seen&&Environment.OSVersion.Platform==PlatformID.Win32NT){using(var whole=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(whole,new Rectangle(0,0,f.Width,f.Height));var o=f.PointToScreen(Point.Empty);g.DrawImage(whole,new Rectangle(0,0,size.Width,size.Height),new Rectangle(o.X-f.Left,o.Y-f.Top,size.Width,size.Height),GraphicsUnit.Pixel);}}else g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,size);
     g.FillRectangle(Brushes.Black,0,size.Height,size.Width,Theme.S(28));TextRenderer.DrawText(g,"DEMONSTRAÇÃO  ·  tokens, preços e operações fictícios, usados só nos testes  ·  "+size.Width+"×"+size.Height+" a "+Math.Round(Theme.Scale*100)+"%",Theme.Ui(12),new Rectangle(10,size.Height,size.Width,Theme.S(28)),Color.Gold,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
    }return b;
   }
@@ -92,6 +93,7 @@ namespace BNBIntelligence {
    for(int i=0;i<6;i++)foreach(int w in new[]{1366,1920}){int n=i;one("71-experimentos-"+n+"-"+w,w,w==1366?768:1080,1,f=>{f.Go("Laboratório",12);f.roundSections.Index=n;f.RenderRound();});}
    CapturesCase(folder,only);
    // Every page of the redesign at the four sizes that its reference pictures use.
+   one("zikao-11-parada-f12-1366-100",1366,768,1,f=>{f.Go("Agente");Press(f,Keys.F12);});one("zikao-12-pulse-tabela-1366-125",1366,768,1.25,f=>f.TableMode(true));
    int nth=0;foreach(var page in HeaderBar.Pages){string p=page,plain=new string(p.Normalize(System.Text.NormalizationForm.FormD).Where(ch=>ch<128).ToArray()).ToLowerInvariant();nth++;foreach(var x in new[]{new[]{1366,768,100},new[]{1366,768,125},new[]{1920,1080,100},new[]{1920,1080,125}})one("zikao-"+nth.ToString("00")+"-"+plain+"-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{if(p=="Investigador")f.Pick(f.ViewOf(f.selected));if(p=="Replay")f.DemoReplay();f.Go(p);});}
    Theme.Scale=1;
   }

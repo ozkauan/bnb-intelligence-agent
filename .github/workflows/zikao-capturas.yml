@@ -45,14 +45,14 @@ jobs:
             Start-Sleep 2; & $exe --janela $out
           }
           Write-Host ([Dpi]::Step(1)); Start-Sleep 3; & $exe --janela $out
-          Set-ItemProperty 'HKCU:\Control Panel\Desktop' LogPixels 120 -Type DWord; Set-ItemProperty 'HKCU:\Control Panel\Desktop' Win8DpiScaling 1 -Type DWord
-          & $exe --janela $out
+          Set-DisplayResolution -Width 1366 -Height 768 -Force; Start-Sleep 2; Write-Host ([Dpi]::Step(1)); Start-Sleep 3; & $exe --janela $out
+          Write-Host ([Dpi]::Step(0)); Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2; Write-Host ([Dpi]::Step(0)); Start-Sleep 2
           exit 0
       - name: Capturas
         if: always()
         shell: powershell
         run: |
-          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\tela" zikao-
+          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\tela" "zikao-,46-cartao,47-cartao,57-,58-"
           exit $LASTEXITCODE
       - name: Imprimir
         if: always()
