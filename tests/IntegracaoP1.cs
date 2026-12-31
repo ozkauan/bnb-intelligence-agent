@@ -119,7 +119,7 @@ namespace BNBIntelligence {
   static void P1Tabs(){
    try{foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1920,H=1080,D=1.5},new{W=1920,H=1080,D=1.0}})using(var f=Window(s.W,s.H,s.D,20)){
     f.Show();Application.DoEvents();f.Go("Laboratório",12);foreach(var bar in new[]{f.labPages.Tabs,f.roundSections.Tabs}){for(int i=0;i<4;i++){bar.Refresh();Application.DoEvents();}var boxes=bar.Areas.Select(a=>a.Box).ToArray();Check(boxes.Length==bar.Items.Count&&boxes.All(b=>b.Right<=bar.Width&&b.Bottom<=bar.Height),"abas ao alcance em "+s.W+" a "+s.D+": "+string.Join(" ",boxes.Select(b=>b.Right+"/"+b.Bottom))+" em "+bar.Width+"x"+bar.Height);}
-    Check(s.D>1||s.W<1900||f.labPages.Tabs.Height==Theme.S(34),"uma linha so onde cabe");for(int i=0;i<f.roundPages.Count;i++){f.roundSections.Index=i;Application.DoEvents();Fits(f,"experimentos "+f.roundPages[i].Title+" "+s.W);}f.closing=true;
+    Check(s.D>1||s.W<1900||f.labPages.Tabs.Height==Theme.S(SectionTabs.Line),"uma linha so onde cabe");for(int i=0;i<f.roundPages.Count;i++){f.roundSections.Index=i;Application.DoEvents();Fits(f,"experimentos "+f.roundPages[i].Title+" "+s.W);}f.closing=true;
    }}finally{Theme.Scale=1;P1Clean();}
   }
  }

@@ -39,7 +39,7 @@ namespace BNBIntelligence {
  public sealed class CardStyle {
   public int Version=1;public string Format="Vertical",Look="Escuro",Background,Focus="Centro";public bool HideMoney,ShowToken=true,ShowBought=true,ShowSold=true,ShowTrades=true,ShowDuration=true,ShowStrategy=true,ShowDates=true;
   public double X=.5,Y=.5,Dim=45,Panel=70;public int Seconds=5;public string Gain="#22D3A1",Loss="#FF5268",Text="#F1F3F6",Box="#101217",Back="#0B0D10",Accent="#F3BA2F";
-  public static readonly string[] Formats={"Vertical","Quadrado","Horizontal"},Looks={"Escuro","Dourado","Azul","Claro"},Places={"Centro","Topo","Base","Esquerda","Direita"};
+  public static readonly string[] Formats={"Vertical","Quadrado","Horizontal"},Looks={Brand.Name,"Escuro","Dourado","Azul","Claro"},Places={"Centro","Topo","Base","Esquerda","Direita"};
   public Size Canvas{get{return Format=="Quadrado"?new Size(1080,1080):Format=="Horizontal"?new Size(1920,1080):new Size(1080,1920);}}
   public CardStyle Clean(){
    if(!Formats.Contains(Format))Format="Vertical";if(!Looks.Contains(Look))Look="Escuro";if(!Places.Contains(Focus))Focus="Centro";X=In(X,0,1,.5);Y=In(Y,0,1,.5);Dim=In(Dim,0,90,45);Panel=In(Panel,0,100,70);if(Seconds!=10&&Seconds!=15)Seconds=5;
@@ -50,9 +50,11 @@ namespace BNBIntelligence {
   public static Color Read(string hex){return Color.FromArgb(255,Convert.ToInt32(hex.Substring(1,2),16),Convert.ToInt32(hex.Substring(3,2),16),Convert.ToInt32(hex.Substring(5,2),16));}
   public static string Write(Color c){return "#"+c.R.ToString("X2")+c.G.ToString("X2")+c.B.ToString("X2");}
   public CardStyle Copy(){return (CardStyle)MemberwiseClone();}
+  // For who has never chosen a look. A saved one is never replaced.
+  public static CardStyle First(){var s=new CardStyle();s.Use(Brand.Name);return s;}
   public void Use(string theme){
    Look=theme;Gain="#22D3A1";Loss="#FF5268";Text="#F1F3F6";Box="#101217";Back="#0B0D10";Accent="#F3BA2F";
-   if(theme=="Dourado"){Back="#2A1F05";Box="#171105";Accent="#FFD15C";}else if(theme=="Azul"){Back="#0B1C48";Box="#0A1330";Accent="#8AA2FF";}else if(theme=="Claro"){Back="#E9ECF2";Box="#FFFFFF";Text="#14171C";Gain="#0A8F6A";Loss="#D42840";Accent="#8A6200";}
+   if(theme==Brand.Name){Back="#0B0706";Box="#15110F";Text="#EEECEB";Gain="#5BEDC9";Loss="#EB4E75";Accent="#FE6B04";}else if(theme=="Dourado"){Back="#2A1F05";Box="#171105";Accent="#FFD15C";}else if(theme=="Azul"){Back="#0B1C48";Box="#0A1330";Accent="#8AA2FF";}else if(theme=="Claro"){Back="#E9ECF2";Box="#FFFFFF";Text="#14171C";Gain="#0A8F6A";Loss="#D42840";Accent="#8A6200";}
   }
  }
 
@@ -112,13 +114,17 @@ namespace BNBIntelligence {
   public static void Content(Graphics g,Size c,CardData d,CardStyle s,Image token){
    Smooth(g);float u=Unit(c),pad=44*u;var box=Block(c,d,s);Color text=CardStyle.Read(s.Text),soft=Theme.Mix(text,CardStyle.Read(s.Box),.68),accent=CardStyle.Read(s.Accent),tint=!d.Net.HasValue||Math.Abs(d.Net.Value)<.005?text:CardStyle.Read(d.Net>0?s.Gain:s.Loss);
    Fill(g,box,28*u,Fade(CardStyle.Read(s.Box),s.Panel/100));float x=box.X+pad,y=box.Y+pad,w=box.Width-2*pad;
-   if(s.ShowToken||d.General!=null){float side=112*u;Avatar(g,token,d,new RectangleF(x,y,side,side),u);Write(g,d.General!=null?"PnL geral":"$"+(string.IsNullOrEmpty(d.Symbol)?"?":d.Symbol),58*u,true,text,new RectangleF(x+side+26*u,y+4*u,w-side-26*u,66*u));Write(g,d.General!=null?d.Wallet+"  ·  "+d.General.Period:string.IsNullOrEmpty(d.Address)?"Contrato sem registro":Fmt.Short(d.Address)+"  BNB Chain",28*u,false,soft,new RectangleF(x+side+26*u,y+72*u,w-side-26*u,38*u));y+=148*u;}
+   if(s.ShowToken||d.General!=null){float side=112*u;Avatar(g,token,d,new RectangleF(x,y,side,side),u);float all=w;w-=Signature(g,s,x+w,y,u);Write(g,d.General!=null?"PnL geral":"$"+(string.IsNullOrEmpty(d.Symbol)?"?":d.Symbol),58*u,true,text,new RectangleF(x+side+26*u,y+4*u,w-side-26*u,66*u));Write(g,d.General!=null?d.Wallet+"  ·  "+d.General.Period:string.IsNullOrEmpty(d.Address)?"Contrato sem registro":Fmt.Short(d.Address)+"  BNB Chain",28*u,false,soft,new RectangleF(x+side+26*u,y+72*u,w-side-26*u,38*u));w=all;y+=148*u;}
    // The mark is repeated beside the number, so cutting the strip off does not remove it.
    float chip=Write(g,Mark,26*u,true,accent,RectangleF.Empty,0,true)+32*u;Fill(g,new RectangleF(x+w-chip,y+4*u,chip,42*u),10*u,MarkBack);Write(g,Mark,26*u,true,MarkInk,new RectangleF(x+w-chip,y+4*u,chip,42*u),1);Write(g,State(d),28*u,false,soft,new RectangleF(x,y,w-chip-16*u,50*u));y+=58*u;
    Write(g,Headline(d,s),136*u,true,tint,new RectangleF(x,y,w,150*u));y+=150*u;if(!s.HideMoney){Write(g,Second(d,s),58*u,true,tint,new RectangleF(x,y,w/2,64*u));Write(g,d.General!=null?(d.General.Current?"realizado + aberto, líquido":"vendas do período, líquido"):"líquido, com todos os custos",26*u,false,soft,new RectangleF(x+w/2,y,w/2,64*u),2);y+=78*u;}
    var lines=Lines(d,s);float row=RowHeight(c,d,s,lines.Count),k=row/(62*u);
    using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))foreach(var l in lines){g.DrawLine(line,x,y,x+w,y);Write(g,l.Label,30*u*k,false,soft,new RectangleF(x,y,w*.46f,row));Write(g,l.Value,32*u*k,true,text,new RectangleF(x+w*.42f,y,w*.58f,row),2);y+=row;}
    if(s.ShowDates){using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))g.DrawLine(line,x,y,x+w,y);Write(g,Dates(d),26*u,false,soft,new RectangleF(x,y+8*u,w,50*u));}
+  }
+  // The logo of the program, whole and in its own colors, at the right of the name. The file is the one for a dark background, so a light block goes without it. Returns the width it takes.
+  static float Signature(Graphics g,CardStyle s,float right,float y,float u){
+   if(CardStyle.Read(s.Box).GetBrightness()>.35f)return 0;using(var logo=Brand.LogoCopy()){float h=84*u,w=h*logo.Width/logo.Height;var old=g.InterpolationMode;g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.DrawImage(logo,new RectangleF(right-w,y+4*u,w,h));g.InterpolationMode=old;return w+22*u;}
   }
   static readonly Color MarkBack=Color.FromArgb(243,186,47),MarkInk=Color.FromArgb(11,13,16);
   // Fixed colors, size and place, whatever the style. Always the last thing drawn.

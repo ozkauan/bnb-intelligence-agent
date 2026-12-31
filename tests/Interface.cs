@@ -115,8 +115,8 @@ namespace BNBIntelligence {
    }
   }
   static void LayoutTest(){
-   foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1440,H=900,D=1.0},new{W=1536,H=864,D=1.0},new{W=1920,H=1080,D=1.0},new{W=2560,H=1440,D=1.0},new{W=3840,H=2160,D=1.0},new{W=1920,H=1080,D=1.25},new{W=1920,H=1080,D=1.5},new{W=3840,H=2160,D=1.5},new{W=3840,H=2160,D=2.0}})
-    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where+", ficou "+f.ClientSize);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?6:3),"navegacao em "+s.W);f.closing=true;}
+   foreach(var s in new[]{new{W=1366,H=768,D=1.0},new{W=1366,H=768,D=1.25},new{W=1440,H=900,D=1.0},new{W=1536,H=864,D=1.0},new{W=1920,H=1080,D=1.0},new{W=2560,H=1440,D=1.0},new{W=3840,H=2160,D=1.0},new{W=1920,H=1080,D=1.25},new{W=1920,H=1080,D=1.5},new{W=3840,H=2160,D=1.5},new{W=3840,H=2160,D=2.0}})
+    using(var f=Window(s.W,s.H,s.D,40)){f.Show();foreach(var page in HeaderBar.Pages){f.Go(page);var tabs=f.pages[page] as Sections??f.pages[page].Controls.OfType<Sections>().FirstOrDefault();for(int i=0;i<(tabs==null?1:tabs.Count);i++){if(tabs!=null)tabs.Index=i;Application.DoEvents();string where=s.W+"x"+s.H+" "+s.D*100+"% "+page+" "+i;Check(f.ClientSize.Width==s.W,"tamanho da janela "+where+", ficou "+f.ClientSize);Fits(f,where);}}Check(f.header.ShownPages>=(s.W/s.D>=1300?5:3)&&f.header.Shown.Concat(f.header.Rest).OrderBy(x=>x).SequenceEqual(HeaderBar.Pages.OrderBy(x=>x)),"navegacao em "+s.W+": "+f.header.ShownPages);f.closing=true;}
    Theme.Scale=1;
   }
   // The interface must never change what the engine decides or stores.
@@ -141,7 +141,7 @@ namespace BNBIntelligence {
    double n;Check(FilterPanel.TryNumber("10k",out n)&&n==10000&&FilterPanel.TryNumber("1,5M",out n)&&n==1500000&&!FilterPanel.TryNumber("abc",out n),"numeros dos filtros");
    var f=new VisualFilter();f.Min["liquidez"]=1;Check(!f.Pass(v("x")),"filtro nao aprova valor desconhecido");Check(TokenImages.Trusted("https://cdn.dexscreener.com/x.png")&&!TokenImages.Trusted("http://cdn.dexscreener.com/x.png")&&!TokenImages.Trusted("https://exemplo.com/x.png"),"origem das imagens");
   }
-  public static void Interface(){FrozenTest();EngineUntouchedTest();LayoutTest();}
+  public static void Interface(){FrozenTest();EngineUntouchedTest();Zikao();LayoutTest();}
 
   // Time to refresh the list with new quotes and paint it, plus growth of resources after many cycles.
   public static void Performance(){

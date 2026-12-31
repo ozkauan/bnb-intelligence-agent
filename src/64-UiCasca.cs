@@ -29,7 +29,7 @@ namespace BNBIntelligence {
   public static readonly string[] Pages={"Pulse","Descobrir","Investigador","Portfólio","Agente","Narrativas","Laboratório","Replay","Diagnósticos","Configurações"};public const int Main=5;
   public static string Title(string page){return page=="Descobrir"?"Scanner":page;}
   ShellState s=new ShellState();public Action<string> Go;public Action Search,Bell,StartPause,AgentMenu,WalletMenu;
-  public HeaderBar(){Dock=DockStyle.Top;Height=Theme.S(56);BackColor=Theme.Bg;AccessibleName="Navegação principal";}
+  public HeaderBar(){ToolStripManager.Renderer=new MenuPainter();Dock=DockStyle.Top;Height=Theme.S(56);BackColor=Theme.Bg;AccessibleName="Navegação principal";}
   public void Set(ShellState next){bool same=s.HeaderKey==next.HeaderKey;s=next;if(!same)Invalidate();}
   // Pages with their own place in the bar, and the ones that open from "Mais". Together they are always all of them.
   public int ShownPages{get{return Shown.Length;}} public string[] Shown{get;private set;} public string[] Rest{get;private set;}

@@ -127,7 +127,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   // ---- Share a result. The style lives in its own file: a broken one only brings back the default look.
   string CardPath(){return Path.Combine(folder,"cartao-pnl-v1.json");}
-  internal CardStyle LoadCard(){try{if(File.Exists(CardPath()))return (js.Deserialize<CardStyle>(File.ReadAllText(CardPath()))??new CardStyle()).Clean();}catch(Exception e){Log("Estilo do cartão ilegível: "+e.Message+". O padrão foi usado.");}return new CardStyle();}
+  internal CardStyle LoadCard(){try{if(File.Exists(CardPath()))return (js.Deserialize<CardStyle>(File.ReadAllText(CardPath()))??CardStyle.First()).Clean();}catch(Exception e){Log("Estilo do cartão ilegível: "+e.Message+". O padrão foi usado.");}return CardStyle.First();}
   internal void KeepCard(CardStyle s){try{if(Directory.Exists(folder))Atomic(CardPath(),js.Serialize(s));}catch(Exception e){Log("Estilo do cartão não gravado: "+e.Message);}}
   void ShareKey(string key){Share(Positions().FirstOrDefault(p=>p.Key==key));}
   void ShareTrade(Trade t){if(t!=null)Share(Positions().FirstOrDefault(p=>p.Trades.Contains(t)));}

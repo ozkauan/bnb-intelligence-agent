@@ -74,7 +74,7 @@ namespace BNBIntelligence {
   protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){Draw.LineH(e.Graphics,Theme.S(12),e.Item.Height/2,e.Item.Width-Theme.S(24),Theme.BorderStrong);}
   protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){if(e.Item.Selected&&e.Item.Enabled)Draw.Box(e.Graphics,new Rectangle(Theme.S(6),0,e.Item.Width-Theme.S(12),e.Item.Height),Theme.Pressed,null,8);}
   protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){Icons.Paint(e.Graphics,"check",Theme.S(13),(e.Item.Height-Theme.S(14))/2,14,Theme.Focus);}
-  protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.ForeColor;base.OnRenderItemText(e);}
+  protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.ForeColor.ToArgb()==SystemColors.ControlText.ToArgb()?e.Item.Enabled?Theme.Text:Theme.Text3:e.Item.ForeColor;base.OnRenderItemText(e);}
   protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){e.ArrowColor=Theme.Text2;base.OnRenderArrow(e);}
  }
 

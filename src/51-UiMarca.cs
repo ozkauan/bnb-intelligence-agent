@@ -19,6 +19,8 @@ namespace BNBIntelligence {
   static Icon icon;static bool tried;public static Icon WindowIcon(){if(!tried){tried=true;try{using(var m=new MemoryStream(IconFile()))icon=new Icon(m);}catch(Exception){icon=null;}}return icon;}
   static Bitmap logo;static readonly Dictionary<int,Bitmap> Sizes=new Dictionary<int,Bitmap>();
   static Bitmap Original(){if(logo==null)using(var m=new MemoryStream(LogoFile()))using(var b=new Bitmap(m)){logo=new Bitmap(b.Width,b.Height,PixelFormat.Format32bppPArgb);using(var g=Graphics.FromImage(logo))g.DrawImage(b,new Rectangle(0,0,b.Width,b.Height));}return logo;}
+  // A copy for whoever draws outside the thread of the window, such as the export of a video.
+  public static Bitmap LogoCopy(){using(var m=new MemoryStream(LogoFile()))using(var b=new Bitmap(m))return new Bitmap(b);}
   public static int LogoWidth(int height){var b=Original();return (int)Math.Round((double)height*b.Width/b.Height);}
   // Horizontal logo with this height. The width always follows the proportion of the file.
   public static void Logo(Graphics g,int x,int y,int height){

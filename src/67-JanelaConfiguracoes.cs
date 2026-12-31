@@ -11,13 +11,19 @@ namespace BNBIntelligence {
   // ---- Diagnostics
   Sections diagnosticPages;Label diagSummary;FigureStrip sourceFigures;
   Control BuildDiagnostics(){
-   sourceGrid=G("Fonte","Estado","Consultas","Respondeu","Resposta útil","Média","Mediana","P95","Parciais","Vazias","Sem conteúdo","Erros HTTP","Sem resposta","Do cache","Evitadas","Tokens vencidos","Última válida").Widths(98,104,68,70,82,62,64,60,58,50,84,72,82,64,62,96,86).Right(2,3,4,5,6,7,8,9,10,11,12,13,14,15);
+   sourceGrid=G("Fonte","Estado","Consultas","Respondeu","Resposta útil","Média","Mediana","P95","Parciais","Vazias","Sem conteúdo","Erros HTTP","Sem resposta","Do cache","Evitadas","Tokens vencidos","Última válida").Widths(104,104,70,74,86,68,70,68,58,50,84,72,82,64,62,96,86).Right(2,3,4,5,6,7,8,9,10,11,12,13,14,15);
    apiGrid=G("Fonte","Endpoint","Consultas","Falhas","429","Vazias","Média","Última","Último estado").Widths(130,190,65,55,45,55,60,60,170).Right(2,3,4,5,6,7);apiGrid.Empty="Nenhuma consulta nesta sessão.";diagReasons=G("Motivo registrado no último ciclo","Tokens e perfis").Widths(320,70).Right(1);diagReasons.Empty="Nenhuma avaliação neste ciclo.";
    logs=R();diagSummary=Note("");exportDiagnosticButton=B("Exportar diagnóstico completo (.zip)",async delegate{await ExportDiagnostics();},Tone.Primary,"download");sourceFigures=new FigureStrip(150){Lead=1,First=20,Rule=false};
    var telemetry=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=Theme.Pad(14,8,14,8),BackColor=Theme.Panel};Theme.DarkScroll(telemetry);foreach(var x in new[]{status,auditState,monitorState,regimeLabel}){x.AutoSize=true;x.ForeColor=Theme.Text2;x.Font=Theme.Ui(13);x.Margin=Theme.Pad(0,2,0,14);x.MaximumSize=new Size(Theme.S(900),0);}
    foreach(var x in new[]{new{T="Scanner",C=status},new{T="Auditorias",C=auditState},new{T="Monitor de posições",C=monitorState},new{T="Mercado no radar",C=regimeLabel}}){var h=Heading(x.T);h.Margin=Theme.Pad(0,4,0,0);telemetry.Controls.Add(h);telemetry.Controls.Add(x.C);}
-   diagnosticPages=new Sections(new[]{"Fontes","Bloqueios","Telemetria","Registros","Estabilidade","Automáticos","Histórico","Prontidão"},Stack(new Deck(true,8).Add(new WidePage(sourceGrid,1330),1,150).Add(Stack(new WidePage(apiGrid,1000),Strip(Heading("Por endereço consultado"))),1.3,180)),Frame(diagReasons),Frame(telemetry),Frame(logs,8),BuildStability(),BuildAuto(),BuildHistory(),BuildReady());diagnosticPages.Changed=i=>RenderDiagnostics();var news=NewsControls();
-   return Stack(diagnosticPages,Page("Diagnósticos",new Control[]{new Picker(newsFrom,250,"Período"),diagSummary},new Control[]{news[1],news[3],B("",RenderDiagnostics,Tone.Quiet,"refresh-cw").Also(b=>{b.AccessibleName="Atualizar";tips.SetToolTip(b,"Atualizar esta tela");}),news[0],exportDiagnosticButton}),sourceFigures);
+   diagnosticPages=new Sections(new[]{"Fontes","Bloqueios","Telemetria","Registros","Estabilidade","Automáticos","Histórico","Prontidão"},Stack(new Deck(true,8).Add(new WidePage(sourceGrid,1370),1,150).Add(Stack(new WidePage(apiGrid,1000),Strip(Heading("Por endereço consultado"))),1.3,180)),Frame(diagReasons),Frame(telemetry),Frame(logs,8),BuildStability(),BuildAuto(),BuildHistory(),BuildReady());diagnosticPages.Changed=i=>{sourceFigures.Visible=i<4||i==5;RenderDiagnostics();};
+   // Stability, History and Readiness open with numbers of their own, so the strip above the tabs leaves them its place.
+   var news=NewsControls();
+   var line=Page("Diagnósticos",new Control[]{new Picker(newsFrom,250,"Período"),diagSummary},new Control[]{news[1],news[3],B("",RenderDiagnostics,Tone.Quiet,"refresh-cw").Also(b=>{b.AccessibleName="Atualizar";tips.SetToolTip(b,"Atualizar esta tela");}),news[0],exportDiagnosticButton});
+   // In a narrow window the two secondary commands keep only the icon, so the bar stays in one line and the tables keep their height.
+   var small=new[]{new{B=(ActionButton)news[1],T=news[1].Text,I=((ActionButton)news[1]).Icon},new{B=(ActionButton)news[3],T=news[3].Text,I="more-vertical"}};var wide=((ActionButton)news[3]).Icon;foreach(var x in small)tips.SetToolTip(x.B,x.T);
+   line.SizeChanged+=delegate{bool tight=line.Width<Theme.S(1240);foreach(var x in small){string text=tight?"":x.T;if(x.B.Text==text)continue;x.B.Set(text,x.B.Tone,tight||x.B==news[1]?x.I:wide,x.B.Enabled);x.B.AccessibleName=x.T;x.B.Fit();}};
+   return Stack(diagnosticPages,line,sourceFigures);
   }
   void RenderDiagnostics(){
    if(apiGrid==null||diagReasons==null||!Showing("Diagnósticos"))return;
