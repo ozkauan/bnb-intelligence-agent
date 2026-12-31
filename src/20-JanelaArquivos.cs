@@ -23,10 +23,10 @@ namespace BNBIntelligence {
    if(value.Observations==null)value.Observations=new List<Observation>();if(value.Equity==null)value.Equity=new List<EquityPoint>();value.Observations.RemoveAll(x=>x==null);value.Equity.RemoveAll(x=>x==null);LocalTimes(value);return value;
   }
   Book LoadBook(string name){
-   try{Directory.CreateDirectory(folder);var value=Recover(BookPath(name),"Carteira "+name,ParseBook,b=>b.Revision);if(value==null)return new Book{Cash=InitialCash(name)};
+   try{Directory.CreateDirectory(folder);int known=recoveries.Count;var value=CheckLedger(name,Recover(BookPath(name),"Carteira "+name,ParseBook,b=>b.Revision),recoveries.Count>known);if(value==null)return new Book{Cash=InitialCash(name)};
     MigrateLegacy(name,value);
     string issue=BookIssue(value,InitialCash(name));if(issue!=null)recoveries.Add("Carteira "+name+": "+issue+". Novas entradas ficam bloqueadas nesta carteira.");return value;
-   }catch(Exception e){storageFault=true;storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}
+   }catch(Exception e){storageFault=true;storageRetry=false;unreadable.Add(name);storageIssue="Nao foi possivel ler "+name+": "+e.Message+". Arquivo original preservado.";return new Book();}
   }
   // Books older than build 501 may have trades without contract or result. The cash they cannot explain is accepted only once and stays on record.
   // With complete trades after the incomplete ones the difference may be recent, so only the user can accept it; until then entries stay blocked.
@@ -55,6 +55,8 @@ namespace BNBIntelligence {
    var list=new List<string>();if(File.Exists(path+".bak"))list.Add(path+".bak");
    if(Directory.Exists(BackupFolder()))list.AddRange(Directory.GetFiles(BackupFolder(),Path.GetFileNameWithoutExtension(path)+"-????????.json").OrderByDescending(x=>x,StringComparer.Ordinal));return list;
   }
+  // A free name for the damaged file. Two damages in the same second must not stop the recovery.
+  static string Aside(string path){string first=path+".corrompido-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture),name=first;for(int i=2;File.Exists(name);i++)name=first+"-"+i;return name;}
   static string ReadText(string path){for(int i=0;;i++)try{return File.ReadAllText(path);}catch(IOException){if(i==4)throw;System.Threading.Thread.Sleep(100);}}
   // The newest readable copy wins: by saved revision when there is one, otherwise by file time. Null = never saved before.
   T Recover<T>(string path,string label,Func<string,T> parse,Func<T,long> revision=null)where T:class{
@@ -68,7 +70,7 @@ namespace BNBIntelligence {
     if(best==null||rank>newest){best=value;source=copy;newest=rank;}
    }
    if(best!=null){
-    var saved=File.GetLastWriteTime(source);string kept="";if(exists){kept=path+".corrompido-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture);File.Move(path,kept);}
+    var saved=File.GetLastWriteTime(source);string kept="";if(exists){kept=Aside(path);File.Move(path,kept);}
     File.Copy(source,path,false);recoveries.Add(label+": arquivo "+(exists?"danificado":"ausente")+", recuperado da copia de "+saved.ToString("dd/MM HH:mm")+". Operacoes feitas depois disso podem faltar."+(exists?" Original guardado em "+Path.GetFileName(kept)+".":""));
     return best;
    }
@@ -77,7 +79,7 @@ namespace BNBIntelligence {
    if(copies.Length>0||Directory.GetFiles(folder,Path.GetFileName(path)+".corrompido-*").Length>0)throw new Exception("arquivo ausente e nenhuma copia legivel. Nada foi recriado. Para comecar do zero de proposito, mova para outra pasta os arquivos "+Path.GetFileName(path)+".* e as copias em backups");
    return null;
   }
-  void ReportRecoveries(){foreach(var x in recoveries){Log("RECUPERACAO: "+x);DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Recuperacao","Arquivo",x);}}
+  void ReportRecoveries(){foreach(var x in integrityNotes)Log("INTEGRIDADE: "+x);foreach(var x in recoveries){Log("RECUPERACAO: "+x);DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Recuperacao","Arquivo",x);}}
   // One copy per day and wallet, last 7 days. A failure here never affects the wallet itself.
   readonly Dictionary<string,DateTime> dailyRetry=new Dictionary<string,DateTime>(StringComparer.Ordinal);
   readonly Dictionary<string,string> dailyCopies=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -95,9 +97,13 @@ namespace BNBIntelligence {
   void Atomic(string path,string content){
    Directory.CreateDirectory(folder);string tmp=path+".tmp";
    for(int i=0;;i++)try{
+    if(LedgerFile.Broken!=null){var x=LedgerFile.Broken("arquivo",path);if(x!=null)throw x;}
     using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){var bytes=new UTF8Encoding(false).GetBytes(content);f.Write(bytes,0,bytes.Length);f.Flush(true);}
     if(!File.Exists(path))File.Move(tmp,path);else File.Replace(tmp,path,i<3?path+".bak":null);return;
-   }catch(Exception e){if(i==4||!(e is IOException||e is UnauthorizedAccessException))throw;System.Threading.Thread.Sleep(40*(i+1));}
+   }catch(Exception e){
+    // What a full disk left half written takes the space that the next attempt needs. Without the main file it may be the only new copy, so it stays.
+    if(File.Exists(path))try{File.Delete(tmp);}catch(IOException){}catch(UnauthorizedAccessException){}
+    if(i==4||!(e is IOException||e is UnauthorizedAccessException))throw;System.Threading.Thread.Sleep(40*(i+1));}
   }
   bool storageRetry;DateTime storageNext;
   void StorageFailure(Exception e){if(!storageFault)storageRetry=true;storageFault=true;storageNext=DateTime.UtcNow.AddSeconds(20);storageIssue="Persistencia falhou: "+e.Message;if(autoPaper!=null)autoPaper.Checked=false;Log(storageIssue+(storageRetry?" Nova tentativa em 20s.":""));DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Armazenamento",e.GetType().Name,"");}
@@ -146,14 +152,17 @@ namespace BNBIntelligence {
     f.Controls.Add(panel);var foot=Strip(save,B("Cancelar",delegate{f.Close();}));foot.Dock=DockStyle.Bottom;foot.BackColor=Theme.BgAlt;foot.Padding=Theme.Pad(14,10,14,8);f.Controls.Add(foot);f.ShowDialog(this);
    }
   }
-  void SaveBook(){using(ui.Step("Gravacao das carteiras"))SaveBookNow();}
+  // Several changes of the same step reach the disk together, so a crash never separates them.
+  bool together;
+  void Together(Action step){bool outer=together;together=true;try{step();}finally{together=outer;if(!outer)SaveBook();}}
+  void SaveBook(){if(together)return;using(ui.Step("Gravacao das carteiras"))SaveBookNow();}
   void SaveBookNow(){if(storageFault||book==null)return;try{var match=books.FirstOrDefault(x=>object.ReferenceEquals(x.Value,book));if(match.Key!=null){
    var now=DateTime.UtcNow;DateTime last;if(!exporting&&(!archiveAttempts.TryGetValue(match.Key,out last)||now-last>=TimeSpan.FromMinutes(10))){ // an export reads these files outside the window thread, so nothing moves meanwhile
     archiveAttempts[match.Key]=now;
     // Rows stay in the book until archived, so a failing archive costs space, not data, and never blocks positions.
     try{using(ui.Step("Arquivo de observacoes"))ObservationArchive.MoveFinished(ArchivePath(match.Key),book.Observations,now);}catch(Exception e){Log("Arquivo de observacoes de "+match.Key+": nova tentativa em 10 min. "+e.Message);Crash("Arquivo de observacoes",e);}
    }
-   book.Revision=Math.Max(book.Revision+1,now.Ticks);Atomic(BookPath(match.Key),js.Serialize(book));DailyCopy(match.Key);
+   bool kept=CommitLedger(match.Key,book);book.Revision=Math.Max(book.Revision+1,now.Ticks);try{Atomic(BookPath(match.Key),js.Serialize(book));}catch{writeFailing=true;if(!kept)RescueLedger(match.Key,book);throw;}DailyCopy(match.Key);WriteWent();
   }}catch(Exception e){StorageFailure(e);}}
   void SaveAll(){if(storageFault)return;var old=book;try{foreach(var b in books.Values){book=b;SaveBook();}}finally{book=old;}}
   string FramesPath(){return Path.Combine(folder,"replay-v70.ndjson");}
