@@ -35,6 +35,7 @@ namespace BNBIntelligence {
  }
 
  // Student's t, for any confidence. It is the calculation of the readiness page, in one place for both.
+ // The same numbers of the readiness page, whose files nobody outside may name. A test keeps both equal.
  public static class Quantile {
   // Quantile of the normal (Acklam), error under 1.2e-9. The studies need other confidences than 95 and 99.
   public static double Normal(double p){
@@ -56,10 +57,14 @@ namespace BNBIntelligence {
  // Writes hypotheses from what already happened. The questions are a fixed list; the past only says which of them are worth a test, and the test never uses that past.
  public static class IdeaMaker {
   static readonly CultureInfo Pt=CultureInfo.GetCultureInfo("pt-BR");static string N(double v,int d=1){return v.ToString("N"+d,Pt);}static string Sign(double v){return (v>0?"+":"")+N(v);}
+  // The traits that tell the danger of a contract may only be asked in the stricter direction: more (1) or less (-1).
+  static readonly Dictionary<string,int> Stricter=new Dictionary<string,int>(StringComparer.Ordinal){{TradeTraits.Liquidity,1},{TradeTraits.Holders,1},{TradeTraits.Risk,-1},{TradeTraits.Top,-1},{TradeTraits.Dev,-1},{TradeTraits.BuyTax,-1},{TradeTraits.SellTax,-1},{TradeTraits.RoundTrip,-1},{TradeTraits.Unknowns,-1}};
+  // The newest ones, so that a pass has a known size. The choice is by time, never by result.
+  public const int Most=400;static IdeaCase[] Newest(IdeaCase[] c){return c.Length<=Most?c:c.Skip(c.Length-Most).ToArray();}
   // One opportunity for each contract, the first one. Buying it again is not another proof.
   public static IdeaCase[] First(IEnumerable<IdeaCase> cases){return cases.OrderBy(c=>c.At).ThenBy(c=>c.Id,StringComparer.Ordinal).GroupBy(c=>c.Contract,StringComparer.Ordinal).Select(g=>g.First()).ToArray();}
   // Only for a refusal: the first purchase of the same token, up to one day later.
-  public static IdeaCase Later(IdeaCase c,IEnumerable<IdeaCase> all){return c.Entered?null:all.Where(x=>x.Entered&&x.Contract==c.Contract&&x.Chain==c.Chain&&x.At>=c.At&&x.At<c.At.AddDays(1)).OrderBy(x=>x.At).FirstOrDefault();}
+  public static IdeaCase Later(IdeaCase c,IEnumerable<IdeaCase> all){return c.Entered?null:all.Where(x=>x.Entered&&x.Contract==c.Contract&&x.Chain==c.Chain&&x.Cohort==c.Cohort&&x.At>=c.At&&x.At<c.At.AddDays(1)).OrderBy(x=>x.At).FirstOrDefault();}
   // The fixed part of the list follows the rules in use. The other part follows the names that the records have.
   public static List<IdeaChange> Questions(IdeaSettings s,IdeaCase[] bought,IdeaCase[] refused){
    var all=new List<IdeaChange>();Action<IdeaKind,double> add=(k,v)=>all.Add(new IdeaChange{Kind=k,Value=Math.Round(v,4)});
@@ -69,16 +74,16 @@ namespace BNBIntelligence {
    foreach(double k in new[]{1.0/3,.25})add(IdeaKind.Cost,s.TakeProfit*k);foreach(double k in new[]{2.0,5})add(IdeaKind.Amount,s.Amount*k);
    foreach(var name in bought.SelectMany(c=>c.Traits.Keys).Distinct(StringComparer.Ordinal).OrderBy(n=>n,StringComparer.Ordinal)){
     var known=bought.Select(c=>c.Trait(name)).Where(v=>v.HasValue).Select(v=>v.Value).OrderBy(v=>v).ToArray();if(known.Length<IdeaRules.Learn||known.Length<bought.Length*IdeaRules.TraitKnown||known[0]==known[known.Length-1])continue;
-    double low=known[known.Length/3],high=known[2*known.Length/3];if(low>known[0])all.Add(new IdeaChange{Kind=IdeaKind.AtLeast,Value=low,Name=name});if(high<known[known.Length-1])all.Add(new IdeaChange{Kind=IdeaKind.AtMost,Value=high,Name=name});
+    double low=known[known.Length/3],high=known[2*known.Length/3];int side;Stricter.TryGetValue(name,out side);if(low>known[0]&&side>=0)all.Add(new IdeaChange{Kind=IdeaKind.AtLeast,Value=low,Name=name});if(high<known[known.Length-1]&&side<=0)all.Add(new IdeaChange{Kind=IdeaKind.AtMost,Value=high,Name=name});
    }
-   foreach(var g in refused.Where(c=>c.Safe&&c.Reasons.Length==1).GroupBy(c=>c.Reasons[0],StringComparer.Ordinal).OrderBy(g=>g.Key,StringComparer.Ordinal))all.Add(new IdeaChange{Kind=IdeaKind.Allow,Name=g.Key});return all;
+   foreach(var g in refused.Where(c=>c.Safe&&c.Reasons.Length==1&&!Rejections.Protects(c.Reasons[0])).GroupBy(c=>c.Reasons[0],StringComparer.Ordinal).OrderBy(g=>g.Key,StringComparer.Ordinal))all.Add(new IdeaChange{Kind=IdeaKind.Allow,Name=g.Key});return all;
   }
   // asked = what was already written for these rules. A question is not repeated until luck answers it.
   public static IdeaDraft Of(IEnumerable<IdeaCase> cases,IdeaSettings s,IdeaDesk desk,IEnumerable<string> asked,int room){
-   var mine=cases.Where(c=>c.Chain==s.Chain&&c.Cohort==s.Cohort&&c.Ended).ToArray();var bought=First(mine.Where(c=>c.Entered));var refused=First(mine.Where(c=>!c.Entered));
+   var mine=cases.Where(c=>c.Chain==s.Chain&&c.Cohort==s.Cohort&&c.Ended).ToArray();var bought=Newest(First(mine.Where(c=>c.Entered)));var refused=First(mine.Where(c=>!c.Entered));
    var d=new IdeaDraft{Cases=mine.Length,Contracts=bought.Length,Days=bought.Select(c=>c.At.Date).Distinct().Count()};var seen=new HashSet<string>(asked??new string[0],StringComparer.Ordinal);var found=new List<IdeaHint>();
    foreach(var v in Questions(s,bought,refused)){
-    var of=v.Kind==IdeaKind.Allow?First(mine.Where(v.Asks)):bought;if(of.Length<IdeaRules.Learn||of.Select(c=>c.At.Date).Distinct().Count()<IdeaRules.LearnDays)continue;d.Tried++;if(seen.Contains(v.Family))continue;
+    var of=v.Kind==IdeaKind.Allow?Newest(First(mine.Where(v.Asks))):bought;if(of.Length<IdeaRules.Learn||of.Select(c=>c.At.Date).Distinct().Count()<IdeaRules.LearnDays)continue;d.Tried++;if(seen.Contains(v.Family))continue;
     var t=IdeaTally.Of(of.Select(c=>IdeaPair.Of(c,v,s,desk,Later(c,mine))),IdeaRules.Hint);if(t.Pairs<IdeaRules.Learn||t.Changed<IdeaRules.Changed||t.Missing>IdeaRules.Missing||!(t.Low>0)||!(t.Worse>0))continue;
     found.Add(new IdeaHint{Change=v,Past=t,Evidence=Tell(v,t,of,s,desk)});
    }

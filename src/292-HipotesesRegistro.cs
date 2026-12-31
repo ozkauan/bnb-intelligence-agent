@@ -58,14 +58,15 @@ namespace BNBIntelligence {
    foreach(var source in sources){
     var now=Clock();var rules=source.Settings();var desk=source.Desk();var open=All.Where(i=>i.Chain==source.Chain&&!i.Done).ToArray();
     // A clock that went back would let old opportunities look new.
-    if(All.Any(i=>i.Start>now))continue;var cases=source.Cases(now.AddDays(-IdeaRules.Deadline)).Where(c=>c.Chain==source.Chain).ToArray();var byId=cases.GroupBy(c=>c.Id,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.Ordinal);
+    if(All.Any(i=>i.Start>now))continue;DateTime last;lock(gate)if(!looked.TryGetValue(source.Chain,out last))last=DateTime.MinValue;
+    bool look=write&&desk!=null&&rules!=null&&!string.IsNullOrEmpty(rules.Cohort)&&Store.Bytes<=MaxBytes&&(now>=last.AddHours(LookHours)||now<last);if(open.Length==0&&!look)continue;var cases=source.Cases(now.AddDays(-IdeaRules.Deadline)).Where(c=>c.Chain==source.Chain).ToArray();var byId=cases.GroupBy(c=>c.Id,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.Ordinal);
     foreach(var i in open){
      if(desk!=null){var add=new List<HistoryEvent>(Sample(i,cases,now));if(!Save(add))return news;if(!Save(Reply(i,byId,cases,desk,now)))return news;}
      bool late=now>=i.Limit;if(!i.Full&&!late)continue;bool waits=i.Answered<i.Contracts;if(waits&&now<i.Last.AddHours(IdeaRules.Settle))continue;
      var v=i.Seal!=IdeaRules.Seal?new IdeaVerdict{Answer=IdeaAnswer.Few,Why="Os critérios mudaram depois que a hipótese foi escrita. Ela não pode ser julgada por outros."}:IdeaJudge.Of(Pairs(i),i.Alpha,!i.Full);
      if(!Save(new[]{Event(Judged,History.Hash("resultado|"+i.Id),Result(i,v))}))return news;news.Add(Chains.Find(i.Chain).Name+": \""+i.Change.Text+"\". "+v.Title+". "+v.Why);
     }
-    if(!write||desk==null||rules==null||string.IsNullOrEmpty(rules.Cohort)||Store.Bytes>MaxBytes)continue;DateTime last;lock(gate)if(!looked.TryGetValue(source.Chain,out last))last=DateTime.MinValue;if(now<last.AddHours(LookHours)&&now>=last)continue;
+    if(!look)continue;
     var mine=All.Where(i=>i.Chain==source.Chain&&i.Cohort==rules.Cohort).ToArray();int room=IdeaRules.Open-mine.Count(i=>!i.Done);
     var d=room>0?IdeaMaker.Of(cases,rules,desk,mine.Select(i=>i.Change.Family),room):new IdeaDraft{Why="Já há "+IdeaRules.Open+" hipóteses em teste. Outra só depois que uma terminar."};int next=All.Where(i=>i.Chain==source.Chain).Select(i=>i.Attempt).DefaultIfEmpty(0).Max();var made=new List<HistoryEvent>();
     foreach(var h in d.Hints){
@@ -87,8 +88,8 @@ namespace BNBIntelligence {
   IEnumerable<HistoryEvent> Reply(Idea i,Dictionary<string,IdeaCase> byId,IdeaCase[] cases,IdeaDesk desk,DateTime now){
    foreach(var p in i.Seen.ToArray()){
     IdeaCase c;if(i.Answers.ContainsKey(p.Case)||!byId.TryGetValue(p.Case,out c))continue;
-    // A refused token may still be bought later, so its answer waits for the whole follow.
-    if(!c.Entered&&!c.Ended)continue;var r=IdeaPair.Of(c,i.Change,i.Rules,desk,IdeaMaker.Later(c,cases));if(r.Pending)continue;Func<double?,object> n=v=>v.HasValue?(object)Math.Round(v.Value,6):null;
+    // A refused token may still be bought later, so its answer waits for the whole follow. A position answers after the agent sells it.
+    if(c.Entered?!c.Ended&&!c.Recorded.HasValue:!c.Ended)continue;var r=IdeaPair.Of(c,i.Change,i.Rules,desk,IdeaMaker.Later(c,cases));if(r.Pending)continue;Func<double?,object> n=v=>v.HasValue?(object)Math.Round(v.Value,6):null;
     yield return Event(Answered,History.Hash("resposta|"+i.Id+"|"+p.Case),new Dictionary<string,object>{{"hipotese",i.Id},{"caso",p.Case},{"ca",p.Contract},{"dia",p.Day},{"grupo",r.Group},{"motivo",r.Why},{"base",n(r.Base)},{"alternativa",n(r.Alt)},{"piso",n(r.Floor)},{"base_custo_pior",n(r.BaseWorse)},{"piso_custo_pior",n(r.FloorWorse)},{"distancia",n(r.Drift)}});
    }
   }

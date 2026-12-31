@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  // Hypotheses in Shadow. Every contract, price and result here is made up by formulas.
  public partial class MainForm {
   static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net){
-   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
+   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
   }
   static readonly DateTime Idea0=new DateTime(2026,3,2,0,0,0,DateTimeKind.Utc);
   static IdeaDesk BDesk(){return new BnbDesk(new ReplaySettings());}
@@ -37,6 +37,7 @@ namespace BNBIntelligence {
    // A hole in the quotes is not a result. What is left counts as nothing in the floor, and the part already sold is kept.
    var hole=ICase(1,Idea0,new[]{1.0,1.5,1.5});hole.Path.Add(new IdeaPoint{Known=Idea0.AddMinutes(20),Price=3,Liquidity=100000,SellTax=1});var lost=IdeaRun.Of(hole,new IdeaChange(),s,desk);Check(lost.State==IdeaState.Lost&&INear(lost.Net,half-5),"buraco: vale so o que ja tinha sido vendido: "+lost.Net);
    var bad=ICase(1,Idea0,new[]{1.0,.9,.5});bad.Path[2].Ok=false;bad.Path[2].Price=.01;Check(IdeaRun.Of(bad,new IdeaChange(),s,desk).Exit==Idea0.AddSeconds(60),"cotacao que nao serve nunca vira preco");
+   var own=ICase(1,Idea0,Enumerable.Repeat(1.0,300).ToArray());own.MaxMinutes=60;Check(IdeaRun.Of(own,new IdeaChange(),s,desk).Exit==Idea0.AddMinutes(60)&&IdeaRun.Of(own,Ch(IdeaKind.Minutes,30),s,desk).Exit==Idea0.AddMinutes(30),"o prazo da propria posicao");
    var tax=ICase(1,Idea0,new[]{1.0,.5});tax.BuyTax=null;Check(IdeaRun.Of(tax,new IdeaChange(),s,desk).State==IdeaState.Unknown,"imposto desconhecido nao vira zero");tax=ICase(1,Idea0,new[]{1.0,.5});foreach(var p in tax.Path)p.SellTax=null;Check(!IdeaRun.Of(tax,new IdeaChange(),s,desk).Known,"nem o de venda");
    var alert=ICase(1,Idea0,new[]{1.0,1.01,1.02,1.03});alert.Path[2].Alert=true;Check(IdeaRun.Of(alert,Ch(IdeaKind.Stop,95),s,desk).Why=="Alerta contrato","o alerta do contrato vale em qualquer hipotese");
    // Filters: skipped is a known zero, and an unknown trait answers nothing.
@@ -87,6 +88,7 @@ namespace BNBIntelligence {
    Check(IdeaMaker.Of(past,BRules(Chains.Bsc,"c2"),desk,null,3).Contracts==0&&IdeaMaker.Of(past,BRules(Chains.Solana),desk,null,3).Contracts==0,"outra coorte e outra rede nao contam");
    var again=IdeaMaker.Of(past,s,desk,new[]{"filtro volume"},3);Check(again.Hints.All(h=>h.Change.Name!="volume"),"a mesma pergunta nao e repetida");Check(IdeaMaker.Of(past,s,desk,null,0).Hints.Count==0,"sem vaga nao escreve");
    foreach(var c in past)c.Ended=false;Check(IdeaMaker.Of(past,s,desk,null,3).Cases==0,"operacao em andamento nao sugere nada");
+   var risky=IPast(60,true,3);for(int i=0;i<60;i++){risky[i].Traits[TradeTraits.Risk]=i;risky[i].Traits[TradeTraits.Liquidity]=i;risky[i].Traits[TradeTraits.Unknowns]=i%5;}var asks=IdeaMaker.Questions(s,risky,new IdeaCase[0]);Func<IdeaKind,string,bool> has=(k,name)=>asks.Any(q=>q.Kind==k&&q.Name==name);Check(has(IdeaKind.AtMost,TradeTraits.Risk)&&!has(IdeaKind.AtLeast,TradeTraits.Risk)&&has(IdeaKind.AtLeast,TradeTraits.Liquidity)&&!has(IdeaKind.AtMost,TradeTraits.Liquidity)&&!has(IdeaKind.AtLeast,TradeTraits.Unknowns),"o que mede perigo so pode ficar mais exigente");Check(Ch(IdeaKind.AtLeast,8000,TradeTraits.Volume).Text=="Só entrar com volume em 5 min de 8.000 ou mais","nome para a pessoa: "+Ch(IdeaKind.AtLeast,8000,TradeTraits.Volume).Text);
    var text=string.Join(" ",IdeaMaker.Questions(s,IPast(60,true,3),new IdeaCase[0]).Select(q=>q.Text));Check(!Regex.IsMatch(text,"seguran|honeypot|imposto|contrato",RegexOptions.IgnoreCase),"nenhuma pergunta fala da seguranca do contrato");
   }
 
@@ -115,12 +117,12 @@ namespace BNBIntelligence {
   // Refusals: only a market reason, alone, of a contract that the audit approved.
   static void IdeaRefused(){
    var desk=BDesk();var s=BRules();Func<int,bool,string[],IdeaCase> no=(i,safe,why)=>{var c=ICase(i,Idea0.AddHours(3*i),Ramp(1,1.8,1.2,.9));c.Entered=false;c.Safe=safe;c.Reasons=why;c.Decided=Idea0.AddHours(3*i);c.Spent=null;c.Path=c.Path.Skip(1).ToList();return c;};
-   var v=Ch(IdeaKind.Allow,0,"liquidez baixa");Check(v.Asks(no(1,true,new[]{"liquidez baixa"}))&&!v.Asks(no(1,false,new[]{"liquidez baixa"}))&&!v.Asks(no(1,true,new[]{"liquidez baixa","volume baixo"}))&&!v.Asks(no(1,true,new[]{"volume baixo"})),"so o motivo sozinho, com o contrato aprovado");
-   var one=no(1,true,new[]{"liquidez baixa"});var p=IdeaPair.Of(one,v,s,desk);Check(p.Base==0&&p.Floor>0,"o agente nao comprou, e isso vale zero");Check(IdeaRun.Of(one,v,s,desk).Exit>one.Decided.AddSeconds(30),"a compra usa uma cotacao posterior a recusa");
+   var v=Ch(IdeaKind.Allow,0,"momentum fraco");Check(!Ch(IdeaKind.Allow,0,"Liquidez abaixo do mínimo").Asks(no(1,true,new[]{"Liquidez abaixo do mínimo"}))&&IdeaMaker.Of(Enumerable.Range(0,40).Select(i=>no(i,true,new[]{"Liquidez abaixo do mínimo"})),s,desk,null,3).Tried==0,"a liquidez minima protege, e nenhuma alta a afrouxa");Check(v.Asks(no(1,true,new[]{"momentum fraco"}))&&!v.Asks(no(1,false,new[]{"momentum fraco"}))&&!v.Asks(no(1,true,new[]{"momentum fraco","volume baixo"}))&&!v.Asks(no(1,true,new[]{"volume baixo"})),"so o motivo sozinho, com o contrato aprovado");
+   var one=no(1,true,new[]{"momentum fraco"});var p=IdeaPair.Of(one,v,s,desk);Check(p.Base==0&&p.Floor>0,"o agente nao comprou, e isso vale zero");Check(IdeaRun.Of(one,v,s,desk).Exit>one.Decided.AddSeconds(30),"a compra usa uma cotacao posterior a recusa");
    // Refused now and bought later: the rules in use did not miss it.
    var later=IReal(ICase(1,one.Decided.AddMinutes(10),Ramp(1,.5)));later.Id="depois";var both=IdeaPair.Of(one,v,s,desk,later);Check(both.Base<0&&IdeaMaker.Later(one,new[]{one,later})==later,"a compra posterior e a resposta das regras em uso");later.Ended=false;later.Recorded=null;Check(IdeaPair.Of(one,v,s,desk,later).Pending,"enquanto ela esta aberta nao ha resposta");
-   var approved=Enumerable.Range(0,40).Select(i=>no(i,true,new[]{"liquidez baixa"})).ToArray();Check(IdeaMaker.Of(approved,s,desk,null,3).Hints.Single().Change.Kind==IdeaKind.Allow,"a recusa que perde oportunidades vira hipotese");
-   Check(IdeaMaker.Of(Enumerable.Range(0,40).Select(i=>no(i,false,new[]{"liquidez baixa"})),s,desk,null,3).Tried==0,"sem auditoria aprovada nao ha pergunta");Check(IdeaMaker.Of(Enumerable.Range(0,40).Select(i=>no(i,true,new[]{"liquidez baixa","dono pode pausar"})),s,desk,null,3).Tried==0,"nem com um segundo motivo");
+   var approved=Enumerable.Range(0,40).Select(i=>no(i,true,new[]{"momentum fraco"})).ToArray();Check(IdeaMaker.Of(approved,s,desk,null,3).Hints.Single().Change.Kind==IdeaKind.Allow,"a recusa que perde oportunidades vira hipotese");
+   Check(IdeaMaker.Of(Enumerable.Range(0,40).Select(i=>no(i,false,new[]{"momentum fraco"})),s,desk,null,3).Tried==0,"sem auditoria aprovada nao ha pergunta");Check(IdeaMaker.Of(Enumerable.Range(0,40).Select(i=>no(i,true,new[]{"momentum fraco","dono pode pausar"})),s,desk,null,3).Tried==0,"nem com um segundo motivo");
   }
 
   // Without any real difference, how often does luck approve? And a token whose quotes stop can't help who holds longer.
@@ -131,6 +133,7 @@ namespace BNBIntelligence {
    // How big must a difference be to be seen with one sample? Written in the report, so that "inconclusive" is not read as "equal".
    var seen=new List<string>();double strong=0;foreach(double gain in new[]{5.0,10,15,20}){int yes=0;for(int r=0;r<300;r++){var pairs=Enumerable.Range(0,IdeaRules.Sample).Select(i=>{double a=Tail(dice),b=dice.NextDouble()<.4?Tail(dice)+gain/.4:a;return new IdeaPair{Case=""+i,Contract=""+i,Group="g"+i,Day="d"+i%10,Base=a,Alt=b,Floor=b,BaseWorse=a-2,FloorWorse=b-2};}).ToArray();var v=IdeaJudge.Of(pairs,.025,false).Answer;if(v==IdeaAnswer.Better||v==IdeaAnswer.LessBad)yes++;}seen.Add(gain+" pontos: "+yes*100/300+"%");strong=yes/300.0;}
    Console.WriteLine("       vantagem media que muda 4 em 10 casos, e quantas vezes ela e reconhecida. "+string.Join("; ",seen));Check(strong>.9,"uma vantagem grande e reconhecida");
+   foreach(double p in new[]{.0001,.01,.3,.5,.975,.9999})Check(Quantile.Normal(p)==ReadyMath.Normal(p)&&Quantile.T(p,9)==ReadyMath.T(p,9),"mesma conta da prontidao");var few=Enumerable.Range(0,9).Select(i=>Tuple.Create("g"+i,(double)i%4-1,1.0)).ToArray();Check(Quantile.Range(few,.01).SequenceEqual(ReadyMath.Range(few,.01)),"e o mesmo intervalo");
    double sum=0;for(int k=1;k<=1000;k++)sum+=IdeaRules.AlphaOf(k);Check(sum<IdeaRules.Alpha,"por mais hipoteses que existam, o erro somado fica abaixo de 5%");
    // Half of the tokens fall 25% and lose their quotes. Who holds longer has no answer in them, and the floor counts them as lost.
    var s=BRules();var desk=BDesk();var v2=Ch(IdeaKind.Stop,60);var cases=Enumerable.Range(0,80).Select(i=>IReal(ICase(i,Idea0.AddHours(3*i),i%2==0?new[]{1.0,.9,.72}:Ramp(1,.72,1.9,1.2,.3)))).ToArray();var t=IdeaTally.Of(cases.Select(c=>IdeaPair.Of(c,v2,s,desk)),.025);
@@ -151,6 +154,31 @@ namespace BNBIntelligence {
    string file=Directory.GetFiles(dir,"eventos-*").First();File.WriteAllText(file,File.ReadAllText(file).Replace("\"tentativa\":1,","\"tentativa\":9,"));book=IBook(dir,()=>t);rows=book.Store.Rows;world.All=IPast(400,true,3);book.Step(new[]{world});Check(book.Damage.Length>0&&book.Store.Rows==rows&&IdeaText.All(book,true,null).Contains("danificado"),"linha alterada: nada novo e escrito, e a tela diz");book.Close();
   }
 
+  // From the record of the operations, in the disk, to the question. The record is the real one of the three networks, with invented tokens.
+  static void IdeaFacts(){
+   string root=NewFolder();var stores=new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum}.Select(c=>new PostStore(c,Path.Combine(root,c))).ToArray();
+   try{
+    PostBook.Use(stores);foreach(var st in stores){
+     string chain=st.Chain;var key=P2Quote(chain).Key;Func<int,AssetKey> token=i=>new AssetKey(key.Address.Substring(0,key.Address.Length-1)+(char)('3'+i),key.Pair,key.Dex,chain);var other=token(1);var g=NetCharge.Of(chain,null,null,Idea0)??new NetCharge();st.Work(Idea0);var pool=new OrderPool{DepthUsd=12000,RealUsd=9000,FeePct=.3,Labels=P2Quote(chain).Labels??new string[0]};
+     var traits=new Dictionary<string,double?>{{TradeTraits.BuyTax,1},{TradeTraits.SellTax,1},{TradeTraits.Volume,900},{TradeTraits.Holders,null}};
+     var e=new TradeEntry{Asset=key,Cohort="c1",Wallet="w",Strategy="Momentum",PositionId="p1",Symbol="T",Reason="r",Creator="k",DecidedAt=Idea0.AddSeconds(-20),At=Idea0,DecisionPrice=.98,Liquidity=20000,Price=1,Spent=5,Quantity=4.7,Costs=new OrderCosts{Network=g.SwapUsd+g.FailureUsd,PoolFee=0,Tax=0,Slippage=0,Impact=0,Deposit=g.DepositUsd},Pool=pool,MaxMinutes=60,Traits=traits};
+     Check(TradeFeed.Flaw(e)==null,"fato valido: "+TradeFeed.Flaw(e));st.Take(e);Action<AssetKey,double,double?,string> mark=(a,sec,price,alert)=>{var m=new TradeMark{Asset=a,KnownAt=Idea0.AddSeconds(sec),Price=price,Liquidity=20000,Why=price.HasValue?null:"sem preço confiável",Alert=alert,Pool=pool};Check(TradeFeed.Flaw(m)==null,"cotacao valida");st.Take(m);};
+     mark(key,30,.95,null);mark(key,60,null,null);mark(key,90,.6,null);st.Work(Idea0.AddSeconds(95));var src=new PostIdeas(chain,BRules(chain),BDesk(),()=>Idea0.AddMinutes(5));var c=src.Cases(Idea0.AddDays(-1)).Single();
+     Check(c.Entered&&!c.Ended&&!c.Recorded.HasValue&&c.Contract==key.Address&&c.Cohort=="c1"&&c.Group=="criador k"&&c.MaxMinutes==60&&c.Trait(TradeTraits.Volume)==900&&!c.Trait(TradeTraits.Holders).HasValue,"posicao aberta");Check(IdeaPair.Of(c,Ch(IdeaKind.Stop,10),BRules(chain),BDesk()).Pending==false||!c.Ended,"sem resposta definitiva antes do fim");
+     st.Take(new TradeSale{Chain=chain,Wallet="w",PositionId="p1",SaleId="s1",Reason="Stop loss",At=Idea0.AddSeconds(92),Liquidity=20000,Price=.6,Quantity=4.7,Received=2.6,Final=true});mark(key,150,.5,null);
+     // Refused by one market rule, with the audit approved, and by others that no hypothesis may touch.
+     Action<int,bool?,RefusalKind,string> refuse=(i,audited,kind,why)=>{var a=token(i);var r=new TradeRefusal{Asset=a,Cohort="c1",Wallet="w",Symbol="R",At=Idea0.AddSeconds(200+i),Price=1,Liquidity=20000,Pool=pool,Audited=audited,Traits=new Dictionary<string,double?>(traits)};r.Reasons.Add(new RefusalReason{Kind=kind,Text=why});Check(TradeFeed.Flaw(r)==null,"recusa valida: "+TradeFeed.Flaw(r));st.Take(r);};
+     refuse(1,true,RefusalKind.Market,"Momentum abaixo de 30");refuse(2,null,RefusalKind.Market,"Momentum abaixo de 30");refuse(3,true,RefusalKind.Safety,"Dono pode pausar");refuse(4,true,RefusalKind.Portfolio,"Sem vaga");refuse(5,true,RefusalKind.Market,"Liquidez abaixo de 30000");mark(other,260,1.2,null);mark(other,320,1.3,"honeypot");st.Work(Idea0.AddSeconds(330));
+     src=new PostIdeas(chain,BRules(chain),chain==Chains.Bsc?(IdeaDesk)new BnbDesk(new ReplaySettings()):new NetDesk(NetRules.For(chain),g),()=>Idea0.AddDays(2));var all=src.Cases(Idea0.AddDays(-1));c=all.Single(x=>x.Entered);Check(c.Ended&&INear(c.Recorded.Value,2.6-5)&&c.Path.Count==6&&c.Path[0].Known==c.Decided&&c.Path[0].Price==.98&&c.Path[1].Price==1&&!c.Path[3].Ok&&c.Path.All(p=>p.SellTax==1),chain+": o caminho gravado, com o buraco: "+c.Path.Count);
+     var o=IdeaRun.Of(c,new IdeaChange(),src.Settings(),src.Desk());var early=src.Desk().Money(c,c.Path[2],4.7,1,true,true,false);Check(chain==Chains.Ethereum||early>4,"so na Ethereum o custo de rede de uma entrada de US$ 5 ja passa do stop: "+early);
+     Check(o.State==IdeaState.Closed&&o.Why=="Stop loss"&&o.Exit==Idea0.AddSeconds(early<=4?30:90),chain+": refaz a saida do agente: "+o.State+" "+o.Why);Check(IdeaRun.Of(c,Ch(IdeaKind.Early),src.Settings(),src.Desk()).Known,"entrada na decisao");
+     var no=all.Where(x=>!x.Entered).ToArray();Check(no.Length==5&&no.Count(x=>x.Safe)==1&&no.Single(x=>x.Safe).Contract==other.Address,"so uma recusa pode virar pergunta: "+string.Join(", ",no.Where(x=>x.Safe).Select(x=>x.Reasons[0])));var one=no.Single(x=>x.Safe);
+     Check(one.Path.Count==2&&one.Path[1].Alert&&IdeaRun.Of(one,Ch(IdeaKind.Allow,0,one.Reasons[0]),src.Settings(),src.Desk()).Why.StartsWith("Alerta"),"compra na primeira cotacao depois da recusa, e o alerta tira");
+     string dir=Path.Combine(NewFolder(),"hipoteses");var book=IBook(dir,()=>Idea0.AddDays(2));book.Step(new[]{src});Check(book.All.Length==0&&book.Note(chain).Contains("1 de 30"),"uma operacao nao escreve hipotese: "+book.Note(chain));book.Close();
+    }
+   }finally{PostBook.Use(null);foreach(var st in stores)st.Close();}
+  }
+
   static void IdeaApart(){
    string src=new[]{"src",Path.Combine("..","src")}.FirstOrDefault(Directory.Exists);if(src==null){Console.WriteLine("  sem a pasta src: conferido so no repositorio");return;}var name=new Regex(@"\bIdea(Book|Judge|Verdict|Rules|Run|Maker|Change|Kind|Desk|Case|Pair|Tally|Settings|Text)\b");int looked=0;
    foreach(var file in Directory.GetFiles(src,"*.cs")){string n=Path.GetFileName(file);if(Regex.IsMatch(n,"^29[0-9]-"))continue;looked++;Check(!name.IsMatch(File.ReadAllText(file)),"ninguem de fora le as hipoteses: "+n);}Check(looked>100,"arquivos conferidos: "+looked);
@@ -164,7 +192,7 @@ namespace BNBIntelligence {
     IdeaSources=f=>new[]{world};using(var f=Open(dir)){
      f.ideas.Clock=()=>t;string key=f.ReplayKey();f.IdeaTick(DateTime.UtcNow);Check(f.ideaTask==null&&f.ideas.All.Length==0,"desligado nao faz nada");Studies.Use(new Dictionary<string,bool>{{StudiesP2.Ideas,true}});var now=DateTime.UtcNow;f.IdeaTick(now);Check(f.ideaTask!=null&&f.ideaTask.Wait(60000),"passada em segundo plano");Application.DoEvents();
      f.RenderIdeas();Check(f.ideaGrid.RowCount==f.ideas.All.Length&&f.ideaGrid.RowCount>0&&Convert.ToString(f.ideaGrid.Rows[0].Cells[6].Value)=="no fim","a lista mostra as hipoteses, sem parcial");Check(f.ideaView.Text.Contains("BNB Chain: ")&&f.ideaNote.Text==IdeaVerdict.Constant,"resumo por rede");
-     f.ideaPick=f.ideas.All[0].Id;f.RenderIdeas();Check(f.ideaView.Text.Contains("Por que foi escrita"),"detalhe");Check(f.ReplayKey()==key,"a configuracao do agente nao mudou");
+     f.ideaPick=f.ideas.All[0].Id;f.RenderIdeas();Check(f.ideaView.Text.Contains("Por que foi escrita"),"detalhe");var live=IdeaLive(f).ToArray();Check(live[0].Chain==Chains.Bsc&&live[0].Settings().Cohort==f.ActiveCohort()&&live[0].Settings().Amount==(double)f.amount.Value&&live[0].Cases(Idea0).Length==0,"as regras em uso na BNB");Check(f.ReplayKey()==key,"a configuracao do agente nao mudou");
      string to=NewFolder();f.IdeaExport(to);Check(File.ReadAllText(Path.Combine(to,"hipoteses.txt")).Contains("Limites:"),"exporta o texto");var reports=new List<StudyReport>();f.IdeaReport(reports);Check(reports.Count==1,"relatorio");
      IdeaSources=x=>new IIdeaSource[]{new IdeaBroken()};f.IdeaTick(now.AddMinutes(2));try{f.ideaTask.Wait(20000);}catch(AggregateException){}f.IdeaTick(now.AddMinutes(3));f.RenderIdeas();f.ideaPick=null;f.RenderIdeas();Check(f.ideaView.Text.Contains("A última passada falhou"),"uma falha aparece e nao para o programa");f.closing=true;
     }

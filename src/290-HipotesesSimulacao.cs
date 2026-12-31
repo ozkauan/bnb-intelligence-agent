@@ -19,7 +19,9 @@ namespace BNBIntelligence {
   public double? BuyTax,Recorded,Spent,Quantity;  // Quantity = tokens that the purchase gave. Recorded = net result of the finished paper position, in dollars
   public bool Ended;                   // nothing more will arrive: the follow is over
   public Dictionary<string,double?> Traits=new Dictionary<string,double?>(StringComparer.Ordinal);
-  public List<IdeaPoint> Path=new List<IdeaPoint>();
+  public int MaxMinutes;               // the deadline that this position had. 0 = the one of the rules
+  // The quotes are in the disk. They are read only when somebody asks a question about this opportunity.
+  public Func<List<IdeaPoint>> Load;List<IdeaPoint> path;public List<IdeaPoint> Path{get{return path??(path=Load==null?new List<IdeaPoint>():Load());}set{path=value;}}
   public double? Trait(string name){double? v;return Traits.TryGetValue(name,out v)&&v.HasValue&&!double.IsNaN(v.Value)&&!double.IsInfinity(v.Value)?v:null;}
   // Tokens of one creator rise and fall together. Without a known creator the contract is the group.
   public string Group{get{return string.IsNullOrEmpty(Creator)?"ca "+Contract:"criador "+Creator;}}
@@ -70,17 +72,19 @@ namespace BNBIntelligence {
   // One question at a time for each family: two stops tested together are the same question twice.
   public string Family{get{return Kind==IdeaKind.AtLeast||Kind==IdeaKind.AtMost?"filtro "+Name:Kind==IdeaKind.Allow?"recusa "+Name:Kind==IdeaKind.Delay||Kind==IdeaKind.Early?"entrada":Kind.ToString();}}
   static string N(double v){return v.ToString(Math.Abs(v)>=1000?"#,0":"0.##",Pt);}
+  string Label{get{string n=TradeTraits.Name(Name);return n.Length>0?char.ToLower(n[0],Pt)+n.Substring(1):Name;}}
   public string Text{get{switch(Kind){
    case IdeaKind.Stop:return "Stop loss de "+N(Value)+"%";case IdeaKind.Target:return "Alvo de "+N(Value)+"%";case IdeaKind.Trail:return "Trailing de "+N(Value)+" pontos";
    case IdeaKind.Share:return Value<=0?"Não vender no alvo, só pelo trailing":"Vender "+N(Value*100)+"% no alvo";case IdeaKind.Minutes:return "Prazo de "+N(Value)+" min";
    case IdeaKind.Delay:return "Entrar "+N(Value)+" s depois";case IdeaKind.Early:return "Entrar na decisão, sem esperar a confirmação";case IdeaKind.Cost:return "Só entrar com custo de ida e volta até "+N(Value)+"%";
-   case IdeaKind.Amount:return "Entrada de US$ "+N(Value);case IdeaKind.AtLeast:return "Só entrar com "+Name+" de "+N(Value)+" ou mais";case IdeaKind.AtMost:return "Só entrar com "+Name+" de até "+N(Value);
-   case IdeaKind.Allow:return "Aceitar quem só foi recusado por \""+Name+"\"";default:return "Regras em uso";}}}
+   case IdeaKind.Amount:return "Entrada de US$ "+N(Value);case IdeaKind.AtLeast:return "Só entrar com "+Label+" de "+N(Value)+" ou mais";case IdeaKind.AtMost:return "Só entrar com "+Label+" de até "+N(Value);
+   case IdeaKind.Allow:return "Aceitar quem só foi recusado por \""+Names.Human(Name)+"\"";default:return "Regras em uso";}}}
   public IdeaSettings Apply(IdeaSettings s){
    var x=s.Copy();switch(Kind){case IdeaKind.Stop:x.Stop=Value;break;case IdeaKind.Target:x.TakeProfit=Value;break;case IdeaKind.Trail:x.Trail=Value;break;case IdeaKind.Share:x.Share=Value;break;case IdeaKind.Minutes:x.Minutes=(int)Value;break;case IdeaKind.Amount:x.Amount=Value;break;}return x;
   }
   // Which opportunities can answer the question: the ones that the agent bought, or the ones refused by that reason and by nothing else, with the contract approved.
-  public bool Asks(IdeaCase c){return Kind==IdeaKind.Allow?!c.Entered&&c.Safe&&c.Reasons.Length==1&&c.Reasons[0]==Name:c.Entered;}
+  // A rule that protects from a trap is never one of these, however much the refused tokens rose. The low liquidity is one of them.
+  public bool Asks(IdeaCase c){return Kind==IdeaKind.Allow?!Rejections.Protects(Name)&&!c.Entered&&c.Safe&&c.Reasons.Length==1&&c.Reasons[0]==Name:c.Entered;}
  }
 
  public enum IdeaState {Closed,Skipped,Open,Lost,Unknown} // Lost = it held the token when the quotes ended or had a hole. Unknown = it can't even begin
@@ -93,7 +97,7 @@ namespace BNBIntelligence {
  public static class IdeaRun {
   public const int Hole=120,Wait=90; // seconds: the longest hole between two usable quotes, and how long an entry waits for one
   public static IdeaOutcome Of(IdeaCase c,IdeaChange v,IdeaSettings rules,IdeaDesk desk,bool worse=false){
-   var s=v.Apply(rules);Func<IdeaState,string,double,DateTime,IdeaOutcome> say=(state,why,net,at)=>new IdeaOutcome{State=state,Why=why,Net=net,Spent=s.Amount,Exit=at};
+   var s=v.Apply(rules);if(v.Kind!=IdeaKind.Minutes&&c.MaxMinutes>0)s.Minutes=c.MaxMinutes;Func<IdeaState,string,double,DateTime,IdeaOutcome> say=(state,why,net,at)=>new IdeaOutcome{State=state,Why=why,Net=net,Spent=s.Amount,Exit=at};
    if(!c.Entered&&!v.Asks(c))return say(IdeaState.Skipped,"o agente recusou",0,c.Decided);
    if(v.Kind==IdeaKind.AtLeast||v.Kind==IdeaKind.AtMost){var t=c.Trait(v.Name);if(!t.HasValue)return say(IdeaState.Unknown,v.Name+" desconhecido",0,c.At);if(v.Kind==IdeaKind.AtLeast?t<v.Value:t>v.Value)return say(IdeaState.Skipped,"fora do filtro",0,c.At);}
    // A refused token is only bought with a quote that arrived after the refusal.
