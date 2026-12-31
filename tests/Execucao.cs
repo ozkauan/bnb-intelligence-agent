@@ -60,7 +60,7 @@ namespace BNBIntelligence {
    var sol=ExecRules.For("solana");var sb=EngineOrder.New(true,100,1,1e6,0);var ss=EngineOrder.New(false,sb.Recorded,1,1e6,0);var stuck=EngineOrder.New(false,sb.Recorded,1,1e6,0,.06,.8,1,true);
    var good=ExecAccount.Compare(new[]{new ExecLeg{Order=sb},new ExecLeg{Order=ss}},sol);var lost=ExecAccount.Compare(new[]{new ExecLeg{Order=sb},new ExecLeg{Order=stuck}},sol);Check(Near(lost.Net,-100)&&lost.Engine==-100,"venda bloqueada perde tudo, com o deposito: "+lost.Net);Check(good.Net>-6&&good.Net<-1,"ida e volta em Solana: "+good.Net);
    // What the study of the networks read at the time replaces the premise, and only in a normal network.
-   chain.SwapUsd=1;Check(chain.GasUsd==1,"custo lido");chain.GasLevel=1;Check(chain.GasUsd<1,"rede cheia fica com a premissa");
+   chain.SwapUsd=1;Check(chain.GasUsd==1,"custo lido");chain.GasLevel=1;Check(chain.GasUsd==1,"rede cheia nunca custa menos do que o lido");chain.SwapUsd=.001;Check(Near(chain.GasUsd,.0003*461.3),"e com leitura baixa fica a premissa");chain.GasLevel=-1;Check(chain.GasUsd==.001,"rede vazia nunca custa mais do que o lido");
   }
   static void ExecGaps(){
    var rules=ExecRules.For("bsc");var b=EngineOrder.New(true,5,1,10000,0);var s=EngineOrder.New(false,b.Recorded,1,10000,0);Func<ExecLeg[],ExecRules,string> why=(l,r)=>ExecAccount.Compare(l,r).Why;Func<EngineOrder,Action<EngineOrder>,ExecLeg> bad=(o,f)=>{var c=o.Copy();f(c);return new ExecLeg{Order=c};};var B=new ExecLeg{Order=b};var S=new ExecLeg{Order=s};
