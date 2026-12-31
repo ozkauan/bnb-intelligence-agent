@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 30/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 31/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -42,14 +42,15 @@ Evidências da P0: [rug pull](../../REVISAO-RISCO-RUG.md), [carteiras](../../REV
 
 ### Rodada P1, execução simulada
 
-Regras X1, desligada por padrão. Nada publicado. Relatório: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md).
+Regras X2 desde a P1.1, que não se misturam com as X1. Desligada por padrão, nada publicado. Relatórios: [REVISAO-P1-EXECUCAO](../../REVISAO-P1-EXECUCAO.md) e [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md), que confere a conta com uma referência independente. O laboratório 43 do Duet não está no projeto.
 
 | Hipótese | Situação | O que falta |
 |---|---|---|
 | O cálculo atual é otimista em US$ 5 na BNB Chain | **Refutada nas premissas publicadas**: cobra 5,96% de ida e volta, contra 2,72% na conta com gas e taxa da rede | Transação real, e saber se haveria taxa de terminal |
 | O mesmo custo serve para outras redes | **Refutada**: 16,76% na Ethereum em US$ 5 | |
 | O desvio fixo de 1% representa o preço da execução | Inconclusiva, com sinal contra em uma de três operações | 30 operações com preço medido na mesma coorte |
-| Várias carteiras no mesmo pool não se afetam | **Refutada na conta**: de 3,25% para 6,24% com três entradas de US$ 100 | Casos reais |
+| Várias carteiras no mesmo pool não se afetam | **Refutada na conta**: com três entradas de US$ 100, a média vai de 3,25% para 4,75%, e a última paga 6,24%. Em US$ 5, a média vai de 2,72% para 2,80% | Casos reais |
+| US$ 5 na curva da Four.meme custa parecido com um pool | **Refutada**: 20,39% de ida e volta, pela taxa mínima de 0,001 BNB. O agente não compra em curva | Leitura do contrato |
 
 Custo mais exato não é vantagem estatística: H1 continua não comprovada.
 
@@ -65,6 +66,18 @@ Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na red
 | B7 | Os que passam depois, ou que só o candidato vê, são boas oportunidades | Sem dados | 3 dias e 300 pools comparáveis |
 
 Relatório: [scanner](../../REVISAO-P1-SCANNER.md).
+
+### Rodada P1.1, scanner corrigido
+
+Opção `scanner_corrigido`, desligada de fábrica. Só simulação e registros da 521.
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| S1 | Baixar a página de pools novos a cada 120 s antecipa a primeira cotação sem pedidos a mais | Confirmada **só na simulação**: mediana de cerca de 120 s para 77 s | Ligar a opção e comparar coortes |
+| S5 | O corte de 30 linhas sem liquidez esconde tokens recém-pedidos | Inconclusiva: 126 tokens em condição de ter sido cortados | Não se sabe se a fonte tinha preço |
+| S9 | A página de tendência merece o mesmo ritmo | **Refutada**, exploratória: cerca de 1,4% dos que passaram no filtro de mercado | Repetir em amostra nova |
+
+Os 17 vetores do laboratório 44 do Duet não estão no projeto e não foram reproduzidos. Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
 
 ### Rodada P1, sinais forenses
 
@@ -87,11 +100,11 @@ Evidência: [sinais forenses](../../REVISAO-P1-FORENSE.md).
 | # | Hipótese | Situação | Evidência ou o que falta |
 |---|---|---|---|
 | A1 | A detecção de queda na BNB chega a 539 s no p95, como no estudo 27 | **Refutada** no arranjo atual: 41 s sem falhas e 56 s com 30% das consultas perdidas | 1.000 simulações por caso. Minutos só aparecem com fila única sem prioridade ou com a fonte parada |
-| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a própria fonte para |
+| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a fonte para, recusa a todos ou repete um preço antigo. Pronta atrás da opção `filas_saida`, desligada (P1.1). Falta uma coorte própria no uso real |
 | A3 | Ler o pool na BNB Chain cobre a queda do DEX Screener | Apoiada em simulação: p95 de 572 s cai para 10 s | Falta a rede real |
 | A4 | Salto de preço sem apoio da liquidez é comum | **Refutada**: cerca de 0,1% de 66.055 mudanças | Uma sessão da 521 |
 
-Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
+Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md) e [REVISAO-P11-SAIDAS](../../REVISAO-P11-SAIDAS.md).
 
 ### Rodada P1: redes
 
@@ -132,7 +145,7 @@ As comparações "E se" são só retrospectivas e nunca entram em decisão ou ap
 | Laboratório › Posições vencedoras | 10 formas de vender depois do alvo | | 22 |
 | Laboratório › Segurança e dados | Relatórios de rug pull, carteiras, acesso à cadeia e base de aprendizado. Consultas desligadas | | 34 |
 | Laboratório › Experimentos › Scanner | Scanner atual contra o candidato, desligado | D1 | P1 |
-| Laboratório › Experimentos › Execução | Cada operação com o custo do agente e com o experimental, 12 cenários de US$ 5 a US$ 1.000 e risco somado das carteiras | X1 | Frente D da P1 |
+| Laboratório › Experimentos › Execução | Cada operação com o custo do agente e com o experimental, 12 cenários de US$ 5 a US$ 1.000 e risco somado das carteiras | X2 | Frente D da P1 |
 | Laboratório › Segurança e dados | Sinais forenses: cobertura, precisão, avisos falsos, recall e antecedência. Desligado | F1 | P1, frente F |
 | Laboratório › Segurança e dados | Preço das posições: períodos sem preço, dúvidas, troca de pool e tempos. Desligado | C1 | rodada P1 |
 | Laboratório › Experimentos › Modelos, desligado | Modelos treinados fora do motor contra regras simples, com abstenção e aviso de deterioração | A1 e R1 | Frente G da P1 |

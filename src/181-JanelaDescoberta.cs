@@ -100,7 +100,15 @@ namespace BNBIntelligence {
   bool ScoutMeasures(Token t){ledger.See(t,false);var engine=t.Photo;scoutLedger.See(t);if(engine==Photo.Older||engine==Photo.Unsure)t.Photo=engine;return !QuoteLedger.Refused(t);}
 
   // ---- Records
-  void ScoutDone(FoundCase c){DiagnosticsLog.Write("descoberta_casos",DiscoveryBook.Header,scout.Cells(c));}
+  void ScoutDone(FoundCase c){DiagnosticsLog.Write("descoberta_casos",DiscoveryBook.Header,scout.Cells(c));ScoutReady(c);}
+  // Evidence for the page of readiness, once for each pool, when its case ends. Only pools whose beginning was looked at, and only the ones that had a price: a pool that no source quoted
+  // is not a delay of the scanner. The coverage needs the reading of the chain, because without it nobody knows what the scanner did not see.
+  public const int ScoutOnTime=120;
+  void ScoutReady(FoundCase c){
+   if(!FoundCase.Is(c.Created)||c.Created<scout.Began||!FoundCase.Is(c.Reference)||!scout.ScanOn.Covers(c.Created,c.Created.AddMinutes(10)))return;bool seen=FoundCase.Is(c.Scan);double late=seen?Math.Max(0,(c.Scan-c.Created).TotalSeconds):0;
+   ReadyFeed.Tell(ReadyFeed.ScannerTime,seen&&late<=ScoutOnTime?1:0,1,!seen?"o scanner não viu o pool":late<=ScoutOnTime?null:"primeira cotação mais de "+ScoutOnTime+" s depois da criação");
+   if(scout.Fair(c)&&FoundCase.Is(c.Chain))ReadyFeed.Tell(ReadyFeed.ScannerCoverage,seen?1:0,1,seen?null:"pool lido na cadeia e cotado, que o scanner não mostrou");
+  }
   internal void ScoutSave(DateTime now){scoutSaved=now;if(storageFault)return;try{Atomic(ScoutPath(),ScoutJson().Serialize(new ScoutState{Book=scout,Next=scoutNext}));}catch(Exception e){if(scoutFailed++==0)ScoutNote("não pôde ser gravada, nova tentativa em dois minutos: "+e.GetType().Name);}}
   partial void ScoutClose(){Moments.Silence("descoberta");LogTaps.Silence("descoberta");if(scout!=null)ScoutSave(DateTime.UtcNow);}
   partial void ScoutExport(string stage){

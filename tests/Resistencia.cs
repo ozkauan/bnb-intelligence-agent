@@ -265,7 +265,8 @@ namespace BNBIntelligence {
    foreach(var wallet in new[]{W,Manual_}){d=NewFolder();using(var f=Open(d)){f.Hold(wallet);f.SaveBook();main=f.BookPath(wallet);}
     File.Delete(main);File.WriteAllText(main+".bak","x");foreach(var x in Directory.GetFiles(Path.Combine(d,"backups"),Path.GetFileNameWithoutExtension(main)+"-????????.json"))File.WriteAllText(x,"x");
     using(var f=Open(d)){Check(f.storageFault&&f.storageIssue.Contains("nenhuma copia legivel"),"tudo ilegivel: bloqueia "+wallet);f.storageNext=DateTime.MinValue;f.RetryStorage();f.SaveAll();}Check(!File.Exists(main)&&File.ReadAllText(main+".bak")=="x","tudo ilegivel: nada e recriado nem sobrescrito");
-    File.Delete(main+".bak");Directory.Delete(Path.Combine(d,"backups"),true);using(var f=Open(d))Check(!f.storageFault&&f.books[wallet].History.Count==0,"sem vestigios: instalacao nova");Directory.Delete(d,true);}
+    File.Delete(main+".bak");Directory.Delete(Path.Combine(d,"backups"),true);using(var f=Open(d))Check(f.storageFault&&f.storageIssue.Contains("diário financeiro")&&!File.Exists(main),"so com o diario financeiro: ainda ha vestigio, nada e recriado");
+    File.Delete(main+".diario");using(var f=Open(d))Check(!f.storageFault&&f.books[wallet].History.Count==0,"sem vestigios: instalacao nova");Directory.Delete(d,true);}
    // The newest copy wins, whichever it is, even when file times say otherwise.
    foreach(bool daily in new[]{true,false}){d=NewFolder();string older,newer;using(var f=Open(d)){f.Hold(W);main=f.BookPath(W);older=File.ReadAllText(main);f.SellCore(f.book.Positions[0],f.tokens[CA],1,"teste",true);newer=File.ReadAllText(main);}
     string copy=Directory.GetFiles(Path.Combine(d,"backups"),Path.GetFileNameWithoutExtension(main)+"-????????.json").Single();File.WriteAllText(main,"x");File.WriteAllText(copy,daily?newer:older);File.WriteAllText(main+".bak",daily?older:newer);
@@ -413,6 +414,7 @@ namespace BNBIntelligence {
    if(args.Length>2&&args[0]=="--historico")return MainForm.HistoryTool(args[1],args.Skip(2).ToArray());
    if((args.Length==3||args.Length==4&&args[3]=="congelar")&&args[0]=="--aprendizado")return MainForm.LearnTool(args[1],args[2],args.Length==4);
    if(args.Length>=2&&args[0]=="--descoberta")return MainForm.DiscoveryTool(args[1],args.Length>2?double.Parse(args[2],CultureInfo.InvariantCulture):0);
+   if(args.Length>=2&&args[0]=="--scanner-comparacao")return MainForm.ScannerTool(args[1],args.Length>2?int.Parse(args[2]):3);
    if(args.Length==4&&args[0]=="--novidades")return MainForm.NewsTool(args[1],args[2],args[3]);
    if(args.Length==3&&args[0]=="--cotacoes"){QuoteLab.Report(args[1],int.Parse(args[2]));return 0;}
    if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}

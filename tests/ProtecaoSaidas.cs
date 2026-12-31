@@ -34,11 +34,12 @@ namespace BNBIntelligence {
   bool In(double t,double seconds){return seconds>0&&t>=Start&&t<Start+seconds;}
   // DEX Screener: content about 11 s behind the chain when it is produced, then kept for about 30 s per address asked. The first answer comes without Age.
   public const double Behind=11;
+  public double Origin; // when the content of the last answer was true on the chain
   public Token Dex(string address,double t){
    if(In(t,C.DexDown))return null;var d=Dice(address);Copy c;
    if(!copies.TryGetValue(address,out c)||t>=c.Until&&!In(t,C.Frozen)){double early=c==null&&address=="monitor"?d.NextDouble()*30:d.NextDouble()<.6?0:d.NextDouble()*4,k=d.NextDouble(),keep=k<.17?25:k<.94?30:35;copies[address]=c=new Copy{Made=t-early,Until=t-early+keep};
     c.From=c.Made-Behind-4*Math.Sin(phase+c.Made/20);if(address.StartsWith("scanner",StringComparison.Ordinal)&&C.Fault=="cotacao errada"&&t>=Start&&t<Start+Math.Max(30,C.Seconds))c.Bad=true;}
-   double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;
+   double? age=c.Served?(double?)Math.Floor(t-c.Made):null;c.Served=true;Origin=c.From;
    double price=Price(c.From)*(c.Bad?.5:1);int n=Trade(c.From);
    return new Token{Address="0x"+new string('1',40),Pair="0x"+new string('a',40),Dex="pancakeswap",Symbol="SIM",Source="DEX Screener (publico)",Price=price,Liquidity=Liquidity(c.From),Volume=n*10,Buys=n/2,Sells=n-n/2,MC=price*1e6,Seen=Zero.AddSeconds(t),Asked=Zero.AddSeconds(t-.18),Route=address,CacheAge=age};
   }

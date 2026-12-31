@@ -12,7 +12,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // Only for the tests: the time of the scanner passes without waiting for it.
  public static partial class PublicApi {
-  internal static void TimePasses(double seconds){lock(GeckoBudgetLock){foreach(var c in GeckoCache.Values)c.Seen=c.Seen.AddSeconds(-seconds);GeckoBudget=new GeckoRate();}discoverySeen=discoverySeen.AddSeconds(-seconds);}
+  internal static void TimePasses(double seconds){lock(GeckoBudgetLock){foreach(var c in GeckoCache.Values)c.Seen=c.Seen.AddSeconds(-seconds);GeckoBudget=new GeckoRate();}if(discoverySeen>DateTime.MinValue)discoverySeen=discoverySeen.AddSeconds(-seconds);}
   internal static void ResetDiscovery(){ResetGecko();discoverySeen=DateTime.MinValue;discoveryIds=new List<string>();}
   internal static string GeckoMemory(){lock(GeckoBudgetLock)return string.Join("|",GeckoCache.OrderBy(c=>c.Key,StringComparer.Ordinal).Select(c=>c.Key+c.Value.Seen.Ticks));}
  }

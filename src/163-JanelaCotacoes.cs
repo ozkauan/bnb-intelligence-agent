@@ -63,7 +63,7 @@ namespace BNBIntelligence {
    HeardQuote[] rows;PoolPrice[] chain;lock(priceInbox){rows=priceInbox.ToArray();priceInbox.Clear();chain=chainInbox.ToArray();chainInbox.Clear();}foreach(var q in rows)priceWatch.Hear(q);priceWatch.Hold(held,now); // the quotes first: the last one may be the one that sold
    if(lastMonitor!=priceMonitor){if(priceMonitor!=DateTime.MinValue&&held.Length>0)priceWatch.Times.Add("passada do monitor com posição aberta (s)",(lastMonitor-priceMonitor).TotalSeconds);priceMonitor=lastMonitor;}
    var today=PriceToday(now);foreach(var p in chain){string key=ObservationResearch.Key(p.Asset.Address,p.Asset.Pair,p.Asset.Dex);var h=held.FirstOrDefault(x=>string.Equals(x.Key,key,StringComparison.OrdinalIgnoreCase));priceDirty=true;if(p.Ok){today.ChainOk++;priceWatch.Chain(key,p.Price.Value,p.At);}else today.ChainFailed++;if(h!=null)MarketFeed.Publish(PoolPriceReader.Point(p,h));}
-   priceWatch.Step(new FeedState{Paused=PublicApi.DexPaused(DateTime.UtcNow),Failures=monitorFailures,LastPass=lastMonitor},now);
+   priceWatch.Step(new FeedState{Paused=PublicApi.ExitsPaused(DateTime.UtcNow),Failures=monitorFailures,LastPass=lastMonitor},now);
    today.Held+=priceWatch.Held-heldBefore;if(priceWatch.Held!=heldBefore)priceDirty=true;heldBefore=priceWatch.Held;DrainPrices(now);foreach(var h in held)Situation(h,now);AuditCharts(now);if(Studies.On(StudiesP1.OtherSources))AskChain(held,now);SavePrices(now,false);
   }
   // A reading of the exit study serves here too: the same pool, already asked.

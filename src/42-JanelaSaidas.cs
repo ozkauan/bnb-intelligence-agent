@@ -42,11 +42,11 @@ namespace BNBIntelligence {
   // known = current quote of the position's own pool, or null to fetch it.
   async Task RenewTax(Position p,Token known){
    string id=ObservationResearch.Key(p.Address,p.EntryPair,p.EntryDex);var clone=known==null?null:known.Copy();
-   if(clone==null){clone=await Task.Run(()=>PublicApi.ExactRow(p.Address,p.EntryPair,p.EntryDex));if(closing)return;
+   if(clone==null){clone=await Task.Run(()=>PublicApi.As(LaneUse.Exit,()=>PublicApi.ExactRow(p.Address,p.EntryPair,p.EntryDex)));if(closing)return;
     if(clone!=null){TrackQuotes(new[]{clone},"Recuperação de posição");if(!ObservationResearch.MarketQuote(clone))clone=null;}}
    if(clone==null){DiagnosticsLog.Write("exit_guard","ca,par,estado",p.Address,p.EntryPair,"Par sem preço confirmado");return;}
    clone.FallbackSellTax=null;
-   var renewed=await Task.Run(()=>{PublicApi.AuditSecurity(clone);if(!(clone.RecentSecurity&&clone.SellTax.HasValue)&&PublicApi.HoneyReady(false)&&ObservationResearch.MarketQuote(clone))PublicApi.AuditAlternative(clone);return clone;});
+   var renewed=await Task.Run(()=>PublicApi.As(LaneUse.Exit,()=>{PublicApi.AuditSecurity(clone);if(!(clone.RecentSecurity&&clone.SellTax.HasValue)&&PublicApi.HoneyReady(false)&&ObservationResearch.MarketQuote(clone))PublicApi.AuditAlternative(clone);return clone;}));
    if(closing)return;
    if((renewed.RecentSecurity||renewed.RecentAlt)&&ObservationResearch.SamePair(p.EntryPair,p.EntryDex,renewed))exitProof[id]=renewed;
    DiagnosticsLog.Write("exit_guard","ca,par,estado",p.Address,p.EntryPair,renewed.EffectiveSellTax.HasValue?"Taxa renovada":"Sem taxa confirmada");

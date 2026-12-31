@@ -22,7 +22,7 @@ Caso '527, transicao, P1 com todos os estudos e volta' {
     $igual={param($s,$nota) foreach($k in 'motor','caixa','posicoes','operacoes','coorte','gb','cota'){Conferir ($s[$k] -eq $s0[$k]) "$nota $k`: $($s[$k]), era $($s0[$k])"};$r=Continua $h0 $dados;Conferir ($r -eq '') "$nota historico $r"}
     $c=Canal;Publicar $c 900 ([IO.File]::ReadAllBytes("$m\900.cs"))
     # Leitura direta pela P1, sem passar pela transicao: prova so os dados, porque este caminho nao existe na instalacao.
-    $s=Ler-Estado 901 (Copiar $dados);& $igual $s 'P1 le a 527';Conferir ([double]$s.trecho -ge 40 -and $s.veredito -eq 'Compatible') "estabilidade seguida: $($s.trecho) h, $($s.veredito)"
+    $s=Ler-Estado 901 (Copiar $dados);& $igual $s 'P1 le a 527';Conferir ($s.integra -eq 'sim') 'a carteira antiga abriu bloqueada';Conferir ([double]$s.trecho -ge 40 -and $s.veredito -eq 'Compatible') "estabilidade seguida: $($s.trecho) h, $($s.veredito)"
     # A P1 ja esta no canal novo, mas o atualizador antigo so enxerga a transicao.
     Publicar $c 901 ([IO.File]::ReadAllBytes("$m\901.cs"))
     Abrir $p "`$r=& `"`$m\testes.exe`" --trocar-atualizador `"$p`";Conferir (`$LASTEXITCODE -eq 0) `"troca: `$r`""
@@ -32,6 +32,13 @@ Caso '527, transicao, P1 com todos os estudos e volta' {
     # Todos os estudos ligados, com fontes que falham, e uma queda sem fechar.
     $s=Ler-Estado 901 $dados 9 'estudos';& $igual $s 'P1 com estudos';foreach($x in 'descoberta','execucao','redes','operacoes','forense','modelos'){Conferir (($s.pastas -split '\+') -contains $x) "sem a pasta $x`: $($s.pastas)"}
     $s=Ler-Estado 901 $dados 6 'estudos morto';& $igual $s 'antes da queda';$s=Ler-Estado 901 $dados 6;& $igual $s 'depois da queda'
+    # P1.1: o diario financeiro nasce com a carteira, e as opcoes do motor abrem coorte propria. As versoes antigas ignoram os dois, e a volta nao perde nem repete operacao.
+    $x=Copiar $dados;$diario=@(Get-ChildItem -LiteralPath $x -Filter '*.json.diario');Conferir ($diario.Count -ge 1) 'sem diario financeiro'
+    $m1=Ler-Estado 901 $x 6 'motor';foreach($k in 'motor','caixa','posicoes','operacoes','gb','cota'){Conferir ($m1[$k] -eq $s0[$k]) "opcoes do motor, $k`: $($m1[$k]), era $($s0[$k])"};Conferir ($m1.coorte -ne $s0.coorte -and $m1.integra -eq 'sim') "as opcoes ligadas nao abriram outra coorte: $($m1.coorte)"
+    $s=Ler-Estado 901 $x;Conferir ($s.coorte -eq $m1.coorte -and $s.veredito -eq 'Same') "as opcoes nao continuaram ligadas: $($s.coorte), $($s.veredito)"
+    $h1=@{};foreach($f in $diario){$h1[$f.Name]=Hash $f.FullName};$s=Ler-Estado 900 $x;& $igual $s 'transicao ignora as opcoes do motor';foreach($f in $diario){Conferir ((Hash $f.FullName) -eq $h1[$f.Name]) "a transicao mexeu no diario $($f.Name)"}
+    $v=Ler-Estado 527 $x 6 'venda';Conferir ([int]$v.operacoes -eq [int]$s0.operacoes+1 -and $v.posicoes -eq '') "a 527 nao vendeu: $($v.operacoes)"
+    foreach($volta in 1,2){$s=Ler-Estado 901 $x;foreach($k in 'caixa','posicoes','operacoes','gb','cota'){Conferir ($s[$k] -eq $v[$k]) "abertura $volta depois da venda na 527, $k`: $($s[$k]), era $($v[$k])"};Conferir ($s.integra -eq 'sim' -and $s.coorte -eq $m1.coorte) "abertura $volta`: integra $($s.integra), coorte $($s.coorte)"}
     Abrir $p '' 'Restaurar-versao.cmd';Conferir ((Numero "$p\Agent.cs") -eq 900) 'nao voltou';Abrir $p;Conferir ((Numero "$p\Agent.cs") -eq 900) 'reinstalou a P1 rejeitada'
     $s=Ler-Estado 900 (Copiar $dados);& $igual $s 'transicao depois da volta';$s=Ler-Estado 527 (Copiar $dados);& $igual $s '527 le os dados que passaram pela P1'
 }
