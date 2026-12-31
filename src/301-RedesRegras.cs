@@ -31,6 +31,8 @@ namespace BNBIntelligence {
   public static NetCharge Of(string chain,double? coinUsd,double? side,DateTime at){
    var c=ChainCosts.Find(chain);if(c==null)return null;bool known=coinUsd>0&&side>=0;double coin=coinUsd>0?coinUsd.Value:c.CoinUsd.Base,table=c.GasUsd(0,coin);var r=new NetCharge{CoinUsd=coin,Measured=known,KnownAt=at,ApprovalUsd=c.Approval.Base*coin,DepositUsd=c.DepositUsd(coin)};
    r.SwapUsd=chain==Chains.Solana?Math.Max(table,side??0):side.HasValue&&known?Math.Max(c.GasUsd(-1,coin),side.Value):table;
+   // The authorization follows the price of the gas of now, in the proportion of the table. It is never cheaper than the premise.
+   if(known&&c.Approval.Base>0&&c.Gas.Base>0)r.ApprovalUsd=Math.Max(r.ApprovalUsd,r.SwapUsd*c.Approval.Base/c.Gas.Base);
    // Each reverted attempt pays the network. The rate is the one of all the wallets of the network, so it is a premise and not a measure of this program.
    if(c.Reverted!=null){double p=c.Reverted.Base/100;r.FailureUsd=r.SwapUsd*p/(1-p);}r.Text=known?"lido na rede":"premissa da tabela de custos";return r;
   }

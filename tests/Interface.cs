@@ -91,6 +91,7 @@ namespace BNBIntelligence {
    one("70-dados-aprendizado-1366",1366,768,1,f=>{f.DemoLearning();f.Go("Laboratório",11);});Captures524(one);Captures524b(folder,only,one);Captures524d(folder,only);Captures524c(one);CapturesLab524(one);
    foreach(var x in new[]{new[]{1366,768,100},new[]{1920,1080,100},new[]{1920,1080,150}})one("72-prontidao-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{f.DemoReady();f.Go("Diagnósticos",7);});
    for(int i=0;i<6;i++)foreach(int w in new[]{1366,1920}){int n=i;one("71-experimentos-"+n+"-"+w,w,w==1366?768:1080,1,f=>{f.Go("Laboratório",12);f.roundSections.Index=n;f.RenderRound();});}
+   foreach(var x in new[]{new[]{1366,768,100},new[]{1920,1080,100},new[]{1366,768,125}})one("80-redes-"+x[0]+"-"+x[2],x[0],x[1],x[2]/100.0,f=>{f.DemoDesk();f.Go("Redes");});
    CapturesCase(folder,only);
    // Every page of the redesign at the four sizes that its reference pictures use.
    one("zikao-11-parada-f12-1366-100",1366,768,1,f=>{f.Go("Agente");Press(f,Keys.F12);});one("zikao-12-pulse-tabela-1366-125",1366,768,1.25,f=>f.TableMode(true));
