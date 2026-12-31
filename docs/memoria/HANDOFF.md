@@ -23,7 +23,7 @@ Atualizado em 31/12/2026. Serve para Claude, ChatGPT/Codex ou outro agente autor
    gh api 'repos/ozkauan/bnb-intelligence-agent/pulls?state=open' -q '.[]|[.number,.base.ref,.head.ref,.title]|@tsv'
    ```
 
-3. Escolha a base certa. Trabalho novo parte da `main`. Enquanto as rodadas P1 e P1.1 não forem publicadas, elas são uma pilha: `main`, PR 46 e PR 47, nessa ordem. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
+3. Escolha a base certa. Trabalho novo parte da `main`, que tem a 529 com as rodadas P1 e P1.1 e a interface ZIKAO. Branches antigas sobre `claude/integracao-522-524` precisam trazer a `main` antes de juntar.
 4. Leia só o documento da tarefa, pela tabela de [AGENTS.md](../../AGENTS.md#o-que-ler).
 5. Antes de mudar o código, leia as [armadilhas](ARCHITECTURE.md#armadilhas).
 

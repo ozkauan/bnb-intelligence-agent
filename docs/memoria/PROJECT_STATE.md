@@ -19,8 +19,8 @@ Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
-| **529** | V7.4 | **Saindo pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60)**, com merge e publicação autorizados pelo Kauan em 31/12/2026. Rodadas P1 e P1.1 e interface ZIKAO. Vale como publicada quando o canal for conferido. [Relatório](../../REVISAO-529.md) |
-| **528** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos. Ainda não instalada: o Kauan precisa confirmar |
+| **529** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`. Rodadas P1 e P1.1 e interface ZIKAO. Canal conferido: sai só no formato novo. Ainda não instalada: o Kauan precisa confirmar. [Relatório](../../REVISAO-529.md) |
+| 528 | V7.4 | Versão de transição. Continua em `update.json`, para quem tem o atualizador antigo. Publicada em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos. Ainda não instalada: o Kauan precisa confirmar |
 | 527 | V7.4 | Substituída pela 528 no canal. [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), `09ec19d`. O Kauan não confirmou a instalação |
 | **526** | V7.4 | Substituída pela 527. **É a instalada**, confirmado pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
 | 525 | V7.4 | Substituída pela 526. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
@@ -53,7 +53,7 @@ A 528 é a versão de transição: leva o atualizador novo a quem tem o antigo. 
 
 ## Rodada P1
 
-Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência experimental. **Implementada e integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Sai na build 529.** As 13 opções vêm desligadas. Decisões idênticas às da 527, e o hash da decisão não mudou. Nada rodou na rede real.
+Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência experimental. **Implementada e integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Publicada na 529.** As 13 opções vêm desligadas. Decisões idênticas às da 527, e o hash da decisão não mudou. Nada rodou na rede real.
 
 | Frente | Conteúdo | PR |
 |---|---|---|
@@ -65,7 +65,7 @@ Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência
 
 ## Rodada P1.1
 
-Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), sobre o PR 46, revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Sai na build 529.** [Relatório único](../../REVISAO-RODADA-P11.md).
+Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), sobre o PR 46, revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Publicada na 529.** [Relatório único](../../REVISAO-RODADA-P11.md).
 
 | Frente | Conteúdo | PR |
 |---|---|---|
@@ -78,7 +78,9 @@ Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O 
 
 ## Interface ZIKAO
 
-Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59). Revisada pelo Claude e aprovada visualmente pelo Kauan em 31/12. Sai na build 529. Decisões idênticas às da base e mesma coorte: [relatório](../../REVISAO-ZIKAO.md).
+Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59). Revisada pelo Claude e aprovada visualmente pelo Kauan em 31/12. Publicada na 529. Decisões idênticas às da base e mesma coorte: [relatório](../../REVISAO-ZIKAO.md).
+
+Os PRs 38 a 47, 58 e 59 foram encerrados sem merge, porque o conteúdo saiu inteiro pelo PR 60.
 
 ## Outros pull requests abertos
 
