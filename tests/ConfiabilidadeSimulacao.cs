@@ -86,7 +86,7 @@ namespace BNBIntelligence {
   public static LatencyBook.Row Ages(FeedResult[] x,bool content){var all=x.SelectMany(r=>content?r.Content:r.Heard).ToArray();return LatencyBook.Of("",all,all.Length);}
   public static double Late(FeedResult[] x,double part){return FallLab.Pc(x.Where(r=>r.Delay.HasValue).Select(r=>r.Delay.Value),part);}
   public static void Report(string folder,int seeds){
-   Directory.CreateDirectory(folder);Func<double,string> f=v=>double.IsNaN(v)?"":v.ToString("0.0",CultureInfo.InvariantCulture);
+   Directory.CreateDirectory(folder);SeatLab.Report(folder);Func<double,string> f=v=>double.IsNaN(v)?"":v.ToString("0.0",CultureInfo.InvariantCulture);
    using(var w=new StreamWriter(Path.Combine(folder,"cotacoes-falhas.csv"),false,new UTF8Encoding(true))){
     w.WriteLine("falha,politica,simulacoes,atraso_p50_s,atraso_p95_s,atraso_p99_s,atraso_max_s,sem_venda,vendas_falsas,sem_preco_medio_s,sem_preco_pct,consultas_por_minuto,recusas_429,leituras_da_cadeia,sem_ouvir_p50_s,sem_ouvir_p95_s,sem_ouvir_p99_s,idade_conteudo_p50_s,idade_conteudo_p95_s,idade_conteudo_p99_s");
     Action<FeedCase,FeedPolicy> row=(c,p)=>{var x=Many(c,p,seeds);var quiet=Many(c,p,Math.Max(20,seeds/5),true);var heard=Ages(quiet,false);var content=Ages(quiet,true);w.WriteLine("\""+c.Name+"\","+Label(p)+","+string.Join(",",x.Length,f(Late(x,.5)),f(Late(x,.95)),f(Late(x,.99)),f(Late(x,1)),x.Count(r=>r.Cross.HasValue&&!r.Sold.HasValue),x.Count(r=>r.False),f(x.Average(r=>r.Blind)),f(100*x.Sum(r=>r.Blind)/x.Sum(r=>r.Watched)),f(x.Average(r=>r.Dex/(r.Watched+60)*60)),f(x.Average(r=>(double)r.Refused)),f(x.Average(r=>(double)r.Chain)),f(heard.P50.Value),f(heard.P95.Value),f(heard.P99.Value),f(content.P50.Value),f(content.P95.Value),f(content.P99.Value)));w.Flush();};
