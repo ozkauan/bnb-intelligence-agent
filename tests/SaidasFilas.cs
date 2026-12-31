@@ -16,10 +16,12 @@ namespace BNBIntelligence {
   const string Tokens="/tokens/v1";
   // One wallet with one position bought at 1, and the scanner that runs only when it is called.
   static void LaneProgram(FakeNet net,Action<FakeNet,MainForm,FakePool> test){
-   string dir=P0Folder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"registros"));var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
+   string dir=P0Folder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"registros"));LaneFresh(net);var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
    try{using(var f=QOpen(dir)){f.timer.Stop();f.followTimer.Stop();f.exitSwitch.Checked=true;f.autoPaper.Checked=false;f.Hold(W);f.Pass();Check(f.book.Positions.Count==1,"posicao aberta");test(net,f,pool);f.closing=true;}}
    finally{LaneClear(net);net.Pools.Clear();PublicApi.ResetLimits();P11Clean();}
   }
+  // An earlier group may leave its pools and its limits in the shared server.
+  static void LaneFresh(FakeNet net){LaneClear(net);net.ResetChain();net.Pools.Clear();PublicApi.ResetLimits();}
   static void LaneClear(FakeNet net){lock(net.Limited)net.Limited.Clear();lock(net.Down)net.Down.Clear();lock(net.Garbage)net.Garbage.Clear();lock(net.Broken)net.Broken.Clear();net.RetryAfter=null;net.SlowPath=null;net.SlowMs=0;net.FailPath=null;}
   static void LaneOn(){EngineLab.Use(new[]{EngineLab.ExitQueues});PublicApi.ResetLimits();}
   static void Limited429(FakeNet net,string wait,Action ask){lock(net.Limited)net.Limited.Add("dexscreener");net.RetryAfter=wait;try{ask();}finally{lock(net.Limited)net.Limited.Clear();net.RetryAfter=null;}}

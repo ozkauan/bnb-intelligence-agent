@@ -11,7 +11,7 @@ namespace BNBIntelligence {
   // The end of a pause without waiting for it: the limits of both rules are over.
   static void PauseOver(){PublicApi.ResetLimits();}
   static LaneRun LaneEpisode(FakeNet net,bool on,Action<MainForm,FakePool> script,bool held=true){
-   string dir=P0Folder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"registros"));net.ResetChain();net.Reserve=1e18;var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
+   string dir=P0Folder();DiagnosticsLog.Close();DiagnosticsLog.Init(Path.Combine(dir,"registros"));LaneFresh(net);net.Reserve=1e18;var pool=new FakePool{CA=CA,Pair=PoolA};net.Pools.Add(pool);
    try{using(var f=QOpen(dir)){
      f.timer.Stop();f.followTimer.Stop();f.exitSwitch.Checked=true;f.autoPaper.Checked=!held;PublicApi.ResetLimits();if(held)f.Hold(W);EngineLab.Use(on?new[]{EngineLab.ExitQueues}:null);if(held)f.Pass();script(f,pool);
      Check(BookIssue(f.books[W],300)==null,"a carteira concilia nos dois casos");string trades=string.Join(" > ",f.books[W].History.Skip(held?1:0).Select(t=>t.Side+" a "+Convert.ToString(t.FillPrice,CultureInfo.InvariantCulture)+", "+(t.Side==Ledger.Purchase?"":t.Thesis)));

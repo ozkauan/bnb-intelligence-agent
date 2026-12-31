@@ -100,5 +100,6 @@ A quarta linha mostra que ver mais nem sempre rende mais. Se a opção melhora o
 
 ## O que falta
 
+- **Voltar para a versão de transição (PR 37) vindo da 526:** ela não conhece um código de decisão feito depois dela, e abre a própria coorte. Vale para qualquer frente da P1.1 que mude um arquivo de decisão. Saldo, posições, histórico e o tempo da primeira coorte continuam guardados.
 - **Laboratórios 43 a 47 do Claude Duet:** não estão no projeto. Faltam os arquivos ou pacotes de cada um, com os casos usados. Nenhum resultado deles foi suposto aqui.
 - Nada disto rodou com a rede real. O próximo passo seria uma coorte com a opção ligada, em Paper Mode, se o Kauan autorizar uma versão.
