@@ -1,0 +1,285 @@
+# Rodada P1.1: confiabilidade operacional e integridade financeira
+
+31/12/2026. Sobre a [rodada P1](REVISAO-RODADA-P1.md) (PR 46, `5c98c35`), que continua intocada, assim como o PR 37. Paper Mode. **Nada foi mesclado, publicado ou instalado, nenhum dado do usuário foi lido ou alterado e nenhum número de build foi dado.** Aguarda revisão independente.
+
+Este é o relatório único para a revisão. O detalhe de cada frente está no relatório dela, citado na seção 2.
+
+## 1. Resumo executivo
+
+- **As cinco frentes estão implementadas e integradas no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), em rascunho.** Ele é o único candidato a merge da rodada.
+- **Com as opções desligadas, as decisões são idênticas às da 527**: 84.076 linhas, com e sem os estudos. A coorte e a observação acumulada continuam.
+- **O que muda decisões vem desligado**, em duas opções: `filas_saida` e `scanner_corrigido`. Ligar qualquer uma abre uma coorte própria e grava cada diferença.
+- **Uma exceção, pedida pelo Kauan:** a proteção financeira fica sempre ativa. Ela só age quando a carteira não pode ser provada.
+- **Integridade:** seis falhas confirmadas e corrigidas. A mais grave perdia uma venda feita com o disco recusando gravação.
+- **Saídas:** o 429 do scanner calava o monitor das posições. Com a opção ligada, a detecção de uma queda cai de 283 s para 41 s no p95, em simulação.
+- **Scanner:** a página de pools novos passa a vir a cada 120 s, e não de 180 a 240 s, sem mais consultas. A primeira cotação cai de cerca de 120 s para 77 s na mediana, em simulação.
+- **Custos:** a referência independente achou erro em 10 de 23 casos do simulador do PR 39. Todos foram corrigidos. A fórmula do motor confere.
+- **Prontidão:** nova aba em Diagnósticos, com critérios e janelas registrados antes. Hoje a resposta é **dados insuficientes**.
+- **Nada rodou com a rede real**, e **nenhum resultado mostra vantagem**. O ambiente de desenvolvimento não alcança as fontes.
+- **Nenhum laboratório do Duet pôde ser lido.** Os 17 vetores e os oito casos falhos não foram reproduzidos (seção 11).
+
+## 2. PRs e commits
+
+Todos em rascunho. Os PRs das frentes existem para revisão por assunto e se encerram sem merge.
+
+| Frente | PR | Commit integrado | Relatório |
+|---|---|---|---|
+| A, integridade financeira | [49](https://github.com/ozkauan/bnb-intelligence-agent/pull/49) | `eafa35c` | [Integridade](REVISAO-P11-INTEGRIDADE.md) |
+| B, saídas | [48](https://github.com/ozkauan/bnb-intelligence-agent/pull/48) | `7737d46` | [Saídas](REVISAO-P11-SAIDAS.md) |
+| C, scanner | [52](https://github.com/ozkauan/bnb-intelligence-agent/pull/52) | `52e3cae` | [Scanner](REVISAO-P11-SCANNER.md) |
+| D, custos | [50](https://github.com/ozkauan/bnb-intelligence-agent/pull/50) | `9d01f5c` | [Custos](REVISAO-P11-CUSTOS.md) |
+| E, prontidão | [51](https://github.com/ozkauan/bnb-intelligence-agent/pull/51) | `10c0356` | [Prontidão](REVISAO-P11-PRONTIDAO.md) |
+| **F, base e conjunto** | [**47**](https://github.com/ozkauan/bnb-intelligence-agent/pull/47) | `claude/project-thread-0xb81h` | Este documento e os [contratos](docs/memoria/CONTRACTS-P11.md) |
+
+A ordem até a `main` é uma pilha: PR 37, depois PR 46, depois PR 47. O conteúdo do PR 47 contém os outros dois.
+
+## 3. O que passou a existir
+
+| Frente | Implementação | Ligada de fábrica | O que não faz |
+|---|---|---|---|
+| A | Diário por carteira, gravado antes do arquivo principal, recuperação do que falta, conferência na abertura e em cada gravação, bloqueio de novas entradas sem prova, pasta de evidências e tela para liberar | Sim, sem opção | Não impede uma saída que possa ser gravada. Não corrige sem guardar os originais |
+| B | Pausa e cota separadas por uso: saídas, ordens, scanner, estudos, outras redes. Soma de até 60 consultas por minuto | Não (`filas_saida`) | Não resolve recusa a todos, fonte fora do ar nem preço congelado |
+| B | Medida de p50, p95 e p99 da idade das cotações e da detecção de quedas | Sim, sem consultas | Não decide |
+| C | Página nova a cada 120 s, relógio por página, retorno dos recusados por motivo passageiro, um endereço por vaga, sem perder o token quando o pedido falha | Não (`scanner_corrigido`) | Não muda filtro, segurança nem número de consultas |
+| D | Referência em números inteiros, simulador com regras X2, contagem de ordens que a rede reverteria e conta refeita de cada operação encerrada | A conta refeita, sim. O simulador continua desligado | Não muda saldo nem custo do motor |
+| E | Aba Prontidão, com critérios em 12 áreas, janelas de 60, 75 ou 90 dias registradas antes e julgadas uma vez | A tela, sim. Nenhuma janela foi registrada | Não autoriza nada e não mostra percentual geral |
+
+A entrada continua em US$ 5. Nenhum stop, alvo, limite, perfil ou bloqueio mudou.
+
+## 4. Defeitos e hipóteses
+
+### Confirmados no programa publicado
+
+| Defeito | Causa | Situação |
+|---|---|---|
+| Fechar durante uma falha de gravação perdia a última venda, e a posição voltava aberta | O fechamento não gravava durante a espera de 20 s | Corrigido |
+| Uma cópia antiga da carteira era aceita como atual, o que permitia vender duas vezes e recomprar o token | Nada fora do arquivo dizia qual era a última operação | Corrigido. Sem prova, bloqueia entradas |
+| Uma queda entre as duas gravações de uma venda parcial reiniciava o trailing | Duas gravações para um fato | Corrigido |
+| Quantidade errada na posição passava sem aviso | A conferência via só caixa e resultado | Corrigido |
+| Exceção no meio de uma venda creditava o caixa sem registrar a venda | Ordem dos passos. Só com falha forçada | Corrigido |
+| Dois danos no mesmo segundo paravam a simulação | Nome de arquivo repetido | Corrigido |
+| Um 429 do scanner cala as saídas, no DEX Screener, na GoPlus e nos nós da cadeia | Uma pausa por servidor para o programa inteiro | Corrigido **atrás da opção** |
+| O monitor espera até 12 s por uma resposta | Limite de tempo comum a todos | 4 s, atrás da opção |
+| A página de pools novos vem a cada 180 a 240 s | A resposta da memória reiniciava a espera | Corrigido **atrás da opção** |
+| Um pedido sem resposta apaga até 30 tokens do radar, e uma página que falha leva junto o que tinha trazido | Falha tratada como lista vazia | Corrigido atrás da opção |
+| Recusados por motivo passageiro são esquecidos. Só 36% voltaram ao radar | Não havia memória deles | Corrigido atrás da opção |
+
+### Confirmados no que ainda não foi publicado
+
+- **Simulador do PR 39:** 10 de 23 casos errados, em oito defeitos ou lacunas. O maior ignorava a taxa mínima da curva da Four.meme: US$ 5 custam 20,39% de ida e volta, e não 4,17%.
+- **Relatório da P1, custos:** três carteiras de US$ 100 pagam 4,75% em média. Os 6,24% são da última. Texto corrigido.
+- **Relatório da P1, recusas:** 78 das 79 recusas da GeckoTerminal vieram de uma build antiga, sem limitador. Com o atual houve uma em cerca de 1.630. O limite do motor continua em 6, e a recomendação de reduzir para 5 perdeu o motivo.
+
+### Achados na integração
+
+| Defeito | Correção |
+|---|---|
+| A prontidão comparava a conciliação financeira com a estratégia da janela, e a evidência traz a carteira. Uma conta reprovada podia ficar de fora | Corrigido pela frente E em `10c0356`, com teste |
+| O teste do atualizador lia os dados da versão nova com o leitor da transição, que não conhece a prova do código novo | A versão grande é lida por ela mesma. A volta passou a exigir a coorte exata da transição |
+| Um teste das saídas herdava um pool deixado por outro no servidor simulado | Servidor limpo antes de cada caso. Só teste |
+
+### Refutados
+
+- Operação duplicada por duas janelas abertas: o programa já impede a segunda.
+- Resposta inválida gera venda falsa.
+- Filas separadas descobrem um preço congelado.
+- O corte de 75 pools esconde candidatos: o máximo visto foi 44.
+- A fórmula de custo do motor está errada: ela difere da referência em até 0,013% em US$ 5.
+- O motor é otimista em US$ 5, nas premissas publicadas para pools V2.
+
+### Inconclusivos
+
+- O corte de 30 linhas sem liquidez esconde tokens recém-pedidos.
+- Ver tokens antes, ou vender durante a pausa, melhora o resultado. Só uma coorte própria responde.
+- O agente tem vantagem depois dos custos.
+
+## 5. Equivalência e diferenças
+
+### Opções desligadas
+
+| Item | 527 | P1.1 |
+|---|---|---|
+| Decisões com entradas fixas | 84.076 linhas | Idênticas, sem estudos e com todos ligados |
+| Chave da coorte | V7.4 | Igual, caractere por caractere |
+| Hash da parte que decide | `10463bed6ef8e08c` | `885aee7b8e4a369e`, com prova registrada a partir da 525, 526 e 527 |
+| Hash da contagem das 72 horas | `18823eeb06489e39` | O mesmo |
+| Entrada, stops, alvos, limites e perfis | | Os mesmos |
+
+O hash mudou porque arquivos do motor mudaram: a gravação da carteira, o ponto em que cada parte declara seu uso e o código das opções. **A equivalência vale para entradas fixas.** A mesma sessão simulada com servidor hostil também terminou com a mesma carteira, nas três voltas do teste conjunto.
+
+### Opções ligadas
+
+`--decisoes-motor`, com as duas: **só a linha `CHAVE` muda**. Regras e contas são as mesmas. O que muda é quando uma posição é avaliada e quais tokens aparecem. Cada diferença vai para `motor_experimental.csv`.
+
+| Opção | Situação | Hoje | Com a opção |
+|---|---|---|---|
+| `filas_saida` | Sem falhas, fonte fora, resposta inválida ou preço repetido | | As mesmas operações |
+| | Queda que continua durante a pausa do scanner | Vende depois, a 0,20 | Vende na passada seguinte, a 0,70 |
+| | Queda que volta durante a pausa | Não vende | **Vende a 0,50** |
+| | Alta durante a pausa | Não realiza | Realiza metade no alvo |
+| | Ordem em fila durante a pausa | Expira | É preenchida, se tudo ainda aprovar |
+| | Resposta com mais de 4 s | Espera até 12 s | Desiste e pergunta de novo |
+| | Cota do minuto esgotada | Pergunta | Quem vem depois espera |
+| `scanner_corrigido` | Página de pools novos | A cada 210 s | A cada 120 s |
+| | Token já visto, sem resposta ou recusado por motivo passageiro | Some | Fica sem cotação válida, ou volta por até uma hora |
+| | Página de tendência | No ritmo da outra | A cada 30 min |
+
+São quatro combinações e quatro coortes. Voltar a uma combinação volta à coorte dela, e nenhuma soma tempo ou amostra com outra. Trocar uma opção pausa o Auto Paper e cancela as filas.
+
+**Uma diferença não fica gravada:** o scanner corrigido não anota um token que ainda não viu. Na comparação, foram 30 de 37 avaliações feitas só pelo atual, todas com atraso de no máximo uma página.
+
+## 6. Medidas
+
+Todas de simulação. As falhas são postas no pior momento, e não na frequência real.
+
+**Detecção de uma queda de 50%**, em segundos, p50 / p95 / p99, 1.000 simulações por linha:
+
+| Falha | Hoje | `filas_saida` |
+|---|---:|---:|
+| Nenhuma | 26,5 / 41,4 / 44,8 | iguais |
+| 429 ao scanner, 60 s | 35,0 / 56,7 / 59,9 | 26,5 / 41,4 / 44,8 |
+| 429 ao scanner, 300 s | 179,8 / 283,3 / 296,7 | 26,5 / 41,4 / 44,8 |
+| 429 ao scanner e 30% sem resposta | 185,0 / 287,6 / 302,9 | 27,7 / 44,3 / 50,8 |
+| Preço congelado por 120 s | 119,8 / 122,1 / 122,4 | iguais |
+| Fonte fora por 120 s | 60,3 / 114,4 / 119,3 | 59,8 / 114,1 / 119,0 |
+| 429 a todos, 300 s | 180,1 / 285,2 / 296,7 | 180,3 / 285,5 / 296,8 |
+
+**Idade do preço** com 429 ao scanner por 300 s: de 135,9 / 298,6 / 320,9 para 26,6 / 41,6 / 45,2.
+
+**Scanner**, mesmos mercados, mesma janela e mesmo orçamento, em segundos até a primeira cotação:
+
+| Cenário | Hoje, mediana e p95 | Corrigido | Só o atual viu | Só o corrigido viu |
+|---|---:|---:|---:|---:|
+| Normal | 120 e 228 | 77 e 134 | 0 | 360 |
+| Cheio, 480 pools por hora | 97 e 184 | 80 e 133 | **51** | 1.499 |
+| 10% das páginas falham | 128 e 261 | 76 e 136 | 0 | 396 |
+
+No cenário cheio, 3 dos 51 perdidos passariam no filtro de mercado. Em 3.816 avaliações do mesmo token no mesmo instante, os três perfis responderam igual nas duas versões.
+
+**Custo de ida e volta**, PancakeSwap V2 de US$ 50 mil, preço parado:
+
+| Entrada | Motor | Uma carteira | Média de três | Última |
+|---:|---:|---:|---:|---:|
+| **US$ 5** | 5,96% | 2,72% | 2,80% | 2,88% |
+| US$ 100 | 4,43% | 3,25% | 4,75% | 6,24% |
+| US$ 1.000 | 10,62% | 9,61% | 21,21% | 32,01% |
+
+## 7. Testes
+
+| Prova | O que cobre |
+|---|---|
+| `Testes.exe`, ou `--parte 1/3` a `3/3` | Suíte completa. No Windows, a cada push |
+| `--so "p1.1 "` | Os grupos da rodada. São 49 |
+| `--so "p1.1 conjunto"` | As cinco frentes juntas, oito grupos: motor igual, evidências, carteira bloqueada, disco cheio com 429, scanner no limite com saída aberta, coortes, 5 GB e telas |
+| `--decisoes`, `--decisoes-estudos` e `--decisoes-motor` | Seção 5 |
+| `--consumo 60` | Seção 9 |
+| `--cotacoes pasta 1000` e `--scanner-comparacao saida.csv` | Refazem a seção 6 |
+| `python3 tests/referencia/custos.py` | Refaz os 23 casos de custo |
+| `tests/atualizador/Testar.ps1 -Grupo p1` e `-Grupo real` | Seção 8 |
+
+| Resultado | Onde | Situação |
+|---|---|---|
+| Suíte e autoteste, commit final | Windows | Na descrição do [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47) |
+| Atualizador, dez grupos | Windows | Idem |
+| Cada frente sozinha | Windows | Todas aprovadas, com cerca de 353 mil verificações cada |
+| Decisões do conjunto | Linux e Windows | Idênticas às da 527 |
+
+Nenhum teste foi pulado ou enfraquecido. **Dois mudaram de propósito**, e merecem conferência: `armazenamento` agora também apaga o diário, depois de conferir que nada é recriado com ele ali, e `p1 execucao conta` exigia o defeito da rede cheia mais barata.
+
+## 8. Migração, recuperação e atualizador
+
+O caminho 527, P1.1, transição, 527 e P1.1 foi feito com o código real de cada versão e dados fictícios. No Windows ele passa pelo atualizador distribuído.
+
+| Passo | Resultado |
+|---|---|
+| 527 ou 526 para a P1.1 | Saldo, posições, operações, coorte, tempo acumulado e 5 GB iguais. O diário nasce na primeira abertura |
+| Ligar as duas opções | Outra coorte. Desligar volta à anterior |
+| Voltar à transição | Ela ignora as opções e não toca no diário |
+| A 527 vende a posição | A P1.1 reconhece a venda ao voltar, uma vez só, e comprova a carteira |
+| Queda no meio da instalação | A versão anterior continua funcionando |
+
+**Um limite da volta:** a transição não conhece a prova de equivalência de um código feito depois dela. Ao voltar da P1.1, ela abre a coorte do próprio código, e as 72 horas **seguidas** recomeçam. O tempo da primeira coorte fica guardado. Vale para qualquer versão futura que mude um arquivo de decisão.
+
+**Recuperação.** Queda em quatro pontos de cada operação: sempre inteira ou nenhuma. Em 140 passos sorteados com quedas, recusas do disco e cópias antigas, nenhuma operação se perdeu ou se repetiu depois de o disco voltar.
+
+**Tamanho.** O código reunido tem 2.712.450 bytes. **A versão de transição do PR 37 precisa ser publicada antes.** O empacotador recusa a ordem contrária.
+
+## 9. Consumo de recursos
+
+Uma hora simulada no Linux, com tudo ligado, contra o PR 46:
+
+| | PR 46 | P1.1 |
+|---|---:|---:|
+| Tela, média por ciclo | 3,41 ms | 3,53 ms |
+| Processador | 3,0 s | 3,1 s |
+| Memória a mais | 1,1 MB | 1,0 MB |
+| Disco | 237 KB | 237 KB |
+
+- O diário ocupa cerca de 2,5 KB por operação. Ler 300 operações na abertura levou 0,3 s.
+- As evidências de integridade têm no máximo 40 casos, e o programa não apaga nenhum.
+- A prontidão só grava com uma janela aberta, uma vez por hora.
+- O scanner corrigido guarda até cerca de 3.000 tokens na memória.
+- Com as opções desligadas, nenhuma consulta a mais. Ligadas, elas cabem na mesma cota por minuto.
+
+O uso por dias no Windows real, com antivírus, não foi medido.
+
+## 10. Limitações e riscos
+
+1. **Rede real.** Demora das fontes, frequência de 429 e chegada de compradores são suposições. Em cerca de 26 h de uso real não houve nenhum 429 do DEX Screener.
+2. **O limite de 60 consultas por minuto é suposto** para as rotas de preço. A documentação não dá o número.
+3. **As filas não ajudam** se o limite for do endereço de internet, se a fonte parar ou se repetir um preço antigo. Só uma segunda origem ajuda, e ela segue fora do motor.
+4. **Pasta inteira restaurada de um backup antigo**, com o histórico junto, não é percebida. Todos os arquivos concordam entre si.
+5. **O encadeamento do diário e das janelas mostra dano e engano, e não fraude.** Quem controla o computador pode refazer os hashes.
+6. **Queda de energia** foi simulada em cada passo da gravação. Um corte físico não foi testado.
+7. **Bloqueio desnecessário.** Uma diferença que o programa não explica para as entradas daquela carteira até alguém liberar. É o lado escolhido do erro.
+8. **Pausa do Honeypot.is** depois de falhas continua comum a todos os usos.
+9. **Prontidão da amostra.** Pedir 500 contratos em 60 dias exige mais de oito compras diferentes por dia. No ritmo atual, uma janela pode terminar como insuficiente.
+10. **A cobertura do scanner** só chega à prontidão com a medição da P1 ligada. Sem ela, o critério fica insuficiente.
+11. **Custos** seguem premissas publicadas. Nenhuma transação real foi medida.
+
+## 11. Material do Duet que falta
+
+Os laboratórios 43 a 47 não estão no projeto, e nenhum conteúdo deles foi suposto. O trabalho independente foi feito no lugar.
+
+| Laboratório | O que preciso | Onde entra |
+|---|---|---|
+| 43, custos | Relatório, tabela de casos com resultado esperado, código da conta e premissas | Uma linha por caso em `tests/CustosReferencia.cs` |
+| 44, scanner | Os **17 vetores** com entrada e resultado esperado, a lista dos **oito casos falhos** com o que o Duet obteve e o código que os rodou | Grupos `p1.1 scanner` |
+| 45, prontidão | ZIP com relatório, código, parâmetros e saídas | Comparação dos critérios |
+| 46 e 47 | Os ZIPs completos. O assunto deles não aparece em nenhum material que recebi | A definir |
+| Recuperação de dados, se for outro | ZIP com sementes e vetores, lista das falhas e o critério usado para "recuperado" | Grupos `p1.1 integridade` |
+
+## 12. Pendências para revisão independente
+
+**Pontos que merecem mais atenção do ChatGPT**
+
+1. **A proteção sem opção** (`src/240`, `src/27`): se existe algum caso com a carteira íntegra em que ela muda uma decisão ou segura uma saída.
+2. **A prova de equivalência** registrada em `src/40` para o hash novo. É ela que mantém a coorte.
+3. **O caminho com a opção desligada** em `src/13`, `src/14` e `src/25`: se é de fato o de antes.
+4. **A reserva das saídas** (`src/162`, `src/251`): se alguma ordem de chamadas passa de 60 por minuto ou deixa as saídas sem vaga.
+5. **As vagas do scanner corrigido** (`src/182`): se o retorno dos recusados empurra pools novos para fora.
+6. **A janela da prontidão** (`src/230`, `src/231`): se há outro jeito de escolher o período, trocar de carteira ou repetir a tentativa.
+7. **Os dois testes que mudaram**, na seção 7.
+
+**Decisões que dependem do Kauan**
+
+| Decisão | Efeito | Recomendação |
+|---|---|---|
+| Publicar antes a transição, PR 37 | Sem ela, nem a P1 nem a P1.1 podem sair | Primeiro passo |
+| Aceitar as duas rodadas em uma só publicação | O PR 47 contém o 46 | Sim, com tudo desligado e a mesma coorte |
+| Ligar `filas_saida` | Coorte nova | Primeira a ligar, sozinha |
+| Ligar `scanner_corrigido` | Outra coorte, e outros tokens | Depois, para não misturar os dois efeitos |
+| Aprovar os limites marcados como proposta na [prontidão](REVISAO-P11-PRONTIDAO.md#2-critérios-versão-1) | Valem só para janelas registradas depois | Antes da primeira janela |
+| Registrar a primeira janela | Conta como a primeira tentativa, e não pode ser apagada | Só depois de escolher as opções, porque trocar de coorte no meio a torna insuficiente |
+| Rever gas e taxa do motor | Muda saldo e decisões. Coorte nova | Esperar transações reais para conferir |
+| Impedir carteiras de comprar juntas no mesmo pool | Muda decisões | Em US$ 5 o efeito é de 0,16 ponto. Pode esperar |
+| Segunda origem de preço para as saídas | Muda vendas. É o que resolve fonte fora e 429 geral | Só depois de dados reais |
+
+## 13. Como reverter
+
+| Situação | O que fazer |
+|---|---|
+| Uma opção do motor com problema | Desligar em **Agente › Limites e custos**. Volta à coorte anterior |
+| Carteira bloqueada | **Portfólio › Histórico › Integridade**. Os originais ficam em `evidencias-integridade/` |
+| Versão com defeito | Fechar o programa e executar `Restaurar-versao.cmd`. Ver [RECOVERY](docs/memoria/RECOVERY.md) |
+| Antes do merge | Fechar o PR 47. Nada chegou à `main`, e o PR 46 continua como estava |

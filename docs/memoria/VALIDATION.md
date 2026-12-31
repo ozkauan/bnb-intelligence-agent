@@ -1,6 +1,6 @@
 # Validação e compatibilidade entre versões
 
-Atualizado em 28/12/2026. Diz o que conta como validado e quando uma versão nova exige começar de novo.
+Atualizado em 31/12/2026. Diz o que conta como validado e quando uma versão nova exige começar de novo.
 
 ## Três perguntas diferentes
 
@@ -80,6 +80,14 @@ Na primeira atualização a partir da 525, a versão anterior é lida dos regist
 5. Para estudos, rode também `Testes.exe --decisoes-estudos`. Ele repete a comparação com todos os estudos ligados e uma cadeia simulada que mente e cai. A verificação do pull request falha se houver diferença.
 
 **Rodada P0:** `13`, `14` e `15` mudaram, então o hash de decisão passou de `e40193a7311eaaef` para `10463bed6ef8e08c`. Há prova registrada a partir da 525 e da 526, e a coorte e as 72 horas continuam. A única diferença é que uma recusa definitiva de RPC chega cerca de 1,4 s antes.
+
+### Rodada P1.1
+
+Ainda não publicada. O hash de decisão passou para `885aee7b8e4a369e`, com prova registrada a partir da 525, da 526 e da 527: com as opções do motor desligadas, a coorte e as 72 horas continuam.
+
+- **Opções do motor** (`filas_saida`, `scanner_corrigido`): cada combinação é uma coorte, com o seu tempo. Desligar volta à coorte anterior.
+- **Voltar para uma versão antiga** que não conhece a prova do código novo abre a coorte do código dela, e as 72 horas seguidas recomeçam. O tempo já somado fica guardado na coorte de origem.
+- `--decisoes` não prova o instante da cotação. Por isso as filas e o scanner têm testes próprios, que rodam cada situação com e sem a opção.
 
 ## Amostras
 

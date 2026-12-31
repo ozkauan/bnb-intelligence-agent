@@ -2,7 +2,7 @@
 
 Objetivo: descobrir, só com paper trading, se o agente tem vantagem estatística duradoura depois dos custos. Nenhuma etapa inclui carteira real, chave privada ou assinatura de transação.
 
-Atualizado em 30/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
+Atualizado em 31/12/2026. Este documento diz o que vem depois. O que está publicado, em revisão ou em andamento fica no [estado atual](docs/memoria/PROJECT_STATE.md), e as hipóteses em teste, nos [experimentos](docs/memoria/EXPERIMENTS.md).
 
 ## Numeração
 
@@ -15,6 +15,7 @@ Atualizado em 30/12/2026. Este documento diz o que vem depois. O que está publi
 | 1 | **Rodada estrutural:** diagnóstico contínuo, proteção das saídas, inteligência analítica e memória | | 525 | Nenhum | Publicada na 526. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-estrutural) |
 | 1b | **Rodada P0:** [prevenção de rug pulls](#prevenção-de-rug-pulls), [inteligência on-chain](#inteligência-on-chain), RPC e dados para aprendizado | | 526 | Nenhum | Publicada na 527, só medição e com as consultas desligadas. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p0) |
 | 1c | **Rodada P1:** confiabilidade, observação de três redes, execução realista, investigação de operações, sinais forenses e modelos em Shadow | | Transição do atualizador publicada | Nenhum | Implementada, em revisão. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p1) |
+| 1d | **Rodada P1.1:** integridade financeira, saídas isoladas do 429, scanner corrigido, conferência dos custos e central de prontidão | | Rodada P1 aceita | Nenhum | Implementada, em revisão. Ver [estado atual](docs/memoria/PROJECT_STATE.md#rodada-p11) |
 | 2 | Medir os sinais da P0 e da P1 com dados reais e decidir quais merecem virar regra | 525 | P0 revisada e semanas de coleta | Grátis. Parte pode exigir chave | Planejada |
 | 3 | [Validação quantitativa](#validação-quantitativa) | 526 | Dados reais acumulados | Nenhum | Parte adiantada na 516, no laboratório da 524 e na rodada estrutural |
 | 4 | [Validação operacional](#validação-operacional) | 527 | Todas | Nenhum | Registro de 72 horas pronto na 521 |
@@ -303,12 +304,12 @@ Registrado a pedido do Kauan em 29/12/2026, na autorização da 527. D1, D2 e D3
 
 ## Depois da P1
 
-Nada aqui foi iniciado. Os quatro primeiros mudam decisões e pedem autorização e coorte nova. O melhor é juntar os que forem aceitos em uma só coorte.
+E1 e E2 ficaram prontos na rodada P1.1, desligados. O resto não foi iniciado. Os quatro primeiros mudam decisões e pedem autorização e coorte nova.
 
 | # | Item | Depende de |
 |---|---|---|
-| E1 | Filas separadas para o monitor de saídas, para que uma recusa ao scanner não o cale | Autorização |
-| E2 | Renovação da página de pools novos a cada 120 s, com o motor em até 5 consultas por minuto na GeckoTerminal | Autorização |
+| E1 | Filas separadas para o monitor de saídas, para que uma recusa ao scanner não o cale | **Pronto**, opção `filas_saida`. Autorização para ligar |
+| E2 | Renovação da página de pools novos a cada 120 s, sem mais consultas à GeckoTerminal | **Pronto**, opção `scanner_corrigido`. Autorização para ligar |
 | E3 | Descartar candle com unidade errada | Medição com o estudo ligado |
 | E4 | BNB Chain como segunda origem para as saídas | Dados reais do estudo da frente A |
 | E5 | Custo do Paper Mode por rede e por pool | Transações reais de terceiros para conferir as premissas |

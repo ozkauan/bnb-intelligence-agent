@@ -1,6 +1,6 @@
 # Decisões
 
-Atualizado em 29/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+Atualizado em 31/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
 
 ## Do projeto
 
@@ -47,6 +47,9 @@ Tomadas pelo Kauan. Só ele muda.
 | T21 | Um fato leva a hora em que ficou conhecido, e não a da ocorrência nem a da pergunta (29/12/2026) | Senão o aprendizado usaria o futuro | [CONTRACTS](CONTRACTS.md) |
 | T22 | O canal tem dois formatos, e o antigo nunca é apagado (29/12/2026, proposta desta rodada) | Quem ficou meses sem atualizar ainda recebe a versão de transição | [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md) |
 | T23 | O programa só troca o atualizador com confirmação do usuário, sobre um arquivo conhecido por hash, com conferência antes e cópia do anterior (29/12/2026, proposta) | Ele abre o programa: um defeito ali impede tudo | [REVISAO-INFRAESTRUTURA](../../REVISAO-INFRAESTRUTURA.md) |
+| T24 | A proteção financeira não tem opção: sem prova de que a carteira está completa, ela não compra, e as saídas seguem (30/12/2026, pedido do Kauan, P1.1) | Comprar sobre um saldo errado estraga a amostra, e segurar uma saída aumenta a perda | [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md) |
+| T25 | Correção que muda o que o motor vê, ou quando age, nasce desligada, abre coorte própria e grava cada diferença (30/12/2026, pedido do Kauan, P1.1) | Sem isso, o efeito se mistura com o mercado | [CONTRACTS-P11](CONTRACTS-P11.md) |
+| T26 | Uma janela de avaliação é registrada antes, tem fim fixo e não pode ser encerrada, estendida ou apagada. Repetir exige prova mais forte (31/12/2026, proposta, P1.1) | Parar no melhor dia aprovaria 13,4% de estratégias sem vantagem, e não 2,7% | [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas
