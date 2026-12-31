@@ -10,7 +10,7 @@ namespace BNBIntelligence {
  // Hypotheses in Shadow. Every contract, price and result here is made up by formulas.
  public partial class MainForm {
   static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net){
-   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses ciclo"]=IdeaCycle;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
+   to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses leitura"]=IdeaTogether;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses ciclo"]=IdeaCycle;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
   }
   static readonly DateTime Idea0=new DateTime(2026,3,2,0,0,0,DateTimeKind.Utc);
   static IdeaDesk BDesk(){return new BnbDesk(new ReplaySettings());}
@@ -144,6 +144,13 @@ namespace BNBIntelligence {
    Check(judge(x=>{foreach(var p in x)p.Group="g"+int.Parse(p.Case)%2;})!=IdeaAnswer.Better,"dois criadores nao sao 60 provas");Check(judge(x=>{foreach(var p in x.Skip(5)){p.Alt=p.Floor=p.Base;}})==IdeaAnswer.Same,"cinco mudancas nao bastam");Check(IdeaJudge.Of(new IdeaPair[0],.025,true).Answer==IdeaAnswer.Few,"sem casos");
   }
   static double Tail(Random d){double u=d.NextDouble();return u<.55?-20-5*d.NextDouble():u<.95?10+25*d.NextDouble():60+80*d.NextDouble();}
+
+  // The window reads the hypotheses while the file is being written, and nobody waits for the other.
+  static void IdeaTogether(){
+   var t=Idea0.AddDays(8);var world=new IdeaWorld{Now=()=>t,All=IPast(400,true,3)};var book=IBook(Path.Combine(NewFolder(),"hipoteses"),()=>t);bool end=false;int looks=0;
+   var readers=Enumerable.Range(0,2).Select(n=>System.Threading.Tasks.Task.Factory.StartNew(()=>{while(!System.Threading.Volatile.Read(ref end)){foreach(var i in book.All){int seen=i.Contracts;if(i.Answered>i.Contracts||i.Days>i.Contracts||i.Last<i.Start||seen>i.Contracts)throw new InvalidOperationException("leitura pela metade");}IdeaText.All(book,true,null);System.Threading.Interlocked.Increment(ref looks);}},System.Threading.Tasks.TaskCreationOptions.LongRunning)).ToArray();
+   try{for(int k=0;k<48;k++){book.Step(new[]{world});t=t.AddHours(6);}}finally{System.Threading.Volatile.Write(ref end,true);}System.Threading.Tasks.Task.WaitAll(readers);Check(looks>10&&book.All.Any(i=>i.Done),"leituras durante a gravacao: "+looks);book.Close();
+  }
 
   static void IdeaRecord(){
    string dir=Path.Combine(NewFolder(),"hipoteses");var t=Idea0.AddDays(8);var world=new IdeaWorld{Now=()=>t,All=IPast(60,true,3)};var book=IBook(dir,()=>t);book.Step(new[]{world});int n=book.All.Length;Check(n>0,"hipoteses escritas");
