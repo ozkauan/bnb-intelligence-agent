@@ -61,6 +61,8 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
 | `140` a `142` | Atualizador novo embutido e a troca dele. `140` é gerado por `atualizador/embutir.ps1` |
 | `136` a `139`, `150` a `229` | Rodada P1, ainda não publicada: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
+| `164`, `175`, `202`, `230` a `233` | Rodada P1.1, ainda não publicada, só medem: evidências das saídas, conta das operações encerradas, fatos da prontidão e a aba Prontidão |
+| `182`, `183`, `240`, `241`, `250`, `251` | Rodada P1.1, **parte da decisão**: scanner corrigido, diário financeiro, opções do motor e filas. `162` também passou para ela. Ver [CONTRACTS-P11](CONTRACTS-P11.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
@@ -69,7 +71,8 @@ Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `
 
 Pasta `%LOCALAPPDATA%\BNBIntelligenceAgentV2`. Uma versão compilada à mão usa a mesma pasta.
 
-- **Carteiras:** um JSON por carteira, com número de revisão, cópia anterior e cópias diárias de 7 dias.
+- **Carteiras:** um JSON por carteira, com número de revisão, cópia anterior e cópias diárias de 7 dias. Na P1.1, cada uma ganha um diário (`.json.diario`), e os originais de um dano ficam em `evidencias-integridade/`.
+- **Opções do motor (P1.1):** `motor-experimental.json`. Sem o arquivo, ou ilegível, tudo desligado.
 - **Ajustes do motor:** `desk-7.json`, `profile-limits-v59.json` e `prazos-v60.json`. Preferências da tela ficam separadas, em `interface-v1.json`.
 - **Estudos e replay:** `shadow-v57.json`, `replay-v70.ndjson` e outros.
 - **Registros:** `diagnosticos-v57`, por sessão, com limite de 1 GB.
@@ -88,6 +91,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Testes.exe --longo` | Versão demorada, com muitos reinícios |
 | `Testes.exe --decisoes saida.txt` | Decisões com entradas fixas, para comparar duas versões |
 | `Testes.exe --decisoes-estudos saida.txt` | A mesma comparação com todos os estudos ligados e uma cadeia que falha |
+| `Testes.exe --decisoes-motor saida.txt` | A mesma, com as opções do motor ligadas. Só a linha `CHAVE` pode mudar |
 | `Testes.exe --consumo 120` | Tela, CPU, memória e disco dos estudos em 120 minutos simulados |
 | `Testes.exe --capturas pasta` | Imagens das telas com dados fictícios |
 | `Testes.exe --desempenho` | Tempos de tela e de ciclo |
@@ -103,6 +107,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
 | `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |
 | `ContratosP1`, `IntegracaoP1` e os de cada frente | Rodada P1. Grupos `p1 `. Os `p1 conjunto` ligam tudo ao mesmo tempo |
+| `ContratosP11`, `IntegracaoP11`, `Integridade11`, `Saidas*`, `DescobertaPlano*`, `Custos*`, `Prontidao*` | Rodada P1.1. Grupos `p1.1 `. A conta dos custos tem uma referência à parte em `tests/referencia/` |
 | `ContratosP0`, `RiscoRug*`, `CadeiaCarteiras`, `Rpc*`, `HorariosCadeia`, `Aprendizado`, `IntegracaoP0` | Estudos da rodada P0, por frente e em conjunto |
 
 **No Linux** dá para compilar com Mono (`mcs -langversion:5`) e rodar com `xvfb-run`. É preciso um stub de `System.Windows.Automation`, que não está no repositório. A prova que vale é a do Windows.
@@ -117,7 +122,9 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 - **Relógio do Windows anda de 15 em 15 ms.** Testes precisam de pausa entre cotações.
 - **Registros abertos** exigem `FileShare.ReadWrite` na leitura.
 - **O servidor de teste do Windows recusa** trechos de endereço acima de 260 caracteres.
-- **Grupos de teste dividem um processo**, então estado estático vaza de um para outro.
+- **Grupos de teste dividem um processo**, então estado estático vaza de um para outro. O servidor simulado também: limpe os pools antes de cada caso. Opções do motor terminam com `P11Clean()`.
+- **O diário recria o que o teste apagou.** Para simular uma instalação nova, apague também os `.diario`.
+- **Uma versão antiga não conhece a prova de equivalência de um código mais novo.** Ao voltar, ela abre a coorte dela. Ver [VALIDATION](VALIDATION.md#rodada-p11).
 - **Ouvinte de registro roda na thread de quem gravou.** Copie e saia em menos de 1 ms. Regras em [CONTRACTS-P1](CONTRACTS-P1.md#peças-novas).
 - **Teste que conta pedidos** precisa isolar os outros estudos, porque eles dividem o mesmo acesso web.
 - **Um push cancela a verificação em curso** do mesmo PR.

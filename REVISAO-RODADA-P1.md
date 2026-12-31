@@ -54,7 +54,7 @@ Todos em rascunho. **O PR 46 é o único candidato a merge.** Os outros existem 
 | A página de pools novos só é baixada a cada 180 a 240 s, com ciclo de 30 s | Código do próprio scanner em teste, e os registros de 8 sessões da 521 | **Espera autorização.** Muda o que o agente vê, então pede coorte nova |
 | Um 429 recebido pelo scanner cala o monitor de saídas. Com espera de 300 s, a detecção de uma queda vai a 283 s no p95 | Programa real contra servidor simulado. Em 26 h de uso real não houve nenhum 429 dessa fonte | **Espera autorização.** Solução pronta e sem uso |
 | Candle com casas decimais erradas distorce a estrutura do gráfico | Dado simulado. Nenhum caso real conhecido | **Espera autorização.** Hoje só anota |
-| O motor pede até 6 consultas por minuto à GeckoTerminal, e a cota sem chave é de cerca de 5 | Causa provável de 79 recusas em uma sessão | **Espera autorização** |
+| O motor pede até 6 consultas por minuto à GeckoTerminal, e a cota sem chave é de cerca de 5 | Sem sinal de dano. (Corrigido na P1.1: aqui dizia "causa provável de 79 recusas", e 78 delas vieram de uma build antiga, sem limitador.) | O limite fica como está |
 | Identidade da Solana perdia maiúsculas e podia unir dois ativos | Teste de identidade. Nenhum dado afetado | Corrigido |
 | O acesso web dos estudos passava da cota e ignorava uma forma de `Retry-After` | Testes de acesso | Corrigido, só nos estudos |
 
@@ -247,7 +247,7 @@ Qualquer mudança no motor que saia daí é outra versão, com autorização e c
 | Publicar antes a transição, PR 37 | Sem ela a P1 não pode sair | Primeiro passo |
 | Filas separadas para o monitor de saídas | Motor novo, coorte nova | A de melhor retorno e menor risco |
 | Renovação da página de pools novos, em `src/14` | O agente vê outros tokens. Coorte nova | Junto da anterior, na mesma coorte |
-| Limite do motor na GeckoTerminal, de 6 para 5 | Menos recusas e menos consultas | Junto da renovação, que aumenta o uso dessa fonte |
+| Limite do motor na GeckoTerminal, de 6 para 5 | Menos consultas | Retirada na P1.1: o motivo não se confirmou, e a renovação corrigida não aumenta o uso |
 | Ignorar candle com unidade errada | Muda a análise do gráfico | Depois de medir com o estudo ligado |
 | BNB Chain como segunda origem para as saídas | Muda vendas | Só depois de dados reais |
 | Ordem de ativação | Nenhum no motor | Seção 13 |

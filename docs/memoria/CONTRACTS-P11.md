@@ -1,6 +1,6 @@
 # Contratos da rodada P1.1
 
-Atualizado em 30/12/2026. Confiabilidade operacional e integridade financeira, pedida pelo Kauan em 30/12/2026. **Em andamento**, sem merge, publicação, instalação nem número de build. As regras da [P0](CONTRACTS.md#regras-de-todos) e da [P1](CONTRACTS-P1.md) continuam valendo. Aqui está só o que é novo.
+Atualizado em 31/12/2026. Confiabilidade operacional e integridade financeira, pedida pelo Kauan em 30/12/2026. **Integrada e em revisão** no PR 47, sem merge, publicação, instalação nem número de build. [Relatório](../../REVISAO-RODADA-P11.md). As regras da [P0](CONTRACTS.md#regras-de-todos) e da [P1](CONTRACTS-P1.md) continuam valendo. Aqui está só o que é novo.
 
 ## Base e entrega
 
@@ -45,7 +45,7 @@ Mudança que pode alterar uma decisão com a carteira íntegra fica atrás de um
 
 | Chave | Frente | Um fato é | Bom é |
 |---|---|---|---|
-| `conciliacao_financeira` | A | Uma conferência de uma carteira | Saldo, posições, histórico e PnL concordam |
+| `conciliacao_financeira` | A | Uma conferência de uma carteira. O campo da estratégia leva o **nome da carteira** | Saldo, posições, histórico e PnL concordam |
 | `reabertura_integra` | A | Uma abertura do programa | Dados provados completos, sem cópia antiga aceita sem prova |
 | `falha_gravacao_resolvida` | A | Uma falha de gravação | Resolvida sem perder nada |
 | `saida_preco_em_dia` | B | Segundos com posição aberta | Segundos com cotação utilizável |

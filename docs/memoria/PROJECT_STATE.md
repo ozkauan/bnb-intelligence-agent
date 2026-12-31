@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 30/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -61,6 +61,19 @@ Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência
 
 **O código passa de 2 MiB.** Só pode ser publicada depois da versão de transição do PR 37.
 
+## Rodada P1.1
+
+Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), em rascunho, sobre o PR 46. Aguarda revisão independente.** Não autoriza merge, publicação nem instalação, e não tem número de build. [Relatório único](../../REVISAO-RODADA-P11.md).
+
+| Frente | Conteúdo | PR |
+|---|---|---|
+| F, integração | Tudo junto e testes conjuntos | 47, o único a mesclar |
+| A | [Integridade financeira](../../REVISAO-P11-INTEGRIDADE.md), sempre ativa | 49 |
+| B e C | [Saídas](../../REVISAO-P11-SAIDAS.md) e [scanner](../../REVISAO-P11-SCANNER.md), **desligados** (`filas_saida` e `scanner_corrigido`) | 48 e 52 |
+| D e E | [Custos](../../REVISAO-P11-CUSTOS.md) e [prontidão](../../REVISAO-P11-PRONTIDAO.md) | 50 e 51 |
+
+Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O hash da decisão mudou, com prova registrada. Ligar uma opção abre outra coorte. Nada rodou na rede real, e os laboratórios 43 a 47 do Duet não estão no projeto.
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
@@ -81,7 +94,9 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Publicar a rodada de infraestrutura | Kauan | Revisão independente do PR 37 e autorização |
 | Revisar e aceitar a rodada P1 | ChatGPT e Kauan | [Seção 15](../../REVISAO-RODADA-P1.md#15-pendências-para-revisão-independente) do relatório |
-| Corrigir no motor a pausa única do 429 e a renovação do scanner | Kauan | Confirmados na P1. Mudam decisões e pedem coorte nova |
+| Revisar e aceitar a rodada P1.1 | ChatGPT e Kauan | [Seção 12](../../REVISAO-RODADA-P11.md#12-pendências-para-revisão-independente) do relatório |
+| Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
+| Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |
 | Rodada depois da P1 | Kauan | D4 a D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
 | Ligar os estudos na rede real | Kauan | Instalar a versão e seguir a ativação gradual de cada relatório |
 | Criar uma conta gratuita na NodeReal para a origem do BNB | Kauan | Nada foi criado |
