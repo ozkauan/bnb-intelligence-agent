@@ -116,6 +116,16 @@ Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REV
 | P1-E2 | O custo da rede inviabiliza operações de US$ 5 na Solana ou na Ethereum | Inconclusiva | Dias de leitura real do custo, somados à taxa do pool e ao impacto |
 | P1-E3 | As fontes gratuitas bastam para comparar as três redes | Inconclusiva | Cobertura real por rede. A amostra é só de projetos divulgados |
 
+### Rodada P2: scanner das redes
+
+Evidência em [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| P2-B1 | Uma rede parada prejudica a outra ou as saídas | **Refutada na simulação** | `p2 scanner isolamento`. Falta uma falha real |
+| P2-B2 | As listas do DEX Screener bastam para a Ethereum | **Refutada** na amostra de 31/12/2026 | Nenhum perfil da rede. Os contratos da Uniswap trazem os mercados novos |
+| P2-B3 | Os nós gratuitos aguentam as três redes por dias | Inconclusiva | Só minutos de uso real, sem nenhuma recusa |
+
 ### Rodada P1, investigação de cada operação
 
 Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVISAO-P1-OPERACOES](../../REVISAO-P1-OPERACOES.md).
@@ -193,3 +203,13 @@ Relatório: [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md). Nenhuma jan
 | Agrupar só por contrato e dia basta para medir a incerteza | **Refutada, em simulação** (31/12/2026) | O limite inferior errava até 13,1%, contra 2,5% prometidos. Com semana e criador, até 5,2%. Ver a [seção 8](../../REVISAO-P11-PRONTIDAO.md#8-laboratório-45-do-duet-o-que-foi-conferido) |
 | Uma única grande vitória aprova um motor que perde | **Refutada para a central** (31/12/2026) | 0 em 10.000 janelas, contra 14% só com as dez condições do roteiro |
 | As 72 h somadas valem como 72 h seguidas | **Refutada como critério** | Duas respostas separadas, com teste |
+
+### Rodada P2, segurança das redes novas
+
+Relatório: [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md). A auditoria roda, mas o efeito dela no resultado ainda não foi medido.
+
+| Hipótese | Situação | Evidência |
+|---|---|---|
+| Fontes gratuitas provam donos e liquidez na Solana e na Ethereum | **Confirmada, com limite** (31/12/2026) | 15 mercados da Solana e 11 da Ethereum lidos de verdade. Na Ethereum, só tokens com até cerca de 33 horas |
+| Oito carteiras com saldo quase igual e 10% da oferta indicam um só dono | **Inconclusiva** | Premissa escolhida antes de qualquer operação |
+| 95% da liquidez presa evita a retirada | **Inconclusiva** | Premissa. Falta comparar com o que aconteceu depois |

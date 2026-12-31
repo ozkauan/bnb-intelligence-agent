@@ -37,7 +37,8 @@ namespace BNBIntelligence {
   public const int PerDay=6000,ProofSeconds=600,Failures=4,RestSeconds=300,WrongSeconds=3600;public const string DexHost="api.dexscreener.com";
   public readonly ChainInfo Chain;public readonly string Study;readonly NetNode[] nodes;readonly Func<double> clock;readonly Func<DateTime> utc;readonly object gate=new object();readonly Dictionary<string,NetSource> sources=new Dictionary<string,NetSource>(StringComparer.Ordinal);
   static readonly Stopwatch since=Stopwatch.StartNew();
-  public volatile string Stopped;public DateTime Day=DateTime.MinValue;public int Today;
+  // Exit = this access belongs to the open positions: it goes first, has no limit of the day and rests little. DayLimit and Rest are only changed by who creates the access.
+  public bool Exit;public int DayLimit=PerDay,Rest=RestSeconds;public volatile string Stopped;public DateTime Day=DateTime.MinValue;public int Today;
   public NetAccess(ChainInfo chain,string study,NetNode[] nodes,Func<double> clock=null,Func<DateTime> utc=null){
    Chain=chain;Study=study;this.utc=utc??(()=>DateTime.UtcNow);this.nodes=nodes;this.clock=clock??(()=>since.Elapsed.TotalSeconds);Source(DexHost);
    foreach(var n in nodes){Source(n.Host);SpareWeb.Register(new WebSource{Host=n.Host,Name=n.Name,PerMinute=n.PerMinute,Reserve=0,Networks=new[]{chain.Id}});}
@@ -49,9 +50,9 @@ namespace BNBIntelligence {
 
   // The text of one answer, or why there is none.
   WebAnswer Send(NetSource s,string url,string body,StudyPriority p,NetResult to){
-   to.Source=s.Host;string no=null;lock(gate){var day=utc().Date;if(day>Day){Day=day;Today=0;}if(Stopped!=null){to.Fault=NetFault.Off;no=Stopped;}else if(Today>=PerDay){to.Fault=NetFault.Busy;no="limite diário desta rede";}else if(clock()<s.Until){to.Fault=s.RestFor;no=s.Rest;}if(no!=null)s.Avoided++;}
+   to.Source=s.Host;string no=null;lock(gate){var day=utc().Date;if(day>Day){Day=day;Today=0;}if(Stopped!=null){to.Fault=NetFault.Off;no=Stopped;}else if(!Exit&&Today>=DayLimit){to.Fault=NetFault.Busy;no="limite diário desta rede";}else if(clock()<s.Until){to.Fault=s.RestFor;no=s.Rest;}if(no!=null)s.Avoided++;}
    if(no!=null){to.Why=no;to.Sent=false;to.Asked=to.Received=DateTime.UtcNow;return null;}
-   WebAnswer a;try{a=SpareWeb.Now.Ask(new WebAsk{Study=Study,Chain=Chain.Id,Url=url,Body=body,Priority=p});}catch(Exception e){var now=DateTime.UtcNow;a=new WebAnswer{Issue=AskIssue.Transient,Why="sem resposta: "+e.GetType().Name,AskedAt=now,ReceivedAt=now};}
+   WebAnswer a;try{a=SpareWeb.Now.Ask(new WebAsk{Study=Study,Chain=Chain.Id,Url=url,Body=body,Priority=Exit?StudyPriority.Position:p,Exit=Exit});}catch(Exception e){var now=DateTime.UtcNow;a=new WebAnswer{Issue=AskIssue.Transient,Why="sem resposta: "+e.GetType().Name,AskedAt=now,ReceivedAt=now};}
    to.Asked=a.AskedAt;to.Received=a.ReceivedAt;to.Ms=a.LatencyMs;to.Why=a.Why;
    to.Sent=a.Ok||a.Status>0||a.Issue==AskIssue.Transient;to.Fault=a.Ok?NetFault.None:!to.Sent?a.Issue==AskIssue.Off?NetFault.Off:a.Issue==AskIssue.Limited?NetFault.Limited:a.Issue==AskIssue.BadRequest?NetFault.Refused:NetFault.Busy:a.Issue==AskIssue.Limited?NetFault.Limited:a.Status>0?NetFault.Http:a.Why=="tempo esgotado"?NetFault.Timeout:NetFault.Unreachable;
    lock(gate){if(to.Sent)Today++;else s.Avoided++;}return a;
@@ -61,8 +62,8 @@ namespace BNBIntelligence {
    if(!r.Sent)return;lock(gate){
     s.Asked++;s.Bytes+=bytes;if(r.Ok){s.Good++;s.Row=0;s.LastGood=r.Received;s.Latency.Enqueue((float)r.Ms);while(s.Latency.Count>NetSource.Samples)s.Latency.Dequeue();return;}
     int n;s.Faults.TryGetValue(r.Fault,out n);s.Faults[r.Fault]=n+1;s.LastFault=r.Why;s.LastFaultAt=r.Received;double rest=0;
-    if(r.Fault==NetFault.WrongNetwork)rest=WrongSeconds;else if(r.Fault==NetFault.Limited){if(bytes>0)rest=RestSeconds;}else if(++s.Row>=Failures){s.Row=0;rest=RestSeconds;}
-    if(r.Fault!=NetFault.Refused)s.ProvedAt=double.NegativeInfinity;if(rest>0){s.Until=clock()+rest;s.RestFor=r.Fault;s.Rest=NetResult.Name(r.Fault)+": espera de "+rest/60+" min";}
+    if(r.Fault==NetFault.WrongNetwork)rest=WrongSeconds;else if(r.Fault==NetFault.Limited){if(bytes>0)rest=Rest;}else if(++s.Row>=Failures){s.Row=0;rest=Rest;}
+    if(r.Fault!=NetFault.Refused)s.ProvedAt=double.NegativeInfinity;if(rest>0){s.Until=clock()+rest;s.RestFor=r.Fault;s.Rest=NetResult.Name(r.Fault)+": espera de "+(rest<60?rest+" s":rest/60+" min");}
    }
    DiagnosticsLog.Write("redes_falhas","rede,fonte,falha,detalhe",Chain.Id,s.Host,NetResult.Name(r.Fault),r.Why);
   }

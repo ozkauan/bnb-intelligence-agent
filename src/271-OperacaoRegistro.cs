@@ -81,11 +81,13 @@ namespace BNBIntelligence {
    if(Closed.HasValue||Sales.Any(x=>x.SaleId==s.SaleId))return false;Sales.Add(s);if(!s.Final)return true;Closed=s.At;
    After=PostTrail.Start(s.At,s.Price>0?s.Price:s.TriggerPrice??0,s.Liquidity,AfterMinutes);if(!(After.Base>0)){After.Done=true;return true;}return true;
   }
+  // What the network gave back when the account of the token was closed (Solana). It is inside what was received, and it does not follow the price.
+  public static double Refund(TradeSale s){return s.Received>0&&s.Costs!=null?Math.Min(s.Received,s.Costs.Deposit??0):0;}
   // The result, in dollars, if the last part had been kept until that quote and sold then with the same costs. It is an estimate: nobody knows if the sale would be possible.
   public double? Held(PostHorizon h){
-   var x=Exit;if(x==null||h==null||!h.Price.HasValue||!(x.Price>0)||x.Drained)return null;double fixedCost=x.Costs==null?0:x.Costs.Network??0,before=x.Received+fixedCost,ratio=h.Price.Value/x.Price;
+   var x=Exit;if(x==null||h==null||!h.Price.HasValue||!(x.Price>0)||x.Drained)return null;double fixedCost=x.Costs==null?0:x.Costs.Network??0,deposit=Refund(x),before=x.Received+fixedCost-deposit,ratio=h.Price.Value/x.Price;
    double gross=x.Quantity*x.Price,impact=x.Costs!=null&&gross>0?(x.Costs.Impact??0)/gross:0,later=impact>0&&x.Liquidity>0&&h.Liquidity>0?Math.Min(1,impact*ratio*x.Liquidity.Value/h.Liquidity.Value):impact;
-   double part=impact<1?Math.Max(0,before*ratio*(1-later)/(1-impact)-fixedCost):0;return Sales.Where(s=>s!=x).Sum(s=>s.Received)+part-Entry.Spent;
+   double part=impact<1?Math.Max(0,before*ratio*(1-later)/(1-impact)-fixedCost+deposit):0;return Sales.Where(s=>s!=x).Sum(s=>s.Received)+part-Entry.Spent;
   }
   public PostCase Copy(){var c=(PostCase)MemberwiseClone();c.Sales=Sales.ToList();c.Alerts=Alerts.ToList();c.After=After==null?null:After.Copy();return c;}
  }
@@ -105,9 +107,13 @@ namespace BNBIntelligence {
   public PostRefusal Copy(){var c=(PostRefusal)MemberwiseClone();c.Rules=new Dictionary<string,int>(Rules);c.Trail=Trail.Copy();return c;}
  }
 
+ // What another record already knew about an operation from before this one began. It never replaces what was seen here.
+ public sealed class TradePast {public string Chain,Wallet,PositionId;public double? BestGross,WorstGross,BestNet,WorstNet,LowLiquidity;public DateTime? BestGrossAt,BestNetAt,WorstNetAt,EmptyAt;public int Readings;public List<PostHorizon> After=new List<PostHorizon>();}
+
  // The files and the memory of one network. Every method is quick but Load, Flush and Path, which read or write the disk and run outside the window.
  public sealed class PostStore {
-  public const int Schema=1,MostOpen=2000,KeptCases=5000,KeptRefusals=6000,SaveSeconds=60,RefusalSaveSeconds=600,EpisodeHours=24,HoursKept=24*120;public const long MostBytes=34603008,CompactBytes=6291456; // 33 MB in each network: the folder of the three stays under 100 MB
+  public const int Schema=1,MostOpen=1200,MostDoubtful=300,Spare=5,KeptCases=5000,KeptRefusals=6000,SaveSeconds=60,RefusalSaveSeconds=600,EpisodeHours=24,HoursKept=24*120;public const long MostBytes=34603008,CompactBytes=8388608; // 33 MB in each network: the folder of the three stays under 100 MB
+  // MostDoubtful = how many refusals without an approved audit are followed at the same time, so that they never take the place of the others. Spare = minutes after a deadline in which the quotes are still close together: a purchase that is simulated later has its own deadline later.
   sealed class State {public int V;public DateTime Saved;public List<PostCase> Cases;public Dictionary<string,int> Hours,Counts;public Dictionary<string,DateTime> Reports;}
   sealed class Waiting {public int V;public List<PostRefusal> Refusals;}
   public readonly string Chain;readonly string folder;readonly object gate=new object();
@@ -116,7 +122,7 @@ namespace BNBIntelligence {
   readonly List<KeyValuePair<string,string>> lines=new List<KeyValuePair<string,string>>();volatile HashSet<string> watched=new HashSet<string>(StringComparer.Ordinal);
   // Hours = seconds in which the network was sending facts, by hour of UTC. Counts = what was not kept, and why.
   public Dictionary<string,int> Hours=new Dictionary<string,int>(StringComparer.Ordinal),Counts=new Dictionary<string,int>(StringComparer.Ordinal);public Dictionary<string,DateTime> Reports=new Dictionary<string,DateTime>(StringComparer.Ordinal);
-  public string Fault{get;private set;}public int Damaged{get;private set;}public bool Loaded{get;private set;}DateTime lastFact,lastWork,nextSave,nextRefusals;bool dirty,dirtyRefusals,crowded;
+  public string Fault{get;private set;}public int Damaged{get;private set;}public bool Loaded{get;private set;}DateTime lastFact,lastWork,nextSave,nextRefusals;bool dirty,dirtyRefusals,crowded,doubtful;
   public PostStore(string chain,string folder){Chain=chain;this.folder=folder;}
   public string Folder{get{return folder;}}
   static JavaScriptSerializer Js(){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue,RecursionLimit=60};}
@@ -131,7 +137,7 @@ namespace BNBIntelligence {
   void Write(PostRefusal r){r.Rev++;Line("recusas.ndjson",Js().Serialize(r));dirtyRefusals=true;}
   public void Take(object fact){
    lock(gate){
-    lastFact=DateTime.UtcNow;var m=fact as TradeMark;if(m!=null){Quote(m);return;}var e=fact as TradeEntry;if(e!=null){Open(e);return;}var s=fact as TradeSale;if(s!=null){Sold(s);return;}var r=fact as TradeRefusal;if(r!=null)Refused(r);
+    var m=fact as TradeMark;if(m!=null){Quote(m);return;}var e=fact as TradeEntry;if(e!=null){Open(e);return;}var s=fact as TradeSale;if(s!=null){Sold(s);return;}var r=fact as TradeRefusal;if(r!=null){Refused(r);return;}var p=fact as TradePast;if(p!=null)Past(p);
    }
   }
   void Open(TradeEntry e){
@@ -139,18 +145,22 @@ namespace BNBIntelligence {
    foreach(var r in refusals.Values.Where(r=>!r.Bought.HasValue&&r.Chain==c.Chain&&r.Address==c.Address&&r.First.At<=e.At))r.Bought=e.At;dirtyRefusals=true;Rewatch();
   }
   void Sold(TradeSale s){PostCase c;if(!cases.TryGetValue(PostCase.IdOf(s.Chain,s.Wallet,s.PositionId),out c)){int v;Counts.TryGetValue("vendas sem compra registrada",out v);Counts["vendas sem compra registrada"]=v+1;dirty=true;return;}if(c.Sell(s)){Write(c);if(c.Done)Rewatch();}}
+  void Past(TradePast p){
+   PostCase c;if(!cases.TryGetValue(PostCase.IdOf(p.Chain,p.Wallet,p.PositionId),out c)||c.Entry.Origin==null||c.Readings>0||c.After!=null&&c.After.Horizons.Count>0)return;
+   c.BestGross=p.BestGross;c.WorstGross=p.WorstGross;c.BestNet=p.BestNet;c.WorstNet=p.WorstNet;c.LowLiquidity=p.LowLiquidity;c.BestGrossAt=p.BestGrossAt;c.BestNetAt=p.BestNetAt;c.WorstNetAt=p.WorstNetAt;c.Readings=p.Readings;if(c.After!=null&&!c.After.Done){c.After.Horizons.AddRange(p.After.Where(h=>c.After.Minutes.Contains(h.Minutes)));c.After.EmptyAt=p.EmptyAt;}Write(c);
+  }
   void Refused(TradeRefusal r){
    string key=r.Asset+"|"+r.Cohort;PostRefusal x;Func<string,bool> miss=why=>{int v;Counts.TryGetValue(why,out v);Counts[why]=v+1;dirty=true;return true;};
    if(refusals.TryGetValue(key,out x)&&(!x.Trail.Done||(r.At-x.First.At).TotalHours<EpisodeHours)){x.Again(r);dirtyRefusals=true;return;}
-   if(!r.Price.HasValue){miss("recusas sem preço");return;}if(crowded||refusals.Values.Count(z=>!z.Trail.Done)>=MostOpen){crowded=true;miss("recusas sem vaga");return;}
+   if(!r.Price.HasValue){miss("recusas sem preço");return;}if(crowded||r.Audited!=true&&doubtful){miss("recusas sem vaga");return;}var open=refusals.Values.Where(z=>!z.Trail.Done).ToArray();crowded=open.Length>=MostOpen;doubtful=open.Count(z=>z.First.Audited!=true)>=MostDoubtful;if(crowded||r.Audited!=true&&doubtful){miss("recusas sem vaga");return;}
    if(x!=null)Past(x);refusals[key]=x=PostRefusal.Start(r);Write(x);Rewatch();
   }
   void Past(PostRefusal x){past.Enqueue(x);while(past.Count>KeptRefusals)past.Dequeue();}
 
   // The rhythm of the file: everything while it is open, one a minute until the original deadline, and one each five minutes after it. A jump is always kept.
   int Every(string market,DateTime at){
-   int best=int.MaxValue;foreach(var c in cases.Values)if(!c.Done&&market==c.Chain+"|"+c.Address+"|"+c.Pair+"|"+c.Dex)best=Math.Min(best,!c.Closed.HasValue?0:at<c.Entry.At.AddMinutes(Math.Max(60,c.Entry.MaxMinutes))||(at-c.Closed.Value).TotalMinutes<=60?55:290);
-   if(best>55)foreach(var r in refusals.Values)if(!r.Trail.Done&&market==r.Chain+"|"+r.Address+"|"+r.Pair+"|"+r.Dex)best=Math.Min(best,r.First.Audited==true&&(at-r.First.At).TotalMinutes<=120?55:290);return best;
+   int best=int.MaxValue;foreach(var c in cases.Values)if(!c.Done&&market==c.Chain+"|"+c.Address+"|"+c.Pair+"|"+c.Dex)best=Math.Min(best,!c.Closed.HasValue?0:at<c.Entry.At.AddMinutes(Math.Max(60,c.Entry.MaxMinutes)+Spare)||(at-c.Closed.Value).TotalMinutes<=60+Spare?55:290);
+   if(best>55)foreach(var r in refusals.Values)if(!r.Trail.Done&&market==r.Chain+"|"+r.Address+"|"+r.Pair+"|"+r.Dex)best=Math.Min(best,r.First.Audited==true&&(at-r.First.At).TotalMinutes<=120+Spare?55:290);return best;
   }
   void Quote(TradeMark m){
    if(!watched.Contains(m.Asset.AssetId))return;string market=m.Asset.ToString();var r=new PostReading{At=m.KnownAt,Source=m.SourceAt,Price=m.Price,Liquidity=m.Liquidity,Net=m.Net,Why=m.Why,From=m.Source,Alert=m.Alert,Position=m.PositionId,Pool=m.Pool};bool mine=false;
@@ -171,18 +181,19 @@ namespace BNBIntelligence {
   }
 
   // ---- Once a second or slower, in the background
+  public void Ready(){if(!Loaded)Load();}
   public void Work(DateTime now){
-   if(!Loaded)Load(now);
+   Ready();
    lock(gate){
     if(lastWork!=DateTime.MinValue&&now>lastWork&&(now-lastWork).TotalSeconds<120&&(now-lastFact).TotalSeconds<300){string h=now.ToString("yyyyMMddHH",CultureInfo.InvariantCulture);int v;Hours.TryGetValue(h,out v);seconds+=(now-lastWork).TotalSeconds;int whole=(int)seconds;seconds-=whole;if(whole>0){Hours[h]=Math.Min(3600,v+whole);dirty=true;}}
     lastWork=now;bool ended=false;foreach(var c in cases.Values.Where(c=>c.Closed.HasValue&&!c.Done).ToArray())if(c.After.Settle(now)){dirty=true;if(c.Done){Write(c);ended=true;}}
-    foreach(var r in refusals.Values.Where(r=>!r.Trail.Done).ToArray())if(r.Trail.Settle(now)){dirtyRefusals=true;if(r.Trail.Done){Write(r);ended=true;crowded=false;}}
+    foreach(var r in refusals.Values.Where(r=>!r.Trail.Done).ToArray())if(r.Trail.Settle(now)){dirtyRefusals=true;if(r.Trail.Done){Write(r);ended=true;crowded=doubtful=false;}}
     foreach(var k in refusals.Where(x=>x.Value.Trail.Done&&(now-x.Value.First.At).TotalHours>=EpisodeHours+2).Select(x=>x.Key).ToArray()){Past(refusals[k]);refusals.Remove(k);}
     if(ended){Rewatch();foreach(var k in lastKept.Keys.Where(k=>!watched.Contains(string.Join("|",k.Split('|').Take(2)))).ToArray())lastKept.Remove(k);}
     foreach(var k in Hours.Keys.OrderBy(k=>k,StringComparer.Ordinal).Take(Math.Max(0,Hours.Count-HoursKept)).ToArray())Hours.Remove(k);
     if(cases.Count>KeptCases)foreach(var k in cases.Values.Where(c=>c.Done).OrderBy(c=>c.Closed).Take(cases.Count-KeptCases).Select(c=>c.Id).ToArray())cases.Remove(k);
    }
-   Flush();if(now>=nextSave){nextSave=now.AddSeconds(SaveSeconds);Save(false);}if(now>=nextRefusals){nextRefusals=now.AddSeconds(RefusalSaveSeconds);Save(true);}
+   Flush();if(now>=nextSave){nextSave=now.AddSeconds(SaveSeconds);Save(false);}if(now>=nextRefusals){nextRefusals=now.AddSeconds(RefusalSaveSeconds);Save(true);Compact();}
   }
   double seconds;
   // What could not be written stays for the next time, in the same order.
@@ -201,19 +212,28 @@ namespace BNBIntelligence {
   }
   // The file of the operations keeps every version of each one. When it grows, only the newest version of each stays. The old file leaves only after the new one is whole on the disk.
   internal long CompactAt=CompactBytes;
-  void Compact<T>(string name,Func<T,string> id,Func<T,int> rev)where T:class{
-   string path=Path.Combine(folder,name);if(!File.Exists(path)||new FileInfo(path).Length<CompactAt)return;var last=new Dictionary<string,int>(StringComparer.Ordinal);var bad=Damaged;foreach(var x in Rows<T>(name)){string k=id(x);if(k==null)continue;int r;if(!last.TryGetValue(k,out r)||rev(x)>=r)last[k]=rev(x);}
+  // Of the refusals, only the newest ones that the memory also keeps. An operation is never left out.
+  readonly Dictionary<string,long> compactedTo=new Dictionary<string,long>(StringComparer.Ordinal);
+  void Compact(){
+   try{Compact<PostCase>("operacoes.ndjson",c=>c.Id,c=>c.Rev,int.MaxValue);Compact<PostRefusal>("recusas.ndjson",r=>r.Id,r=>r.Rev,KeptRefusals);}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;Fault="compactação falhou: "+e.GetType().Name;}
+  }
+  void Compact<T>(string name,Func<T,string> id,Func<T,int> rev,int most)where T:class{
+   string path=Path.Combine(folder,name);long size,after;if(!File.Exists(path)||(size=new FileInfo(path).Length)<CompactAt||compactedTo.TryGetValue(name,out after)&&size<after*2)return;var last=new Dictionary<string,int>(StringComparer.Ordinal);var order=new List<string>();var bad=Damaged;foreach(var x in Rows<T>(name)){string k=id(x);if(k==null)continue;int r;if(!last.TryGetValue(k,out r))order.Add(k);if(rev(x)>=r)last[k]=rev(x);}foreach(var k in order.Take(Math.Max(0,order.Count-most)))last.Remove(k);
    string tmp=path+".tmp";var js=Js();using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None))using(var w=new StreamWriter(f,new UTF8Encoding(false))){foreach(var x in Rows<T>(name)){string k=id(x);int r;if(k!=null&&last.TryGetValue(k,out r)&&rev(x)==r){last.Remove(k);w.Write(js.Serialize(x));w.Write('\n');}}w.Flush();f.Flush(true);}
-   Damaged=bad;File.Replace(tmp,path,null);
+   Damaged=bad;File.Replace(tmp,path,null);compactedTo[name]=new FileInfo(path).Length;
   }
   void Save(bool waiting){
    string text,path=Path.Combine(folder,waiting?"recusas-andamento.json":"andamento.json");
    lock(gate){if(!Loaded||!(waiting?dirtyRefusals:dirty))return;if(waiting){dirtyRefusals=false;text=Js().Serialize(new Waiting{V=Schema,Refusals=refusals.Values.ToList()});}else{dirty=false;text=Js().Serialize(new State{V=Schema,Saved=DateTime.UtcNow,Cases=cases.Values.Where(c=>!c.Done).ToList(),Hours=Hours,Counts=Counts,Reports=Reports});}}
-   try{Directory.CreateDirectory(folder);string tmp=path+".tmp";using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){var b=new UTF8Encoding(false).GetBytes(text);f.Write(b,0,b.Length);f.Flush(true);}if(File.Exists(path))File.Replace(tmp,path,path+".bak");else File.Move(tmp,path);}
+   try{Directory.CreateDirectory(folder);Put(path,text,true);}
    catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;Fault="gravação falhou: "+e.GetType().Name;lock(gate)if(waiting)dirtyRefusals=true;else dirty=true;}
   }
+  // The file is always the old one or the new one, never half of it.
+  internal static void Put(string path,string text,bool keep=false){string tmp=path+".tmp";using(var f=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None)){var b=new UTF8Encoding(!keep).GetBytes(text);if(!keep){var mark=new byte[]{0xEF,0xBB,0xBF};f.Write(mark,0,3);}f.Write(b,0,b.Length);f.Flush(true);}if(File.Exists(path))File.Replace(tmp,path,keep?path+".bak":null);else File.Move(tmp,path);}
   public void Close(){if(!Loaded)return;Flush();Save(false);Save(true);}
-  public void Reported(string name,DateTime end){lock(gate){Reports[name]=end;dirty=true;}}
+  public void Reported(string name,DateTime end){lock(gate){Reports[name]=end;dirty=true;}}public DateTime? LastReport(string name){lock(gate){DateTime t;return Reports.TryGetValue(name,out t)?t:(DateTime?)null;}}
+  // The network was seen now, even without a fact of an operation. It is what the reports call observed time.
+  public void Beat(DateTime now){lock(gate)if(now>lastFact)lastFact=now;}
 
   // ---- Reading what was written. A line cut by a power failure is counted and left out.
   T Read<T>(string name)where T:class{
@@ -225,10 +245,10 @@ namespace BNBIntelligence {
   }
   static bool Whole(PostCase c){try{return c!=null&&c.Id!=null&&c.Entry!=null&&c.Entry.Traits!=null&&c.Sales!=null&&c.Entry.Price>0&&c.Entry.Spent>0&&(c.Closed.HasValue?c.Sales.Count>0&&c.After!=null:c.After==null)&&c.Asset!=null;}catch(ArgumentException){return false;}}
   static bool Whole(PostRefusal r){try{return r!=null&&r.Id!=null&&r.First!=null&&r.First.Reasons!=null&&r.Trail!=null&&r.Trail.Base>0&&r.Rules!=null&&r.Asset!=null;}catch(ArgumentException){return false;}}
-  void Load(DateTime now){
+  void Load(){
    lock(gate){
     if(Loaded)return;Directory.CreateDirectory(folder);
-    Compact<PostCase>("operacoes.ndjson",c=>c.Id,c=>c.Rev);Compact<PostRefusal>("recusas.ndjson",r=>r.Id,r=>r.Rev);
+    Compact();
     // The newest version of each case. With the same number, the file of the ones in progress has more quotes.
     Action<PostCase> keep=c=>{if(!Whole(c)){Damaged++;return;}PostCase old;if(cases.TryGetValue(c.Id,out old)&&old.Rev>c.Rev)return;c.Entry.Asset=c.Asset;cases[c.Id]=c;};
     foreach(var c in Rows<PostCase>("operacoes.ndjson"))keep(c);var state=Read<State>("andamento.json");if(state!=null){if(state.Cases!=null)foreach(var c in state.Cases)keep(c);Hours=state.Hours??Hours;Counts=state.Counts??Counts;Reports=state.Reports??Reports;}
@@ -254,13 +274,15 @@ namespace BNBIntelligence {
    }
    return list.OrderBy(r=>r.At).ToArray();
   }
+  readonly Dictionary<string,DateTime> asked=new Dictionary<string,DateTime>(StringComparer.Ordinal);
+  // A market that did not answer goes to the end of the line, and does not take the place of the others.
   // The markets that need a quote now, the most urgent first: what was sold, then the refused ones that the audit had approved, then the others.
   public AssetKey[] Due(DateTime now,int most){
    lock(gate){
-    var wait=new Dictionary<string,Tuple<int,double,AssetKey>>(StringComparer.Ordinal);Action<AssetKey,int,DateTime?,int> add=(a,rank,last,every)=>{double late=!last.HasValue?1e9:(now-last.Value).TotalSeconds-every;if(late<0)return;string k=a.ToString();Tuple<int,double,AssetKey> old;if(!wait.TryGetValue(k,out old)||rank<old.Item1)wait[k]=Tuple.Create(rank,late,a);};
-    foreach(var c in cases.Values.Where(c=>c.Closed.HasValue&&!c.Done)){bool near=now<c.Entry.At.AddMinutes(Math.Max(60,c.Entry.MaxMinutes))||(now-c.Closed.Value).TotalMinutes<=60;add(c.Asset,near?0:2,c.After.LastAt,near?50:290);}
-    foreach(var r in refusals.Values.Where(r=>!r.Trail.Done)){bool near=r.First.Audited==true&&(now-r.First.At).TotalMinutes<=120;bool soon=r.Trail.Minutes.Any(m=>r.Trail.At(m)==null&&now>=r.First.At.AddMinutes(m)&&now<=r.First.At.AddMinutes(m+PostTrail.Late(m)));add(r.Asset,near?1:soon?2:3,soon?null:r.Trail.LastAt,near?50:890);}
-    return wait.Values.OrderBy(x=>x.Item1).ThenByDescending(x=>x.Item2).Take(most).Select(x=>x.Item3).ToArray();
+    var wait=new Dictionary<string,Tuple<int,double,AssetKey>>(StringComparer.Ordinal);Action<AssetKey,int,DateTime?,int> add=(a,rank,last,every)=>{string k=a.ToString();DateTime before;if(asked.TryGetValue(k,out before)&&!(last>before))last=before;double late=!last.HasValue?1e9:(now-last.Value).TotalSeconds-every;if(late<0)return;Tuple<int,double,AssetKey> old;if(!wait.TryGetValue(k,out old)||rank<old.Item1)wait[k]=Tuple.Create(rank,late,a);};
+    foreach(var c in cases.Values.Where(c=>c.Closed.HasValue&&!c.Done)){bool near=now<c.Entry.At.AddMinutes(Math.Max(60,c.Entry.MaxMinutes)+Spare)||(now-c.Closed.Value).TotalMinutes<=60+Spare;add(c.Asset,near?0:2,c.After.LastAt,near?50:290);}
+    foreach(var r in refusals.Values.Where(r=>!r.Trail.Done)){bool near=r.First.Audited==true&&(now-r.First.At).TotalMinutes<=120+Spare;bool soon=r.Trail.Minutes.Any(m=>r.Trail.At(m)==null&&now>=r.First.At.AddMinutes(m)&&now<=r.First.At.AddMinutes(m+PostTrail.Late(m)));add(r.Asset,near?1:soon?2:3,r.Trail.LastAt,near||soon?50:890);}
+    var next=wait.Values.OrderBy(x=>x.Item1).ThenByDescending(x=>x.Item2).Take(most).Select(x=>x.Item3).ToArray();foreach(var k in next)asked[k.ToString()]=now;if(asked.Count>4*MostOpen)foreach(var k in asked.Where(x=>(now-x.Value).TotalHours>1).Select(x=>x.Key).ToArray())asked.Remove(k);return next;
    }
   }
  }
