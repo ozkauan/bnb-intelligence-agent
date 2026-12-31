@@ -16,6 +16,7 @@ Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial ant
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
 | `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
 | `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
+| GoPlus e Honeypot.is nas redes novas | Auditoria de Solana e Ethereum (P2), **desligada** | Não | Sem compra na rede. A Honeypot.is é opcional e nunca foi testada na Ethereum real |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -37,6 +38,9 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 
 ## Comportamentos que enganam
 
+- **GoPlus responde imposto zero antes de medir.** Só vale quando `is_in_dex` é 1 e o mercado exato está em `dex`. A lista de donos de um token novo também atrasa (31/12/2026, [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md)).
+- **Nó público da Solana:** `getTokenLargestAccounts` foi recusado em 5 de 5. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
+- **`ethereum-rpc.publicnode.com`:** aceitou 9.900 blocos de eventos de um endereço em uma consulta e recusou 50.400, pedindo chave.
 - **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes. O conteúdo novo já nasce cerca de 11 s atrás da cadeia, medido em um só pool por 11 minutos (PR 24).
 - **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.
