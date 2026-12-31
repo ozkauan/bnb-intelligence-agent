@@ -11,14 +11,15 @@ namespace BNBIntelligence {
  // One hypothesis, frozen when it was written: the change, the rules it is compared with, the limits and the moment from which opportunities count.
  public sealed class Idea {
   public string Id="",Chain="",Cohort="",Seal="",Evidence="";public int Attempt,Tried,PastPairs;public double PastDiff;public DateTime Start;public IdeaChange Change=new IdeaChange();public IdeaSettings Rules=new IdeaSettings();
-  internal readonly List<IdeaPair> Seen=new List<IdeaPair>();internal readonly Dictionary<string,IdeaPair> Answers=new Dictionary<string,IdeaPair>(StringComparer.Ordinal);internal HistoryEvent Result; // Seen = the sample, in the order in which it was opened
+  // Seen = the sample, in the order in which it was opened. The writer of the file learns in its own thread while the window and the pass read, so each change is a new collection and the old one never changes.
+  internal volatile IdeaPair[] Seen=new IdeaPair[0];internal volatile Dictionary<string,IdeaPair> Answers=new Dictionary<string,IdeaPair>(StringComparer.Ordinal);internal volatile HistoryEvent Result;
   public double Alpha{get{return IdeaRules.AlphaOf(Attempt);}}
   public DateTime Limit{get{return Start.AddDays(IdeaRules.Deadline);}}
   public bool Done{get{return Result!=null;}}
-  public int Contracts{get{return Seen.Count;}} public int Days{get{return Seen.Select(p=>p.Day).Distinct().Count();}} public int Answered{get{return Answers.Count;}}
+  public int Contracts{get{return Seen.Length;}} public int Days{get{return Seen.Select(p=>p.Day).Distinct().Count();}} public int Answered{get{return Answers.Count;}}
   // Only counts and days close the sample. No result is looked at, so luck can't choose the end.
   public bool Full{get{return Contracts>=IdeaRules.Sample&&Days>=IdeaRules.Days;}}
-  internal DateTime Last{get{return Seen.Count==0?Start:Seen.Max(p=>p.At);}}
+  internal DateTime Last{get{var all=Seen;return all.Length==0?Start:all.Max(p=>p.At);}}
   internal Dictionary<string,object> Data(){return new Dictionary<string,object>{{"hipotese",Id},{"rede",Chain},{"coorte",Cohort},{"criterios",Seal},{"tentativa",Attempt},{"perguntas",Tried},{"inicio_utc",History.Text(Start)},{"tipo",Change.Kind.ToString()},{"valor",Change.Value},{"nome",Change.Name},{"texto",Change.Text},{"evidencia",Evidence},{"passado_n",PastPairs},{"passado_pontos",PastDiff},
    {"entrada",Rules.Amount},{"alvo",Rules.TakeProfit},{"stop",Rules.Stop},{"trailing",Rules.Trail},{"parcela",Rules.Share},{"prazo_min",Rules.Minutes},{"dinamica",Rules.Dynamic}};}
   internal static Idea Of(HistoryEvent e){
@@ -40,8 +41,8 @@ namespace BNBIntelligence {
    if(e.Type==Written){var i=Idea.Of(e);if(i!=null&&ideas.All(x=>x.Id!=i.Id))ideas.Add(i);return;}
    if(e.Type==Look){looked[e.Text("rede")]=e.When;notes[e.Text("rede")]=e.Text("texto");return;}
    var of=ideas.FirstOrDefault(x=>x.Id==e.Text("hipotese"));if(of==null)return;
-   if(e.Type==Opened){if(of.Seen.All(p=>p.Contract!=e.Text("ca")))of.Seen.Add(new IdeaPair{Case=e.Text("caso"),Contract=e.Text("ca"),Day=e.Text("dia"),Group=e.Text("grupo"),At=History.Time(e.Text("aberta_utc")),Pending=true});}
-   else if(e.Type==Answered){string id=e.Text("caso");if(!of.Answers.ContainsKey(id))of.Answers[id]=new IdeaPair{Case=id,Contract=e.Text("ca"),Day=e.Text("dia"),Group=e.Text("grupo"),Why=e.Text("motivo"),Base=e.Number("base"),Alt=e.Number("alternativa"),Floor=e.Number("piso"),BaseWorse=e.Number("base_custo_pior"),FloorWorse=e.Number("piso_custo_pior"),Drift=e.Number("distancia")};}
+   if(e.Type==Opened){if(of.Seen.All(p=>p.Contract!=e.Text("ca")))of.Seen=of.Seen.Concat(new[]{new IdeaPair{Case=e.Text("caso"),Contract=e.Text("ca"),Day=e.Text("dia"),Group=e.Text("grupo"),At=History.Time(e.Text("aberta_utc")),Pending=true}}).ToArray();}
+   else if(e.Type==Answered){string id=e.Text("caso");if(!of.Answers.ContainsKey(id)){var more=new Dictionary<string,IdeaPair>(of.Answers,StringComparer.Ordinal);more[id]=new IdeaPair{Case=id,Contract=e.Text("ca"),Day=e.Text("dia"),Group=e.Text("grupo"),Why=e.Text("motivo"),Base=e.Number("base"),Alt=e.Number("alternativa"),Floor=e.Number("piso"),BaseWorse=e.Number("base_custo_pior"),FloorWorse=e.Number("piso_custo_pior"),Drift=e.Number("distancia")};of.Answers=more;}}
    else if(e.Type==Judged&&of.Result==null)of.Result=e; // the first answer is the answer
   }}
   public Idea[] All{get{lock(gate)return ideas.OrderBy(i=>i.Start).ThenBy(i=>i.Attempt).ToArray();}}
@@ -50,7 +51,7 @@ namespace BNBIntelligence {
   // The end of a line that a crash cut is normal. A changed line or a hole is not, and then nothing new is written.
   public string[] Damage{get{return Store.Problems.Where(p=>p.IndexOf("incompleta",StringComparison.Ordinal)<0).ToArray();}}
   HistoryEvent Event(string type,string id,Dictionary<string,object> data){return new HistoryEvent{Id=id,Type=type,At=History.Text(Clock()),Run=Who().Copy(),Data=data};}
-  bool Save(IEnumerable<HistoryEvent> all){bool any=false;foreach(var e in all){any=true;if(!Store.Add(e))return false;}return !any||Store.Flush(15000);}
+  bool Save(IEnumerable<HistoryEvent> events){bool any=false;var all=events.ToArray();foreach(var e in all){any=true;if(!Store.Add(e))return false;}return !any||Store.Flush(15000);}
 
   // One pass, in the background: what began enters the samples, what ended is answered, what is complete is judged once, and sometimes new hypotheses are written. Returns what a person should know.
   public List<string> Step(IEnumerable<IIdeaSource> sources,bool write=true){
@@ -86,7 +87,7 @@ namespace BNBIntelligence {
    }
   }
   IEnumerable<HistoryEvent> Reply(Idea i,Dictionary<string,IdeaCase> byId,IdeaCase[] cases,IdeaDesk desk,DateTime now){
-   foreach(var p in i.Seen.ToArray()){
+   foreach(var p in i.Seen){
     IdeaCase c;if(i.Answers.ContainsKey(p.Case)||!byId.TryGetValue(p.Case,out c))continue;
     // A refused token may still be bought later, so its answer waits for the whole follow. A position answers after the agent sells it.
     if(c.Entered?!c.Ended&&!c.Recorded.HasValue:!c.Ended)continue;var r=IdeaPair.Of(c,i.Change,i.Rules,desk,IdeaMaker.Later(c,cases));if(r.Pending)continue;Func<double?,object> n=v=>v.HasValue?(object)Math.Round(v.Value,6):null;

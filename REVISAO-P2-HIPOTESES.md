@@ -74,4 +74,4 @@ As quatro últimas linhas valem para a primeira tentativa de uma rede. As seguin
 
 ## 7. Arquivos e testes
 
-`src/290` a `src/294` e `tests/Hipoteses.cs`, com 12 grupos `p2 hipoteses`. Pasta `estudos-cadeia/hipoteses`, limite de 50 MB: ao chegar nele, para de escrever hipóteses novas e não apaga nada.
+`src/290` a `src/294` e `tests/Hipoteses.cs`, com 13 grupos `p2 hipoteses`. Durante a revisão, um teste falhou às vezes: a tela e a passada liam as listas enquanto o arquivo era gravado. As listas agora são trocadas inteiras, e o grupo `p2 hipoteses leitura`, que falhava em 3 de 3 execuções antes da correção, passa em 4 de 4. Pasta `estudos-cadeia/hipoteses`, limite de 50 MB: ao chegar nele, para de escrever hipóteses novas e não apaga nada.
