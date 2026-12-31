@@ -107,7 +107,7 @@ namespace BNBIntelligence {
    DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP 429",90,0,true);Check(LastPrice()==read,"resposta com erro nao conta como preco");DiagnosticsLog.Api("api.dexscreener.com","/token-profiles","","HTTP OK / JSON",90,900,false);Check(LastPrice()==read,"rota sem preco nao conta como preco");
    set(false,true);f.askingSince=now.AddMinutes(-10);Check(f.LateText(read.AddMinutes(5))!=null,"vigiar posicao tambem pede preco");set(false,false);Check(f.LateText(read.AddMinutes(5))==null,"pausa escolhida pela pessoa nao e falha da fonte");
    set(true,true);f.askingSince=DateTime.MaxValue;Check(f.LateText(read.AddHours(1))==null,"ao religar, espera a primeira resposta");
-   f.exitSwitch.Checked=false;f.autoScan.Checked=true;f.UpdateAgent();f.late.Set("DEX Screener atrasada","Ver fontes");Application.DoEvents();Check(f.alert.Showing&&f.late.Showing&&f.alert.Bottom<=f.late.Top&&f.late.Bottom<=f.work.Top,"posicoes sem monitoramento vem antes do atraso");
+   f.exitSwitch.Checked=false;f.autoScan.Checked=true;f.UpdateAgent();f.late.Set("DEX Screener atrasada","Ver fontes");Application.DoEvents();Check(f.alert.Showing&&f.late.Showing&&f.alert.Bottom<=f.late.Top&&f.late.Bottom<=f.work.Top,"posicoes sem monitoramento vem antes do atraso: "+f.alert.Showing+" "+f.alert.Bounds+" "+f.late.Showing+" "+f.late.Bounds+" "+f.work.Bounds);
    DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP OK / JSON",182,900,false);set(true,true);
   }
   // Decisions and positions at the foot of every page: closed at first, only reading, with every wallet.

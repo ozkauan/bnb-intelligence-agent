@@ -1,0 +1,37 @@
+# Temporario, so neste branch: roda o grupo de interface no Windows. Nunca publica. Sai antes da entrega.
+name: Capturas ZIKAO
+on:
+  push:
+    branches: [claude/project-thread-73dmo5]
+permissions:
+  contents: read
+concurrency:
+  group: zikao-capturas
+  cancel-in-progress: true
+jobs:
+  capturas:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compilar
+        shell: powershell
+        run: |
+          tzutil /s "E. South America Standard Time"
+          .\tests\compilar.ps1
+      - name: Interface
+        shell: powershell
+        run: |
+          & "$env:RUNNER_TEMP\Testes.exe" --so "interface"
+          exit $LASTEXITCODE
+      - name: Capturas
+        if: always()
+        shell: powershell
+        run: |
+          & "$env:RUNNER_TEMP\Testes.exe" --capturas "$env:RUNNER_TEMP\tela" "zikao-14,zikao-19"
+          Get-ChildItem "$env:RUNNER_TEMP\tela" -Filter *.png | ForEach-Object {
+            $b=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName));$o=New-Object Text.StringBuilder;[void]$o.AppendLine("@@ $($_.Name) $($b.Length)")
+            for($i=0;$i -lt $b.Length;$i+=4000){[void]$o.AppendLine($b.Substring($i,[Math]::Min(4000,$b.Length-$i)))}
+            [void]$o.AppendLine('@@fim');[Console]::Out.Write($o.ToString())}
