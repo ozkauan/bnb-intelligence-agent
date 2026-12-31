@@ -37,8 +37,9 @@ namespace BNBIntelligence {
   public void Now(NetSeen s,double? price=null){var q=Quote(s.Key,price??Price*1.16,T);s.Quote=q;s.Series=s.Series.Concat(new[]{q}).ToArray();Scan.Quotes[s.Key.Address]=q;}
   public void Pass(double seconds){T=T.AddSeconds(seconds);Mono+=seconds;}
   // Two confirmations with new quotes: a purchase, if nothing refuses it.
-  public NetDeskView Buy(bool on=true){for(int i=0;i<5;i++){foreach(var s in Scan.Seen)Now(s);Desk.EntryStep(on);Desk.ExitStep();Pass(10);}return Desk.View();}
-  public NetDeskView At(double times,double seconds=10){Pass(seconds);foreach(var h in Desk.View().Held){var s=Scan.Seen.First(x=>x.Key.Address==h.Position.Address);Now(s,h.Position.EntryPrice*times);}Desk.ExitStep();return Desk.View();}
+  public NetDeskView Buy(bool on=true){for(int i=0;i<5;i++){foreach(var s in Scan.Seen)Now(s);Desk.EntryStep(on);Desk.ExitStep();News();Pass(10);}return Desk.View();}
+  void News(){foreach(var n in Desk.TakeNews())if(!Icons.Has(n.Icon))throw new Exception("icone desconhecido: "+n.Icon);} // a notice with an unknown icon would stop the window
+  public NetDeskView At(double times,double seconds=10){Pass(seconds);foreach(var h in Desk.View().Held){var s=Scan.Seen.First(x=>x.Key.Address==h.Position.Address);Now(s,h.Position.EntryPrice*times);}Desk.ExitStep();News();return Desk.View();}
  }
  public partial class MainForm {
   static partial void DeskTests(Dictionary<string,Action> to,FakeNet net){
@@ -145,5 +146,9 @@ namespace BNBIntelligence {
    }
    File.WriteAllText(Path.Combine(dir,"redes-paper",Chains.Solana,"regras.json"),"{lixo");using(var f=Open(dir)){f.DeskSwitch(true);for(int i=0;i<2;i++){f.DeskTick(DateTime.UtcNow);foreach(var w in f.desks){w.Entries.Wait(10000);w.Exits.Wait(10000);w.NextExit=w.NextEntry=double.NegativeInfinity;}}Check(f.desks[0].Trader.View().State.StartsWith("regras ilegíveis")&&f.desks[1].Trader.Rules.Entry==25,"regras ilegiveis param as compras e nao viram outras");}
   }finally{DeskCost=was;P2Clean();}}
+  // Fictitious operations for the pictures.
+  internal void DemoDesk(){
+   int n=0;foreach(var w in desks){var x=new DeskWorld(w.Trader.Chain,Path.Combine(NewFolder(),w.Trader.Chain));x.T=DateTime.UtcNow.AddMinutes(-40);x.Scan.Seen.Clear();foreach(int i in new[]{1,2,3}){x.Add(i).Quote.Symbol=new[]{"LUMA","PINHO","TANGO"}[i-1];}x.Token=x.Scan.Seen[0];for(int k=0;k<3;k++)x.Buy();x.At(n==0?1.7:1.1);x.At(n==0?1.2:.72);for(int i=4;i<=6;i++)x.Add(i);x.Buy();x.Buy();x.At(1.06);Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.Ethereum,true}});w.Trader=x.Desk;n++;}
+  }
  }
 }
