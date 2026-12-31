@@ -8,13 +8,14 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 |---|---|---|
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |
 | Cotação de queda pode ficar incerta sem prazo, enquanto o endereço em uso repetir a cópia antiga | 524 e 525 | **Confirmado** no PR 24 (`0479300`), por 60, 120 e 300 s em teste. Causa: cada repetição da cópia conta como confirmação. Nunca visto custando uma saída, em amostra pequena. Sem correção no motor. Teste `saidas: divergencia persistente` |
+| Relógio do Windows que volta com posição aberta atrasa as saídas | 527 e 528, em teste | **Confirmado** em 31/12/2026. Hora 10 minutos para trás e queda de 50%: venda em 485 s, contra 5 s. Hora 60 s para trás: 55 s. Pela leitura do código, a cotação nova fica com hora menor que a guardada e é ignorada. Sem correção: muda o motor e precisa de autorização |
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
 
-## Corrigidos depois da 527, ainda não publicados
+## Corrigidos e publicados na 528
 
 | Defeito | Causa raiz |
 |---|---|
