@@ -111,6 +111,15 @@ namespace BNBIntelligence {
    // The file deleted: the copy of the permanent history remembers the attempt.
    foreach(var x in Directory.GetFiles(dir))File.Delete(x);book=open();Check(book.Windows.Length==0,"arquivo apagado");book.Confer(new[]{first});Check(book.Windows.Single().Lost&&!book.Working,"a copia do historico permanente denuncia");t=t.AddDays(1);Check(book.Register(Chains.Bsc,W,"",60,run)!=null&&book.Windows.Last().Attempt==2,"e a tentativa apagada continua contando");book.Close();
    Directory.Delete(Path.GetDirectoryName(dir),true);
+   // A reconciliation speaks of a wallet, not of a strategy. The one of the window counts with any strategy, and the one of another wallet never does.
+   foreach(string setup in new[]{"","Momentum"}){
+    string at=Path.Combine(NewFolder(),"prontidao");t=new DateTime(2026,5,1,12,0,0,DateTimeKind.Utc);book=new ReadyBook(at){Clock=()=>t,Who=()=>run};book.Store.Flush();book.Register(Chains.Bsc,W,setup,60,run);w=book.Windows.Single();t=t.AddMinutes(5);string label=setup==""?"todas":setup;
+    Func<ReadyCheck> money=()=>ReadyJudge.Of(new ReadyInput{Window=w,Now=t,Cohort=run.Cohort,Counts=true,Facts=book.Of(w)}).Checks.Single(c=>c.Name=="Conciliação das carteiras");
+    for(int i=0;i<30;i++)book.Add(ReadyFeed.Reconciled,1,1,null,Chains.Bsc,W);book.Add(ReadyFeed.Reconciled,0,1,"saldo",Chains.Bsc,"Outra");Check(book.Of(w).Sum(s=>s.Total)==30&&money().State==ReadyState.Later,label+": conta a carteira da janela, e a falha de outra nao entra");
+    book.Add(ReadyFeed.Reconciled,1,1);Check(book.Of(w).Sum(s=>s.Total)==31,label+": sem carteira, vale para o programa inteiro");
+    book.Add(ReadyFeed.Reconciled,0,1,"saldo",Chains.Bsc,W);Check(money().State==ReadyState.Fails,label+": a falha da carteira da janela bloqueia");book.Step(t,true);book.Close();
+    book=new ReadyBook(at){Clock=()=>t,Who=()=>run};book.Store.Flush();Check(book.Of(w).Sum(s=>s.Total)==32&&money().State==ReadyState.Fails,label+": e continua depois de reabrir");book.Close();Directory.Delete(Path.GetDirectoryName(at),true);
+   }
   }
 
   static void ReadyEvidence(){

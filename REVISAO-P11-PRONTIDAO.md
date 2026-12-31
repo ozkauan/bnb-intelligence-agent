@@ -80,7 +80,8 @@ A suíte completa passou no Linux em 12 partes. Depois dela houve ajustes de tex
 - Os limites marcados como proposta não têm base em dados do projeto. São escolhas de prudência.
 - 500 contratos em 60 dias exigem mais de oito compras diferentes por dia. No ritmo atual, uma janela pode terminar como insuficiente.
 - As evidências de A, B, C e D só existem quando essas frentes entram na integração.
-- As evidências das cotações e do scanner são do programa inteiro, não de uma carteira.
+- As evidências das cotações e do scanner são do programa inteiro, não de uma carteira. A conciliação financeira é a da carteira da janela.
+- A conta dos custos é separada por estratégia, não por carteira. Em uma janela com todas as estratégias, entram as operações de todas as carteiras.
 - O critério de custos piores depende de **Execução simulada** ligada em Configurações. O registro avisa quando está desligada.
 - O julgamento espera até duas horas pela leitura da base de aprendizado. Sem ela, esse critério termina como insuficiente.
 - Quem controla o computador pode alterar os dois registros e refazer os hashes. A proteção evita engano e tentação, não uma fraude deliberada.

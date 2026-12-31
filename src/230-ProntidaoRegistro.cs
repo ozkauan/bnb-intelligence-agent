@@ -78,7 +78,9 @@ namespace BNBIntelligence {
   }
   RunContext Named(ReadySum s){var r=Who().Copy();r.Cohort=s.Cohort;r.Build=s.Build;return r;}
   // What was measured inside the window under its own rules, with what is not on the disk yet. Another cohort is another experiment.
-  public ReadySum[] Of(ReadyWindow w){lock(gate)return stored.Where(s=>s.At>w.Start).Concat(pending.Values).Where(s=>s.At<w.End&&s.Cohort==w.Run.Cohort&&s.Chain==w.Chain&&(s.Strategy==""||w.Strategy==""||s.Strategy==w.Strategy)).ToArray();}
+  public ReadySum[] Of(ReadyWindow w){lock(gate)return stored.Where(s=>s.At>w.Start).Concat(pending.Values).Where(s=>s.At<w.End&&s.Cohort==w.Run.Cohort&&s.Chain==w.Chain&&Speaks(s,w)).ToArray();}
+  // Empty = the whole program. In a reconciliation the field carries the wallet: the money of the window is the one of its wallet, whatever its strategy is.
+  static bool Speaks(ReadySum s,ReadyWindow w){return s.Strategy==""||(s.Key==ReadyFeed.Reconciled?s.Strategy==w.Wallet:w.Strategy==""||s.Strategy==w.Strategy);}
   // Since the program opened. It is shown and never counts.
   public ReadySum[] Session(string chain,string cohort){lock(gate)return session.Values.Where(s=>s.Chain==chain&&s.Cohort==cohort).ToArray();}
   public HistoryEvent Close(ReadyWindow w,Dictionary<string,object> data,RunContext run){var e=new HistoryEvent{Id=History.Hash("resultado|"+w.Id),Type=Result,At=History.Text(Clock()),Run=run.Copy(),Data=data};Store.Add(e);return e;}
