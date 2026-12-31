@@ -1,6 +1,6 @@
 # Contratos da rodada P1
 
-Atualizado em 30/12/2026. Situação: **integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), em revisão**, sem merge nem publicação. [Relatório](../../REVISAO-RODADA-P1.md). As [regras da P0](CONTRACTS.md#regras-de-todos) continuam valendo todas. Aqui está só o que é novo. O código está em `src/200*`, `src/201-AcessoWeb.cs` e `src/150-Redes.cs`.
+Atualizado em 30/12/2026. Situação: **integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46) e incluída na build 529**, pelo PR 60. [Relatório](../../REVISAO-RODADA-P1.md). As [regras da P0](CONTRACTS.md#regras-de-todos) continuam valendo todas. Aqui está só o que é novo. O código está em `src/200*`, `src/201-AcessoWeb.cs` e `src/150-Redes.cs`.
 
 ## Base e entrega
 

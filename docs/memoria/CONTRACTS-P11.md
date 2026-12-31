@@ -1,6 +1,6 @@
 # Contratos da rodada P1.1
 
-Atualizado em 31/12/2026. Confiabilidade operacional e integridade financeira, pedida pelo Kauan em 30/12/2026. **Integrada e em revisão** no PR 47, sem merge, publicação, instalação nem número de build. [Relatório](../../REVISAO-RODADA-P11.md). As regras da [P0](CONTRACTS.md#regras-de-todos) e da [P1](CONTRACTS-P1.md) continuam valendo. Aqui está só o que é novo.
+Atualizado em 31/12/2026. Confiabilidade operacional e integridade financeira, pedida pelo Kauan em 30/12/2026. **Integrada** no PR 47 e incluída na build 529 (PR 60). Durante a rodada, sem merge, publicação, instalação nem número de build. [Relatório](../../REVISAO-RODADA-P11.md). As regras da [P0](CONTRACTS.md#regras-de-todos) e da [P1](CONTRACTS-P1.md) continuam valendo. Aqui está só o que é novo.
 
 ## Base e entrega
 

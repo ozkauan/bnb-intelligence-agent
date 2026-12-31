@@ -19,6 +19,7 @@ Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
+| **529** | V7.4 | **Saindo pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60)**, com merge e publicação autorizados pelo Kauan em 31/12/2026. Rodadas P1 e P1.1 e interface ZIKAO. Vale como publicada quando o canal for conferido. [Relatório](../../REVISAO-529.md) |
 | **528** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos. Ainda não instalada: o Kauan precisa confirmar |
 | 527 | V7.4 | Substituída pela 528 no canal. [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), `09ec19d`. O Kauan não confirmou a instalação |
 | **526** | V7.4 | Substituída pela 527. **É a instalada**, confirmado pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
@@ -52,23 +53,23 @@ A 528 é a versão de transição: leva o atualizador novo a quem tem o antigo. 
 
 ## Rodada P1
 
-Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência experimental. **Implementada e integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), em rascunho. Revisada pelo Claude em 31/12, no lugar do ChatGPT, e aprovada tecnicamente. Aguarda a autorização do Kauan.** Não autoriza merge, publicação nem instalação, e não tem número de build. As 13 opções vêm desligadas. Decisões idênticas às da 527, e o hash da decisão não mudou. Nada rodou na rede real.
+Autorizada pelo Kauan em 30/12/2026: confiabilidade, três redes e inteligência experimental. **Implementada e integrada no [PR 46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Sai na build 529.** As 13 opções vêm desligadas. Decisões idênticas às da 527, e o hash da decisão não mudou. Nada rodou na rede real.
 
 | Frente | Conteúdo | PR |
 |---|---|---|
-| H, integração | Tudo junto e testes conjuntos. [Relatório](../../REVISAO-RODADA-P1.md) | [46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), o único a mesclar |
+| H, integração | Tudo junto e testes conjuntos. [Relatório](../../REVISAO-RODADA-P1.md) | [46](https://github.com/ozkauan/bnb-intelligence-agent/pull/46), a integração |
 | Base | [CONTRACTS-P1](CONTRACTS-P1.md) | [38](https://github.com/ozkauan/bnb-intelligence-agent/pull/38) |
 | A a G | [Cotações](../../REVISAO-P1-COTACOES-SAIDAS.md), [scanner](../../REVISAO-P1-SCANNER.md), [operações](../../REVISAO-P1-OPERACOES.md), [execução](../../REVISAO-P1-EXECUCAO.md), [redes](../../REVISAO-P1-REDES.md), [forense](../../REVISAO-P1-FORENSE.md) e [modelos](../../REVISAO-P1-APRENDIZADO.md) | 42, 40, 45, 39, 44, 41 e 43 |
 
-**O código passa de 2 MiB.** A build 528, de transição, já está publicada. Uma versão com a P1 só chega a quem trocar o atualizador em Configurações.
+**O código passa de 2 MiB**, então a 529 só chega a quem trocar o atualizador em Configurações.
 
 ## Rodada P1.1
 
-Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), em rascunho, sobre o PR 46. Revisada pelo Claude em 31/12, no lugar do ChatGPT, e aprovada tecnicamente. Aguarda a autorização do Kauan.** Não autoriza merge, publicação nem instalação, e não tem número de build. [Relatório único](../../REVISAO-RODADA-P11.md).
+Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financeira. **Implementada e integrada no [PR 47](https://github.com/ozkauan/bnb-intelligence-agent/pull/47), sobre o PR 46, revisada e aprovada tecnicamente pelo Claude em 31/12, no lugar do ChatGPT. Sai na build 529.** [Relatório único](../../REVISAO-RODADA-P11.md).
 
 | Frente | Conteúdo | PR |
 |---|---|---|
-| F, integração | Tudo junto e testes conjuntos | 47, o único a mesclar |
+| F, integração | Tudo junto e testes conjuntos | 47 |
 | A | [Integridade financeira](../../REVISAO-P11-INTEGRIDADE.md), sempre ativa | 49 e 55 |
 | B e C | [Saídas](../../REVISAO-P11-SAIDAS.md) e [scanner](../../REVISAO-P11-SCANNER.md), **desligados** (`filas_saida` e `scanner_corrigido`) | 48, 53, 52 e 56 |
 | D e E | [Custos](../../REVISAO-P11-CUSTOS.md) e [prontidão](../../REVISAO-P11-PRONTIDAO.md) | 50, 54 e 51 |
@@ -77,7 +78,7 @@ Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O 
 
 ## Interface ZIKAO
 
-Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59), em rascunho e em revisão. Decisões idênticas às da base e mesma coorte. Só pode seguir depois do PR 47: [relatório](../../REVISAO-ZIKAO.md).
+Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59). Revisada pelo Claude e aprovada visualmente pelo Kauan em 31/12. Sai na build 529. Decisões idênticas às da base e mesma coorte: [relatório](../../REVISAO-ZIKAO.md).
 
 ## Outros pull requests abertos
 
@@ -99,8 +100,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 |---|---|---|
 | Instalar a 528 e trocar o atualizador | Kauan | Confirmar saldo, posições e horas, e só então trocar. [Relatório](../../REVISAO-INFRAESTRUTURA.md#20-publicação-da-build-528) |
 | Corrigir o atraso das saídas quando o relógio do Windows volta | Kauan | Muda o motor. Ver [BUG_HISTORY](BUG_HISTORY.md) |
-| Aceitar a rodada P1 | Kauan | Revisada e aprovada tecnicamente pelo Claude em 31/12. O defeito da execução simulada está corrigido no PR 47 |
-| Aceitar a rodada P1.1 | Kauan | Revisada pelo Claude em 31/12, no lugar do ChatGPT: [seção 14](../../REVISAO-RODADA-P11.md#14-revisão-do-claude) |
+| Instalar a 529 | Kauan | Depois da 528 e da troca do atualizador. [Passos](../../REVISAO-529.md#5-como-atualizar) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |
 | Rodada depois da P1 | Kauan | D4 a D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
@@ -125,6 +125,6 @@ Feitas pelo ChatGPT na aprovação da 524 e registradas a pedido do Kauan em 27/
 ## O que ainda não foi provado
 
 - 72 horas seguidas de uso real em qualquer build.
-- Comportamento das builds 524 a 528 com as fontes reais por tempo longo. Os testes usam servidor simulado.
+- Comportamento das builds 524 a 529 com as fontes reais por tempo longo. Os testes usam servidor simulado.
 - A sincronização automática do relógio do Windows. Na publicação da 524 a hora foi acertada, e a sincronização automática ficou pendente.
 - Rentabilidade. A amostra é pequena demais para qualquer conclusão.

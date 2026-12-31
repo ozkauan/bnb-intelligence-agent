@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 30/12/2026, sobre a build 527 e as rodadas ainda não publicadas.
+Atualizado em 31/12/2026, sobre a build 529.
 
 ## Visão geral
 
@@ -8,7 +8,7 @@ Um único executável WinForms, em C# 5 e .NET Framework 4.5 ou mais novo. O có
 
 **Por que um arquivo só:** o atualizador baixa o código-fonte assinado, confere hash e versão e compila na máquina do usuário, com referências fixas. Por isso não há NuGet, WPF nem WebView2.
 
-**Atualizador e canal** (rodada de infraestrutura, ainda não publicada). O código fica em `atualizador/`, e os testes em `tests/atualizador/`.
+**Atualizador e canal** (desde a 528). O código fica em `atualizador/`, e os testes em `tests/atualizador/`.
 
 | | Atualizador antigo | Atualizador 2 |
 |---|---|---|
@@ -60,8 +60,8 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `97`, `98` | Laboratório de estratégias |
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
 | `140` a `142` | Atualizador novo embutido e a troca dele. `140` é gerado por `atualizador/embutir.ps1` |
-| `136` a `139`, `150` a `229` | Rodada P1, ainda não publicada: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
-| `164`, `175`, `202`, `230` a `233` | Rodada P1.1, ainda não publicada, só medem: evidências das saídas, conta das operações encerradas, fatos da prontidão e a aba Prontidão |
+| `136` a `139`, `150` a `229` | Rodada P1, na 529: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
+| `164`, `175`, `202`, `230` a `233` | Rodada P1.1, na 529, só medem: evidências das saídas, conta das operações encerradas, fatos da prontidão e a aba Prontidão |
 | `182`, `183`, `240`, `241`, `250`, `251` | Rodada P1.1, **parte da decisão**: scanner corrigido, diário financeiro, opções do motor e filas. `162` também passou para ela. Ver [CONTRACTS-P11](CONTRACTS-P11.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 

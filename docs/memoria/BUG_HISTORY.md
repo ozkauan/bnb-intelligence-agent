@@ -19,6 +19,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | A aba Estratégias trata amostra incompleta como completa | 524 | Só o laboratório. Corrigido no PR 16 |
 | Atraso de cerca de 2 s na abertura do programa | 521 e 524 | Causa não investigada a fundo |
 | O grupo de teste `impostos` falhou uma vez e não repetiu | Testes | Causa não provada. O teste passou a mostrar o estado da fonte |
+| `p1.1 scanner mesmas regras` falha com a máquina carregada ou a página lenta | Testes, e a coluna de motivo de `motor_experimental.csv` com `scanner_corrigido` ligado | **Causa provada** em 31/12/2026: o modelo do scanner atual não conta a demora da página, e três ciclos caem em cima do limite de 90 s. Nenhum julgamento muda. Corrigir o modelo antes de ligar a opção. [Medidas](../../REVISAO-529.md#4-o-teste-instável-p11-scanner-mesmas-regras) |
 | O grupo de teste `526 marcadores e operacoes` falhava às vezes com a máquina ocupada | Testes | **Corrigido** na rodada P1. O teste lia as marcas antes de gravados os eventos que a leitura das sessões antigas põe na fila. Provado com um atraso forçado |
 
 Já corrigidos e publicados: cotação repetida em compra e venda e relógio errado (524), relatórios posteriores ao corte no ZIP, medianas do Shadow sem as perdas quase totais e contrato comprado contado como rejeição (526).
@@ -36,6 +37,8 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 | O simulador de execução (P1, nunca publicado) ignorava a taxa mínima da curva da Four.meme e errava em mais onze pontos. O limite "o impacto fica no pool" chegava a mostrar lucro numa retirada de liquidez | Conta sem referência independente. [Lista](../../REVISAO-P11-CUSTOS.md#defeitos-e-lacunas-do-simulador). Teste `p1.1 custos referencia` |
 | Depois da perda de todos os registros, exportar para a pasta antiga apagava a última cópia das tabelas. Já existia na 527 | A base nova recomeça do número 1 e não tem salto. Teste `aprendizado ultima copia` |
 | Manifesto antigo ou trocado tornava provisório um estudo que perdeu `cortes.json` | O relatório de prontidão só era lido sem o manifesto |
+
+## Corrigidos na 529
 
 Integridade financeira, rodada P1.1 (`src/240`, `src/241`), grupos `p1.1 integridade`. Relatório: [REVISAO-P11-INTEGRIDADE](../../REVISAO-P11-INTEGRIDADE.md).
 
