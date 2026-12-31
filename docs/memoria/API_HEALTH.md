@@ -30,8 +30,8 @@ Cerca de 9 horas da 521, só chamadas que saíram pela rede.
 | Honeypot.is | 0,8 | 6 | Não publicado | Desconhecida |
 | PublicNode | 3,4 | 21 | Não publica | Desconhecida |
 
-Não aumente o uso da GeckoTerminal: o limite sem chave é de cerca de 5 por minuto e varia, e o agente permite até 6. O scanner experimental da P1, desligado, não a consulta: usa até 3 pedidos por minuto ao DEX Screener, pela parte dos estudos, e 3 à cadeia. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
-Em outra medida da 521, de cerca de 26 horas, o DEX Screener chegou a 36 por minuto sem nenhum HTTP 429, e a GeckoTerminal recusou 79 consultas. Latência p50, p95 e p99, em ms: DEX Screener 170, 227 e 396; PublicNode 143, 313 e 668; GoPlus 347, 736 e 1.006; GeckoTerminal 219, 430 e 531.
+O scanner experimental da P1, desligado, não consulta a GeckoTerminal: usa até 3 pedidos por minuto ao DEX Screener, pela parte dos estudos, e 3 à cadeia. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
+Em outra medida da 521, de cerca de 26 horas, o DEX Screener chegou a 36 por minuto sem nenhum HTTP 429. A GeckoTerminal recusou 79 consultas, 78 delas em uma sessão de uma build antiga, sem o limitador atual. Com ele, foi uma em cerca de 1.630. Latência p50, p95 e p99, em ms: DEX Screener 170, 227 e 396; PublicNode 143, 313 e 668; GoPlus 347, 736 e 1.006; GeckoTerminal 219, 430 e 531.
 
 Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minuto e varia com a carga](https://docs.coingecko.com/docs/keyless-public-api). O motor pode pedir 6, e os estudos ficam com 1. Fontes e detalhes em [REVISAO-INTEGRACAO](../../REVISAO-INTEGRACAO.md), seção 5.
 

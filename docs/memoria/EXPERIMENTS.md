@@ -67,6 +67,18 @@ Medidas sobre registros da 521 ou simuladas. O candidato ainda não rodou na red
 
 Relatório: [scanner](../../REVISAO-P1-SCANNER.md).
 
+### Rodada P1.1, scanner corrigido
+
+Opção `scanner_corrigido`, desligada de fábrica. Só simulação e registros da 521.
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| S1 | Baixar a página de pools novos a cada 120 s antecipa a primeira cotação sem pedidos a mais | Confirmada **só na simulação**: mediana de cerca de 120 s para 77 s | Ligar a opção e comparar coortes |
+| S5 | O corte de 30 linhas sem liquidez esconde tokens recém-pedidos | Inconclusiva: 126 tokens em condição de ter sido cortados | Não se sabe se a fonte tinha preço |
+| S9 | A página de tendência merece o mesmo ritmo | **Refutada**, exploratória: cerca de 1,4% dos que passaram no filtro de mercado | Repetir em amostra nova |
+
+Os 17 vetores do laboratório 44 do Duet não estão no projeto e não foram reproduzidos. Relatório: [scanner corrigido](../../REVISAO-P11-SCANNER.md).
+
 ### Rodada P1, sinais forenses
 
 Regras F1, medidas em 30/12/2026 sobre cotações gravadas da 521: 1.812 pools, com a última sessão separada para a validação. O colapso é o que a fonte mostrou, **sem prova na cadeia**. Nenhum sinal tem 30 grupos independentes de cada lado, e nenhum vira bloqueio.

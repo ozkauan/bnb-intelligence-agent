@@ -124,7 +124,7 @@ Ida e volta com preço parado, sem imposto, em pool de US$ 50 mil. É a conta ex
 | US$ 1.000 | 10,62% | 9,61% | 11,32% | 9,76% |
 
 - Com um terminal que cobra 1% por lado, o custo na BNB em US$ 5 volta a 4,66%.
-- **Três carteiras de US$ 100 no mesmo pool** pagam 6,24% cada, e não 3,25%. O motor trata cada carteira sozinha.
+- **Três carteiras de US$ 100 no mesmo pool** pagam 4,75% em média, e não 3,25%. A última da fila paga 6,24%. (Corrigido na P1.1: aqui dizia que cada uma pagava 6,24%.) O motor trata cada carteira sozinha.
 - Rede cheia e uma tentativa perdida por lado levam US$ 5 a 13,98%.
 - Custo menor não é vantagem. A amostra real com custos gravados é de três operações.
 
