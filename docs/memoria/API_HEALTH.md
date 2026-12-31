@@ -16,6 +16,7 @@ Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial ant
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
 | `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
 | `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
+| DEX Screener, estudo `depois_da_venda` (P2) | Preço na BNB depois da venda ou da recusa, até 12 pedidos por minuto pela cota dos estudos | Não | O horizonte fica sem resposta. O motor não é afetado |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido

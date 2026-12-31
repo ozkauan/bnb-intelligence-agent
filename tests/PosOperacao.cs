@@ -61,6 +61,7 @@ namespace BNBIntelligence {
    var dead=PostCase.Start(PosEntry());dead.Sell(PosSale(0,PosDay.AddMinutes(5),.8,3.84));dead.Take(new PostReading{At=PosDay.AddMinutes(10),Liquidity=0});dead.Take(new PostReading{At=PosDay.AddMinutes(11),Liquidity=0});dead.After.Settle(PosDay.AddDays(3));Check(PostReview.Exit(dead)==ExitResult.AvoidedLoss&&Same(PostReview.HeldAt(dead,60).Value,-5),"o mercado que esvaziou depois da venda");
    var drained=PostCase.Start(PosEntry());var lost=PosSale(0,PosDay.AddMinutes(5),0,0);lost.Drained=true;Check(TradeFeed.Flaw(lost)==null,"pool vazio");drained.Sell(lost);Check(drained.Done&&PostReview.Exit(drained)==ExitResult.Unknown&&drained.Net==-5&&PostReview.Of(drained).Single(f=>f.Code=="liquidez_caiu").Hit==true,"perda total por liquidez");
    Func<PostCase,string,PostFinding> f0=(x,k)=>PostReview.Of(x).Single(f=>f.Code==k);
+   Check(PostReview.Fall(PosClosed(0,1.5,.8))=="nenhuma"&&PostReview.Fall(c).StartsWith("-")&&PostReview.Rise(c).StartsWith("+"),"quem nunca caiu abaixo da compra nao mostra uma queda positiva: "+PostReview.Fall(PosClosed(0,1.5,.8))+" "+PostReview.Rise(c));
    // Costs
    var dear=PosClosed(1,1.03,1);Check(f0(dear,"custo_inviabilizou").Hit==true&&f0(dear,"custo_inviabilizou").Nature==Basis.Fact&&f0(c,"custo_inviabilizou").Hit==false,"preco deu ganho e o custo virou prejuizo: "+f0(dear,"custo_inviabilizou").Text);var hole=PosClosed(1,1.03,1,null,e=>e.Costs.Impact=null);Check(f0(hole,"custo_inviabilizou").Hit==null&&hole.Costs==null,"falta uma parte do custo: desconhecido");
    // Late entry
@@ -194,6 +195,15 @@ namespace BNBIntelligence {
    // Opened again: the position that the desk publishes a second time is the same one.
    int before=k.Of(chain).Cases().Length;w.Desk=null;NetDesks.Reset();Check(before==1&&k.Of(chain==Chains.Solana?Chains.Ethereum:Chains.Solana).Cases().Length==0,"nada na outra rede");TradeFeed.Publish(new TradeEntry{Asset=c.Entry.Asset,Cohort=c.Entry.Cohort,Wallet=c.Entry.Wallet,PositionId=c.Entry.PositionId,Reason="reabertura do programa",DecidedAt=c.Entry.At,At=c.Entry.At,Price=c.Entry.Price,Spent=c.Entry.Spent,Quantity=c.Entry.Quantity});k.Turn(false);var same=k.Of(chain).Cases().Single();Check(same.Closed.HasValue&&same.Entry.Reason!="reabertura do programa","reabrir nao cria outra compra nem apaga o motivo");k.Close();
   });}
+
+  // Invented operations, for the pictures of the page.
+  void DemoPost(int page,int chain=1){
+   Studies.Use(null);SpareWeb.Now=new NetWorld{Now=DateTime.UtcNow}.Web;PostTick(DateTime.UtcNow);string id=PostChains[chain];var s=post.Of(id);for(int i=0;i<200&&!s.Loaded;i++)PosPump(20);var from=DateTime.UtcNow.AddHours(-9);var luck=new Random(5);string[] names={"LUME","ORBITA","NIMBO","TATU","FAROL","PIPA"};
+   for(int i=0;i<26;i++){double sell=i%3==0?1.55:.78+luck.NextDouble()*.1,after=new[]{.5,1.4,1.02,.9}[i%4];var at=from.AddMinutes(i*15);var e=PosEntry(i,at,chain==0?ActiveCohort():id+" P2 demonstração",id);e.Symbol=names[i%6];e.DecisionPrice=i%5==0?.92:1;e.Traits[TradeTraits.Volume]=i%3==0?9000+i*50:1500+i*20;e.Traits[TradeTraits.Change]=5+luck.Next(40);e.Traits[TradeTraits.Unknowns]=i%4==1?1:0;s.Take(e);for(int m=1;m<9;m++)s.Take(PosMark(e.Asset,at.AddMinutes(m),1+(sell-1)*m/9+luck.NextDouble()*.05,20000,-.4+m*.05,e.PositionId));var x=PosSale(i,at.AddMinutes(10),sell,4.9*sell-.08,true,null,id);x.Reason=sell>1?"Trailing stop":"Stop loss";s.Take(x);foreach(int m in new[]{5,15,30,60})s.Take(PosMark(e.Asset,at.AddMinutes(10+m).AddSeconds(20),sell*(1+(after-1)*m/60)));}
+   for(int i=40;i<70;i++){var no=PosNo(i,from.AddMinutes(i),i%4!=0,i%4==0?RefusalKind.Safety:RefusalKind.Market,i%4==0?"Concentracao acima do limite":i%4==1?"Volume abaixo do minimo":"Oportunidade abaixo do minimo",5,chain==0?ActiveCohort():id+" P2 demonstração");no.Asset=PosAsset(i,id);s.Take(no);foreach(int m in PostRefusal.AfterMinutes.Where(m=>m<=240))s.Take(PosMark(no.Asset,no.At.AddMinutes(m).AddSeconds(20),i%5==0?1.8:i%5==1?.6:1.05));}
+   for(int i=0;i<540*6;i++)s.Beat(from.AddSeconds(i*10));post.Turn(true);
+   Go("Redes");netSections.Index=netPages.FindIndex(x=>x.Title=="Análise");postChain.SelectedIndex=chain;for(int i=0;i<100&&postBusy;i++)PosPump(20);postPages.Index=page;postStamp=null;RenderPost();for(int i=0;i<100&&postBusy;i++)PosPump(20);PosPump(150);
+  }
 
   static void PosScreen(FakeNet net){
    P2Clean();Studies.Use(null);string data=NewFolder();var w=new NetWorld{Now=DateTime.UtcNow};SpareWeb.Now=w.Web;w.Web.At=null;
