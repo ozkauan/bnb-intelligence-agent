@@ -73,7 +73,7 @@ namespace BNBIntelligence {
   static readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
   sealed class Mark {public double Opened,Audited=double.NegativeInfinity,PricedAt,Doubt=double.NegativeInfinity,LastPeak;public DateTime PriceAt;public double? Price,Net;public string Origin,Why,Critical,WhyTold;public bool Stuck,Isolated;public int Empty;public NetQuote Quote;public NetFill Fill;}
   sealed class Watch {public NetSeen Seen;public NetLook Look;public NetQuote Last;public double Since,Planned,Asked=double.NegativeInfinity;public bool Queue;public DateTime Decided;public SafetyVerdict Safety;}
-  sealed class Told {public double At;public string What;}
+  sealed class Told {public double At;public string What;public bool Safety;}
   // cost = asks the network what a trade costs; it waits for the internet.
   public NetTrader(string chain,string folder,string build,NetRules rules,Func<double?,NetCost> cost,Func<DateTime> utc=null,Func<double> mono=null){Chain=chain;this.rules=rules;this.cost=cost;this.utc=utc??(()=>DateTime.UtcNow);this.mono=mono??(()=>since.Elapsed.TotalSeconds);Book=new NetBook(chain,folder,build);}
   string Name{get{return Chains.Find(Chain).Name;}}
@@ -177,7 +177,7 @@ namespace BNBIntelligence {
   }
   // The cost of the network has to be read, and recent, to buy.
   NetGate Spend(NetQuote q,double? buyTax,double? sellTax,NetRules r){
-   if(charge==null||!charge.Measured||mono()-chargeAt>CostMinutes*60)return new NetGate(RefusalKind.Data,"Custo da rede ainda não lido",true);var buy=NetMath.Buy(r.Entry,q,buyTax,charge,r.SlipPct);if(!buy.Ok)return new NetGate(buy.Why.Contains("cobra mais")?RefusalKind.Cost:RefusalKind.Data,"Compra sem conta possível: "+buy.Why);
+   if(charge==null||!charge.Measured||mono()-chargeAt>CostMinutes*60)return new NetGate(RefusalKind.Data,"Custo da rede ainda não lido",true);var buy=NetMath.Buy(r.Entry,q,buyTax,charge,r.SlipPct);bool dear=!buy.Ok&&buy.Why.Contains("cobra mais");if(!buy.Ok)return new NetGate(dear?RefusalKind.Cost:RefusalKind.Data,"Compra sem conta possível: "+buy.Why,!dear); // what is missing may still arrive, and a wait is not a refusal
    double? round=NetMath.RoundTripPct(r.Entry,q,buyTax,sellTax,charge,r.SlipPct);return !round.HasValue?new NetGate(RefusalKind.Data,"Custo de ida e volta desconhecido"):round>=r.Stop?new NetGate(RefusalKind.Cost,"Custo de ida e volta maior que o stop: "+round.Value.ToString("0.#",CultureInfo.InvariantCulture)+"%"):null;
   }
   // An order needs two more quotes that are really new: one to confirm it and another one to fill it. Everything is checked again each time.
@@ -217,9 +217,9 @@ namespace BNBIntelligence {
   }
   static Dictionary<string,string> Labels(AssetKey k,NetLook x){var d=new Dictionary<string,string>{{"dex",k.Dex}};if(x!=null&&x.Profile!=null)d["perfil"]=x.Profile.Name;if(x!=null&&x.Setup!=null)d["setup"]=x.Setup;if(x!=null&&x.Structure!=null)d["grafico"]=x.Structure;return d;}
   void Drop(Watch w,params NetGate[] why){lock(gate)if(!watches.Remove(w))return;Refuse(w.Seen,w.Look,w.Safety,why.ToList(),true);}
-  // A refusal is told once for each reason. What only waits for time is not a refusal.
+  // A refusal is told once for each reason. What only waits for time is not a refusal. The audit is always told: a reason of the market from before never hides it.
   void Refuse(NetSeen s,NetLook look,SafetyVerdict v,List<NetGate> gates,bool order=false){
-   if(!order&&gates.All(g=>g.Wait))return;string id=s.Key.ToString(),what=string.Join("|",gates.Select(g=>Kind(g.Text)));lock(gate){Told t;if(told.TryGetValue(id,out t)&&(t.What==what||!order&&mono()-t.At<RepeatMinutes*60))return;if(told.Count>5000)told.Clear();told[id]=new Told{At=mono(),What=what};}
+   if(!order&&gates.All(g=>g.Wait))return;bool safety=gates.Any(g=>g.Kind==RefusalKind.Safety);string id=s.Key.ToString(),what=string.Join("|",gates.Select(g=>Kind(g.Text)));lock(gate){Told t;if(told.TryGetValue(id,out t)&&(t.What==what||!order&&!(safety&&!t.Safety)&&mono()-t.At<RepeatMinutes*60))return;if(told.Count>5000)told.Clear();told[id]=new Told{At=mono(),What=what,Safety=safety};}
    var q=s.Quote;var f=new TradeRefusal{Asset=s.Key,Cohort=Cohort,Wallet=Wallet,Strategy=look.Setup,Symbol=q==null?null:q.Symbol,At=utc(),PairCreatedAt=s.Created,Price=q!=null&&q.Usable?q.Price:null,Liquidity=look.Liquidity,Reasons=gates.Select(g=>new RefusalReason{Kind=g.Kind,Text=g.Text,Code=Rejections.Filter(Kind(g.Text))}).ToList(),Pool=OrderPool.Of(q),Audited=v==null?(bool?)null:v.Allows(s.Key,utc()),Labels=Labels(s.Key,look)};if(q!=null){f.Traits=Traits(q,look,v);double? round;if(f.Traits.TryGetValue(TradeTraits.RoundTrip,out round)&&round>=0)f.RoundTripPct=round;}TradeFeed.Publish(f);
   }
 
