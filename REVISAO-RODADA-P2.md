@@ -76,6 +76,8 @@ Outra conversa do Claude, que não escreveu este código, revisou o conjunto e a
 | Livro de zero byte deixava a carteira ilegível para sempre | Queda de energia na criação | Só esse caso, sem cópia e sem evidência anterior, começa de novo | `vazio` |
 | O bloqueio depois de um dano podia se perder | A linha era gravada depois da recuperação, e uma recusa do disco a perdia | **Confirmado.** O bloqueio entra na mesma gravação da recuperação | `bloqueio` |
 
+Um décimo ponto apareceu na suíte do Windows em `a7af5e3`, e existia antes da revisão. A análise só guardava o primeiro preço visto se ele viesse **antes** da compra. O relógio do Windows anda em passos de cerca de 16 ms, e a cotação e a compra podem ficar com a mesma hora. Aí o primeiro preço se perdia, só no registro da análise. Agora a mesma hora vale. O teste `p2 analise janela` força o empate: falha em `a7af5e3` e passa agora.
+
 Nenhum parâmetro, limite ou critério mudou, e nenhum teste antigo mudou o que confere. No PumpSwap, a venda com pouca liquidez dá um pouco mais que a conta feita só com o saldo declarado (US$ 0,48 contra 0,43, com US$ 0,50 no lado que paga). A diferença é a reserva virtual desse formato, reduzida na mesma proporção.
 
 ## 6. O que foi testado
@@ -83,8 +85,8 @@ Nenhum parâmetro, limite ou critério mudou, e nenhum teste antigo mudou o que 
 | Verificação | Resultado |
 |---|---|
 | Decisões do motor contra a 529 | Idênticas, 84.076 linhas |
-| Suíte completa no Linux, com as correções da revisão | 489 grupos, 375.378 verificações, sem falhas |
-| Suíte completa no Windows | Sem falhas em `c49ad3f`. O resultado do commit final está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66) |
+| Suíte completa no Linux em `a7af5e3`, antes do décimo ponto | 489 grupos, 375.378 verificações, sem falhas |
+| Suíte completa no Windows | Sem falhas em `c49ad3f`. Um grupo falhou em `a7af5e3`, com causa achada e corrigida (seção 5). O resultado do commit final está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66) |
 | Conjunto: scanner, auditoria, ciclo e registro reais, com sites fictícios | `p2 conjunto`: compra, parcial, reabertura no meio, trailing, registro igual à carteira, recusa, rede fora do ar e gas alto |
 | Telas | Conferidas em imagem a 1366 e 1920 |
 

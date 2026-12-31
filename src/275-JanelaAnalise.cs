@@ -43,7 +43,7 @@ namespace BNBIntelligence {
      if(t.Side==Ledger.Purchase){
       var f=p!=null?p.Facts:s!=null?s.Facts:null;Token live;tokens.TryGetValue(t.Address,out live);
       var e=PostBnb.Entry(pair.Key,t,p!=null?p.EntryPair:s!=null?s.Pair:null,p!=null?p.EntryDex:s!=null?s.Dex:null,f,now&&live!=null?live.Creator:null,p!=null?StudyRules.Duration(p.MaxMinutes):0,p!=null&&p.EntryLiquidity>0?p.EntryLiquidity:s!=null?s.EntryLiquidity:null,now?ActiveCohort():PostBnb.OldCohort(t.Engine,f==null?null:f.Config),now?null:"histórico da carteira");if(e==null){if(now)k.Of(Chains.Bsc).Count("compras sem preço ou custo registrado");continue;}
-      PostSeenPrice first;if(now&&postFirst.TryGetValue(e.Asset.Address,out first)&&first.At<e.At){e.DiscoveryPrice=first.Price;e.DiscoveredAt=first.At;}TradeFeed.Publish(e);if(!now&&p!=null)k.Hear(PostOpenPast(pair.Key,p));
+      PostSeenPrice first;if(now&&postFirst.TryGetValue(e.Asset.Address,out first)&&first.At<=e.At){e.DiscoveryPrice=first.Price;e.DiscoveredAt=first.At;}TradeFeed.Publish(e);if(!now&&p!=null)k.Hear(PostOpenPast(pair.Key,p));
      }else if(t.Side==Ledger.Sale){bool drained=s!=null?s.Drained:(t.Thesis??"").Contains("liquidez zerada");var x=PostBnb.Sale(pair.Key,t,t.OutcomePnl.HasValue&&s!=null?s.ExitLiquidity:null,drained);if(x==null)continue;TradeFeed.Publish(x);if(!now&&x.Final&&s!=null)k.Hear(PostBnb.Past(s));}
     }
     postRead[pair.Key]=Tuple.Create(h.Count,h.Count==0?null:h[h.Count-1]);
