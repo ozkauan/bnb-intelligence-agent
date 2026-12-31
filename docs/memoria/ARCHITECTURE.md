@@ -105,6 +105,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
+| `InterfaceZikao` | Marca, F12, pausas, navegação, janelas pequenas e telas vazias. `--janela pasta` abre a janela com a escala real do Windows |
 | `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |
 | `ContratosP1`, `IntegracaoP1` e os de cada frente | Rodada P1. Grupos `p1 `. Os `p1 conjunto` ligam tudo ao mesmo tempo |
 | `ContratosP11`, `IntegracaoP11`, `Integridade11`, `Saidas*`, `DescobertaPlano*`, `Custos*`, `Prontidao*` | Rodada P1.1. Grupos `p1.1 `. A conta dos custos tem uma referência à parte em `tests/referencia/` |

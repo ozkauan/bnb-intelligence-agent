@@ -75,6 +75,10 @@ Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financ
 
 Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O hash da decisão mudou, com prova registrada. Ligar uma opção abre outra coorte. Nada rodou na rede real. Os laboratórios 43 a 47 do Duet foram conferidos em C#: [resultado](../../REVISAO-RODADA-P11.md#6-laboratórios-43-a-47-do-duet).
 
+## Interface ZIKAO
+
+Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre o PR 47, no [PR 59](https://github.com/ozkauan/bnb-intelligence-agent/pull/59), em rascunho e em revisão. Decisões idênticas às da base e mesma coorte. Só pode seguir depois do PR 47: [relatório](../../REVISAO-ZIKAO.md).
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
