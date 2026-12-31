@@ -83,6 +83,14 @@ namespace BNBIntelligence {
    Theme.Scale=1;
   }
   // A source that fails is always in the bar at the bottom, whatever the width, the scale and the other texts.
+  // A page that starts to scroll one way does not get the bar of the other way.
+  static void OneBarTest(){
+   using(var f=new Form{FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,Size=new Size(900,700)}){
+    var tall=new ScrollPage(new Panel(),500){Dock=DockStyle.None,Bounds=new Rectangle(0,0,400,600)};var wide=new WidePage(new Panel(),500){Dock=DockStyle.None,Bounds=new Rectangle(410,0,480,600)};f.Controls.Add(tall);f.Controls.Add(wide);f.Show();Application.DoEvents();
+    for(int turn=0;turn<2;turn++){
+     tall.Height=300;wide.Width=300;Application.DoEvents();Check(tall.VerticalScroll.Visible&&!tall.HorizontalScroll.Visible&&tall.Controls[0].Width==400-SystemInformation.VerticalScrollBarWidth,"pagina alta so com a barra vertical, volta "+turn);Check(wide.HorizontalScroll.Visible&&!wide.VerticalScroll.Visible&&wide.Controls[0].Height==600-SystemInformation.HorizontalScrollBarHeight,"tabela larga so com a barra horizontal, volta "+turn);
+     tall.Height=600;wide.Width=510;Application.DoEvents();Check(!tall.VerticalScroll.Visible&&!tall.HorizontalScroll.Visible&&tall.Controls[0].Width==400,"pagina que cabe nao tem barra, volta "+turn);Check(!wide.VerticalScroll.Visible&&!wide.HorizontalScroll.Visible&&wide.Controls[0].Height==600,"tabela que cabe nao tem barra, volta "+turn);}}
+  }
   static void SourcesBarTest(){
    var names=new[]{new[]{"DEX Screener","DEX"},new[]{"GoPlus","GoPlus"},new[]{"Honeypot.is","Honeypot"},new[]{"GeckoTerminal","Gecko"},new[]{"RPC BNB","RPC"}};var states=new[]{SourceState.Limited,SourceState.Down,SourceState.Stale};
    foreach(double scale in new[]{1,1.25}){Theme.Scale=(float)scale;foreach(int w in new[]{1080,1366,1536,1920})using(var bar=new StatusBar{Dock=DockStyle.None,Width=w})using(var b=new Bitmap(w,bar.Height))for(int mask=0;mask<32;mask++){
@@ -143,7 +151,7 @@ namespace BNBIntelligence {
     f.closing=true;}
   }
   public static void Zikao(){
-   BrandTest();TipTest();EmptyTest();using(var f=Window(1366,768,1,60)){f.Show();NavigationTest(f);PaintTest(f);ClickTest(f);StopTest(f);PauseTest(f);LateTest(f);DockTest(f);PanelTest(f);ResizeTest(f);f.closing=true;}SourcesBarTest();SourcesPageTest();EquityNoteTest();
+   BrandTest();TipTest();EmptyTest();using(var f=Window(1366,768,1,60)){f.Show();NavigationTest(f);PaintTest(f);ClickTest(f);StopTest(f);PauseTest(f);LateTest(f);DockTest(f);PanelTest(f);ResizeTest(f);f.closing=true;}OneBarTest();SourcesBarTest();SourcesPageTest();EquityNoteTest();
   }
  }
 }

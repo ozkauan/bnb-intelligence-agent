@@ -55,9 +55,10 @@ namespace BNBIntelligence {
  public sealed class ScrollPage:Panel {
   readonly Control inner;int least;
   public ScrollPage(Control body,int height){inner=body;least=height;Dock=DockStyle.Fill;BackColor=Theme.Bg;Margin=new Padding(0);AutoScroll=true;body.Dock=DockStyle.None;Controls.Add(body);Theme.DarkScroll(this);}
+  // The content gives way to a bar before the bar appears. Later, Windows would ask for the other bar too and keep it.
   public void Least(int height){if(least==height)return;least=height;PerformLayout();}
   protected override void OnLayout(LayoutEventArgs e){
-   if(inner!=null&&ClientSize.Width>0){int h=Theme.S(least);bool scrolls=h>Height;var size=new Size(0,scrolls?h:0);if(AutoScrollMinSize!=size)AutoScrollMinSize=size;if(AutoScroll!=scrolls)AutoScroll=scrolls;}
+   if(inner!=null&&ClientSize.Width>0){int h=Theme.S(least);bool scrolls=h>Height;int fit=Width-(scrolls?SystemInformation.VerticalScrollBarWidth:0);if(inner.Width>fit)inner.Width=fit;var size=new Size(0,scrolls?h:0);if(AutoScrollMinSize!=size)AutoScrollMinSize=size;if(AutoScroll!=scrolls)AutoScroll=scrolls;}
    base.OnLayout(e);if(inner==null||ClientSize.Width<=0)return;int bar=Theme.S(least)>Height?SystemInformation.VerticalScrollBarWidth:0;var at=new Rectangle(0,AutoScrollPosition.Y,Width-bar,Math.Max(ClientSize.Height,Theme.S(least)));if(inner.Bounds!=at)inner.Bounds=at;
   }
   // The page never jumps to the control that takes the focus: every part of it is reached by scrolling.
@@ -69,8 +70,8 @@ namespace BNBIntelligence {
   readonly Control inner;readonly int least;
   public WidePage(Control body,int width){inner=body;least=width;Dock=DockStyle.Fill;BackColor=Theme.Panel;Margin=new Padding(0);AutoScroll=true;body.Dock=DockStyle.None;Controls.Add(body);Theme.DarkScroll(this);}
   protected override void OnLayout(LayoutEventArgs e){
-   if(inner==null||Width<=0){base.OnLayout(e);return;}int w=Theme.S(least);bool scrolls=w>Width;var size=new Size(scrolls?w:0,0);if(AutoScrollMinSize!=size)AutoScrollMinSize=size;if(AutoScroll!=scrolls)AutoScroll=scrolls;base.OnLayout(e);
-   var at=new Rectangle(AutoScrollPosition.X,0,Math.Max(Width,w),Math.Max(1,Height-(scrolls?SystemInformation.HorizontalScrollBarHeight:0)));if(inner.Bounds!=at)inner.Bounds=at;
+   if(inner==null||Width<=0){base.OnLayout(e);return;}int w=Theme.S(least);bool scrolls=w>Width;int fit=Math.Max(1,Height-(scrolls?SystemInformation.HorizontalScrollBarHeight:0));if(inner.Height>fit)inner.Height=fit;var size=new Size(scrolls?w:0,0);if(AutoScrollMinSize!=size)AutoScrollMinSize=size;if(AutoScroll!=scrolls)AutoScroll=scrolls;base.OnLayout(e);
+   var at=new Rectangle(AutoScrollPosition.X,0,Math.Max(Width,w),fit);if(inner.Bounds!=at)inner.Bounds=at;
   }
   protected override Point ScrollToControl(Control c){return DisplayRectangle.Location;}
  }
