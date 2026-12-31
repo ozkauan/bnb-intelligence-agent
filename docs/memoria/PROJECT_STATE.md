@@ -68,11 +68,11 @@ Pedida pelo Kauan em 30/12/2026: confiabilidade operacional e integridade financ
 | Frente | Conteúdo | PR |
 |---|---|---|
 | F, integração | Tudo junto e testes conjuntos | 47, o único a mesclar |
-| A | [Integridade financeira](../../REVISAO-P11-INTEGRIDADE.md), sempre ativa | 49 |
-| B e C | [Saídas](../../REVISAO-P11-SAIDAS.md) e [scanner](../../REVISAO-P11-SCANNER.md), **desligados** (`filas_saida` e `scanner_corrigido`) | 48 e 52 |
-| D e E | [Custos](../../REVISAO-P11-CUSTOS.md) e [prontidão](../../REVISAO-P11-PRONTIDAO.md) | 50 e 51 |
+| A | [Integridade financeira](../../REVISAO-P11-INTEGRIDADE.md), sempre ativa | 49 e 55 |
+| B e C | [Saídas](../../REVISAO-P11-SAIDAS.md) e [scanner](../../REVISAO-P11-SCANNER.md), **desligados** (`filas_saida` e `scanner_corrigido`) | 48, 53, 52 e 56 |
+| D e E | [Custos](../../REVISAO-P11-CUSTOS.md) e [prontidão](../../REVISAO-P11-PRONTIDAO.md) | 50, 54 e 51 |
 
-Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O hash da decisão mudou, com prova registrada. Ligar uma opção abre outra coorte. Nada rodou na rede real, e os laboratórios 43 a 47 do Duet não estão no projeto.
+Com as opções desligadas, decisões idênticas às da 527 e a mesma coorte. O hash da decisão mudou, com prova registrada. Ligar uma opção abre outra coorte. Nada rodou na rede real. Os laboratórios 43 a 47 do Duet foram conferidos em C#: [resultado](../../REVISAO-RODADA-P11.md#6-laboratórios-43-a-47-do-duet).
 
 ## Outros pull requests abertos
 

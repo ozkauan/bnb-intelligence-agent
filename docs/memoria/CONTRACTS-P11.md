@@ -6,7 +6,7 @@ Atualizado em 31/12/2026. Confiabilidade operacional e integridade financeira, p
 
 - **Base e integração:** `claude/project-thread-0xb81h`, criada de `5c98c35`, a ponta do PR 46. O commit dos contratos é a base; depois dele, a mesma branch recebe as frentes prontas. Os PRs 37 e 46 não recebem nada desta rodada.
 - **Cada frente:** uma branch e um PR em rascunho, com base nessa branch. Ninguém além da integração faz push nela. Defeito achado na junção volta para a frente dona.
-- Material do Claude Duet (laboratórios 43 a 47): não está no projeto. Sem ele, escreva no relatório o que falta e siga com o que dá para provar aqui. Nunca suponha um vetor ou um resultado que ninguém leu.
+- Material do Claude Duet (laboratórios 43 a 47): chegou em 30/12/2026, depois das frentes prontas. Cada uma repetiu em C# a parte dela, em um PR novo sobre a integração. É evidência a conferir, e não especificação. O pacote fica nos arquivos do projeto do Kauan, fora do repositório.
 
 ## Quem cuida de quê
 

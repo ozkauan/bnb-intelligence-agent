@@ -83,7 +83,7 @@ Na primeira atualização a partir da 525, a versão anterior é lida dos regist
 
 ### Rodada P1.1
 
-Ainda não publicada. O hash de decisão passou para `885aee7b8e4a369e`, com prova registrada a partir da 525, da 526 e da 527: com as opções do motor desligadas, a coorte e as 72 horas continuam.
+Ainda não publicada. O hash de decisão passou para `3da802442ba073b2`, com prova registrada a partir da 525, da 526 e da 527: com as opções do motor desligadas, a coorte e as 72 horas continuam.
 
 - **Opções do motor** (`filas_saida`, `scanner_corrigido`): cada combinação é uma coorte, com o seu tempo. Desligar volta à coorte anterior.
 - **Voltar para uma versão antiga** que não conhece a prova do código novo abre a coorte do código dela, e as 72 horas seguidas recomeçam. O tempo já somado fica guardado na coorte de origem.
