@@ -7,6 +7,7 @@
 - **As três redes operam juntas em simulação.** A BNB continua no motor V7.4. Solana e Ethereum têm um ciclo novo, um por rede, com carteira, custos, regras, coorte, arquivos e relatórios próprios.
 - **O motor da BNB não mudou.** `--decisoes` é idêntico ao da 529, nas 84.076 linhas. O hash da decisão mudou por causa de uma linha de tela em `src/22`, com a prova registrada em `src/40`.
 - **As redes novas vêm desligadas.** O botão "Ligar as três redes", na tela Redes, liga tudo.
+- **Com os sites reais, a Solana fez um ciclo completo sozinha**, com prejuízo de US$ 1,00. A Ethereum ainda não comprou pelas regras de verdade (seção 7).
 - **Haverá poucas compras, principalmente na Ethereum.** Os critérios foram mantidos ou endurecidos, e nenhuma compra é forçada.
 - **Nada aqui prova lucro.** A rodada entrega a operação e o registro. A resposta depende de semanas de amostra.
 
@@ -64,12 +65,45 @@ Três testes antigos mudaram, com motivo: a análise pós-operação, passiva, v
 | Verificação | Resultado |
 |---|---|
 | Decisões do motor contra a 529 | Idênticas, 84.076 linhas |
-| Suíte completa no Linux | 424 grupos. Quatro falharam na primeira passada e passam depois das correções acima |
-| Suíte completa no Windows | No [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66) |
+| Suíte completa no Linux | 479 grupos. Só um falhou, a marca do estudo em `src/40`, acertada em seguida e sem falha no Windows |
+| Suíte completa no Windows, commit `c49ad3f` | Sem falhas, nas três partes. O que veio depois são só documentos |
 | Conjunto: scanner, auditoria, ciclo e registro reais, com sites fictícios | `p2 conjunto`: compra, parcial, reabertura no meio, trailing, registro igual à carteira, recusa, rede fora do ar e gas alto |
 | Telas | Conferidas em imagem a 1366 e 1920 |
 
-@@REAL@@
+## 7. Rede real, fora da suíte
+
+Feito em 31/12/2026, em uma pasta de teste, com os sites e nós reais. A Honeypot.is e um nó da BNB não são alcançados por este ambiente.
+
+**Aplicativo inteiro, com as regras de verdade** (`Testes.exe --rede-real <minutos>`):
+
+| Rodada | Solana | Ethereum | Compras |
+|---|---|---|---|
+| Antes da correção, 38 min | 85 mercados. Laudos: 3 aprovados, 1 recusado, 1 sem prova | 32 mercados. 2 recusados | Nenhuma. Aqui apareceu o defeito do scanner parado |
+| Depois da correção, 40 min | Cerca de 20 mercados sem preço, estável, também durante a confirmação e com a posição aberta. Um mercado passou em tudo | Nenhum laudo: nada passou no mercado | **Uma, na Solana, comprada e vendida sozinha** |
+
+**A operação da Solana usou só dados reais e as regras de verdade.** Foi o primeiro ciclo completo assim:
+
+| Passo | O que ficou registrado |
+|---|---|
+| Entrada | Momentum, oportunidade 39 (o mínimo é 35), auditoria aprovada duas vezes, a segunda logo antes da compra. US$ 5 |
+| Posição | 7 min 27 s, com o preço lido na cadeia. Melhor resultado líquido: −0,5%. Pior: −20,1% |
+| Saída | Stop de 20%. US$ 3,9965 recebidos, resultado de **−US$ 1,0035** |
+| Conta refeita à mão | 3,9777 brutos − 0,1020 de custos + 0,1209 do depósito devolvido = 3,9965. O caixa ficou em 298,9965 |
+| Análise pós-operação | Entrada, extremos, custos e venda gravados. O julgamento da saída espera o preço de 1 h depois, e o teste terminou antes |
+
+Uma operação com prejuízo não prova nada sobre a estratégia, nem para um lado nem para o outro. Na BNB e na Ethereum não houve compra, e **a Ethereum ainda não teve nenhum ciclo completo pelas regras de verdade**.
+
+Nas duas rodadas houve três limites do nó da Solana (HTTP 429) e uma resposta perdida. O programa esperou e continuou, sem parar a outra rede.
+
+**Caminho da compra e da venda** (`Testes.exe --prova-ciclo <pasta> <minutos>`). Preço, liquidez, reservas, custo e hora são reais. **A atividade do mercado foi escrita pelo teste**, para que a compra acontecesse, e o prazo caiu para 8 minutos. Na Ethereum, a auditoria real recusou os contratos, e o teste a trocou por uma aprovação suposta. **O resultado destas operações não diz nada sobre a estratégia e não entra em nenhum dado do programa.**
+
+| Rede | O que aconteceu | Conferência |
+|---|---|---|
+| Solana | Compra de US$ 5, venda por prazo, US$ 4,40 recebidos | Refeita à mão: preço, taxa, impacto, desvio, taxa da rede e devolução do depósito |
+| Ethereum, contrato 1 | Compra, venda da metade no alvo de 30% e do resto por prazo | O caixa é a soma das operações |
+| Ethereum, contrato 2 | Compra e venda por prazo, US$ 4,46 recebidos | Idem |
+
+As marcas das posições chegaram pela cadeia a cada 10 segundos. Dos 25 mercados da Solana auditados nas provas, 3 tiveram aprovação, 3 recusa e 19 ficaram sem prova. Boa parte da espera foi cota: a prova força muitas auditorias juntas.
 
 ## 8. Limites
 
