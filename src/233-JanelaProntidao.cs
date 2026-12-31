@@ -17,14 +17,16 @@ namespace BNBIntelligence {
   partial void ReadyStart(){
    ready=new ReadyBook(StudyFolder("prontidao")){Who=()=>journal==null?new RunContext():journal.Now};ready.Clock=()=>readyClock();ReadyFeed.Listen(ReadyBook.Listener,ready.Hear);LogTaps.Listen(ReadyBook.Listener,ReadyEvents,ReadySold);
   }
-  // What the person sold by hand. The line has the wallet, the event, the contract and, in the twelfth place, the reason.
-  void ReadySold(object[] v){if(ready!=null&&v.Length>11&&Convert.ToString(v[1])=="Venda virtual"&&Convert.ToString(v[11])=="Manual")ready.Touch(Convert.ToString(v[0]),Convert.ToString(v[2]),readyClock(),ready.Who());}
+  // What the person sold by hand, and who created what the agent bought. The line has the wallet, the event, the contract and, in the twelfth place, the reason.
+  void ReadySold(object[] v){Token t;if(ready!=null&&v.Length>11&&Convert.ToString(v[1])==Ledger.Purchase&&tokens.TryGetValue(Convert.ToString(v[2])??"",out t))ready.Creator(t.Address,t.Creator,readyClock(),ready.Who());if(ready!=null&&v.Length>11&&Convert.ToString(v[1])=="Venda virtual"&&Convert.ToString(v[11])=="Manual")ready.Touch(Convert.ToString(v[0]),Convert.ToString(v[2]),readyClock(),ready.Who());}
   partial void ReadyTick(DateTime real){
    if(ready==null)return;var now=readyClock();double passed=readyBeat==DateTime.MinValue?0:(now-readyBeat).TotalSeconds;readyBeat=now;
    // Time of the agent on. A jump of the clock or a stop of the computer is not time.
-   if(passed>0&&passed<=10)foreach(var name in ActiveBookNames())if(ProfileActive(name))ready.Add(ReadyRules.Agent+name,passed,passed);
+   if(passed>0&&passed<=10)foreach(var name in ActiveBookNames())if(ProfileActive(name)){bool stuck=ReadyStuck(name);ready.Add(ReadyRules.Agent+name,stuck?0:passed,passed,stuck?"limite de queda":null);}
    ready.Step(now);if(now>=readyMinute&&now<readyMinute.AddMinutes(1))return;readyMinute=now;ReadyConfer();ReadyClosings(now);RenderReady();
   }
+  // The limit of fall of the agent stops the purchases, and with nothing left to sell the wallet stays under it for good. That time observes nothing. The rule is only read here.
+  bool ReadyStuck(string wallet){Book b;return books.TryGetValue(wallet,out b)&&b.Positions.Count==0&&b.HighWater>0&&(1-b.Cash/b.HighWater)*100>=(double)ddLimit.Value;}
   partial void ReadyClose(){ReadyFeed.Silence(ReadyBook.Listener);LogTaps.Silence(ReadyBook.Listener);if(ready!=null)ready.Close();ready=null;}
   // The copies in the permanent history. A window that lost its own file is still counted as an attempt, and shown as damaged.
   void ReadyConfer(){
@@ -38,7 +40,7 @@ namespace BNBIntelligence {
   internal ReadyInput ReadyInputOf(ReadyWindow w,DateTime now,IEnumerable<EvoItem> items){
    string cohort=w==null?ActiveCohort():w.Run.Cohort;var run=stability.Current;
    return new ReadyInput{Now=now,Window=w,Cohort=cohort,Time=stability.Data.Cohorts.FirstOrDefault(c=>c.Id==cohort),RunSeconds=run!=null&&run.Cohort==cohort?run.Length.TotalSeconds:0,Hours=EvoHistory==null?new ObservedHour[0]:EvoHistory.Observed.ToArray(),Facts=w==null?ready.Session(Chains.Bsc,cohort):ready.Of(w),Counts=w!=null,
-    Items=items.ToArray(),Touches=ready.Touches,Hard=ReadyHard,Capital=w==null?0:InitialCash(w.Wallet),Fault=storageFault?"Uma gravação das carteiras falhou e ainda não foi resolvida. As operações simuladas estão paradas.":null,Damage=ready.Damage,Learning=readyLearned,LearningCohort=readyLearnedOf};
+    Items=items.ToArray(),Touches=ready.Touches,Hard=ReadyHard,Creator=ready.CreatorOf,Capital=w==null?0:InitialCash(w.Wallet),Fault=storageFault?"Uma gravação das carteiras falhou e ainda não foi resolvida. As operações simuladas estão paradas.":null,Damage=ready.Damage,Learning=readyLearned,LearningCohort=readyLearnedOf};
   }
   double? ReadyHard(string position){var o=ExecOf(position);return o==null||!o.Result.Known||!o.Result.Reconciled||!o.Hard.Known?(double?)null:o.Hard.Net;}
   // The learning data is read minutes after the program opens. An answer that is written once waits for it, for two hours at most.
@@ -63,7 +65,7 @@ namespace BNBIntelligence {
   }
   void ReadyAsk(string strategy,double days){
    string wallet=BookName(),missing=Studies.On(StudiesP1.Fills)?"":"\n\nExecução simulada está desligada em Configurações. Sem ela, o critério de custos piores termina como insuficiente.";
-   if(Confirm("Registrar uma janela de "+days+" dias para "+Names.Label(wallet)+", "+(strategy==""?"todas as estratégias automáticas":Names.Label(strategy))+"?\n\nEla começa agora e termina em "+readyClock().AddDays(days).ToLocalTime().ToString("dd/MM/yyyy HH:mm")+". Não dá para encerrar antes, estender ou apagar. Mudar parâmetros ou desligar o agente por muito tempo faz a janela terminar sem aprovação. Cada nova janela exige uma margem maior.\n\nNada no agente muda e nada aqui usa dinheiro real."+missing,"Janela de avaliação","Registrar"))ReadyRegister(wallet,strategy,days);
+   if(Confirm("Registrar uma janela de "+days+" dias para "+Names.Label(wallet)+", "+(strategy==""?"todas as estratégias automáticas":Names.Label(strategy))+"?\n\nEla começa agora e termina em "+readyClock().AddDays(days).ToLocalTime().ToString("dd/MM/yyyy HH:mm")+". Não dá para encerrar antes, estender ou apagar. A amostra mínima pede "+Math.Ceiling(ReadyRules.Contracts/days)+" contratos novos por dia, em média. Mudar parâmetros ou desligar o agente por muito tempo faz a janela terminar sem aprovação. Cada nova janela exige uma margem maior.\n\nNada no agente muda e nada aqui usa dinheiro real."+missing,"Janela de avaliação","Registrar"))ReadyRegister(wallet,strategy,days);
   }
   void ReadyMenu(ToolStripItemCollection to){
    string no=ReadyRefusal(BookName(),"",ReadyRules.Lengths[0]);foreach(var s in new[]{""}.Concat(StrategyNames)){string strategy=s;string why=ReadyRefusal(BookName(),strategy,ReadyRules.Lengths[0]);var item=new ToolStripMenuItem(strategy==""?"Todas as estratégias automáticas":Names.Label(strategy)){Enabled=why==null,ToolTipText=why??""};foreach(double d in ReadyRules.Lengths){double days=d;item.DropDownItems.Add(days+" dias",null,delegate{ReadyAsk(strategy,days);});}to.Add(item);}

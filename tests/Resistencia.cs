@@ -416,6 +416,7 @@ namespace BNBIntelligence {
    if(args.Length>=2&&args[0]=="--descoberta")return MainForm.DiscoveryTool(args[1],args.Length>2?double.Parse(args[2],CultureInfo.InvariantCulture):0);
    if(args.Length>=2&&args[0]=="--scanner-comparacao")return MainForm.ScannerTool(args[1],args.Length>2?int.Parse(args[2]):3);
    if(args.Length==4&&args[0]=="--novidades")return MainForm.NewsTool(args[1],args[2],args[3]);
+   if(args.Length>=2&&args[0]=="--prontidao")return MainForm.WorldTool(int.Parse(args[1]),args.Length>2?args[2]:null,args.Length>3?int.Parse(args[3]):1);
    if(args.Length==3&&args[0]=="--cotacoes"){QuoteLab.Report(args[1],int.Parse(args[2]));return 0;}
    if(args.Length>=3&&args[0]=="--quedas"){FallLab.Report(args[1],int.Parse(args[2]),args.Length>3);return 0;}
    // Inside a message loop, like the real program. Without one, DoEvents removes the window context on Windows and awaits resume on other threads.
