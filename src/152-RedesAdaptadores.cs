@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  public sealed class NetQuote {
   public AssetKey Key;public string Symbol,Name,QuoteToken,Origin,Flag;public string[] Labels=new string[0];public double? Price,PriceNative,Liquidity,LiqBase,LiqQuote,Volume5,Change5,Cap;public int? Buys5,Sells5;public DateTime? PairCreated;public DateTime Received;public double? CacheAge;
   // Read in the chain, in dollars, at this price. DepthUsd = the balance of the paying side of a pool x*y=k that would move like this one now, with the virtual reserve of PumpSwap or the active liquidity of a concentrated pool. RealUsd = what the pool really holds: a sale never receives more. FeePct = the fee that the pool itself declares.
-  public double? DepthUsd,RealUsd,FeePct;public DateTime? DepthAt;
+  public double? DepthUsd,RealUsd,FeePct;public DateTime? DepthAt;public long? Block; // Block = where it was read, when it came from the chain
   public bool Usable{get{return ObservationResearch.Positive(Price)&&ObservationResearch.Positive(Liquidity)&&Flag==null;}}
   public NetQuote Copy(){return (NetQuote)MemberwiseClone();}
   // What the source would repeat if it were stopped.
@@ -94,9 +94,9 @@ namespace BNBIntelligence {
  public sealed class EthereumAdapter:EvmAdapter {
   // An assumption, used only until three real trades are read: about what a simple swap spends.
   public const double SwapGas=180000,StaleSeconds=120;public const int LogBlocks=100;protected override double? AssumedGas{get{return SwapGas;}}
-  // Free addresses without a key, tested by a third party in 12/2026: the first one accepts 3 questions in a request and 100 blocks of events; the second one allows
-  // 200 calls each 5 minutes. PublicNode is left out because the agent uses it for BNB Chain.
-  public static NetNode[] Public(){return new[]{new NetNode("Nó Ethereum 1","https://eth.drpc.org",3,LogBlocks,30),new NetNode("Nó Ethereum 2","https://rpc.flashbots.net",10,0,4)};}
+  // Free addresses without a key. PublicNode answered here on 12/31/2026, with 10 questions in a request and thousands of blocks of events; the agent only uses its address of BNB Chain, which is another one.
+  // The other two were tested by a third party in 12/2026: 3 questions in a request and 100 blocks of events, and 200 calls each 5 minutes.
+  public static NetNode[] Public(){return new[]{new NetNode("Nó Ethereum P2","https://ethereum-rpc.publicnode.com",20,300,60),new NetNode("Nó Ethereum 1","https://eth.drpc.org",3,LogBlocks,30),new NetNode("Nó Ethereum 2","https://rpc.flashbots.net",10,0,4)};}
   public EthereumAdapter(NetAccess access=null):base(Chains.Ethereum,access??new NetAccess(Chains.Find(Chains.Ethereum),StudiesP1.Ethereum,Public())){}
   static string Hex(long n){return "0x"+n.ToString("x",CultureInfo.InvariantCulture);}
   NetValues Head(bool logs,out SpareHead h){
@@ -140,7 +140,7 @@ namespace BNBIntelligence {
   // The fixed part is a rule of the network: 5,000 lamports for one signature. The compute units are an assumption about a simple swap.
   public const double BaseLamports=5000,SwapUnits=200000,StaleSeconds=60;public const int Signatures=100;
   // The official public address, without a key: 100 requests each 10 seconds, and 40 of the same method (solana.com/docs/references/clusters). It is not for production.
-  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet.solana.com",5,1,30)};}
+  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet-beta.solana.com",5,1,60)};}
   public SolanaAdapter(NetAccess access=null):base(Chains.Solana,access??new NetAccess(Chains.Find(Chains.Solana),StudiesP1.Solana,Public())){}
   static Dictionary<string,object> Options(params object[] more){var d=new Dictionary<string,object>{{"commitment","confirmed"}};for(int i=0;i+1<more.Length;i+=2)d[(string)more[i]]=more[i+1];return d;}
   public override NetTime Clock(){

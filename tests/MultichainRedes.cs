@@ -129,7 +129,8 @@ namespace BNBIntelligence {
     // A node of another network, a late one, and the second one taking its place.
     w.EthereumSays="0x38";w.Pass(700);var e2=w.Observe(Chains.Ethereum,NewFolder()).Adapter;var no=e2.Clock();Check(no.Fault==NetFault.WrongNetwork,"no de outra rede: nada do que disse e usado");int asked=w.Web.Asked.Count;Check(e2.Clock().Waits&&w.Web.Asked.Count==asked,"e ele descansa por uma hora");w.EthereumSays="0x1";w.Pass(3700);Check(e2.Clock().Ok,"volta quando responde pela rede certa");
     w.BlockLate=600;Check(e2.Clock().Fault==NetFault.Stale&&sol.Clock().Fault==NetFault.Stale,"bloco atrasado nao serve");w.BlockLate=-600;Check(e2.Clock().Fault==NetFault.Stale,"bloco no futuro tambem nao");w.BlockLate=5;
-    var good=w.Web.Reply;w.Web.Reply=a=>a.Url.Contains("drpc")?null:good(a);var second=e2.Clock();Check(second.Ok&&second.Source=="rpc.flashbots.net","o segundo no assume: "+second.Why);w.Web.Reply=a=>{if(a.Url.Contains("drpc"))throw new IOException("x");return good(a);};Check(e2.Clock().Ok,"um defeito no acesso tambem e so uma falha da fonte");
+    var good=w.Web.Reply;Check(EthereumAdapter.Public().Select(n=>n.Host).SequenceEqual(new[]{"ethereum-rpc.publicnode.com","eth.drpc.org","rpc.flashbots.net"}),"a ordem dos nos da Ethereum");w.Web.Reply=a=>a.Url.Contains("publicnode")?null:good(a);var second=e2.Clock();Check(second.Ok&&second.Source=="eth.drpc.org","o segundo no assume: "+second.Why);
+    w.Web.Reply=a=>a.Url.Contains("publicnode")||a.Url.Contains("drpc")?null:good(a);second=e2.Clock();Check(second.Ok&&second.Source=="rpc.flashbots.net","e o terceiro, sem os dois primeiros: "+second.Why);w.Web.Reply=a=>{if(a.Url.Contains("publicnode"))throw new IOException("x");return good(a);};Check(e2.Clock().Ok,"um defeito no acesso tambem e so uma falha da fonte");
    }finally{P1Clean();}
   }
 
@@ -171,7 +172,7 @@ namespace BNBIntelligence {
     // The limit of the day of one network.
     var a=eth.Adapter.Access;a.Today=NetAccess.PerDay;int asked=w.Web.Asked.Count;NetRunDay(w,new[]{eth},.05);Check(w.Web.Asked.Count==asked&&sol.Adapter.Access.Today<NetAccess.PerDay,"limite do dia so desta rede");a.Today=0;
     // The two networks never share a budget, and what one spends does not reach the other: SpareWeb itself, with an invented counter.
-    double t=0;var web=new SpareWeb(()=>t,k=>true);foreach(var n in EthereumAdapter.Public())Check(web.Refusal(new WebAsk{Study=StudiesP1.Ethereum,Chain=Chains.Ethereum,Url=n.Url})==null&&web.Refusal(new WebAsk{Study=StudiesP1.Solana,Chain=Chains.Solana,Url=n.Url})!=null,"o no da Ethereum so responde pela Ethereum");Check(SpareWeb.Sources.Where(x=>x.Host!=NetAccess.DexHost&&!x.Host.Contains("gecko")).All(x=>!HealthNames().Any(h=>x.Host.Contains(h))&&!SpareAccess.Public().Any(n=>n.Host==x.Host)&&!x.Host.Contains("publicnode")),"nenhum no das redes e um no do agente");
+    double t=0;var web=new SpareWeb(()=>t,k=>true);foreach(var n in EthereumAdapter.Public())Check(web.Refusal(new WebAsk{Study=StudiesP1.Ethereum,Chain=Chains.Ethereum,Url=n.Url})==null&&web.Refusal(new WebAsk{Study=StudiesP1.Solana,Chain=Chains.Solana,Url=n.Url})!=null,"o no da Ethereum so responde pela Ethereum");Check(SpareWeb.Sources.Where(x=>x.Host!=NetAccess.DexHost&&!x.Host.Contains("gecko")).All(x=>!HealthNames().Any(h=>x.Host=="ethereum-rpc.publicnode.com"?x.Name.IndexOf(h,StringComparison.OrdinalIgnoreCase)>=0:x.Host.Contains(h))&&!SpareAccess.Public().Any(n=>n.Host==x.Host)&&x.Host!="bsc-rpc.publicnode.com"),"nenhum no das redes e um no do agente");Check(SpareWeb.Sources.Count(x=>x.Host.Contains("publicnode"))==1,"do PublicNode, so o endereco da Ethereum");
    }finally{P1Clean();}
   }
 

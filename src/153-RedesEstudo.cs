@@ -161,7 +161,7 @@ namespace BNBIntelligence {
    if(q.QuoteToken!=null&&Chains.Address(Chain.Id,q.QuoteToken)==Chain.Wrapped&&q.PriceNative>0&&q.Liquidity>=10000){double c=q.Price.Value/q.PriceNative.Value;coin=coin.HasValue&&utc()-coinAt<TimeSpan.FromMinutes(10)?coin+(c-coin)*.2:c;coinAt=utc();}
    foreach(int h in Horizons)if(m.Outcomes.All(o=>o.Minutes!=h)){double late=(q.Received-m.FirstQuote).TotalMinutes-h;if(late>=0&&late<=Late(h))Done(m,new NetOutcome{Minutes=h,At=q.Received,Return=(q.Price/m.BasePrice-1)*100,Liquidity=q.Liquidity});}
   }
-  string Judge(NetMarket m,NetQuote q){
+  internal static string Judge(NetMarket m,NetQuote q){
    if((q.Received-m.ContentSince).TotalSeconds>NetQuality.FrozenSeconds&&(q.Volume5>0||q.Buys5+q.Sells5>0))return NetQuality.Frozen;if(NetQuality.WrongUnits(q))return NetQuality.Decimals;
    if(!ObservationResearch.Positive(q.Price)||!m.Price.HasValue)return null;double x=q.Price.Value/m.Price.Value;if(x<10&&x>.1)return null;if(x<=.1&&q.Liquidity<=.5*m.Liquidity)return null; // price and liquidity fell together: one explains the other
    bool units=NetQuality.PowerOfTen(x,2);bool again=m.Suspect.HasValue&&q.Price<2*m.Suspect&&q.Price>m.Suspect/2&&m.ContentSince==q.Received;m.SuspectReads=again?m.SuspectReads+1:m.Suspect.HasValue&&q.Price<2*m.Suspect&&q.Price>m.Suspect/2?m.SuspectReads:0;m.Suspect=q.Price;
