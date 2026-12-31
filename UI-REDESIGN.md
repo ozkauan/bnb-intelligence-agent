@@ -102,7 +102,7 @@ Detalhes em [REVISAO-522.md](REVISAO-522.md).
 - Linha do tempo só com eventos que aconteceram na sessão.
 - Favoritar, acompanhar e ocultar tokens. São listas pessoais: **ocultar não impede o agente de avaliar nem de comprar no paper.**
 - Imagem e links do token vindos do DEX Screener. São declarados pelo projeto e não foram verificados.
-- Atalhos: Ctrl+K, Ctrl+F, Ctrl+1 a 4, setas, Enter, Esc e F12.
+- Atalhos: Ctrl+K, Ctrl+F, Ctrl+J, Ctrl+1 a 4, setas, Enter, Esc e F12.
 
 ### Colunas do Pulse
 

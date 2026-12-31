@@ -4,6 +4,8 @@
 
 Este é o relatório único para a revisão independente. Ele separa o que foi verificado, o que foi simulado e o que não foi testado (seção 8).
 
+**Segunda entrega.** A primeira revisão independente, feita por outro Claude em `6331550`, não aprovou e apontou sete pontos. Os sete foram confirmados e corrigidos aqui (seção 6).
+
 ## 1. Resumo
 
 - **As dez telas do programa seguem o protótipo ZIKAO 69**, no próprio programa do Windows: mesma tecnologia, sem dependência nova, sem navegador embutido.
@@ -17,14 +19,14 @@ Este é o relatório único para a revisão independente. Ele separa o que foi v
 |---|---|
 | Base | `4560645`, branch `claude/project-thread-0xb81h` (PR 47) |
 | Branch | `claude/project-thread-73dmo5` |
-| Commit do código testado | `af651a5` |
-| Código alterado | 32 arquivos de `src/`, 3 deles novos (`51-UiMarca`, `66-UiNarrativas`, `67-UiConfiguracoes`) |
+| Commit do código | `88690cc`. O commit entregue é o seguinte, só com documentos e sem o fluxo temporário de capturas |
+| Código alterado | 33 arquivos de `src/`, 4 deles novos (`51-UiMarca`, `64-JanelaInferior`, `66-UiNarrativas`, `67-UiConfiguracoes`) |
 
 ## 2. O que mudou por tela
 
 | Tela | Mudança |
 |---|---|
-| Estrutura comum | Cabeçalho com a logo, cinco telas à vista e o resto em Mais. Barra própria em cada tela. Rodapé com scanner, compras, saídas, filtro, carteira e fontes. Título e ícone da janela |
+| Estrutura comum | Cabeçalho com a logo, cinco telas à vista e o resto em Mais. Barra própria em cada tela. Rodapé com scanner, compras, saídas, filtro, carteira e fontes. Painel recolhível com Decisões e Posições, em qualquer tela. Faixa de aviso quando os preços param de chegar. Título e ícone da janela |
 | Pulse | Cartões de 116 px com avatar redondo e anel da curva. Três listas lado a lado, tabela e um só botão Exibição |
 | Scanner | É a tela Descobrir, com outro nome na etiqueta. A chave interna não mudou |
 | Investigador | Cabeçalho do token, candles com VWAP e níveis, seis abas de evidência, painel lateral sem repetir o cabeçalho |
@@ -45,6 +47,8 @@ Este é o relatório único para a revisão independente. Ele separa o que foi v
 | Pausar entradas | Desliga o Auto Paper, **liga** as saídas e não mexe no scanner | Teste com o scanner ligado e desligado |
 | Abertura | Auto Paper começa desligado | Teste em pasta vazia |
 | Posições sem monitoramento | Faixa vermelha com a contagem e o botão Religar saídas, que liga só as saídas | Teste e captura `zikao-11` |
+| Fonte com falha no rodapé | Sempre aparece. Sem espaço, saem nesta ordem: latência, horário, nome completo, versão, fontes que respondem, filtro e carteira. Se nem os nomes curtos das que falham couberem, um aviso diz quantas são | Teste com as 32 combinações de fontes com falha, em quatro larguras, a 100% e 125%, e captura `zikao-13` |
+| Preços atrasados | Faixa amarela depois de 2 minutos sem resposta válida de preço do DEX Screener, com a hora da última leitura. Só conta enquanto o programa está pedindo preço: com tudo pausado, preço antigo não é falha. A faixa vermelha das posições sem monitoramento tem prioridade | Teste e captura `zikao-14` |
 | Filtro "Todos" no rodapé | É o preset da primeira lista visível do Pulse, e abre o menu de presets dela | Código `PresetMenu` |
 | Reta final | Já existe no código como lista selecionável. Mantida | Menu de listas |
 | Homônimos | A escolha é pelo contrato e continua a mesma nas atualizações | Teste com três tokens de mesmo nome |
@@ -64,13 +68,15 @@ Como foi feita: o programa da base e o novo foram abertos com os mesmos dados fi
 | Scanner: Colunas | Menu Exibição | Idem |
 | Narrativas: tabela de temas | Lista de temas com os mesmos oito dados. O clique no líder abre o token | Capturas `zikao-06` |
 | Diagnósticos: tabela de fontes | A mesma, com a coluna Estado a mais | Capturas `zikao-09` |
+| Rodapé: Eventos e Posições, que levavam ao Agente e ao Portfólio | Decisões e Posições abrem e fecham o painel no pé da janela (Ctrl+J), recolhido de fábrica. São as mesmas listas do Agente e do Portfólio, só para leitura. Posições agora soma todas as carteiras, e antes só as que o agente opera. A venda continua só no Portfólio | Capturas `zikao-15` e `zikao-16` |
+| Painel do token abaixo de 1.500 px | Abre por cima das listas, abaixo da barra da tela, e as colunas não encolhem. Clicar em um token o abre, e Esc ou o X o fecham. De 1.500 px em diante fica ao lado | Teste em 1080, 1366, 1499 e 1920 px, e captura `zikao-17` |
 | Configurações: lista Tamanho dos cards | Três opções lado a lado | Capturas `zikao-10` |
 | Configurações: Documentação da Axiom e do DEX Screener | Linha Documentação das fontes, dois botões | Idem |
 | Configurações: demais botões | Mesmos comandos, em linhas: Abrir, Ver, Conferir, Escolher, Limpar, Restaurar | Idem |
 
 | Tela | Comandos que continuam | Destino |
 |---|---|---|
-| Todas | Busca Ctrl+K, filtro Ctrl+F, Ctrl+1 a Ctrl+4, Esc, F12, avisos, carteira, modo do agente | Cabeçalho, rodapé e teclado |
+| Todas | Busca Ctrl+K, filtro Ctrl+F, Ctrl+1 a Ctrl+4, Ctrl+J (novo), Esc, F12, avisos, carteira, modo do agente | Cabeçalho, rodapé e teclado |
 | Pulse e Scanner | 18 filtros numéricos, contrato, estados, estrutura, presets P1 a P3, ordem, congelar, ocultar, favoritar, acompanhar | Cabeçalho da lista e menu do token |
 | Investigador | Consultar, Candles, Transferências, Market cap, Ajustar, Expandir, Atualizar evidências, dados manuais | Barra e abas |
 | Portfólio | Ordem manual, vender 50% e tudo, investigar, compartilhar, integridade, quatro exportações, período, motor e estratégia | Barra e nove abas |
@@ -109,9 +115,11 @@ Como foi feita: o programa da base e o novo foram abertos com os mesmos dados fi
 
 **O código mandou:** F12 sem confirmação; a Base em Outras redes; a lista Reta final; três densidades; 13 abas no Laboratório e 8 em Diagnósticos; o texto de Pausar mostra o estado real das saídas.
 
-**Não foi criado, porque não há função ou dado por trás:** Scanner em cartões, dock inferior, botão de ocultar valores no Portfólio, linha do tempo por token no Replay, horário e alcance das publicações em Narrativas, tempos de gráfico além de 1 minuto, coluna Perfil na linha do tempo do agente. Botão assim seria decorativo, o que o pacote proíbe.
+**Não foi criado, porque não há função ou dado por trás:** Scanner em cartões, botão de ocultar valores no Portfólio, linha do tempo por token no Replay, horário e alcance das publicações em Narrativas, tempos de gráfico além de 1 minuto, coluna Perfil na linha do tempo do agente. Botão assim seria decorativo, o que o pacote proíbe.
 
-**Escolhas técnicas:** a fonte é a Segoe UI, porque a Geist teria de ser distribuída junto. Os ícones são os mesmos traçados Lucide que o programa já usava. As pastas, o executável, as chaves e o protocolo mantêm o nome antigo.
+**Correção da primeira versão deste relatório:** ela dizia que o painel inferior não tinha dado por trás. Estava errado. As decisões da sessão e as posições das carteiras já existiam no programa, e o painel foi criado. Ela também não dizia que o painel do token encolhia as colunas em telas pequenas, ao contrário do protótipo. Agora ele abre por cima.
+
+**Escolhas técnicas:** o painel do token por cima começa abaixo da barra da tela, para não cobrir os botões dela, entre eles o que fecha o painel. A fonte é a Segoe UI, porque a Geist teria de ser distribuída junto. Os ícones são os mesmos traçados Lucide que o programa já usava. As pastas, o executável, as chaves e o protocolo mantêm o nome antigo.
 
 ## 6. Defeitos achados e corrigidos nesta rodada
 
@@ -127,21 +135,33 @@ Como foi feita: o programa da base e o novo foram abertos com os mesmos dados fi
 | Dica branca do Windows nas tabelas, que ficava na tela depois de trocar de página | Confirmado e corrigido | A tabela usava a dica do sistema. Agora usa a do programa, que some com a troca e mostra o texto inteiro quando ele não cabe na célula |
 | Nome da fonte cortado em Diagnósticos a 125% ("DEX Scre…") | Confirmado e corrigido | As primeiras colunas de Diagnósticos e do Replay têm largura mínima |
 
-Todos apareceram nas capturas ou nos testes, e nenhum chegou a sair desta branch.
+Os nove acima apareceram nas capturas ou nos testes da primeira entrega. Os sete abaixo vieram da revisão independente:
+
+| Ponto da revisão | Situação | Correção |
+|---|---|---|
+| Fonte com falha sumia do rodapé em 1366×768 a 125% | Confirmado e corrigido | O rodapé desenhava na ordem até acabar o espaço. Agora mede antes e tira primeiro o que importa menos |
+| Sem aviso de DEX Screener atrasado | Confirmado e corrigido | Faixa amarela com a hora do último preço |
+| Painel inferior ausente, com o dado disponível | Confirmado e corrigido | `src/64-JanelaInferior.cs` |
+| Painel do token encolhia as colunas do Pulse | Confirmado e corrigido | Por cima abaixo de 1.500 px |
+| Fontes de Diagnósticos fora da vista em 1366×768 | Confirmado e corrigido | As cinco cabem, e as que falham vêm primeiro |
+| "Posição sem preço" e "pendência em zero" só no texto de ajuda do Portfólio | Confirmado e corrigido | Escrito ao lado de Patrimônio, em amarelo |
+| A prova em `src/40` não citava o `emergency=false` de `src/22` | Confirmado e corrigido | O texto da prova explica. `emergency` só escolhe o texto do estado do agente: nenhuma regra a lê |
+
+Durante a correção apareceram mais dois, também corrigidos: o Esc não fechava o painel do token quando o foco tinha ficado em um campo escondido; e, só no Windows, uma página que passava a rolar para baixo ganhava também uma barra horizontal sem uso. Nenhum destes defeitos saiu desta branch.
 
 ## 7. Resultados
 
-| Verificação | Windows, `af651a5` | Linux |
+| Verificação | Linux, código desta entrega | Windows |
 |---|---|---|
-| Compilação com o `csc.exe` do .NET Framework e autoteste | Passou | Passou (`mcs`) |
-| Suíte completa | 363.165 verificações, 0 falhas | 363.098, 0 falhas |
-| Grupo `interface` (era de 12.356 verificações na base) | Passou | 19.984, 0 falhas |
-| Decisões com e sem os estudos ligados | Iguais, 84.076 linhas | Não rodou |
-| Comparação de decisões com a base | Decisões idênticas às da `main` (build 528) | 84.076 linhas idênticas |
+| Compilação e autoteste | Passou (`mcs`) | `csc.exe` do .NET Framework, no commit entregue |
+| Suíte completa | 363.842 verificações, 0 falhas | Resultado do commit entregue na descrição do PR 59 |
+| Grupo `interface` (era de 12.356 verificações na base) | 20.725, 0 falhas | Incluído na suíte |
+| Decisões com e sem os estudos ligados | Não rodou | Incluído na suíte |
+| Comparação de decisões com a base | 84.076 linhas idênticas | Comparação com a `main` (build 528) |
 
-O código do programa é o mesmo de `b8e4b5a`, de onde saíram as capturas. O commit seguinte mudou só um teste. A suíte do Linux rodou em `b4c7327` (363.098 verificações, 0 falhas). Depois disso mudaram três arquivos de interface, e o grupo `interface` e os dois de tamanho de tabela rodaram de novo.
+A primeira entrega, `6331550`, passou no Windows com 363.165 verificações e 0 falhas. A suíte completa e as decisões do Linux rodaram em `106a955`. Depois disso mudou só `src/65-UiAgente.cs`, com o teste dele, e o grupo `interface` rodou de novo. As capturas do Windows são de `88690cc`.
 
-**Desempenho**, mesma máquina Linux, base → ZIKAO, em milissegundos:
+**Desempenho**, medido na primeira entrega, mesma máquina Linux, base → ZIKAO, em milissegundos:
 
 | Tokens | Atualizar listas | Pintar | Ciclo de avaliação |
 |---|---|---|---|
@@ -170,7 +190,7 @@ No Windows, base e ZIKAO rodaram em máquinas diferentes do GitHub, então a com
 ## 9. Pendências
 
 1. **Ícone fixado na barra de tarefas.** Com o programa aberto, a janela já mostra o ícone ZIKAO. O atalho fixado e o ícone do executável instalado são criados fora da interface e continuam os antigos. Trocar exige mexer no atualizador e no atalho, em outra entrega, com autorização.
-2. **Atualizador.** O código tem 2,86 MB depois de reunido (0,93 MB compactado), cerca de 117 KB a mais que a base, e o limite do atualizador novo é 16 MiB. Passa de 2 MiB, como a base já passava, então só chega a quem trocou o atualizador em Configurações.
+2. **Atualizador.** O código tem 2,86 MB depois de reunido (0,93 MB compactado), cerca de 129 KB a mais que a base, e o limite do atualizador novo é 16 MiB. Passa de 2 MiB, como a base já passava, então só chega a quem trocou o atualizador em Configurações.
 3. **Ordem.** Este PR só pode seguir depois do PR 47. Se a base mudar, a comparação de decisões e a suíte precisam rodar de novo.
 
 ## 10. Como desfazer

@@ -77,8 +77,9 @@ O texto que aparece ao parar o mouse traz significado, cálculo, fonte, horário
 | `58` a `60` | Cartão, lista e tabela de tokens (só desenham o que está visível) |
 | `61-UiPainelFiltros.cs` | Filtros visuais, presets e janelas flutuantes |
 | `62-UiGraficos.cs` | Candles, linhas, barras, divisão do replay, mapa de transferências |
-| `63-UiInspetor.cs` | Painel lateral do token |
-| `64-UiCasca.cs` | Cabeçalho, barra da tela, faixa de aviso, rodapé, busca Ctrl+K |
+| `63-UiInspetor.cs` | Painel lateral do token. Ao lado das listas a partir de 1.500 px, por cima delas abaixo disso |
+| `64-UiCasca.cs` | Cabeçalho, barra da tela, faixas de aviso (vermelha para dinheiro sem monitoramento, amarela para dado atrasado), busca Ctrl+K e rodapé, em que a fonte com falha nunca é cortada |
+| `64-JanelaInferior.cs` | Painel recolhível no pé da janela (Decisões e Posições) e a regra da faixa de preços atrasados |
 | `65-UiAgente.cs` | Faixa de números, funil, linha do tempo, páginas com rolagem |
 | `66-UiNarrativas.cs` | Lista e detalhe dos temas |
 | `67-UiConfiguracoes.cs` | Grupos e linhas de configuração |
