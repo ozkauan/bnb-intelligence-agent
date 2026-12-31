@@ -22,17 +22,18 @@ namespace BNBIntelligence {
    {Record,"01 18 32 40 72 74 83-RastroTela 90 95 96 99"},
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
-  // The decision code of round P1.1 with the ZIKAO interface, which only touches how 19, 22 and 23 build the window. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
-  internal const string Round="e124a26040754603";
+  // The decision code of build 529 with one more screen in 22. Changing this line says that --decisoes is still equal to build 529 with every option of EngineLab off: run it before.
+  internal const string Round="035848323cb94315";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"ec5bf00b1925c976"}};
+   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"39ffab430f2cafb9"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
    {"525",new Dictionary<string,string>{{Decision,"cc1dafadfd4059be"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // 0120187
    {"526",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"18823eeb06489e39"},{Study,"012cf2bfe8837a00"}}}, // c0e001a
    {"527",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"f700f3166a3e787c"}}}, // 09ec19d
-   {"528",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}}}  // 6e894f9
+   {"528",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}}}, // 6e894f9
+   {"529",new Dictionary<string,string>{{Decision,"e124a26040754603"},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}}}  // 1551b71
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
@@ -45,6 +46,7 @@ namespace BNBIntelligence {
    new Proof{Part=Decision,From="e40193a7311eaaef",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="10463bed6ef8e08c",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam o titulo, a montagem e a pintura das telas, o rodape com a lista de decisoes e posicoes, e a faixa de precos atrasados. Em 22, ligar o monitor de saidas tambem apaga a marca de emergencia (emergency=false), como o scanner e o Auto Paper ja faziam: ela so escolhe o texto do estado do agente, e nenhuma regra a le. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From="e124a26040754603",To=Round,Evidence="rodada P2: 22 so ganha a tela Redes. Solana e Ethereum tem ciclo, carteira e arquivos proprios, e o motor nao le nada deles. Comparacao com a build 529: 84.076 linhas de decisao iguais."},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 
