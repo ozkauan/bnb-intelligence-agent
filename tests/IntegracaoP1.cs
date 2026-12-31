@@ -25,8 +25,8 @@ namespace BNBIntelligence {
  }
  public partial class MainForm {
   // A good answer of the sources of each front, for the hostile sources above. Null = this address is not mine. Written by the front in its own tests.
-  static partial void QuoteWeb(List<Func<WebAsk,string>> to);static partial void ScoutWeb(List<Func<WebAsk,string>> to);static partial void NetWeb(List<Func<WebAsk,string>> to);
-  internal static void WebSamples(List<Func<WebAsk,string>> to){QuoteWeb(to);ScoutWeb(to);NetWeb(to);}
+  static partial void QuoteWeb(List<Func<WebAsk,string>> to);static partial void ScoutWeb(List<Func<WebAsk,string>> to);static partial void NetWeb(List<Func<WebAsk,string>> to);static partial void TriWeb(List<Func<WebAsk,string>> to);static partial void SafeWeb(List<Func<WebAsk,string>> to);static partial void DeskWeb(List<Func<WebAsk,string>> to);
+  internal static void WebSamples(List<Func<WebAsk,string>> to){QuoteWeb(to);ScoutWeb(to);NetWeb(to);TriWeb(to);SafeWeb(to);DeskWeb(to);}
   static Dictionary<string,Action> JointP1(FakeNet net){return new Dictionary<string,Action>{{"p1 conjunto motor igual",()=>P1SameEngine(net)},{"p1 conjunto disco e reinicio",()=>P1Disk(net)},{"p1 conjunto relogio",()=>P1Clock(net)},{"p1 conjunto uma rede fora",()=>P1OneDown(net)},{"p1 conjunto operacao",()=>P1OneOperation(net)},{"p1 conjunto limite de 5 GB",()=>P1Limit(net)},{"p1 conjunto abas",P1Tabs}};}
 
   static MainForm OpenRound(string dir,bool on,HostileWeb web){SpareWeb.Now=web;return OpenStudies(dir,on,new HostileChain(),true);}

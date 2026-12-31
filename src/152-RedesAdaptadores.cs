@@ -10,6 +10,8 @@ namespace BNBIntelligence {
  // A quote of one exact market. Origin = who said it. Received = when the program knew it. Flag = why it must not be used as a price, or null.
  public sealed class NetQuote {
   public AssetKey Key;public string Symbol,Name,QuoteToken,Origin,Flag;public string[] Labels=new string[0];public double? Price,PriceNative,Liquidity,LiqBase,LiqQuote,Volume5,Change5,Cap;public int? Buys5,Sells5;public DateTime? PairCreated;public DateTime Received;public double? CacheAge;
+  // Read in the chain, in dollars, at this price. DepthUsd = the balance of the paying side of a pool x*y=k that would move like this one now, with the virtual reserve of PumpSwap or the active liquidity of a concentrated pool. RealUsd = what the pool really holds: a sale never receives more. FeePct = the fee that the pool itself declares.
+  public double? DepthUsd,RealUsd,FeePct;public DateTime? DepthAt;
   public bool Usable{get{return ObservationResearch.Positive(Price)&&ObservationResearch.Positive(Liquidity)&&Flag==null;}}
   // What the source would repeat if it were stopped.
   internal string Content{get{return string.Join("|",new object[]{Price,Liquidity,Volume5,Buys5,Sells5,LiqBase,LiqQuote}.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)));}}

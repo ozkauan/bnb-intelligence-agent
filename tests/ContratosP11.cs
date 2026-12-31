@@ -8,7 +8,7 @@ namespace BNBIntelligence {
   static partial void VaultTests(Dictionary<string,Action> to,FakeNet net);static partial void LaneTests(Dictionary<string,Action> to,FakeNet net);static partial void FreshTests(Dictionary<string,Action> to,FakeNet net);static partial void CostTests(Dictionary<string,Action> to,FakeNet net);static partial void ReadyTests(Dictionary<string,Action> to,FakeNet net);
   static partial void JointP11(Dictionary<string,Action> to,FakeNet net); // written by the integration
   static Dictionary<string,Action> TestsP11(FakeNet net){
-   var all=new Dictionary<string,Action>{{"p1.1 contrato motor",P11Engine},{"p1.1 contrato evidencias",P11Facts}};VaultTests(all,net);LaneTests(all,net);FreshTests(all,net);CostTests(all,net);ReadyTests(all,net);JointP11(all,net);return all;
+   var all=new Dictionary<string,Action>{{"p1.1 contrato motor",P11Engine},{"p1.1 contrato evidencias",P11Facts}};VaultTests(all,net);LaneTests(all,net);FreshTests(all,net);CostTests(all,net);ReadyTests(all,net);JointP11(all,net);foreach(var s in TestsP2(net))all[s.Key]=s.Value;return all;
   }
   static void P11Clean(){EngineLab.Use(null);ReadyFeed.Reset();P1Clean();}
 
