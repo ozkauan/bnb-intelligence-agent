@@ -63,7 +63,7 @@ namespace BNBIntelligence {
   AskIssue Judge(WebAsk a,WebSource s,out string why){
    why=null;if(a.Study==null||!Studies.Find(a.Study).Asks||!on(a.Study)){why="estudo desligado";return AskIssue.Off;}if(s==null){why="fonte ou rede sem registro";return AskIssue.BadRequest;}
    double now=seconds(),until;var l=LaneOf(s.Host,a.Chain);if(limited.TryGetValue(s.Host,out until)&&now<until){why="a fonte limitou uma consulta. Volta em "+Math.Ceiling(until-now)+" s";return AskIssue.Limited;}
-   if(PublicApi.EnginePaused(s.Host)){why="a fonte limitou o agente";return AskIssue.Limited;}if(now<l.Until){why=l.Why;return AskIssue.Busy;}
+   if(PublicApi.EnginePaused(s.Host)){why="a fonte limitou o agente";return AskIssue.Limited;}string lane=PublicApi.LaneRefusal(s.Host,LaneUse.Network);if(lane!=null){why=lane;return AskIssue.Busy;}if(now<l.Until){why=l.Why;return AskIssue.Busy;}
    if(l.Flying>=Together){why="duas consultas desta rede em andamento";return AskIssue.Busy;}if(l.Sent.Count>=Room(s,a.Priority)){why="a cota desta rede acabou neste minuto";return AskIssue.Busy;}
    // Every network has at least one place while there is any, so the sum is counted too: with one place left, only one of them asks.
    if(s.Networks.Sum(c=>LaneOf(s.Host,c).Sent.Count)>=Free(s)){why="a cota da fonte acabou neste minuto";return AskIssue.Busy;}return AskIssue.None;
@@ -72,6 +72,7 @@ namespace BNBIntelligence {
   public WebAnswer Ask(WebAsk ask){
    Uri uri;var s=Find(ask,out uri);string why;Lane l;var r=new WebAnswer{AskedAt=DateTime.UtcNow};
    lock(gate){var issue=Judge(ask,s,out why);if(issue!=AskIssue.None){r.Issue=issue;r.Why=why;r.ReceivedAt=r.AskedAt;return r;}l=LaneOf(s.Host,ask.Chain);l.Sent.Enqueue(seconds());l.Flying++;}
+   PublicApi.LaneOutside(s.Host,LaneUse.Network);
    var w=Stopwatch.StartNew();double? retry=null;
    try{Send(uri,ask,r,w);}
    catch(WebException e){

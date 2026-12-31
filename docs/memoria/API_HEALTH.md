@@ -24,7 +24,7 @@ Cerca de 9 horas da 521, só chamadas que saíram pela rede.
 
 | Fonte | Média por minuto | Pico | Limite gratuito encontrado | Folga |
 |---|---:|---:|---|---|
-| DEX Screener | 18,7 | 34 | 300 por minuto nas rotas usadas, segundo terceiro | Grande |
+| DEX Screener | 18,7 | 34 | Sem número na [documentação](https://docs.dexscreener.com/api/reference) para as rotas de preço, e 60 por minuto em outras (30/12/2026). Terceiros falam em 300 | Grande |
 | GeckoTerminal | 1,0 | 4 | Cerca de 5 por minuto | **Pequena** |
 | GoPlus | 1,3 | 7 | Sem chave, não confirmado | Desconhecida |
 | Honeypot.is | 0,8 | 6 | Não publicado | Desconhecida |
@@ -50,7 +50,7 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 - **Honeypot.is responde 404** para token desconhecido. Não é queda da fonte.
 - **Os nós oficiais da BNB Chain não aceitam `eth_getLogs`.** Não substituem o PublicNode nas transferências.
 
-- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY).
+- **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto.
 - **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
 ## Limites dos nós das outras redes
 

@@ -29,11 +29,13 @@ namespace BNBIntelligence {
   // One row per contract. The same pool twice in a cycle: the answer that arrived last stays, whatever its liquidity.
   static List<Token> Merge(IEnumerable<object> pairs){return Pick(pairs.Select(Parse));}
   internal static List<Token> Pick(IEnumerable<Token> rows){var by=new Dictionary<string,Token>();foreach(var t in rows){if(t==null)continue;Token old;if(by.TryGetValue(t.Address,out old)&&ObservationResearch.SamePair(old.Pair,old.Dex,t)){if(t.Seen>=old.Seen)by[t.Address]=t;continue;}if(old==null||PoolRank(t)>PoolRank(old)||(PoolRank(t)==PoolRank(old)&&(t.Liquidity??0)>(old.Liquidity??0)))by[t.Address]=t;}return by.Values.ToList();}
-  public static QuoteBatch FetchQuoteBatch(IEnumerable<string> watch){
+  // exits = how many of the first contracts are open positions. The parts of the request that have one go ahead of the others when the lanes are on.
+  public static QuoteBatch FetchQuoteBatch(IEnumerable<string> watch,int exits=0){
    var batch=new QuoteBatch();var ids=watch.Where(IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    foreach(var ca in ids)batch.Requested.Add(ca);
    for(int i=0;i<ids.Length;i+=30){var chunk=ids.Skip(i).Take(30).ToArray();var expected=new HashSet<string>(chunk,StringComparer.OrdinalIgnoreCase);
-    try{var raw=Get("https://api.dexscreener.com/tokens/v1/bsc/"+string.Join(",",chunk));if(!(raw is System.Collections.IList))throw new Exception("Resposta DEX inesperada");
+    string url="https://api.dexscreener.com/tokens/v1/bsc/"+string.Join(",",chunk);
+    try{var raw=i<exits?As(LaneUse.Exit,()=>Get(url)):Get(url);if(!(raw is System.Collections.IList))throw new Exception("Resposta DEX inesperada");
      foreach(var p in A(raw)){var t=Parse(p);if(t!=null){if(expected.Contains(t.Address))batch.Rows.Add(t);continue;}t=ParseRow(p,true);if(t!=null&&expected.Contains(t.Address))batch.Empty.Add(t);}
     }catch(Exception e){foreach(var ca in chunk)batch.Failed.Add(ca);batch.Errors.Add(e.Message);}
    }

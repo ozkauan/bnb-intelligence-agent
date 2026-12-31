@@ -60,7 +60,7 @@ namespace BNBIntelligence {
    if(confirming||closing||storageFault)return;var now=DateTime.UtcNow;
    var x=emptyPools.Where(e=>{bool long_=InQuarantine(e.Key);return (long_||Repeated(e.Value)||e.Value.Proof!=null)&&now-e.Value.Checked>=TimeSpan.FromSeconds(long_&&e.Value.BackCount==0?120:20);}).Select(e=>e.Value).OrderBy(e=>e.Checked).FirstOrDefault();if(x==null)return;
    confirming=true;x.Checked=now;var before=x.Proof;
-   try{x.Proof=await Task.Run(()=>PublicApi.PoolReserve(x.Last));if(!closing&&(before==null||before.Empty!=x.Proof.Empty))Log("Liquidez zerada em "+x.Last.Symbol+": "+PoolState(x));}
+   try{x.Proof=await Task.Run(()=>PublicApi.As(LaneUse.Exit,()=>PublicApi.PoolReserve(x.Last)));if(!closing&&(before==null||before.Empty!=x.Proof.Empty))Log("Liquidez zerada em "+x.Last.Symbol+": "+PoolState(x));}
    catch(Exception e){Log("Confirmacao de liquidez: "+e.Message);}finally{confirming=false;}
   }
   static string PoolState(EmptyPool x){return (x.BackCount>0?"liquidez de volta na fonte, aguardando a BNB Chain: ":x.Absent?AbsentPool+": ":"")+(x.Proof==null?"aguardando confirmacao":x.Proof.Empty==true?(x.Proof.Residual?"saldo residual":"saldo zero")+" confirmado por dois nos da BNB Chain":x.Proof.Empty==false||x.Proof.Funded?"fontes divergem, pool tem saldo na BNB Chain":"sem confirmacao ("+x.Proof.Issue+")");}
@@ -76,9 +76,10 @@ namespace BNBIntelligence {
   bool ProfileActive(string name){return autoPaper.Checked&&!storageFault&&!closing&&ActiveBookNames().Contains(name);}
   async Task Monitor(){
    var qs=queues.ToArray();var ws=watches.ToArray();
-   var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+   var held=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Where(PublicApi.IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).Count();PublicApi.LaneNeed((held+29)/30);var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    if(ids.Length==0){MonitorPassed(false);if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
-   try{var batch=await Task.Run(()=>PublicApi.FetchQuoteBatch(ids));if(closing)return;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Monitor");MissedPools(answered);UpdateCases(batch.Requested.Where(a=>!batch.Failed.Contains(a)),answered);
+   long laneAsked=PublicApi.EarlyAsks;var laneBooks=LaneBefore();
+   try{var batch=await Task.Run(()=>PublicApi.As(LaneUse.Order,()=>PublicApi.FetchQuoteBatch(ids,held)));if(closing)return;var answered=batch.Rows.Concat(batch.Empty).ToArray();TrackQuotes(answered,"Monitor");MissedPools(answered);UpdateCases(batch.Requested.Where(a=>!batch.Failed.Contains(a)),answered);
     var exact=batch.Rows.Where(ObservationResearch.MarketQuote).GroupBy(ObservationResearch.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.OrderByDescending(t=>t.Seen).First(),StringComparer.OrdinalIgnoreCase);
     foreach(var t in exact.Values){Token current;if(tokens.TryGetValue(t.Address,out current)&&ObservationResearch.SamePair(current.Pair,current.Dex,t))Merge(t);}
     lastMonitor=DateTime.UtcNow;monitorFailures=batch.Failed.Count>0?monitorFailures+1:0;Guard("Captura do replay",()=>CaptureTick(ids));
@@ -89,7 +90,7 @@ namespace BNBIntelligence {
      foreach(var item in ws)if(ProfileActive(item.Key))Guard("Observacao de "+item.Key,()=>InBook(item.Key,()=>{PendingPaper w;if(!watches.TryGetValue(item.Key,out w)||!object.ReferenceEquals(w,item.Value))return;ProcessWatch(item.Key,w,exact);SaveBook();}));
      if(qs.Length+ws.Length>0){RenderDecisionGroups();RenderFunnel();}
     }
-    MonitorPassed(batch.Failed.Count==0);
+    LaneAfter(laneBooks,laneAsked);MonitorPassed(batch.Failed.Count==0);
     monitorState.Text="Monitor 5s | observando "+watches.Count+" | fila "+queues.Count+" | CAs "+batch.Rows.Select(x=>x.Address).Distinct().Count()+"/"+ids.Length+" | "+DateTime.Now.ToString("HH:mm:ss")+(batch.Failed.Count>0?" | falhas "+batch.Failed.Count:"")+Unpriced()+SuspectText()+Environment.NewLine+QuoteCounts();RenderBook();RenderTokens();RenderAgent();
    }catch(Exception e){monitorFailures++;if(monitorState!=null)monitorState.Text="Monitor: falha "+monitorFailures+" | nao inventa precos";Log("Monitor: "+e.Message);}finally{monitoring=false;UpdateLiveUi();}
   }

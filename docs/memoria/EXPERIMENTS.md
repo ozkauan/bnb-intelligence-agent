@@ -88,11 +88,11 @@ Evidência: [sinais forenses](../../REVISAO-P1-FORENSE.md).
 | # | Hipótese | Situação | Evidência ou o que falta |
 |---|---|---|---|
 | A1 | A detecção de queda na BNB chega a 539 s no p95, como no estudo 27 | **Refutada** no arranjo atual: 41 s sem falhas e 56 s com 30% das consultas perdidas | 1.000 simulações por caso. Minutos só aparecem com fila única sem prioridade ou com a fonte parada |
-| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a própria fonte para |
+| A2 | Filas separadas protegem as saídas de uma recusa ao scanner | Apoiada em simulação: p95 de 283 s cai para 41 s | Não ajuda quando a fonte para, recusa a todos ou repete um preço antigo. Pronta atrás da opção `filas_saida`, desligada (P1.1). Falta uma coorte própria no uso real |
 | A3 | Ler o pool na BNB Chain cobre a queda do DEX Screener | Apoiada em simulação: p95 de 572 s cai para 10 s | Falta a rede real |
 | A4 | Salto de preço sem apoio da liquidez é comum | **Refutada**: cerca de 0,1% de 66.055 mudanças | Uma sessão da 521 |
 
-Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md).
+Evidência: [REVISAO-P1-COTACOES-SAIDAS](../../REVISAO-P1-COTACOES-SAIDAS.md) e [REVISAO-P11-SAIDAS](../../REVISAO-P11-SAIDAS.md).
 
 ### Rodada P1: redes
 
