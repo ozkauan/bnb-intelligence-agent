@@ -2,7 +2,7 @@
 
 31/12/2026. [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60). **Só Paper Mode.** O Kauan aprovou a interface e autorizou, só para esta versão, a integração, um único merge e a publicação. Base: `main` na build 528 (`6e894f9`).
 
-Publicar, instalar e validar são três coisas diferentes. Este documento trata da publicação. A instalação é do Kauan, e a validação em uso real ainda não começou.
+Publicar, instalar e validar são três coisas diferentes. Este documento trata da publicação. O Kauan confirmou em 01/01/2027 que a 529 está instalada e funcionando. Falta confirmar se saldo, posições e horas foram preservados, e a validação operacional não está concluída.
 
 ## 1. O que entra
 
@@ -38,7 +38,8 @@ Motor V7.4, coorte, filtros, limites, stops, alvos e entrada de US$ 5 não mudar
 | Prova | Resultado |
 |---|---|
 | Decisões contra a 528, mesmas entradas | 84.076 linhas idênticas |
-| Compilação, autoteste e suíte completa no Windows | Resultado do commit final na descrição do PR 60 |
+| Compilação, autoteste e suíte completa no Windows, commit `50ea0c3` | 364.639 verificações, 0 falhas. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52988902316) |
+| Atualizador no Windows, 11 grupos | 3.085 verificações, 0 falhas. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52988902309) |
 | Contrato de compatibilidade | Decisão `e124a26040754603`, contagem `18823eeb06489e39`, estudo `98df9f987cdace5b`. Iguais aos de `c0e8347` |
 | Tamanho | 2.870.533 bytes de código, 937.671 compactados. O limite do atualizador 2 é 16 MiB |
 
@@ -106,3 +107,18 @@ As operações feitas na 529 são mantidas. A contagem seguida recomeça, porque
 - O ícone fixado na barra de tarefas e o atalho continuam os antigos.
 - **Não testado:** o computador do Kauan, antivírus real, fontes reais, um dia de uso, queda física de energia e monitores com escalas diferentes.
 - Nenhum resultado mostra vantagem depois dos custos.
+
+## 9. Publicação
+
+31/12/2026. Um único merge, `1551b71`, com a mesma árvore de arquivos do commit testado, `50ea0c3`. [Execução do workflow](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/52992285490).
+
+| Conferido no canal | Resultado |
+|---|---|
+| Versão em `v2/manifesto.json` | 529, só paper trading |
+| Assinatura | Válida, com a mesma chave das builds 526, 527 e 528 |
+| Código | 2.870.533 bytes, SHA-256 `7a4e311608733cf64d2df5133fac015bd52e0fc5a637ad3f14420e6f1abcc567` |
+| Pacote compactado | 937.671 bytes, SHA-256 `353d460e1c3e7bfc03ecb4b7abc4bc105b68b965b2dc5ec71578aa3f14bd15bd`. Abre sem erro |
+| Correspondência com a `main` | Os 192 arquivos de `src/` são iguais |
+| Canal antigo, `update.json` | Não mudou um byte. Continua na 528, com o atualizador novo |
+
+Os PRs 38 a 47, 58 e 59 foram encerrados sem merge. Os PRs 16, 17, 19, 21 e 22 não fazem parte desta versão.

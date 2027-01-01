@@ -4,7 +4,7 @@ Atualizado em 31/12/2026. O número da build diz **quando** algo saiu. O motor (
 
 | Build | Publicada | Motor | O que trouxe | Referência |
 |---|---|---|---|---|
-| **529** | 31/12/2026 | V7.4 | Interface ZIKAO, integridade financeira das carteiras, aba Prontidão, investigação de operações e estudos da P1, desligados | [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), [relatório](../../REVISAO-529.md) |
+| **529** | 31/12/2026 | V7.4 | Interface ZIKAO, integridade financeira das carteiras, aba Prontidão, investigação de operações e estudos da P1, desligados | [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`, [relatório](../../REVISAO-529.md) |
 | 528 | 31/12/2026 | V7.4 | Atualizador novo, com código de até 16 MiB e canal em dois formatos. Exportação da base de aprendizado que recusa apagar a última cópia das tabelas | [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`, [relatório](../../REVISAO-INFRAESTRUTURA.md) |
 | 527 | 29/12/2026 | V7.4 | Rodada P0, só medição: risco de rug pull, carteiras ligadas, acesso próprio à BNB Chain e base de dados para aprendizado. Consultas novas desligadas | [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), [relatório](../../REVISAO-527.md) |
 | 526 | 28/12/2026 | V7.4 | Histórico permanente, dois indicadores de validação, exportações conferidas, comparação entre versões e estudos desligados por padrão | [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27), `c0e001a`, [relatório](../../REVISAO-526.md) |
