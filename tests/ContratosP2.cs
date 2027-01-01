@@ -7,13 +7,13 @@ namespace BNBIntelligence {
   static partial void DeskTests(Dictionary<string,Action> to,FakeNet net);static partial void TriTests(Dictionary<string,Action> to,FakeNet net);static partial void SafeTests(Dictionary<string,Action> to,FakeNet net);static partial void PostTests(Dictionary<string,Action> to,FakeNet net);static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net);
   static partial void JointP2(Dictionary<string,Action> to,FakeNet net);static partial void ReviewP2(Dictionary<string,Action> to); // written by the integration
   static Dictionary<string,Action> TestsP2(FakeNet net){var all=new Dictionary<string,Action>{{"p2 contrato regras",P2Rules},{"p2 contrato contas",P2Math}};DeskTests(all,net);TriTests(all,net);SafeTests(all,net);PostTests(all,net);IdeaTests(all,net);JointP2(all,net);ReviewP2(all);return all;}
-  static void P2Clean(){NetDesks.Reset();TradeFeed.Reset();P11Clean();}
+  static void P2Clean(){NetDesks.Reset();TradeFeed.Reset();DeskFeed.Reset();P11Clean();}
   internal static NetQuote P2Quote(string chain,double price=.001,double liquidity=20000,string dex=null){
    string a=chain==Chains.Solana?"So11111111111111111111111111111111111111112":"0x"+new string('1',40),p=chain==Chains.Solana?"SysvarRent111111111111111111111111111111111":"0x"+new string('2',40);
    return new NetQuote{Key=new AssetKey(a,p,dex??(chain==Chains.Solana?"pumpswap":"uniswap"),chain),Labels=chain==Chains.Solana?new string[0]:new[]{"v2"},Symbol="TESTE",Origin="teste",Price=price,PriceNative=price/100,Liquidity=liquidity,LiqBase=liquidity/2/price,LiqQuote=liquidity/2/100,DepthUsd=liquidity/2,RealUsd=liquidity/2,Received=DateTime.UtcNow};
   }
   static void P2Rules(){
-   foreach(var chain in StudiesP2.Networks){var r=NetRules.For(chain);Check(r.Flaw()==null&&r.Entry==5&&r.Stop==20&&r.TakeProfit==30&&r.Trail==12&&r.MaxMinutes==120&&r.Exposure==15&&r.DrawdownPct==15&&r.DayLoss==10&&r.LossRow==3,"valores iguais aos da BNB: "+chain);Check(!Studies.Find(StudiesP2.Operate(chain)).Default,"operar vem desligado: "+chain);
+   foreach(var chain in StudiesP2.Networks){var r=NetRules.For(chain);Check(r.Flaw()==null&&r.Entry==(chain==Chains.Ethereum?25:5)&&r.Stop==20&&r.TakeProfit==30&&r.Trail==12&&r.MaxMinutes==120&&r.Exposure==3*r.Entry&&r.DrawdownPct==15&&r.DayLoss==2*r.Entry&&r.LossRow==3,"valores iguais aos da BNB: "+chain);Check(!Studies.Find(StudiesP2.Operate(chain)).Default,"operar vem desligado: "+chain);
     string c=r.Cohort("s","a");Check(c==r.Copy().Cohort("s","a")&&c!=r.Cohort("s2","a")&&c!=r.Cohort("s","a2"),"scanner e auditoria entram na coorte");var o=r.Copy();o.Stop=19;Check(o.Cohort("s","a")!=c,"mudar uma regra abre outra coorte");o.Stop=0;Check(o.Flaw()!=null,"regra invalida recusada");}
    Check(NetRules.For(Chains.Solana).Cohort("s","a")!=NetRules.For(Chains.Ethereum).Cohort("s","a"),"cada rede tem a sua coorte");Check(Throws(()=>NetRules.For(Chains.Bsc)),"a BNB Chain nao passa por este ciclo");
    Check(Studies.On(StudiesP2.Positions)&&Studies.All.All(s=>s.Key!=StudiesP2.Positions),"a cotacao das posicoes fica sempre ligada e nao aparece como opcao");

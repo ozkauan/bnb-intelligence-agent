@@ -44,8 +44,8 @@ namespace BNBIntelligence {
  public enum SafetyMark {Unknown,Failed,Passed}
  public sealed class SafetyCheck {public string Key,Title,Text,Source,Why;public double? Value;public SafetyMark State;public long? Block;public DateTime KnownAt;public bool Critical,StopsSale;} // StopsSale = with this, nobody can sell: the position is worth nothing
  public sealed class SafetyVerdict {
-  public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string[] Reasons=new string[0];
-  public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought
+  public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string Creator;public string[] Reasons=new string[0];
+  public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought. Creator = who made the contract, null when it is not known
   // What justifies leaving a position: a fact that was read. A missing reading is never here.
   public string[] Critical{get{return Checks.Where(c=>c.Critical&&c.State==SafetyMark.Failed).Select(c=>c.Title).ToArray();}}
   public bool Allows(AssetKey key,DateTime utc){return State==SafetyState.Approved&&Asset!=null&&Asset.Equals(key)&&KnownAt!=DateTime.MinValue&&utc>=KnownAt.AddMinutes(-1)&&utc<ExpiresAt&&BuyTaxPct.HasValue&&SellTaxPct.HasValue&&Checks.Length>0&&Checks.All(c=>c.State!=SafetyMark.Failed);}
@@ -63,6 +63,11 @@ namespace BNBIntelligence {
   static readonly object gate=new object();static Dictionary<string,INetScanner> scanners=new Dictionary<string,INetScanner>(StringComparer.Ordinal);public static volatile ISafetyDesk Safety;
   public static void Register(INetScanner s){lock(gate){var copy=new Dictionary<string,INetScanner>(scanners,StringComparer.Ordinal);copy[s.Chain]=s;scanners=copy;}}
   public static INetScanner Scanner(string chain){INetScanner s;return scanners.TryGetValue(chain,out s)?s:null;}
-  internal static void Reset(){lock(gate)scanners=new Dictionary<string,INetScanner>(StringComparer.Ordinal);Safety=null;}
+  // What is held, by wallet. A network can have more than one, and the scanner keeps only one list: the last wallet to speak would take the quotes of the positions of the other.
+  static readonly Dictionary<string,Dictionary<string,AssetKey[]>> held=new Dictionary<string,Dictionary<string,AssetKey[]>>(StringComparer.Ordinal);
+  public static void Hold(INetScanner s,string wallet,AssetKey[] keys){
+   lock(held){Dictionary<string,AssetKey[]> of;if(!held.TryGetValue(s.Chain,out of))held[s.Chain]=of=new Dictionary<string,AssetKey[]>();if(keys==null||keys.Length==0)of.Remove(wallet);else of[wallet]=keys;s.Hold(of.Values.SelectMany(x=>x).Distinct().ToArray());}
+  }
+  internal static void Reset(){lock(gate)scanners=new Dictionary<string,INetScanner>(StringComparer.Ordinal);lock(held)held.Clear();Safety=null;}
  }
 }

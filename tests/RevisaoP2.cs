@@ -41,8 +41,8 @@ namespace BNBIntelligence {
   static void ReviewStuck(){Desk2((d,f)=>{
    var w=new DeskWorld(Chains.Ethereum,d,f);var k=new PostKeeper(Path.Combine(d,"r"),StudiesP2.Networks){Clock=()=>w.T,Zone=TimeZoneInfo.Utc};TradeFeed.Listen("r",k.Hear);w.Buy();Func<string> text=()=>{k.Turn(true);var s=k.Of(Chains.Ethereum);return PostWriter.Total(Chains.Ethereum,s.Cases(),s.Refusals(),s.HoursNow(),s.CountsNow(),0,w.T,TimeZoneInfo.Utc);};
    Check(!text().Contains("isolada"),"com preco nao ha posicao isolada");w.Scan.PriceWhy=w.Scan.CrossWhy="sem liquidez ativa neste preço";Action<int> wait=n=>{for(int i=0;i<n;i++){w.Pass(5);w.Desk.ExitStep();if(i%12==0)w.Desk.EntryStep(true);}};
-   wait(480);var v=w.Desk.View();Check(v.Held[0].Isolated&&v.Equity==295&&v.Realized==0,"isolada, e nada foi vendido");long lines=w.Desk.Book.Lines;wait(1440);Check(w.Desk.Book.Lines==lines,"em duas horas sem mudanca o livro nao cresce: "+(w.Desk.Book.Lines-lines));
-   string t=text();Check(t.Contains("1 posição isolada")&&t.Contains("Perda presumida")&&t.Contains("5.00")&&t.Contains("0 operações fechadas e 1 aberta"),"o relatorio diz a perda presumida, sem inventar uma venda: "+t);
+   wait(480);var v=w.Desk.View();Check(v.Held[0].Isolated&&v.Equity==1475&&v.Realized==0,"isolada, e nada foi vendido");long lines=w.Desk.Book.Lines;wait(1440);Check(w.Desk.Book.Lines==lines,"em duas horas sem mudanca o livro nao cresce: "+(w.Desk.Book.Lines-lines));
+   string t=text();Check(t.Contains("1 posição isolada")&&t.Contains("Perda presumida")&&t.Contains("25.00")&&t.Contains("0 operações fechadas e 1 aberta"),"o relatorio diz a perda presumida, sem inventar uma venda: "+t);
    string hour=File.ReadAllText(Directory.GetFiles(Path.Combine(d,"r",Chains.Ethereum,"relatorios"),"1h-*.txt").OrderBy(x=>x).Last());Check(hour.Contains("1 posição isolada"),"o relatorio da hora tambem: "+hour);Check(k.Of(Chains.Ethereum).Cases().Single().Net==null,"o resultado nao soma a perda");
    w.Scan.PriceWhy=w.Scan.CrossWhy=null;w.At(1);Check(!text().Contains("isolada"),"o preco voltou, e ela deixa de ser isolada");
   });}

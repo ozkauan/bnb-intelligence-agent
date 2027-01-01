@@ -192,7 +192,7 @@ namespace BNBIntelligence {
     var w=new DeskWorld(net,Path.Combine(d,"ciclo"),facts);var store=new PostStore(net,Path.Combine(d,"registro"));PostBook.Use(new[]{store});try{
      var first=w.T;store.Work(w.T);w.Buy();Check(w.Desk.View().Held.Length==1,"comprou");var dice=new Random(n);double x=1;for(int i=0;i<900&&w.Desk.View().Held.Length>0;i++)w.At(x*=Math.Exp((dice.NextDouble()-.5+(n%3-1)*.05)*.08));Check(w.Desk.View().Held.Length==0,"vendeu");
      foreach(var f in facts)store.Take(f);store.Work(w.T);var now=w.Desk.InForce();var src=new PostIdeas(net,new IdeaSettings{Chain=net,Cohort=now.Cohort,Amount=now.Rules.Entry,TakeProfit=now.Rules.TakeProfit,Stop=now.Rules.Stop,Trail=now.Rules.Trail,Share=now.Rules.PartialPct/100,Minutes=now.Rules.MaxMinutes},new NetDesk(now.Rules,now.Charge),()=>first.AddDays(1));
-     var c=src.Cases(first.AddDays(-1)).Single(z=>z.Entered);var o=IdeaRun.Of(c,new IdeaChange(),src.Settings(),src.Desk());Check(o.State==IdeaState.Closed&&Math.Abs(o.Percent-100*c.Recorded.Value/5)<.5,net+" "+n+": Shadow "+o.State+" "+o.Why+" "+o.Percent+", ciclo "+100*c.Recorded.Value/5+" "+facts.OfType<TradeSale>().Last().Reason);why.Add(o.Why.Split(' ')[0]);same++;
+     var c=src.Cases(first.AddDays(-1)).Single(z=>z.Entered);var o=IdeaRun.Of(c,new IdeaChange(),src.Settings(),src.Desk());Check(o.State==IdeaState.Closed&&Math.Abs(o.Percent-100*c.Recorded.Value/now.Rules.Entry)<.5,net+" "+n+": Shadow "+o.State+" "+o.Why+" "+o.Percent+", ciclo "+100*c.Recorded.Value/now.Rules.Entry+" "+facts.OfType<TradeSale>().Last().Reason);why.Add(o.Why.Split(' ')[0]);same++;
     }finally{PostBook.Use(null);store.Close();}});}
    Check(same==24&&why.Count>=2,"saidas de tipos diferentes: "+string.Join(", ",why));
   }
