@@ -29,12 +29,13 @@ namespace BNBIntelligence {
    new Feed{Path="/token-profiles/recent-updates/v1",Name="perfil atualizado",Every=300},new Feed{Path="/community-takeovers/latest/v1",Name="comunidade assumiu",Every=300},new Feed{Path="/ads/latest/v1",Name="anúncio",Every=300}};
   readonly Func<double> mono;readonly object gate=new object();readonly Dictionary<string,Queue<NetFind>> found=new Dictionary<string,Queue<NetFind>>(StringComparer.Ordinal);
   public NetRadar(IEnumerable<string> chains,Func<double> mono){this.mono=mono;foreach(var c in chains)found[c]=new Queue<NetFind>();}
+  // Without quota a list waits ten seconds and a quote two: what is already followed comes before more of it.
   // Asks one list, if one is due and nobody is asking it. Null = there was nothing to ask.
   public NetResult Poll(NetAccess by){
    Feed f;lock(gate){double t=mono();f=Feeds.Where(x=>!x.Busy&&x.Next<=t).OrderBy(x=>x.Next).ThenBy(x=>x.Every).FirstOrDefault();if(f==null)return null;f.Busy=true;}
    NetJson j=null;try{j=by.Dex(f.Path,StudyPriority.Normal);}finally{if(j==null)lock(gate){f.Busy=false;f.Next=mono()+f.Every;}}
    lock(gate){
-    f.Busy=false;if(!j.Ok){f.Why=NetResult.Name(j.Fault);if(j.Waits){f.Next=mono();return j;}f.Bad++;f.Next=mono()+Math.Min(f.Every,Retry);return j;}
+    f.Busy=false;if(!j.Ok){f.Why=NetResult.Name(j.Fault);if(j.Waits){f.Next=mono()+10;return j;}f.Bad++;f.Next=mono()+Math.Min(f.Every,Retry);return j;}
     var all=found.ToDictionary(c=>c.Key,c=>PublicApi.NetTokens(Chains.Find(c.Key),j));var broken=all.Values.FirstOrDefault(x=>!x.Ok);if(broken!=null){f.Bad++;f.Why=broken.Why;f.Next=mono()+f.Every;return broken;}
     f.Good++;f.Why=null;f.Next=mono()+f.Every;foreach(var c in all){var q=found[c.Key];foreach(var t in c.Value.Tokens)q.Enqueue(new NetFind{Token=t,From=f.Name,At=j.Received});while(q.Count>Keep)q.Dequeue();}return j;
    }

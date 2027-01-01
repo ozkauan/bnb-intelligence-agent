@@ -96,18 +96,20 @@ namespace BNBIntelligence {
   public const double SwapGas=180000,StaleSeconds=120;public const int LogBlocks=100;protected override double? AssumedGas{get{return SwapGas;}}
   // Free addresses without a key. PublicNode answered here on 12/31/2026, with 10 questions in a request and thousands of blocks of events; the agent only uses its address of BNB Chain, which is another one.
   // The other two were tested by a third party in 12/2026: 3 questions in a request and 100 blocks of events, and 200 calls each 5 minutes.
-  public static NetNode[] Public(){return new[]{new NetNode("Nó Ethereum P2","https://ethereum-rpc.publicnode.com",20,300,60),new NetNode("Nó Ethereum 1","https://eth.drpc.org",3,LogBlocks,30),new NetNode("Nó Ethereum 2","https://rpc.flashbots.net",10,0,4)};}
+  public static NetNode[] Public(){return new[]{new NetNode("Nó Ethereum P2","https://ethereum-rpc.publicnode.com",20,300,60,"Allnodes"),new NetNode("Nó Ethereum 1","https://eth.drpc.org",3,LogBlocks,30,"dRPC"),new NetNode("Nó Ethereum 2","https://rpc.flashbots.net",10,0,4,"Flashbots")};}
   public EthereumAdapter(NetAccess access=null):base(Chains.Ethereum,access??new NetAccess(Chains.Find(Chains.Ethereum),StudiesP1.Ethereum,Public())){}
   static string Hex(long n){return "0x"+n.ToString("x",CultureInfo.InvariantCulture);}
+  // The first answer is the newest block.
+  internal static NetStand StandOf(NetValues v){if(v.Errors.Length>0&&v.Errors[0]!=null)return null;var b=v.Values.Length==0?null:PublicApi.SpareBlock(v.Values[0]);return b==null?new NetStand{Flaw="bloco sem conteúdo"}:new NetStand{Height=b.Number,At=b.At};}
   NetValues Head(bool logs,out SpareHead h){
-   h=null;var r=Access.Ask(new[]{new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{"latest",false}}},logs);if(!r.Ok)return r;var x=PublicApi.SpareBlock(r.Values[0]);if(x==null){r.Fault=NetFault.Malformed;r.Why="bloco sem conteúdo";return r;}
+   h=null;var r=Access.Ask(new[]{new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{"latest",false}}},logs,null,StandOf);if(!r.Ok)return r;var x=PublicApi.SpareBlock(r.Values[0]);if(x==null){r.Fault=NetFault.Malformed;r.Why="bloco sem conteúdo";return r;}
    double age=(r.Received+WorldClock.Shift-x.At).TotalSeconds;if(Math.Abs(age)>StaleSeconds){r.Fault=NetFault.Stale;r.Why=age>0?"bloco com "+age.ToString("0",CultureInfo.InvariantCulture)+" s":"bloco com hora no futuro";return r;}h=x;return r;
   }
-  protected override NetValues AtNow(ChainAsk[] asks){SpareHead h;var r=Head(false,out h);if(h==null)return r;r=Access.Ask(asks.Select(a=>new ChainAsk{Method=a.Method,Args=a.Args.Concat(new object[]{Hex(h.Number)}).ToArray()}).ToArray());r.Block=h.Number;r.BlockAt=h.At;return r;}
+  protected override NetValues AtNow(ChainAsk[] asks){SpareHead h;var r=Head(false,out h);if(h==null)return r;r=Access.Ask(asks.Select(a=>new ChainAsk{Method=a.Method,Args=a.Args.Concat(new object[]{Hex(h.Number)}).ToArray()}).ToArray(),false,r.Source);r.Block=h.Number;r.BlockAt=h.At;return r;}
   protected override NetValues Loose(ChainAsk[] asks){return Access.Ask(asks);}
   protected override NetValues Logs(string pair,out List<ChainLog> rows,out int blocks){
    rows=null;blocks=LogBlocks;SpareHead h;var r=Head(true,out h);if(h==null)return r;long from=Math.Max(0,h.Number-LogBlocks+1);
-   r=Access.Ask(new[]{new ChainAsk{Method="eth_getLogs",Args=new object[]{new Dictionary<string,object>{{"address",pair},{"fromBlock",Hex(from)},{"toBlock",Hex(h.Number)}}}}},true);if(!r.Ok)return r;
+   r=Access.Ask(new[]{new ChainAsk{Method="eth_getLogs",Args=new object[]{new Dictionary<string,object>{{"address",pair},{"fromBlock",Hex(from)},{"toBlock",Hex(h.Number)}}}}},true,r.Source);if(!r.Ok)return r;
    rows=r.Errors[0]!=null?null:PublicApi.SpareLogs(r.Values[0],pair,from,h.Number);if(rows==null){r.Fault=r.Errors[0]!=null?NetFault.Refused:NetFault.Malformed;r.Why=r.Errors[0]!=null?RpcCauses.Name(r.Errors[0].Cause):"eventos inválidos";}r.Block=h.Number;r.BlockAt=h.At;return r;
   }
   protected override double? GasPrice(NetResult to){var r=Access.Ask(new[]{new ChainAsk{Method="eth_gasPrice"}});NetResult.Copy(r,to);if(!r.Ok)return null;double? wei=EvmQuantity(r.Values[0]);if(wei>0)return wei;to.Fault=NetFault.Malformed;to.Why="preço do gas inválido";return null;}
@@ -139,30 +141,36 @@ namespace BNBIntelligence {
  public sealed class SolanaAdapter:NetAdapter {
   // The fixed part is a rule of the network: 5,000 lamports for one signature. The compute units are an assumption about a simple swap.
   public const double BaseLamports=5000,SwapUnits=200000,StaleSeconds=60;public const int Signatures=100;
-  // The official public address, without a key: 100 requests each 10 seconds, and 40 of the same method (solana.com/docs/references/clusters). It is not for production.
-  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet-beta.solana.com",5,1,60)};}
+  // Three operators, free and without a key, by their own pages on 01/01/2027. Solana Foundation: 100 requests each 10 seconds and 40 of the same method, not for production
+  // (solana.com/docs/references/clusters); api.mainnet.solana.com is the same operator and is not another source. PublicNode, of Allnodes: its terms allow scripts and bots, do not tell the limit and
+  // forbid going around it (publicnode.com/terms); getProgramAccounts asks for an account there. Solana Vibe Station: "rate-limited, no auth" (docs.solanavibestation.com), seen at about one a second, and each
+  // account of a question counts as a request. So it is the last one, with one question at a time and few accounts. The last two were not asked from here: only the program in use proves them.
+  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet-beta.solana.com",5,1,60,"Solana Foundation"),new NetNode("Nó Solana 2","https://solana-rpc.publicnode.com",5,1,40,"Allnodes"),new NetNode("Nó Solana 3","https://public.rpc.solanavibestation.com",1,1,20,"Solana Vibe Station",5)};}
   public SolanaAdapter(NetAccess access=null):base(Chains.Solana,access??new NetAccess(Chains.Find(Chains.Solana),StudiesP1.Solana,Public())){}
   static Dictionary<string,object> Options(params object[] more){var d=new Dictionary<string,object>{{"commitment","confirmed"}};for(int i=0;i+1<more.Length;i+=2)d[(string)more[i]]=more[i+1];return d;}
-  public override NetTime Clock(){
+  // A late node gives its place to the next one.
+  public override NetTime Clock(){NetTime t=null;for(int i=Math.Max(1,Access.Nodes.Length);i>0;i--){t=ClockOnce();if(t.Fault!=NetFault.Stale||Access.Nodes.Length==0)break;Access.Late(t.Source,t.Why);}return t;}
+  NetTime ClockOnce(){
    var t=new NetTime();var r=Access.Ask(new[]{new ChainAsk{Method="getSlot",Args=new object[]{Options()}}});NetResult.Copy(r,t);if(!r.Ok)return t;long slot;if(!long.TryParse(Convert.ToString(r.Values[0],CultureInfo.InvariantCulture),out slot)||slot<=0){t.Fault=NetFault.Malformed;t.Why="slot inválido";return t;}
-   t.Block=slot;r=Access.Ask(new[]{new ChainAsk{Method="getBlockTime",Args=new object[]{slot}}});NetResult.Copy(r,t);if(!r.Ok)return t;double s;if(r.Values[0]==null||!double.TryParse(Convert.ToString(r.Values[0],CultureInfo.InvariantCulture),NumberStyles.Float,CultureInfo.InvariantCulture,out s)||!(s>0&&s<4e9)){t.Why="a fonte não informou a hora do slot";return t;}
+   t.Block=slot;r=Access.Ask(new[]{new ChainAsk{Method="getBlockTime",Args=new object[]{slot}}},false,r.Source);NetResult.Copy(r,t);if(!r.Ok)return t;double s;if(r.Values[0]==null||!double.TryParse(Convert.ToString(r.Values[0],CultureInfo.InvariantCulture),NumberStyles.Float,CultureInfo.InvariantCulture,out s)||!(s>0&&s<4e9)){t.Why="a fonte não informou a hora do slot";return t;}
    t.BlockAt=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(s);t.AgeSeconds=Math.Round((t.Received+WorldClock.Shift-t.BlockAt.Value).TotalSeconds,1);if(Math.Abs(t.AgeSeconds.Value)>StaleSeconds){t.Fault=NetFault.Stale;t.Why="slot com "+t.AgeSeconds.Value.ToString("0",CultureInfo.InvariantCulture)+" s";}return t;
   }
   public override NetFacts Facts(AssetKey k,NetQuote q){
-   var parsed=Options("encoding","jsonParsed");Func<string,ChainAsk> held=mint=>new ChainAsk{Method="getTokenAccountsByOwner",Args=new object[]{k.Pair,new Dictionary<string,object>{{"mint",mint}},parsed}};
-   string pays=q==null?null:Chains.Address(Chain.Id,q.QuoteToken);bool balances=k.Pair!=""&&pays!=null;var asks=new List<ChainAsk>{new ChainAsk{Method="getMultipleAccounts",Args=new object[]{new[]{k.Address},parsed}}};if(balances){asks.Add(held(k.Address));asks.Add(held(pays));}
-   var f=new NetFacts();var r=Access.Ask(asks.ToArray());NetResult.Copy(r,f);if(!r.Ok)return f;var m=r.Errors[0]!=null?null:PublicApi.SolanaMint(r.Values[0]);
+   // The balances were searched by owner, two searches in one request. The public node answers that with 429 at any pace, and the whole address waited for it, so the chain was never read. They are now read by their addresses, which the pool itself tells.
+   string pays=q==null?null:Chains.Address(Chain.Id,q.QuoteToken);bool balances=k.Pair!=""&&pays!=null;
+   var f=new NetFacts();var r=Access.Ask(new[]{new ChainAsk{Method="getMultipleAccounts",Args=new object[]{new[]{k.Address},Options("encoding","jsonParsed")}}});NetResult.Copy(r,f);if(!r.Ok)return f;var m=r.Errors[0]!=null?null:PublicApi.SolanaMint(r.Values[0]);
    if(m==null){f.Rows.Add(None("casas_decimais_n",r.Errors[0]!=null?RpcCauses.Name(r.Errors[0].Cause):"a conta não é um token",r,r.Errors[0]!=null));return f;}
    f.Decimals=m.Decimals;f.Rows.Add(Fact("casas_decimais_n",m.Decimals,null,r,m.Slot,null));f.Rows.Add(m.Supply.HasValue?Fact("oferta_total",m.Supply/Math.Pow(10,m.Decimals),null,r,m.Slot,null):None("oferta_total","a fonte não informou",r));
    // Who may create more units, and who may freeze the account of a holder, which stops the sale.
    f.Rows.Add(!m.MintKnown?None("poder_de_emitir","a fonte não informou",r):Fact("poder_de_emitir",null,m.MintAuthority??"ninguém",r,m.Slot,null));f.Rows.Add(!m.FreezeKnown?None("poder_de_congelar","a fonte não informou",r):Fact("poder_de_congelar",null,m.FreezeAuthority??"ninguém",r,m.Slot,null));
    f.Rows.Add(Fact("programa_do_token",null,m.Program,r,m.Slot,null));if(m.Extensions.Length>0)f.Rows.Add(Fact("extensoes_do_token",null,string.Join(" ",m.Extensions),r,m.Slot,null));if(m.TransferFeePct.HasValue)f.Rows.Add(Fact("taxa_transferencia_pct",m.TransferFeePct,null,r,m.Slot,null));
    if(!balances){f.Rows.Add(None("reserva_cadeia_x","mercado sem endereço ou sem token de pagamento",r));return f;}
-   long s1,s2;double? x=r.Errors[1]!=null?null:PublicApi.SolanaHeld(r.Values[1],k.Address,k.Pair,out s1),y=r.Errors[2]!=null?null:PublicApi.SolanaHeld(r.Values[2],pays,k.Pair,out s2);bool failed=r.Errors[1]!=null||r.Errors[2]!=null;
-   if(!x.HasValue||!y.HasValue){f.Rows.Add(None("reserva_cadeia_x",failed?"a fonte não respondeu":"os saldos deste formato de mercado ficam em outra conta",r,failed));return f;}
-   f.Rows.Add(Fact("reserva_base",x,null,r,m.Slot,null));f.Rows.Add(Fact("reserva_cotacao",y,null,r,m.Slot,null));
-   // Only in PumpSwap the pool owns both accounts and its price is the division of them. In the other formats the balances are kept, and no price is made from them.
-   var ratio=k.Dex=="pumpswap"?ChainPriceRatio(x,y,q.PriceNative):null;f.Rows.Add(ratio.HasValue?Compared(ratio.Value,r,m.Slot,null):None("reserva_cadeia_x","formato em que os saldos não formam o preço",r));return f;
+   // Only in PumpSwap the pool tells its two accounts and its virtual reserve, and the price comes from them. In the other formats the balances do not make the price, and nothing is asked.
+   if(k.Dex!="pumpswap"){f.Rows.Add(None("reserva_cadeia_x","formato em que os saldos não formam o preço",r));return f;}
+   var chain=new NetChainReader(Chain,Access);var made=chain.Pool(new NetQuote{Key=k,QuoteToken=pays});if(made.Pool==null){f.Rows.Add(None("reserva_cadeia_x",made.Ok?made.Whys[0]:"a fonte não respondeu",made,!made.Ok));return f;}
+   var read=chain.Read(new[]{made.Pool});NetReserves x;if(!read.Ok||!read.Rows.TryGetValue(k.ToString(),out x)){f.Rows.Add(None("reserva_cadeia_x","a fonte não respondeu",read,true));return f;}f.QuoteDecimals=made.Pool.QuoteDecimals;
+   if(x.Base.HasValue)f.Rows.Add(Fact("reserva_base",x.Base,null,read,x.Block,null));if(x.Paid.HasValue)f.Rows.Add(Fact("reserva_cotacao",x.Paid,null,read,x.Block,null));if(x.Depth.HasValue&&x.Paid.HasValue)f.Rows.Add(Fact("reserva_virtual_cotacao",x.Depth-x.Paid,null,read,x.Block,null));
+   var ratio=x.Native>0&&q.PriceNative>0?x.Native/q.PriceNative:null;f.Rows.Add(ratio.HasValue?Compared(ratio.Value,read,x.Block,null):None("reserva_cadeia_x",x.Why??"sem preço declarado para comparar",read));return f;
   }
   public override NetFacts Events(AssetKey k){
    var f=new NetFacts();if(k.Pair==""){f.Fault=NetFault.Refused;f.Sent=false;f.Why="mercado sem endereço";f.Received=DateTime.UtcNow;return f;}

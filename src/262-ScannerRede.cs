@@ -9,7 +9,7 @@ namespace BNBIntelligence {
  // Round P2, front B. The scanner of one network: finds markets, keeps their prices, and gives the prices of the open positions first. It opens no order and has no filter of
  // purchase. Two turns, in two threads: Step looks for markets, Exits asks the price of what is held. A failure, a slow answer or a limit in the first one never holds the second.
  public sealed class NetScanner:INetScanner {
-  public const string Version="S1";
+  public const string Version="S2";
   public const int Most=150,Batch=30,Readings=120,FollowMost=120,YoungMinutes=60,FastSeconds=40,OldSeconds=60,SlowSeconds=70,PoorSeconds=180,WaitMinutes=60,KeepHours=24,PoolsSeconds=60,GatherSeconds=10;
   public const int HeldSeconds=15,ChainSeconds=10,ChainFresh=30,PriceFresh=45,SeenFresh=90,CoinMinutes=10,ProofMinutes=10,AheadSeconds=5;public const double Proof=.05,Apart=.15,PoorUsd=500;public const long Quota=62914560;
   // One market. State = what the observation of src/153 needs to judge a quote. Last = the newest usable quote of DEX Screener; Chain = the newest one from the reserves.
@@ -23,9 +23,8 @@ namespace BNBIntelligence {
   readonly Dictionary<string,Market> markets=new Dictionary<string,Market>(StringComparer.Ordinal);readonly Dictionary<string,Waiting> waiting=new Dictionary<string,Waiting>(StringComparer.Ordinal);readonly Dictionary<string,double> past=new Dictionary<string,double>(StringComparer.Ordinal);readonly Dictionary<string,string> hooks=new Dictionary<string,string>(StringComparer.Ordinal);
   readonly List<MarketPoint> points=new List<MarketPoint>();readonly List<string> lines=new List<string>();readonly Dictionary<string,int> counts=new Dictionary<string,int>();
   double nextPools=double.NegativeInfinity,nextDex=double.NegativeInfinity,nextChain=double.NegativeInfinity,nextNote=double.NegativeInfinity,exitCoinDue=double.NegativeInfinity,lastTurn=double.NegativeInfinity;long nextBlock;double? coin;DateTime coinAt,lastGood;string lastFault;bool closed;
-  static readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
   public NetScanner(string chain,NetRadar radar,string folder,Func<DateTime> utc=null,Func<double> mono=null){
-   Net=Chains.Find(chain);this.radar=radar;this.folder=folder;this.utc=utc??(()=>DateTime.UtcNow);this.mono=mono??(()=>since.Elapsed.TotalSeconds);Func<string,bool,int,NetAccess> access=(study,exit,day)=>new NetAccess(Net,study,NetChainReader.Nodes(chain),this.mono,this.utc){Exit=exit,DayLimit=day,Rest=exit?20:NetAccess.RestSeconds};
+   Net=Chains.Find(chain);this.radar=radar;this.folder=folder;this.utc=utc??(()=>DateTime.UtcNow);this.mono=mono??NetAccess.Mono;Func<string,bool,int,NetAccess> access=(study,exit,day)=>new NetAccess(Net,study,NetChainReader.Nodes(chain),this.mono,this.utc){Exit=exit,DayLimit=day,Rest=exit?20:NetAccess.RestSeconds};
    Scan=access(StudiesP2.Operate(chain),false,14400);Exit=access(StudiesP2.Positions,true,int.MaxValue);After=access(StudiesP2.After,false,NetAccess.PerDay);reader=new NetChainReader(Net,Scan);exitReader=new NetChainReader(Net,Exit);
   }
   public string Chain{get{return Net.Id;}}
@@ -71,7 +70,7 @@ namespace BNBIntelligence {
    var r=PublicApi.NetPairs(Net,Scan.Dex("/tokens/v1/"+Net.Id+"/"+string.Join(",",ask)));Failed(r,"cotação");
    lock(gate){
     double t=mono();if(closed)return;var mine=new HashSet<string>(ask,StringComparer.Ordinal);
-    if(!r.Ok){foreach(var m in markets.Values.Where(m=>mine.Contains(m.Key.Address)&&m.Due<=t)){m.Due=t+(r.Waits?5:20);if(!r.Waits)Miss(m,NetResult.Name(r.Fault));}foreach(var token in ask){Waiting w;if(waiting.TryGetValue(token,out w))w.Due=t+(r.Waits?5:20);}return;}
+    if(!r.Ok){foreach(var m in markets.Values.Where(m=>mine.Contains(m.Key.Address)&&m.Due<=t)){m.Due=t+(r.Waits?2:20);if(!r.Waits)Miss(m,NetResult.Name(r.Fault));}foreach(var token in ask){Waiting w;if(waiting.TryGetValue(token,out w))w.Due=t+(r.Waits?2:20);}return;}
     lastGood=r.Received;foreach(string token in ask){
      var rows=r.Rows.Where(q=>q.Key.Address==token).ToArray();var best=rows.OrderByDescending(q=>ObservationResearch.Positive(q.Liquidity)?q.Liquidity:0).ThenBy(q=>q.Key.ToString(),StringComparer.Ordinal).FirstOrDefault();var have=markets.Values.Where(m=>m.Key.Address==token).ToArray();Waiting w;
      if(have.Length==0){if(!waiting.TryGetValue(token,out w))continue;if(best==null){w.Tries++;if(t-w.Since>WaitMinutes*60){waiting.Remove(token);past[token]=t;Count("sem_mercado");}else w.Due=t+Math.Min(600,30*Math.Pow(2,Math.Min(5,w.Tries-1)));continue;}waiting.Remove(token);Take(Open(best,w.From,w.Found),best);continue;}
@@ -180,7 +179,8 @@ namespace BNBIntelligence {
   public void Exits(){
    try{
     Market[] held;bool dex,chain;lock(gate){held=markets.Values.Where(m=>m.Held).ToArray();double t=mono();dex=held.Length>0&&t>=nextDex;chain=held.Length>0&&t>=nextChain;if(dex)nextDex=t+HeldSeconds;if(chain)nextChain=t+ChainSeconds;}
-    var web=SpareWeb.Now as SpareWeb;if(web!=null){web.Need(NetAccess.DexHost,Net.Id,held.Length>0?60/HeldSeconds:0);foreach(var n in Exit.Nodes.Take(1))web.Need(n.Host,Net.Id,held.Length>0?60/ChainSeconds+2:0);}
+    var web=SpareWeb.Now as SpareWeb;if(web!=null){web.Need(NetAccess.DexHost,Net.Id,held.Length>0?60/HeldSeconds:0);// Every node keeps the places, because nobody knows which one will be answering when a position needs it.
+     foreach(var n in Exit.Nodes)web.Need(n.Host,Net.Id,held.Length>0?Math.Min(60/ChainSeconds+2,Math.Max(1,n.PerMinute/2)):0);}
     if(dex)Declared(held);if(chain)Reserves(held);
    }finally{Tell();}
   }
@@ -248,7 +248,8 @@ namespace BNBIntelligence {
   public NetHealth Health(){
    lock(gate){
     var now=utc();var h=new NetHealth{LastFault=lastFault,LastGood=lastGood,Known=markets.Count};var web=SpareWeb.Now as SpareWeb;if(web!=null)h.PerMinute=web.InMinute(NetAccess.DexHost,Net.Id);bool recent=lastGood!=DateTime.MinValue&&(now-lastGood).TotalMinutes<=3;h.Working=recent;
-    bool on=mono()-lastTurn<60;h.State=closed?"fechado":!on&&!markets.Values.Any(m=>m.Held)?"desligado":Fault!=null?Fault:recent?"observando":lastGood==DateTime.MinValue&&lastFault==null?"começando":"sem resposta: "+(lastFault??"aguardando a fonte");double rest=Scan.View(all=>all.Where(s=>s.Host==NetAccess.DexHost).Select(s=>s.Until).DefaultIfEmpty(double.NegativeInfinity).Max())-mono();if(rest>0)h.PausedUntil=now.AddSeconds(Math.Min(86400,rest));return h;
+    bool on=mono()-lastTurn<60;h.State=closed?"fechado":!on&&!markets.Values.Any(m=>m.Held)?"desligado":Fault!=null?Fault:recent?"observando":lastGood==DateTime.MinValue&&lastFault==null?"começando":"sem resposta: "+(lastFault??"aguardando a fonte");double rest=Scan.View(all=>all.Where(s=>s.Host==NetAccess.DexHost).Select(s=>s.Until).DefaultIfEmpty(double.NegativeInfinity).Max())-mono();if(rest>0)h.PausedUntil=now.AddSeconds(Math.Min(86400,rest));
+    var c=NodeBoard.Now.View(Net.Id,Scan.Nodes,mono(),markets.Values.Any(m=>m.Held));h.Degraded=c.Degraded;h.ChainCause=c.Cause;h.ChainLastGood=c.LastGood;h.ChainSilentSeconds=c.Silent;h.ChainNextTry=c.Next.HasValue?now.AddSeconds(c.Next.Value):DateTime.MinValue;h.Nodes=c.Nodes;if(c.Degraded&&recent&&!closed&&Fault==null)h.State="cadeia sem resposta: "+c.Cause;return h;
    }
   }
   // Told outside the lock, in the thread of this turn. The file only has the life of the markets: the quotes are in the bus, for whoever wants to keep them.

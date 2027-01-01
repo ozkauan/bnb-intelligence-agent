@@ -71,7 +71,7 @@ namespace BNBIntelligence {
   NetReservesRead EvmRead(NetPool[] pools){
    var asks=new List<ChainAsk>{new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{"latest",false}}};
    foreach(var p in pools)if(p.Format=="v2")asks.Add(Now(p.Key.Pair,"0x0902f1ac"));else if(p.Format=="v3"){string who=ChainWord.Pad(p.Key.Pair);asks.Add(Now(p.Key.Pair,"0x3850c7bd"));asks.Add(Now(p.Key.Pair,"0x1a686502"));asks.Add(Now(p.Key.Address,"0x70a08231"+who));asks.Add(Now(p.Quote,"0x70a08231"+who));}else{string id=p.Key.Pair.Substring(2);asks.Add(Now(StateView,"0xc815641c"+id));asks.Add(Now(StateView,"0xfa6793d5"+id));}
-   var a=Access.Ask(asks.ToArray());var r=NetResult.Copy(a,new NetReservesRead());if(!a.Ok)return r;var head=PublicApi.SpareBlock(a.Values[0]);if(head==null)return Fail(r,NetFault.Malformed,"bloco sem conteúdo");
+   var a=Access.Ask(asks.ToArray(),false,null,EthereumAdapter.StandOf);var r=NetResult.Copy(a,new NetReservesRead());if(!a.Ok)return r;var head=PublicApi.SpareBlock(a.Values[0]);if(head==null)return Fail(r,NetFault.Malformed,"bloco sem conteúdo");
    double age=(a.Received+WorldClock.Shift-head.At).TotalSeconds;if(Math.Abs(age)>StaleSeconds)return Fail(r,NetFault.Stale,"bloco com "+age.ToString("0",CultureInfo.InvariantCulture)+" s");int i=1;
    foreach(var p in pools){
     var x=new NetReserves{Block=head.Number,At=a.Received};r.Rows[p.Key.ToString()]=x;double b=Math.Pow(10,p.BaseDecimals),q=Math.Pow(10,p.QuoteDecimals);
@@ -88,9 +88,15 @@ namespace BNBIntelligence {
   public const string PumpSwap="pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",TokenProgram="TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",Token2022="TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";const int PumpLeast=203,Virtual=245;
   sealed class Account {public string Owner;public byte[] Data;}
   sealed class AccountsRead:NetResult {public Account[] Rows;public long Slot;}
+  // The clock of the network goes in the same question and comes from the same moment: without it, a node that stopped an hour ago would give an old price as if it were of now.
+  public const string SolClock="SysvarC1ock11111111111111111111111111111111";
+  internal static NetStand SolStand(NetValues v,int count){
+   if(v.Errors.Length>0&&v.Errors[0]!=null)return null;long slot;var rows=v.Values.Length==0?null:PublicApi.NetAccounts(v.Values[0],count,out slot);if(rows==null)return new NetStand{Flaw="contas em formato inesperado"};if(rows[count-1]==null)return null;var b=rows[count-1].Item2;if(b.Length<40)return null;double s=Little(b,32,8);return s>0&&s<4e9?new NetStand{Height=(long)Little(b,0,8),At=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(s)}:null;
+  }
   AccountsRead Accounts(string[] ids){
-   var a=Access.Ask(new[]{new ChainAsk{Method="getMultipleAccounts",Args=new object[]{ids,new Dictionary<string,object>{{"encoding","base64"},{"commitment","confirmed"}}}}});var r=NetResult.Copy(a,new AccountsRead());if(!a.Ok)return r;if(a.Errors[0]!=null)return Fail(r,NetFault.Refused,RpcCauses.Name(a.Errors[0].Cause));
-   var rows=PublicApi.NetAccounts(a.Values[0],ids.Length,out r.Slot);if(rows==null)return Fail(r,NetFault.Malformed,"contas em formato inesperado");r.Rows=rows.Select(x=>x==null?null:new Account{Owner=x.Item1,Data=x.Item2}).ToArray();return r;
+   ids=ids.Concat(new[]{SolClock}).ToArray();int count=ids.Length;
+   var a=Access.Ask(new[]{new ChainAsk{Method="getMultipleAccounts",Args=new object[]{ids,new Dictionary<string,object>{{"encoding","base64"},{"commitment","confirmed"}}}}},false,null,v=>SolStand(v,count));var r=NetResult.Copy(a,new AccountsRead());if(!a.Ok)return r;if(a.Errors[0]!=null)return Fail(r,NetFault.Refused,RpcCauses.Name(a.Errors[0].Cause));
+   var rows=PublicApi.NetAccounts(a.Values[0],ids.Length,out r.Slot);if(rows==null)return Fail(r,NetFault.Malformed,"contas em formato inesperado");r.Rows=rows.Take(count-1).Select(x=>x==null?null:new Account{Owner=x.Item1,Data=x.Item2}).ToArray();return r;
   }
   static double Little(byte[] b,int at,int size){double v=0;for(int i=size-1;i>=0;i--)v=v*256+b[at+i];return v;}
   internal static string Key58(byte[] b,int at){return b.Length<at+32?null:Chains.ToBase58(b.Skip(at).Take(32).ToArray());}
@@ -125,10 +131,10 @@ namespace BNBIntelligence {
   static string Hex(long n){return "0x"+n.ToString("x",CultureInfo.InvariantCulture);}
   public NetNewPools NewPools(long from){
    if(Chain.Id!=Chains.Ethereum)return Refuse(new NetNewPools(),"rede sem leitura de mercados novos na cadeia");
-   var h=Access.Ask(new[]{new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{"latest",false}}},true);var r=NetResult.Copy(h,new NetNewPools());if(!h.Ok)return r;var head=PublicApi.SpareBlock(h.Values[0]);if(head==null)return Fail(r,NetFault.Malformed,"bloco sem conteúdo");
+   var h=Access.Ask(new[]{new ChainAsk{Method="eth_getBlockByNumber",Args=new object[]{"latest",false}}},true,null,EthereumAdapter.StandOf);var r=NetResult.Copy(h,new NetNewPools());if(!h.Ok)return r;var head=PublicApi.SpareBlock(h.Values[0]);if(head==null)return Fail(r,NetFault.Malformed,"bloco sem conteúdo");
    if(Math.Abs((h.Received+WorldClock.Shift-head.At).TotalSeconds)>StaleSeconds)return Fail(r,NetFault.Stale,"bloco atrasado");long to=head.Number;if(from<=0)from=to-LogBlocks+1;r.To=from-1;if(from>to)return r;long least=to-(long)Pieces*LogBlocks+1;if(from<least){r.Missed=least-from;from=least;r.To=from-1;}
    var rows=new List<NetFind>();for(;from<=to;from+=LogBlocks){
-    long end=Math.Min(to,from+LogBlocks-1);var a=Access.Ask(new[]{new ChainAsk{Method="eth_getLogs",Args=new object[]{new Dictionary<string,object>{{"address",new[]{FactoryV2,FactoryV3,ManagerV4}},{"topics",new object[]{new[]{MadeV2,MadeV3,MadeV4}}},{"fromBlock",Hex(from)},{"toBlock",Hex(end)}}}}},true);
+    long end=Math.Min(to,from+LogBlocks-1);var a=Access.Ask(new[]{new ChainAsk{Method="eth_getLogs",Args=new object[]{new Dictionary<string,object>{{"address",new[]{FactoryV2,FactoryV3,ManagerV4}},{"topics",new object[]{new[]{MadeV2,MadeV3,MadeV4}}},{"fromBlock",Hex(from)},{"toBlock",Hex(end)}}}}},true,h.Source);
     // What was already read stays. The rest is asked again from there.
     if(!a.Ok||a.Errors[0]!=null){r.Rows=rows.ToArray();return Fail(NetResult.Copy(a,r),a.Ok?NetFault.Refused:a.Fault,a.Ok?RpcCauses.Name(a.Errors[0].Cause):a.Why);}
     var made=PublicApi.NetMade(a.Values[0],from,end);if(made==null){r.Rows=rows.ToArray();return Fail(NetResult.Copy(a,r),NetFault.Malformed,"eventos inválidos");}
