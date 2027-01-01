@@ -14,10 +14,10 @@ namespace BNBIntelligence {
   public NetPrice Cross(AssetKey k){Crossed++;if(OnCross!=null)OnCross();if(Empty)return new NetPrice{Why="pool vazio",Quote=new NetQuote{Key=k,Origin="cadeia",RealUsd=0,DepthAt=Now(),Received=Now()}};if(CrossWhy!=null)return new NetPrice{Why=CrossWhy};var q=Quotes[k.Address];if(Chain2!=null)return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};return new NetPrice{Quote=q,Price=q.Price*(1+CrossGap/100),At=Now(),Origin="cadeia"};}
   public NetHealth Health(){return new NetHealth{Working=true,State="procurando"};}
  }
- sealed class FakeSafe:ISafetyDesk {
+ sealed class FakeSafe:ISafetyDesk {public double? Most;
   public Func<DateTime> Now;public SafetyState State=SafetyState.Approved;public double? BuyTax=0,SellTax=0;public bool Danger,Stuck,Throw;public int Asked;public SafetyVerdict Kept;
   public string RulesOf(string chain){return "auditoria-teste";}public SafetyVerdict Last(AssetKey k){return Kept!=null&&Kept.Asset.Equals(k)?Kept:null;}
-  public SafetyVerdict Audit(AssetKey k,NetQuote q,StudyPriority p){Asked++;if(Throw)throw new InvalidOperationException("teste");var t=Now();return Kept=new SafetyVerdict{Asset=k,State=State,KnownAt=t,ExpiresAt=t.AddMinutes(5),BuyTaxPct=BuyTax,SellTaxPct=SellTax,Reasons=State==SafetyState.Approved?new string[0]:new[]{"Permissão perigosa"},Checks=new[]{new SafetyCheck{Key="x",Title=Stuck?"Venda bloqueada":"Congelamento ativado",Critical=true,StopsSale=Stuck,State=Danger||Stuck?SafetyMark.Failed:SafetyMark.Passed}}};}
+  public SafetyVerdict Audit(AssetKey k,NetQuote q,StudyPriority p){Asked++;if(Throw)throw new InvalidOperationException("teste");var t=Now();return Kept=new SafetyVerdict{Asset=k,State=State,KnownAt=t,ExpiresAt=t.AddMinutes(5),BuyTaxPct=BuyTax,SellTaxPct=SellTax,MostTokens=Most,Reasons=State==SafetyState.Approved?new string[0]:new[]{"Permissão perigosa"},Checks=new[]{new SafetyCheck{Key="x",Title=Stuck?"Venda bloqueada":"Congelamento ativado",Critical=true,StopsSale=Stuck,State=Danger||Stuck?SafetyMark.Failed:SafetyMark.Passed}}};}
  }
  // One network, from the discovery to the sale.
  sealed class DeskWorld {

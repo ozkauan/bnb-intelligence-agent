@@ -58,7 +58,7 @@ namespace BNBIntelligence {
  // What the window shows of one network, copied at once.
  public sealed class NetHeld {public NetPosition Position;public double? Price,Net,NetPct,WholePct;public DateTime PriceAt;public string Origin,Why;public bool Isolated;}
  public sealed class NetDeskView {
-  public string Chain,Name,State,Cohort,Block,CostText;public bool Working,Trouble,Damaged;public double Start,Cash,High;public double? Equity,Realized,CostUsd,RoundTrip,Coin;public DateTime CostAt,LastExit,LastEntry;public int Known,Wins,Losses,Closed;public NetHeld[] Held=new NetHeld[0];public NetSale[] Sales=new NetSale[0];
+  public string Chain,Name,State,Cohort,Block,CostText;public bool Working,Trouble,Damaged;public double Start,Cash,High;public double? Equity,Realized,CostUsd,RoundTrip,Coin,Paid;public DateTime CostAt,LastExit,LastEntry;public int Known,Wins,Losses,Closed;public NetHeld[] Held=new NetHeld[0];public NetSale[] Sales=new NetSale[0];
   public KeyValuePair<string,int>[] Funnel=new KeyValuePair<string,int>[0],Reasons=new KeyValuePair<string,int>[0];public string[] Watching=new string[0],Notes=new string[0];public NetRules Rules;public string LastFault;
  }
  public sealed class NetForce {public NetRules Rules;public NetCharge Charge;public string Cohort;}
@@ -71,7 +71,7 @@ namespace BNBIntelligence {
   readonly Dictionary<string,Mark> marks=new Dictionary<string,Mark>(StringComparer.Ordinal);readonly List<Watch> watches=new List<Watch>();readonly Dictionary<string,double> rests=new Dictionary<string,double>(StringComparer.Ordinal);readonly Queue<NetNews> news=new Queue<NetNews>();readonly Dictionary<string,Told> told=new Dictionary<string,Told>(StringComparer.Ordinal);
   NetCharge charge;double chargeAt=double.NegativeInfinity,nextCost=double.NegativeInfinity,markAt=double.NegativeInfinity,high,savedHigh;double? coin;DateTime coinAt;string state="começando",block,fault,costText;bool working,loaded,damaged,closed;KeyValuePair<string,int>[] funnel=new KeyValuePair<string,int>[0],reasons=new KeyValuePair<string,int>[0];int known;DateTime lastExit,lastEntry;
   static readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
-  sealed class Mark {public double Opened,Audited=double.NegativeInfinity,PricedAt,Doubt=double.NegativeInfinity,LastPeak;public DateTime PriceAt;public double? Price,Net;public string Origin,Why,Critical,WhyTold;public bool Stuck,Isolated;public int Empty;public NetQuote Quote;public NetFill Fill;}
+  sealed class Mark {public double Opened,Audited=double.NegativeInfinity,PricedAt,WholeBefore,Doubt=double.NegativeInfinity,LastPeak;public DateTime PriceAt,Before,Moved;public double? Price,Net,Whole;public string Origin,Why,Critical,WhyTold;public bool Stuck,Isolated;public int Empty;public NetQuote Quote;public NetFill Fill;}
   sealed class Watch {public NetSeen Seen;public NetLook Look;public NetQuote Last;public double Since,Planned,Asked=double.NegativeInfinity;public double? Base;public NetQuote Dex;public NetQuote Newest;public bool Queue,Done;public DateTime Decided;public SafetyVerdict Safety;}
   sealed class Told {public double At;public string What;public bool Safety;}
   // cost = asks the network what a trade costs; it waits for the internet.
@@ -121,8 +121,8 @@ namespace BNBIntelligence {
     if(m.Stuck&&m.Critical!=null)return Leave(p,m,"Alerta de segurança: "+m.Critical,m.Quote==null?0:m.Quote.Price.Value,0,null,p.Tokens,true,false);
     if(lost){m.Isolated=true;Tell(p.Symbol+" sem preço há "+IsolateMinutes+" min. Conta como perda total nos limites até o preço voltar.","triangle-alert",true);}return false;
    }
-   bool fresh=m.Quote==null||price.At!=m.PriceAt;m.PricedAt=t;m.PriceAt=price.At;m.Price=price.Price;m.Quote=price.Quote;m.Origin=price.Origin;m.Why=m.WhyTold=null;m.Isolated=false;m.Empty=0;m.Fill=fill;m.Net=fill.Usd;
-   double net=(fill.Usd/p.Cost-1)*100,whole=(p.Proceeds+fill.Usd-p.Spent)/p.Spent*100;p.PeakPct=Math.Max(p.PeakPct,whole);if(!p.BestPct.HasValue||whole>p.BestPct){p.BestPct=whole;p.BestAt=NetBook.Ms(now);}if(!p.WorstPct.HasValue||whole<p.WorstPct){p.WorstPct=whole;p.WorstAt=NetBook.Ms(now);}
+   bool fresh=m.Quote==null||price.At!=m.PriceAt;if(fresh){m.Before=m.PriceAt;m.WholeBefore=m.Whole??0;if(m.Price!=price.Price)m.Moved=price.At;}m.PricedAt=t;m.PriceAt=price.At;m.Price=price.Price;m.Quote=price.Quote;m.Origin=price.Origin;m.Why=m.WhyTold=null;m.Isolated=false;m.Empty=0;m.Fill=fill;m.Net=fill.Usd;
+   double net=(fill.Usd/p.Cost-1)*100,whole=(p.Proceeds+fill.Usd-p.Spent)/p.Spent*100;m.Whole=whole;p.PeakPct=Math.Max(p.PeakPct,whole);if(!p.BestPct.HasValue||whole>p.BestPct){p.BestPct=whole;p.BestAt=NetBook.Ms(now);}if(!p.WorstPct.HasValue||whole<p.WorstPct){p.WorstPct=whole;p.WorstAt=NetBook.Ms(now);}
    if(fresh)TradeFeed.Publish(new TradeMark{Asset=p.Key(Chain),PositionId=p.Id,Source=price.Origin,KnownAt=price.At,Price=price.Price,Liquidity=price.Quote.Liquidity,Pool=OrderPool.Of(price.Quote),Alert=m.Critical,Net=p.Proceeds+fill.Usd-p.Spent});
    string reason=NetMath.Exit(r,p.Partial,p.PeakPct,p.EntryLiquidity??0,net,whole,NetFilter.Liquidity(price.Quote),m.Critical,(t-m.Opened)/60);
    if(reason!=null)return Leave(p,m,reason,price.Price.Value,fill.Usd,fill,p.Tokens,true,false);
@@ -135,7 +135,14 @@ namespace BNBIntelligence {
    var now=utc();double before=p.Tokens;var s=Book.Sell(p,tokens,received,price,reason,now,(mono()-m.Opened)/60,last,drained);if(s==null){fault=Book.Fault;return false;}fault=null; // a sale that the disk refused is tried again in the next step
    TradeFeed.Publish(new TradeSale{Chain=Chain,Wallet=Wallet,PositionId=p.Id,SaleId=s.Id,Reason=reason,TriggeredAt=now,At=now,TriggerPrice=price>0?(double?)price:null,Price=price,Quantity=s.Tokens,Received=received,Pnl=s.Pnl,Liquidity=m.Quote==null?null:m.Quote.Liquidity,Costs=fill==null?null:fill.Costs,Final=last,Drained=drained||!(price>0)});
    DiagnosticsLog.Write("redes_operacoes","rede,coorte,lado,posicao,ativo,simbolo,motivo,preco,quantidade,valor,resultado,resultado_posicao,caixa",Chain,p.Cohort,last?"venda":"venda parcial",p.Id,p.Address,p.Symbol,reason,price,s.Tokens,received,s.Pnl,s.TotalPnl,Book.Cash);
+   Times(p,m,reason,s,now);
    Tell((last?"vendeu ":"vendeu parte de ")+p.Symbol+" (simulado). "+reason+". Resultado "+(s.Pnl>=0?"+":"-")+"US$ "+Math.Abs(last?s.TotalPnl.Value:s.Pnl).ToString("0.00",CultureInfo.InvariantCulture),(last?s.TotalPnl:s.Pnl)<0?"trending-down":"trending-up");if(last)marks.Remove(p.Id);return last;
+  }
+  // The moments of one exit, apart: when the information was taken, when the one before it was, when the price last changed, the decision and the sale. Between the last
+  // reading that still allowed to stay and the first one that asked to leave nobody saw the price, and that wait belongs to the source, not to the decision.
+  void Times(NetPosition p,Mark m,string reason,NetSale s,DateTime decided){
+   if(m.Quote==null)return;var ready=utc();DiagnosticsLog.Write("redes_saidas_tempos","rede,posicao,simbolo,motivo,origem,leitura_anterior_utc,resultado_anterior_pct,preco_mudou_utc,primeira_violacao_utc,resultado_violacao_pct,decidido_utc,vendido_utc,sem_ver_o_preco_s,idade_da_informacao_s,decisao_ate_venda_s",
+    Chain,p.Id,p.Symbol,reason,m.Origin,m.Before==DateTime.MinValue?null:(DateTime?)m.Before,m.Before==DateTime.MinValue?null:(double?)m.WholeBefore,m.Moved==DateTime.MinValue?null:(DateTime?)m.Moved,m.PriceAt,m.Whole,decided,s.At,m.Before==DateTime.MinValue?null:(double?)(m.PriceAt-m.Before).TotalSeconds,(decided-m.PriceAt).TotalSeconds,(ready-decided).TotalSeconds);
   }
   // The peak of the trailing and the extremes survive a power cut: at once when the peak that decides grew, and each minute for the rest.
   void SaveMarks(bool force){
@@ -171,7 +178,7 @@ namespace BNBIntelligence {
     if(closed)return;Action<List<NetGate>,SafetyVerdict> weigh=(g1,v1)=>Weigh(DeskWeigh.Judged,x.Key,x.Key.Quote,x.Value,v1,r,stop,g1);var k=x.Key.Key;double rest;bool resting;lock(gate)resting=rests.TryGetValue(k.ToString(),out rest)&&mono()<rest;if(resting){add("Observado há pouco, espera nova tentativa");weigh(new List<NetGate>{new NetGate(RefusalKind.Data,"Observado há pouco, espera nova tentativa",true)},a.Last(k));continue;}var c=Spend(x.Key.Quote,0,0,r);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,null,new List<NetGate>{c});weigh(new List<NetGate>{c},a.Last(k));continue;}n[2]++;
     var v=a.Last(k);if(v==null||utc()>=v.ExpiresAt||utc()<v.KnownAt.AddMinutes(-1)){if(asked>=AuditsPerStep){add("Na fila da auditoria");weigh(new List<NetGate>{new NetGate(RefusalKind.Data,"Na fila da auditoria",true)},null);continue;}var before=v;v=Audit(a,k,x.Key.Quote,StudyPriority.Normal);if(v==null||!ReferenceEquals(v,before))asked++;} // the same answer again came from the memory, and does not take the place of who was never audited
     var g=Allowed(v,k);if(g.Count>0){add(Kind(g[0].Text));Refuse(x.Key,x.Value,v,g);weigh(g,v);if(!g.All(y=>y.Wait))s.Follow(k,utc().AddHours(24));continue;}n[3]++;
-    c=Spend(x.Key.Quote,v.BuyTaxPct,v.SellTaxPct,r);if(c==null&&stop!=null)c=new NetGate(RefusalKind.Portfolio,stop);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,v,new List<NetGate>{c});weigh(new List<NetGate>{c},v);s.Follow(k,utc().AddHours(24));continue;}n[4]++;weigh(new List<NetGate>(),v);
+    c=Spend(x.Key.Quote,v.BuyTaxPct,v.SellTaxPct,r,v.MostTokens);if(c==null&&stop!=null)c=new NetGate(RefusalKind.Portfolio,stop);if(c!=null){add(Kind(c.Text));Refuse(x.Key,x.Value,v,new List<NetGate>{c});weigh(new List<NetGate>{c},v);s.Follow(k,utc().AddHours(24));continue;}n[4]++;weigh(new List<NetGate>(),v);
     lock(gate){if(watches.Count>=MostWatches||watches.Any(w=>w.Seen.Key.Address==k.Address))continue;watches.Add(new Watch{Seen=x.Key,Look=x.Value,Last=x.Key.Quote,Since=mono(),Planned=x.Key.Quote.Price.Value,Decided=now,Safety=v});}
    }HoldAll(s);
    lock(gate){lastEntry=utc();working=health==null||health.Working;state=health!=null&&!health.Working?health.State??"scanner parado":stop!=null?"compras bloqueadas":watches.Count>0?"confirmando compra":"procurando";
@@ -186,9 +193,9 @@ namespace BNBIntelligence {
    if(v==null)return new List<NetGate>{new NetGate(RefusalKind.Data,"Auditoria sem resposta",true)};bool refused=v.State==SafetyState.Refused;var all=(v.Reasons??new string[0]).Select(t=>new NetGate(refused?RefusalKind.Safety:RefusalKind.Data,t,!refused)).ToList();if(all.Count==0)all.Add(new NetGate(RefusalKind.Data,refused?"Recusado na segurança":"Laudo vencido ou incompleto",!refused));return all;
   }
   // The cost of the network has to be read, and recent, to buy.
-  NetGate Spend(NetQuote q,double? buyTax,double? sellTax,NetRules r){
+  NetGate Spend(NetQuote q,double? buyTax,double? sellTax,NetRules r,double? most=null){
    if(charge==null||!charge.Measured||mono()-chargeAt>CostMinutes*60)return new NetGate(RefusalKind.Data,"Custo da rede ainda não lido",true);var buy=NetMath.Buy(r.Entry,q,buyTax,charge,r.SlipPct);bool dear=!buy.Ok&&buy.Why.Contains("cobra mais");if(!buy.Ok)return new NetGate(dear?RefusalKind.Cost:RefusalKind.Data,"Compra sem conta possível: "+buy.Why,!dear); // what is missing may still arrive, and a wait is not a refusal
-   double? round=NetMath.RoundTripPct(r.Entry,q,buyTax,sellTax,charge,r.SlipPct);return !round.HasValue?new NetGate(RefusalKind.Data,"Custo de ida e volta desconhecido"):round>=r.Stop?new NetGate(RefusalKind.Cost,"Custo de ida e volta maior que o stop: "+round.Value.ToString("0.#",CultureInfo.InvariantCulture)+"%"):null;
+   if(most.HasValue&&!(buy.Tokens<=most))return new NetGate(RefusalKind.Safety,"Compra acima do limite do contrato");double? round=NetMath.RoundTripPct(r.Entry,q,buyTax,sellTax,charge,r.SlipPct);return !round.HasValue?new NetGate(RefusalKind.Data,"Custo de ida e volta desconhecido"):round>=r.Stop?new NetGate(RefusalKind.Cost,"Custo de ida e volta maior que o stop: "+round.Value.ToString("0.#",CultureInfo.InvariantCulture)+"%"):null;
   }
   // An order needs two more quotes that are really new: one to confirm it and another one to fill it. Everything is checked again each time.
   void Follow(Watch w,INetScanner s,ISafetyDesk a){
@@ -206,7 +213,7 @@ namespace BNBIntelligence {
    if(other==null){other=s.Price(k);if(other==null||!other.Ok||other.Origin==price.Origin)other=s.Cross(k);}var second=NetFilter.Second(price,other,r.MaxGapPct);if(second!=null){if(second.Wait&&age+15<r.QueueMost)return;Drop(w,second);return;}
    lock(gate){
     // The audit and the second price took time, and the quote may have grown old meanwhile.
-    if(closed||!watches.Contains(w)||(utc()-price.At).TotalSeconds>r.QuoteSeconds)return;w.Seen=seen;w.Look=look;w.Safety=v;w.Done=true;string stop=Stop(utc());var c=stop!=null?new NetGate(RefusalKind.Portfolio,stop):Book.Already(k.Address)?new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira"):Spend(q,v.BuyTaxPct,v.SellTaxPct,r);if(c!=null){Drop(w,c);return;}w.Done=false;
+    if(closed||!watches.Contains(w)||(utc()-price.At).TotalSeconds>r.QuoteSeconds)return;w.Seen=seen;w.Look=look;w.Safety=v;w.Done=true;string stop=Stop(utc());var c=stop!=null?new NetGate(RefusalKind.Portfolio,stop):Book.Already(k.Address)?new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira"):Spend(q,v.BuyTaxPct,v.SellTaxPct,r,v.MostTokens);if(c!=null){Drop(w,c);return;}w.Done=false;
     Fill(w,q,look,v,r);
    }
   }
@@ -272,10 +279,12 @@ namespace BNBIntelligence {
   public NetDeskView View(){
    lock(gate){
     var v=new NetDeskView{Chain=Chain,Name=Name,State=state,Working=working,Trouble=damaged||fault!=null||Book.Blocked!=null,Damaged=damaged,Block=block,LastFault=fault,Rules=rules.Copy(),Cohort=Cohort,Known=known,Funnel=funnel,Reasons=reasons,Coin=coin,CostText=costText,LastExit=lastExit,LastEntry=lastEntry,Watching=watches.Select(w=>(w.Look==null||w.Seen.Quote.Symbol==null?"?":w.Seen.Quote.Symbol)+(w.Queue?" na fila":" em observação")).ToArray()};if(!loaded||!Book.Opened){v.Start=v.Cash=rules.Start;v.Equity=loaded?(double?)rules.Start:null;v.Realized=loaded?(double?)0:null;return v;}
-    v.Start=Book.Start;v.Cash=Book.Cash;v.High=high;v.Equity=Value();v.Sales=Book.Sales.ToArray();v.Realized=v.Sales.Sum(x=>x.Pnl);v.Closed=v.Sales.Count(x=>x.Last);v.Wins=v.Sales.Count(x=>x.Last&&x.TotalPnl>0);v.Losses=v.Closed-v.Wins;if(charge!=null&&charge.Measured){v.CostUsd=2*(charge.SwapUsd+charge.FailureUsd)+charge.ApprovalUsd;v.CostAt=charge.KnownAt;}
+    v.Start=Book.Start;v.Cash=Book.Cash;v.High=high;v.Equity=Value();v.Sales=Book.Sales.ToArray();v.Realized=v.Sales.Sum(x=>x.Pnl);v.Closed=v.Sales.Count(x=>x.Last);v.Paid=NetSum.Paid(Book.Bought,v.Sales,Book.Positions);v.Wins=v.Sales.Count(x=>x.Last&&x.TotalPnl>0);v.Losses=v.Closed-v.Wins;if(charge!=null&&charge.Measured){v.CostUsd=2*(charge.SwapUsd+charge.FailureUsd)+charge.ApprovalUsd;v.CostAt=charge.KnownAt;}
     v.Held=Book.Positions.Select(p=>{var m=marks[p.Id];return new NetHeld{Position=p.Copy(),Price=m.Price,Net=m.Net,NetPct=m.Net.HasValue?(double?)((m.Net/p.Cost-1)*100):null,WholePct=m.Net.HasValue?(double?)((p.Proceeds+m.Net-p.Spent)/p.Spent*100):null,PriceAt=m.PriceAt,Origin=m.Origin,Why=m.Why,Isolated=m.Isolated};}).ToArray();return v;
    }
   }
+  // Every purchase, as it was when it happened.
+  public NetPosition[] Deals(){lock(gate)return loaded?Book.Bought.Select(p=>p.Copy()).ToArray():new NetPosition[0];}
   // F12: what was going to be bought is not bought anymore.
   public void Halt(){lock(gate)watches.Clear();}
   public void Stop(){lock(gate){if(closed)return;if(loaded&&Book.Positions.Count>0)SaveMarks(true);closed=true;watches.Clear();}var s=NetDesks.Scanner(Chain);if(s!=null)NetDesks.Hold(s,Book.Folder,null);}

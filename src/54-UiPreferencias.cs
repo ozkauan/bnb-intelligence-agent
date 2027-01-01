@@ -11,7 +11,7 @@ namespace BNBIntelligence {
  }
  public sealed class UiPrefs {
   public int Version=1;
-  public string Density="Normal",Wallet;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true,ExitStudy,LightFollow;public Dictionary<string,bool> Studies=new Dictionary<string,bool>();public int InspectorWidth=360,LogsGb=1; // LogsGb = room for the detailed logs. LightFollow = the study of the refusals without a place may ask the source, off until the person turns it on
+  public string Density="Normal",Wallet,Network=Chains.Bsc;public bool NativeCoin;public bool Animations=true,HoverFreeze=true,Images=true,TableMode,ShowIgnored,InspectorOpen=true,FollowWallet=true,ExitStudy,LightFollow;public Dictionary<string,bool> Studies=new Dictionary<string,bool>();public int InspectorWidth=360,LogsGb=1; // LogsGb = room for the detailed logs. LightFollow = the study of the refusals without a place may ask the source, off until the person turns it on
   public List<ColumnPrefs> Columns=DefaultColumns();public double[] ColumnWeights;
   public ColumnPrefs Radar=new ColumnPrefs("Todos","oportunidade");
   public List<string> Metrics=new List<string>(TokenMetrics.Defaults);public List<string> TableColumns=new List<string>(TokenTable.Defaults);

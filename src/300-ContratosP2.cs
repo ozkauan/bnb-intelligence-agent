@@ -44,8 +44,9 @@ namespace BNBIntelligence {
  public enum SafetyMark {Unknown,Failed,Passed}
  public sealed class SafetyCheck {public string Key,Title,Text,Source,Why;public double? Value;public SafetyMark State;public long? Block;public DateTime KnownAt;public bool Critical,StopsSale;} // StopsSale = with this, nobody can sell: the position is worth nothing
  public sealed class SafetyVerdict {
-  public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string Creator;public double? MostTokens;public string[] Reasons=new string[0];
-  public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought. Creator = who made the contract, null when it is not known. MostTokens = the smallest limit of one operation or of one wallet read in the contract, in tokens. Null = there is none, or the check "limites" says that it was not read
+  public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string Creator;public string[] Reasons=new string[0];
+  public double? MostTokens; // the smallest limit of one transaction or of one wallet that was read in the contract, in tokens. Null = none, or not read: the checks say which
+  public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought. Creator = who made the contract, null when it is not known
   // What justifies leaving a position: a fact that was read. A missing reading is never here.
   public string[] Critical{get{return Checks.Where(c=>c.Critical&&c.State==SafetyMark.Failed).Select(c=>c.Title).ToArray();}}
   public bool Allows(AssetKey key,DateTime utc){return State==SafetyState.Approved&&Asset!=null&&Asset.Equals(key)&&KnownAt!=DateTime.MinValue&&utc>=KnownAt.AddMinutes(-1)&&utc<ExpiresAt&&BuyTaxPct.HasValue&&SellTaxPct.HasValue&&Checks.Length>0&&Checks.All(c=>c.State!=SafetyMark.Failed);}

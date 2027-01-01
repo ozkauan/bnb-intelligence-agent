@@ -49,12 +49,13 @@ namespace BNBIntelligence {
   static readonly string[] TokenPages={"Pulse","Descobrir","Investigador","Narrativas"};
   void Go(string name,int section=-1){
    if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
-   host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
+   host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();ShowNetwork();PlaceInspector();RenderPage();UpdateLiveUi();
   }
-  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));work.PerformLayout();}
+  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page)&&!NetworkPage);work.PerformLayout();}
   void ToggleInspector(bool open){PanelOn=open;PlaceInspector();SavePrefs();RenderInspector();PanelButtons();}
   // Only the page on the screen is drawn; the others are brought up to date when they open.
   void RenderPage(){
+   if(NetworkPage){RenderNetwork();return;}
    switch(page){
     case "Pulse":RenderPulse();break;case "Descobrir":RenderRadar();break;case "Investigador":ShowDetail();break;case "Narrativas":RenderNarratives();break;case "Portfólio":RenderBook();break;
     case "Agente":RenderFunnel();RenderAgent();break;case "Laboratório":RenderResearch();break;case "Diagnósticos":RenderDiagnostics();break;case "Redes":RenderDesks();break;

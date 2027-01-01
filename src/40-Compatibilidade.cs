@@ -23,9 +23,9 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   // The decision code of build 529 with one more screen in 22. Changing this line says that --decisoes is still equal to build 529 with every option of EngineLab off: run it before.
-  internal const string Round="035848323cb94315";
+  internal const string Round="09f173ac4c653056";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"6f22962ccf83434f"}};
+   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"90474181832d6712"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
@@ -37,6 +37,7 @@ namespace BNBIntelligence {
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
+  const string Screens="rodada P2: 14 guarda o preco do BNB das respostas que ja chegam, so para as telas. 22 mostra a rede escolhida. 24, 77, 250 e 252 trazem a opcao relogio_protegido, desligada: sem ela, um relogio que volta so e registrado. Comparacao com a build 529: 84.076 linhas de decisao iguais.";
   const string Later="rodada P1.1: as correcoes que mudam decisoes ficam em EngineLab, desligadas, e desligadas nao entram na chave. Com tudo desligado, as mesmas 84.076 linhas de decisao da build 527. Ligada, cada opcao muda a chave e abre outra coorte.";
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
@@ -46,7 +47,8 @@ namespace BNBIntelligence {
    new Proof{Part=Decision,From="e40193a7311eaaef",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="10463bed6ef8e08c",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam o titulo, a montagem e a pintura das telas, o rodape com a lista de decisoes e posicoes, e a faixa de precos atrasados. Em 22, ligar o monitor de saidas tambem apaga a marca de emergencia (emergency=false), como o scanner e o Auto Paper ja faziam: ela so escolhe o texto do estado do agente, e nenhuma regra a le. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
-   new Proof{Part=Decision,From="e124a26040754603",To=Round,Evidence="rodada P2: 22 so ganha a tela Redes. Solana e Ethereum tem ciclo, carteira e arquivos proprios, e o motor nao le nada deles. Comparacao com a build 529: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From="035848323cb94315",To=Round,Evidence=Screens},
+   new Proof{Part=Decision,From="e124a26040754603",To=Round,Evidence="rodada P2: 22 so ganha a tela Redes e a escolha da rede nas outras. Solana e Ethereum tem ciclo, carteira e arquivos proprios, e o motor nao le nada deles. Comparacao com a build 529: 84.076 linhas de decisao iguais."},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 
