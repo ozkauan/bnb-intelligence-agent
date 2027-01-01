@@ -29,7 +29,7 @@ namespace BNBIntelligence {
   internal static List<SourceHealth> HealthBySource(){var rows=DiagnosticsLog.ApiRows();var list=Hosts.Select(h=>SourceHealth.Of(h[0],rows.Where(r=>FromHost(r,h)))).ToList();foreach(var g in rows.Where(r=>!Hosts.Any(h=>FromHost(r,h))).GroupBy(r=>SourceName(r.Provider)).OrderBy(g=>g.Key,StringComparer.Ordinal))list.Add(SourceHealth.Of(g.Key,g));return list;}
   // Until build 529 everything without a name of its own was added up as news, also the nodes and the markets of the studies. The old hours keep that sum under the old name.
   const string News="Notícias (Cointelegraph)",OldNews="Notícias (RSS)";
-  internal static string SourceLabel(string name){return name.StartsWith(OldNews,StringComparison.Ordinal)?name.Insert(OldNews.Length," e estudos, contagem até a build 529"):name;}
+  internal static string SourceLabel(string text){return text.Replace(OldNews,OldNews+" e estudos, contagem até a build 529");}
   // One line for each source, and for a study also the network, the operator and who asked. Without ":", which separates the source from the kind of answer.
   internal static string SourceName(string provider){
    if(provider=="cointelegraph.com")return News;if(provider==PublicApi.SpareName)return "Scanner experimental, DEX Screener na BNB Chain";string who=provider.StartsWith("estudo P1 ",StringComparison.Ordinal)?"Estudos":provider.StartsWith("estudo P2 ",StringComparison.Ordinal)?"Redes":null;if(who==null)return provider.Replace(':',' ');
