@@ -69,11 +69,14 @@ namespace BNBIntelligence {
   public string Reply(WebAsk a){
    var u=new Uri(a.Url);if(u.Host!=SafetySources.GoPlus&&u.Host!=SafetySources.Honeypot&&(a.Body==null||StudiesP2.Networks.All(c=>c!=a.Chain)))return null;if(Asked++==FailAt||u.Host==Down)return null;
    if(u.Host==SafetySources.GoPlus){bool sol=a.Chain==Chains.Solana;var says=sol?SolSays:EvmSays;object v=says==null?O():O(sol?Mint:Coin,says);return NetWorld.Json(O("code",1,"result",Change==null?v:Change("goplus","",v)));}if(u.Host==SafetySources.Honeypot)return Trial==null?null:NetWorld.Json(Trial);
-   var asks=SpareWeb.Json(a.Body) as object[];if(asks==null)return null;return NetWorld.Json(asks.Select(q=>{var d=(Dictionary<string,object>)q;string m=(string)d["method"];var args=(object[])d["params"];object r=(Extra==null?null:Extra(m,args))??(a.Chain==Chains.Solana?SolNode(m,args):EvmNode(m,args));if(Change!=null){var call=args.Length>0?args[0] as Dictionary<string,object>:null;r=Change(m,call!=null&&call.ContainsKey("data")?(string)call["data"]:"",r);}var e=r as Exception;return e!=null?O("jsonrpc","2.0","id",d["id"],"error",O("code",3,"message",e.Message)):O("jsonrpc","2.0","id",d["id"],"result",r);}).ToArray());
+   var asks=SpareWeb.Json(a.Body) as object[];if(asks==null)return null;return NetWorld.Json(asks.Select(q=>{var d=(Dictionary<string,object>)q;string m=(string)d["method"];var args=(object[])d["params"];object r=(Extra==null?null:Extra(m,args))??(m=="eth_getCode"&&Code2!=null&&u.Host=="eth2.exemplo.org"?Code2:null)??(a.Chain==Chains.Solana?SolNode(m,args):EvmNode(m,args));if(Change!=null){var call=args.Length>0?args[0] as Dictionary<string,object>:null;r=Change(m,call!=null&&call.ContainsKey("data")?(string)call["data"]:"",r);}var e=r as Exception;return e!=null?O("jsonrpc","2.0","id",d["id"],"error",O("code",3,"message",e.Message)):O("jsonrpc","2.0","id",d["id"],"result",r);}).ToArray());
   }
+  // Two nodes of Ethereum. The second one answers in another address, and Code2 is what it says of the contract.
+  public static NetNode[] Pair2(string chain){return Nodes(chain).Concat(new[]{new NetNode("Nó de teste F","https://eth2.exemplo.org",20,300,60)}).ToArray();}
+  public string Code2;
   public static NetNode[] Nodes(string chain){return new[]{chain==Chains.Solana?new NetNode("Nó de teste S","https://sol.exemplo.org",5,1,60):new NetNode("Nó de teste E","https://eth.exemplo.org",20,300,60)};}
   public NetQuote QuoteOf(AssetKey k){return new NetQuote{Key=k,Symbol="TESTE",Origin="teste",Price=.001,Liquidity=20000,Sells5=3,QuoteToken=k.Chain==Chains.Solana?Quote:Weth,Received=DateTime.UtcNow};}
-  public SafetyVerdict Run(AssetKey k,StudyPriority p=StudyPriority.Normal,NetQuote q=null){SpareWeb.Now=Web;Asked=0;return new SafetyDesk(c=>Path.Combine(MainForm.SafeDisk,c),Nodes).Audit(k,q??QuoteOf(k),p);}
+  public SafetyVerdict Run(AssetKey k,StudyPriority p=StudyPriority.Normal,NetQuote q=null,Func<string,NetNode[]> nodes=null){SpareWeb.Now=Web;Asked=0;return new SafetyDesk(c=>Path.Combine(MainForm.SafeDisk,c),nodes??Nodes).Audit(k,q??QuoteOf(k),p);}
  }
 
  public partial class MainForm {
@@ -174,6 +177,8 @@ namespace BNBIntelligence {
    var p=StudyPriority.Position;var w=new SafeWorld();var v=w.Run(w.SolKey,p);Check(v.State==SafetyState.Waiting&&v.Critical.Length==0&&w.Asked==2&&w.Web.Asked.All(a=>a.Study==StudiesP2.Positions),"posicao na Solana: "+w.Asked+" consultas");w=new SafeWorld().As("V3");v=w.Run(w.EvmKey,p);Check(v.State==SafetyState.Waiting&&v.Critical.Length==0&&v.SellTaxPct==2&&w.Asked<=5,"posicao na Ethereum: "+w.Asked+" consultas");
    w=new SafeWorld().As("V2");w.EvmSays["is_honeypot"]="1";v=w.Run(w.EvmKey,p);Check(v.Critical.Length==1&&!v.Checks.Any(c=>c.StopsSale),"apontado como honeypot, mas ha vendas: sai pelo preco");var q=w.QuoteOf(w.EvmKey);q.Sells5=0;v=w.Run(w.EvmKey,p,q);Check(v.Checks.Single(c=>c.StopsSale).Key=="venda","honeypot sem nenhuma venda vale zero");
    w=new SafeWorld().As("V2");w.Paused=1;v=w.Run(w.EvmKey,p);Check(v.Checks.Single(c=>c.StopsSale).Key=="pausa","pausado vale zero");w=new SafeWorld().As("V2");w.FactoryKnows=false;w.EvmSays["is_honeypot"]="1";Check(w.Run(w.EvmKey,p).Critical.Length==1,"o alerta de venda nao depende da leitura do mercado");
+   // No contract at the address: the position only loses everything when a second node says the same.
+   foreach(var said in new[]{null,"0x6000","0x"}){w=new SafeWorld{Code="0x",Code2=said}.As("V2");v=w.Run(w.EvmKey,p,null,said==null?(Func<string,NetNode[]>)null:SafeWorld.Pair2);bool gone=v.Checks.Any(c=>c.StopsSale&&c.State==SafetyMark.Failed);Check(gone==(said=="0x")&&(gone||v.Critical.Length==0),"sem contrato, segundo no "+(said??"ausente")+": "+Told(v));}
    for(int i=0;i<5;i++)foreach(bool sol in new[]{true,false}){w=new SafeWorld().As("V2");w.FailAt=i;v=w.Run(sol?w.SolKey:w.EvmKey,p);Check(v.Critical.Length==0,"fonte fora nunca vira alerta");}
   }
   // The transfers go through the same function of BNB Chain, and the limits are the ones of its profiles.

@@ -160,7 +160,7 @@ namespace BNBIntelligence {
     scan.Quotes[k.Address]=world.Quote(k,.0006,DateTime.UtcNow);turn();before=f.desks[2].Trader.View();Check(before.Held.Length==0&&before.Sales.Length==1&&before.Sales[0].Reason=="Stop loss","sai pela regra da compra dela");Check(f.desks[1].Trader.View().Cash==1500&&f.desks[1].Trader.View().Realized==0,"a perda nao passa para a nova");
     var sale=facts.OfType<TradeSale>().Single();Check(sale.Wallet==NetTrader.Single&&f.desks[1].Trader.Wallet!=sale.Wallet,"o registro diz de qual carteira foi");string stage=NewFolder();f.ExportChainStudies(stage);string to=Path.Combine(stage,"estudos-cadeia","redes-paper");Check(File.Exists(Path.Combine(to,Chains.Ethereum,NetBook.Name))&&File.Exists(Path.Combine(to,"ethereum-1500",NetBook.Name)),"os dois livros saem separados");
    }
-   using(var f=Open(dir)){NetDesks.Reset();f.DeskTick(DateTime.UtcNow);foreach(var w in f.desks){w.Exits.Wait(10000);w.Entries.Wait(10000);}Check(Math.Abs(f.desks[2].Trader.View().Cash-(295+f.desks[2].Trader.View().Sales[0].Received))<1e-6&&f.desks[1].Trader.View().Cash==1500,"reabrir mantem as duas");}
+   using(var f=Open(dir)){NetDesks.Reset();f.DeskTick(DateTime.UtcNow);foreach(var w in f.desks){w.Exits.Wait(10000);w.Entries.Wait(10000);}Check(Math.Abs(f.desks[2].Trader.View().Cash.Value-(295+f.desks[2].Trader.View().Sales[0].Received))<1e-6&&f.desks[1].Trader.View().Cash==1500,"reabrir mantem as duas");}
   }finally{DeskCost=was;P2Clean();}}
   // What the cycle tells to Shadow: the same instant, each step, and never an effect.
   static void Desk2Told(){

@@ -77,7 +77,7 @@ namespace BNBIntelligence {
    // Two different stories are not a longer and a shorter one. The first line that differs is where the doubt begins.
    int same=Math.Min(good[0],good[1]);bool split=same>0&&both[0].Hashes[same-1]!=both[1].Hashes[same-1];
    Good(new Read{Lines=ReadAgain(PathOf(use)).Take(n).ToList()},out w);last=n==0?"":best.Hashes[n-1];string flaw=split?"o livro e a cópia contam histórias diferentes":why[use]!=null?why[use]:n==0?"nenhuma linha legível":null;
-   if(n==0&&flaw!=null)throw new InvalidDataException("O livro da carteira está ilegível: "+flaw+". Nada foi apagado: os arquivos continuam em "+Folder+".");
+   if(n==0&&flaw!=null)throw new InvalidDataException("O livro da carteira está ilegível: "+flaw+". Nada foi apagado: os arquivos continuam na pasta redes-paper/"+Path.GetFileName(Folder)+" dos dados do programa.");
    bool lost=other.Bytes!=null&&good[1-use]<n&&why[1-use]!=null;
    if(flaw!=null||lost||best.Torn||other.Torn||other.Bytes==null||good[1-use]!=n){
     // What was found stays as it is, in another folder, and both files are written again with the good part.

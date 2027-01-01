@@ -72,7 +72,7 @@ namespace BNBIntelligence {
   }
  }
  // The result of one order. Why = it cannot be calculated, and then there is no number.
- public sealed class NetFill {public string Why;public double Tokens,Usd,Deposit,Price;public OrderCosts Costs;public bool Ok{get{return Why==null;}}} // Usd = spent in a purchase, received in a sale. Price = what each token really cost or paid
+ public sealed class NetFill {public string Why;public double Tokens,Moved,Usd,Deposit,Price;public OrderCosts Costs;public bool Ok{get{return Why==null;}}} // Usd = spent in a purchase, received in a sale. Price = what each token really cost or paid. Moved = what a purchase takes out of the pool, before the tax: the limits of a contract are about it
 
  // The accounts of a purchase, of a sale and of an exit. Pure: the operation and the hypotheses use these same functions.
  public static class NetMath {
@@ -98,7 +98,7 @@ namespace BNBIntelligence {
    string why;var p=Pool(q,false,out why);if(p==null)return new NetFill{Why=why};if(!taxPct.HasValue)return new NetFill{Why="imposto de compra desconhecido"};if(charge==null)return new NetFill{Why="custo da rede desconhecido"};if(!(usd>0))return new NetFill{Why="valor inválido"};
    double x=usd-charge.SwapUsd-charge.FailureUsd-charge.DepositUsd;if(!(x>0))return new NetFill{Why="a rede cobra mais que a entrada"};var c=new OrderCosts{Network=charge.SwapUsd+charge.FailureUsd,Deposit=charge.DepositUsd};
    c.PoolFee=x*p.Fee;x-=c.PoolFee.Value;c.Slippage=x*slipPct/100;x-=c.Slippage.Value;double price=q.Price.Value,ideal=x/price,tokens=p.Out(x);c.Impact=(ideal-tokens)*price;double kept=tokens*(1-Part(taxPct.Value));c.Tax=(tokens-kept)*price;
-   return !(kept>0)?new NetFill{Why="a compra não entregaria nada"}:new NetFill{Tokens=kept,Usd=usd,Deposit=charge.DepositUsd,Price=usd/kept,Costs=c};
+   return !(kept>0)?new NetFill{Why="a compra não entregaria nada"}:new NetFill{Tokens=kept,Moved=tokens,Usd=usd,Deposit=charge.DepositUsd,Price=usd/kept,Costs=c};
   }
   // approve = the first sale of this token pays the authorization, where the network has one. deposit = what comes back when nothing is left in the account.
   // blocked = the contract does not let anyone sell: nothing is received, the deposit neither.

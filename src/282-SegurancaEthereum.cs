@@ -60,9 +60,11 @@ namespace BNBIntelligence {
 
   // ---- What the contract is, at one block.
   string owner;
+  // An empty answer takes the whole value of a position, so one node alone does not decide it: another one must say the same.
+  bool Gone2(NetValues first){var other=access.Net.Nodes.FirstOrDefault(n=>n.Label!=first.Source);if(other==null)return false;var r=access.Net.Ask(new[]{new ChainAsk{Method="eth_getCode",Args=new object[]{key.Address,Hex(block)}}},false,other.Label);return r.Ok&&r.Source!=first.Source&&r.Errors[0]==null&&Wallet(r.Values[0])==true;}
   bool Contract(){
    var r=At(ChainAsk.Code(key.Address),Call(key.Address,"0x18160ddd"),Call(key.Address,"0x8da5cb5b"),Call(key.Address,"0x5c975abb"),new ChainAsk{Method="eth_getStorageAt",Args=new object[]{key.Address,ImplementationSlot}},new ChainAsk{Method="eth_getStorageAt",Args=new object[]{key.Address,AdminSlot}});read=r;
-   var wallet=r.Ok?Wallet(r.Values[0]):null;if(!wallet.HasValue){s.Doubt("contrato",SafetyAccess.Why(r,0),r,block);return false;}if(wallet.Value){s.Fail("contrato","não há contrato neste endereço",r,block,null,true,true);return true;}
+   var wallet=r.Ok?Wallet(r.Values[0]):null;if(!wallet.HasValue){s.Doubt("contrato",SafetyAccess.Why(r,0),r,block);return false;}if(wallet.Value){if(access.Holding&&!Gone2(r)){s.Doubt("contrato","um nó diz que não há contrato neste endereço, e nenhum outro confirmou",r,block);return false;}s.Fail("contrato","não há contrato neste endereço",r,block,null,true,true);return true;}
    double? n=ChainWord.Number(r.Values[1]);if(!(n>0)){s.Doubt("contrato","o contrato não informa a oferta",r,block);return false;}supply=n.Value;owner=ChainWord.Address(r.Values[2]);access.Left.Block=block;access.Left.Supply=supply;
    foreach(var w in new[]{access.Past.Code(key,(string)r.Values[0]),access.Past.Supply(key,supply),owner==null?null:access.Past.Owner(key,Gone(owner))})if(w!=null)s.Moved(w,r,block,true);
    if(Late(r,3))s.Doubt("pausa",SafetyAccess.Why(r,3),r,block);else{double? p=ChainWord.Number(r.Values[3]);if(p==1)s.Fail("pausa","as transferências estão pausadas",r,block,null,true,true);else if(p==0)s.Pass("pausa","não estão pausadas",r,block);else if(ChainWord.Count(r.Values[3])==0)s.Pass("pausa","o contrato não tem essa função com o nome comum",r,block);else s.Doubt("pausa","resposta inesperada",r,block);}

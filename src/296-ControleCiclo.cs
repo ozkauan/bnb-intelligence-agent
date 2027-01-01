@@ -33,7 +33,7 @@ namespace BNBIntelligence {
 
   bool Ready(){
    if(loaded)return !damaged;
-   try{Book.Load();}catch(Exception e){if(e is IOException&&!(e is FileNotFoundException)||e is UnauthorizedAccessException){fault="a carteira do controle não pôde ser lida agora: "+e.GetType().Name;return false;}damaged=loaded=true;fault=e.Message;return false;}
+   try{Book.Load();}catch(Exception e){if(e is IOException&&!(e is FileNotFoundException)||e is UnauthorizedAccessException){fault="a carteira do controle não pôde ser lida agora: "+e.GetType().Name;return false;}damaged=loaded=true;fault=e is InvalidDataException?e.Message:"a carteira do controle não pôde ser lida: "+e.GetType().Name;return false;}
    int bad;try{
     cases.AddRange(TwinFile.Read<TwinCase>(PathOf(CasesFile),out bad));unreadable+=bad;orders.AddRange(TwinFile.Read<TwinOrder>(PathOf(OrdersFile),out bad));unreadable+=bad;
     if(File.Exists(PathOf(StateFile))){try{sums=TwinFile.Of<TwinState>(File.ReadAllText(PathOf(StateFile)));}catch(ArgumentException){}catch(InvalidOperationException){}if(sums==null||sums.Op==null||sums.Twin==null){sums=null;File.Copy(PathOf(StateFile),PathOf(StateFile)+"."+utc().ToString("yyyyMMddHHmmss",CultureInfo.InvariantCulture)+".ilegivel",true);}}

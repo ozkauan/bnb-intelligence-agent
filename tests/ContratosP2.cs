@@ -54,6 +54,7 @@ namespace BNBIntelligence {
    var r=NetRules.For(Chains.Solana);Check(NetMath.Exit(r,false,0,1000,-20,-20,1000,null,1)=="Stop loss"&&NetMath.Exit(r,false,0,1000,-19.9,-19.9,1000,null,1)==null&&NetMath.Exit(r,false,0,1000,0,0,499,null,1).StartsWith("Liquidez")&&NetMath.Exit(r,false,0,1000,0,0,null,null,1)==null&&NetMath.Exit(r,false,0,1000,0,0,1000,null,120).StartsWith("Prazo")&&NetMath.Exit(r,true,30,1000,10,17.9,1000,null,5)=="Trailing stop"&&NetMath.Exit(r,false,30,1000,10,17.9,1000,null,5)==null&&NetMath.Exit(r,false,0,1000,50,50,1000,"venda bloqueada",1).StartsWith("Alerta"),"regras de saida");
    Check(NetMath.TakePartial(r,false,30)&&!NetMath.TakePartial(r,true,30)&&!NetMath.TakePartial(r,false,29.9),"parcial no alvo, uma vez");
   }
+  static void Near(double? a,double? b,string what){Check(a.HasValue&&b.HasValue,what+": valor desconhecido");Near(a.Value,b.Value,what);}
   static void Near(double a,double b,string what){Check(Math.Abs(a-b)<=1e-9*Math.Max(1,Math.Abs(b)),what+": "+a+" e "+b);}
  }
 }

@@ -9,7 +9,23 @@ namespace BNBIntelligence {
   static partial void ReviewP2(Dictionary<string,Action> to){
    to.Add("p2 revisao drenado",ReviewDrain);to.Add("p2 revisao disco",ReviewDisk);to.Add("p2 revisao pico",ReviewPeak);to.Add("p2 revisao isolada",ReviewStuck);to.Add("p2 revisao reabrir",ReviewReopen);
    to.Add("p2 revisao vagas",ReviewRoom);to.Add("p2 revisao fila",ReviewQueue);to.Add("p2 revisao relogio",ReviewClock);to.Add("p2 revisao vazio",ReviewEmpty);to.Add("p2 revisao bloqueio",ReviewHold);
+   to.Add("p2 revisao carteira nao lida",ReviewUnread);to.Add("p2 revisao limite com imposto",ReviewLimitTax);to.Add("p2 revisao custo bloqueada",ReviewStuckCost);to.Add("p2 revisao caminho",ReviewPath);
   }
+  // Third review (01/01/2027). A wallet that cannot be read shows nothing known: not the money of the beginning, and not zero.
+  static void ReviewUnread(){
+   Desk2((d,f)=>{var w=new DeskWorld(Chains.Ethereum,d,f);w.Buy();w.Desk.Stop();using(new FileStream(Path.Combine(d,NetBook.Name),FileMode.Open,FileAccess.ReadWrite,FileShare.None)){w.Open();w.Desk.ExitStep();var v=w.Desk.View();Check(v.Unread&&!v.Cash.HasValue&&!v.Equity.HasValue&&!v.Realized.HasValue&&!v.Paid.HasValue&&v.Start==1500,"livro ocupado: "+v.Cash);Check(!DeskMoney(v).Any(char.IsDigit),"nenhum numero no texto: "+DeskMoney(v));}
+    for(int i=0;i<3;i++){w.Pass(60);w.Desk.ExitStep();}var ok=w.Desk.View();Check(!ok.Unread&&ok.Cash==1475&&ok.Held.Length==1,"livre de novo, le o saldo: "+ok.Cash);});
+   Desk2((d,f)=>{File.WriteAllText(Path.Combine(d,NetBook.Name),"{lixo\n{mais lixo\n");var w=new DeskWorld(Chains.Solana,d,f);w.Desk.ExitStep();var v=w.Desk.View();Check(v.Unread&&!v.Cash.HasValue&&v.Trouble,"livro ilegivel nao tem saldo");});
+   Desk2((d,f)=>{var w=new DeskWorld(Chains.Solana,d,f);w.Desk.ExitStep();var v=w.Desk.View();Check(!v.Unread&&v.Cash==300&&v.Equity==300&&v.Realized==0&&v.Paid==0,"carteira nova e lida tem o capital dela");});
+   var bad=new NetPurse{Key="a",Name="A",Unread=true,Start=300};var good=new NetPurse{Key="b",Name="B",Start=300,Cash=300,Exposure=5,Equity=300,Realized=1,Open=0,Today=1,Costs=.1,Held=1,Closed=2,Wins=1};var sum=NetSum.Of(new[]{bad,good});Check(!sum.Exposure.HasValue&&!sum.Costs.HasValue&&!sum.Realized.HasValue&&!sum.WinRate.HasValue&&sum.Count(sum.Closed)==Fmt.None&&sum.Missing.SequenceEqual(new[]{"A"}),"o total espera a carteira que falta");sum=NetSum.Of(new[]{good});Check(sum.Exposure==5&&sum.Count(sum.Closed)=="2"&&sum.WinRate==50,"sem ela, tudo aparece");
+  }
+  // The limit of the contract is about what the pool sends, and the tax is taken after that.
+  static void ReviewLimitTax(){foreach(double tax in new[]{0.0,5}){double got=0;Desk2((d,f)=>{var w=new DeskWorld(Chains.Ethereum,d,f);w.Safe.BuyTax=w.Safe.SellTax=tax;got=w.Buy().Held[0].Position.Tokens;});double sent=got/(1-tax/100);
+   foreach(double k in new[]{.98,1.02})Desk2((d,f)=>{var w=new DeskWorld(Chains.Ethereum,d,f);w.Safe.BuyTax=w.Safe.SellTax=tax;w.Safe.Most=sent*k;var v=w.Buy();Check(v.Held.Length==(k>1?1:0),"imposto "+tax+"%, limite de "+k+" vez o que o pool envia");});}}
+  // A token that nobody can sell is a loss, and not a cost.
+  static void ReviewStuckCost(){Desk2((d,f)=>{var w=new DeskWorld(Chains.Ethereum,d,f);w.Buy();double? open=w.Desk.View().Paid;w.Safe.Stuck=true;w.Pass(1000);var v=w.Buy(false);for(int i=0;i<5&&v.Held.Length>0;i++)v=w.At(1,400);Check(v.Sales.Length==1&&v.Sales[0].Received==0&&v.Realized==-25,"perdeu tudo");Near(v.Paid,open,"os custos pagos continuam os da compra");});}
+  // The path of a folder has the name of the person who uses the computer.
+  static void ReviewPath(){Desk2((d,f)=>{File.WriteAllText(Path.Combine(d,NetBook.Name),"{lixo\n{mais lixo\n");var w=new DeskWorld(Chains.Solana,d,f);w.Desk.ExitStep();var v=w.Desk.View();string root=Path.GetDirectoryName(d);Check(v.LastFault!=null&&!v.LastFault.Contains(root)&&v.LastFault.Contains("redes-paper/"),"a falha diz so a pasta do programa: "+v.LastFault);Check(!w.Desk.TakeNews().Any(n=>n.Text.Contains(root)),"nem nos avisos");});}
   // 1. The node of the chain stops and the declared liquidity falls: the sale never receives what the market says that it does not have.
   static void ReviewDrain(){Tri(w=>{
    Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.Ethereum,true}});int n=20;foreach(double left in new[]{60000.0,100,1})foreach(var c in StudiesP2.Networks){
@@ -34,7 +50,7 @@ namespace BNBIntelligence {
   // 3. After the sale of a part, the peak is the one that the wallet really had.
   static void ReviewPeak(){foreach(var c in StudiesP2.Networks)Desk2((d,f)=>{
    var w=new DeskWorld(c,d,f);w.Buy();var v=w.At(1.9);Check(v.Held.Length==1&&v.Held[0].Position.Partial,"vendeu uma parte");double top=v.High;Check(v.Equity.HasValue&&top<=Math.Max(300,v.Equity.Value)+1e-9,"o pico e um patrimonio que existiu: "+top+" contra "+v.Equity);
-   double sold=v.Cash-295;v=w.At(1.9,5);Near(v.Equity.Value,top,"a leitura seguinte, no mesmo preco, da o mesmo patrimonio");Check(sold>0&&v.High<=v.Equity+1e-9,"e o pico nao fica acima dele");w.Desk.Stop();var b=new NetBook(c,d,"t");b.Load();Near(b.High,top,"o disco guarda o mesmo pico");
+   double sold=v.Cash.Value-295;v=w.At(1.9,5);Near(v.Equity.Value,top,"a leitura seguinte, no mesmo preco, da o mesmo patrimonio");Check(sold>0&&v.High<=v.Equity+1e-9,"e o pico nao fica acima dele");w.Desk.Stop();var b=new NetBook(c,d,"t");b.Load();Near(b.High,top,"o disco guarda o mesmo pico");
   });}
 
   // 4. A position that nobody quotes appears beside the result, and its book does not grow while nothing changes.

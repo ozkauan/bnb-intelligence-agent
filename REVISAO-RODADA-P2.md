@@ -382,3 +382,15 @@ Outra conversa do Claude, que não escreveu este código, revisou o conjunto e a
 Um décimo ponto apareceu na suíte do Windows em `a7af5e3`, e existia antes da revisão. A análise só guardava o primeiro preço visto se ele viesse **antes** da compra. O relógio do Windows anda em passos de cerca de 16 ms, e a cotação e a compra podem ficar com a mesma hora. Aí o primeiro preço se perdia, só no registro da análise. Agora a mesma hora vale. O teste `p2 analise janela` força o empate: falha em `a7af5e3` e passa agora.
 
 Nenhum parâmetro, limite ou critério mudou, e nenhum teste antigo mudou o que confere. No PumpSwap, a venda com pouca liquidez dá um pouco mais que a conta feita só com o saldo declarado (US$ 0,48 contra 0,43, com US$ 0,50 no lado que paga). A diferença é a reserva virtual desse formato, reduzida na mesma proporção.
+
+### Terceira revisão independente, do commit `9e3282f`
+
+A mesma conversa que fez as duas primeiras revisou tudo o que mudou depois de `9a8ad76`. Achou quatro defeitos, **todos de impacto baixo**, e um risco. Os cinco foram corrigidos.
+
+| Defeito | Causa e impacto | Correção | Teste |
+|---|---|---|---|
+| Carteira que não pôde ser lida aparecia com o saldo de fábrica e custos zero | O dado desconhecido virava número, na tela e no relatório | Saldo, custos, exposição e contagens ficam desconhecidos até o livro ser lido | `p2 revisao carteira nao lida` |
+| O limite por operação do contrato era comparado com o valor depois do imposto | Com imposto de 5%, uma compra um pouco acima do limite passava | Vale o que sai do pool, antes do imposto | `p2 revisao limite com imposto` |
+| "Custos pagos" somava a perda inteira de um token que ninguém pode vender | Os US$ 25 perdidos apareciam como custo. O resultado estava certo | A perda fica só no resultado | `p2 revisao custo bloqueada` |
+| O caminho da pasta aparecia em dois relatórios quando o livro estava ilegível | No Windows, ele traz o nome do usuário. Não ia no ZIP | A mensagem diz só a pasta do programa | `p2 revisao caminho` |
+| Risco: uma só resposta vazia da rede zerava uma posição da Ethereum | Um nó com defeito bastaria para contar perda total | Um segundo nó precisa dizer o mesmo. Sem ele, fica a dúvida | `p2 seguranca posicao` |
