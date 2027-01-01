@@ -15,7 +15,9 @@ namespace BNBIntelligence {
   // In a pool of constant product the declared price is the division of the declared balances. In the others it is not, and nothing is concluded.
   public static bool Constant(NetQuote q){return q.Key.Dex=="pumpswap"||q.Labels.Contains("v2");}
   static readonly string[] Formats={"v2","v3","v4","clmm","dlmm","cpmm","dyn"};public static string Format(NetQuote q){return q.Key.Dex=="pumpswap"?"cpmm":q.Labels.FirstOrDefault(x=>Formats.Contains(x));}
-  public static bool WrongUnits(NetQuote q){return Constant(q)&&q.LiqBase>0&&q.LiqQuote>0&&q.PriceNative>0&&PowerOfTen(q.LiqQuote.Value/q.LiqBase.Value/q.PriceNative.Value,1);}
+  // PumpSwap adds a virtual reserve to what it pays with, and no source declares it. So there the price is above the division of the balances, and in a small pool the distance passes near ten by itself: good
+  // quotes were refused like this for hours. Only a price far below the balances, which that reserve never makes, still says something about the decimals.
+  public static bool WrongUnits(NetQuote q){if(q.Key.Dex=="pumpswap"&&q.LiqQuote/q.LiqBase<q.PriceNative)return false;return Constant(q)&&q.LiqBase>0&&q.LiqQuote>0&&q.PriceNative>0&&PowerOfTen(q.LiqQuote.Value/q.LiqBase.Value/q.PriceNative.Value,1);}
  }
  // The price after the first usable quote. Miss = why there is none, and then there is no number. Raw price, without any cost.
  public sealed class NetOutcome {public int Minutes;public double? Return,Liquidity;public DateTime At;public string Miss;}
@@ -39,7 +41,7 @@ namespace BNBIntelligence {
  // Observes one network. It opens no order, has no filter of purchase and gives no opinion: it follows, for 24 hours, every asset that it has room for, in the order in
  // which they appear, so that the sample does not choose who looks good. Step waits for the internet and runs outside the window; everything else is quick.
  public sealed class NetObserver {
-  public const string Rules="O1";public const int Schema=1,Most=120,PerFind=10,Batch=30,YoungMinutes=60,YoungSeconds=60,OldSeconds=300,DiscoverSeconds=120,ClockSeconds=120,CostSeconds=300,SaveSeconds=300,KeepMinutes=1440,FactTries=3,Known=4000,ExactPerStep=2,AbsentReads=3;
+  public const string Rules="O2";public const int Schema=1,Most=120,PerFind=10,Batch=30,YoungMinutes=60,YoungSeconds=60,OldSeconds=300,DiscoverSeconds=120,ClockSeconds=120,CostSeconds=300,SaveSeconds=300,KeepMinutes=1440,FactTries=3,Known=4000,ExactPerStep=2,AbsentReads=3;
   public const double Early=.25;public const long Quota=62914560;public static readonly int[] Horizons={5,15,30,60,240,1440},EventMinutes={30,240};
   public readonly NetAdapter Adapter;public readonly ChainInfo Chain;public readonly string Cohort;readonly string folder;readonly Func<DateTime> utc;readonly Func<double> mono;readonly object gate=new object();
   NetState state;readonly HashSet<string> past=new HashSet<string>(StringComparer.Ordinal);readonly Queue<string> pastOrder=new Queue<string>();readonly HashSet<string> noPlace=new HashSet<string>(StringComparer.Ordinal),noMarket=new HashSet<string>(StringComparer.Ordinal),moved=new HashSet<string>(StringComparer.Ordinal);

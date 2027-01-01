@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Windows.Forms;
 
 namespace BNBIntelligence {
  // The invented market of tests/MultichainRedes.cs, with what the scanner of round P2 asks more: the reserves of Uniswap V2, V3, V4 and PumpSwap, the factories and the coin of each network.
  // Rule = the failure of the test for one question. Null = the source answers normally.
  public sealed class TriWorld:ISpareWeb {
-  public readonly NetWorld W=new NetWorld();public Func<WebAsk,WebAnswer> Rule;public readonly List<WebAsk> Asked=new List<WebAsk>();readonly object gate=new object();
+  public readonly NetWorld W;public TriWorld():this(new NetWorld()){}public TriWorld(NetWorld w){W=w;}public Func<WebAsk,WebAnswer> Rule;public readonly List<WebAsk> Asked=new List<WebAsk>();readonly object gate=new object();
   public readonly Dictionary<string,double> Virtual=new Dictionary<string,double>(),Factor=new Dictionary<string,double>();public readonly HashSet<string> Empty=new HashSet<string>(),Idle=new HashSet<string>();public readonly Dictionary<string,string> Hook=new Dictionary<string,string>();public int Fee=3000,Short;public readonly List<object[]> Made=new List<object[]>();public double FeedLate=60;public bool NoPositions;public bool Live;
   public DateTime Now{get{return Live?DateTime.UtcNow:W.Now;}}public double Seconds{get{return W.Seconds;}}
   public string Refusal(WebAsk a){return null;}
@@ -25,6 +26,7 @@ namespace BNBIntelligence {
   double Paid(NetWorld.Pool p){return Empty.Contains(p.Pair)?0:p.Liquidity/2/p.Coin;}double Native(NetWorld.Pool p){return p.Native*(Has(Factor,p.Pair)?Factor[p.Pair]:1);}
   public static string Hex(double v){var b="";while(v>=1){int x=(int)(v%16);b="0123456789abcdef"[x]+b;v=Math.Floor(v/16);}return b.PadLeft(64,'0');}
   static string Pad(string a){return a.Substring(2).ToLowerInvariant().PadLeft(64,'0');}
+  public WebAnswer Raw(WebAsk a){string text=Reply(a);return text==null?Fails(AskIssue.Transient,"sem resposta simulada"):new WebAnswer{Text=text,Status=200};}
   string Reply(WebAsk a){
    var u=new Uri(a.Url);var s=u.AbsolutePath.Trim('/').Split('/');
    if(u.Host==NetAccess.DexHost){
@@ -33,8 +35,9 @@ namespace BNBIntelligence {
    }
    var asks=(object[])SpareWeb.Json(a.Body);if(a.Chain==W.Down)return null;return NetWorld.Json(asks.Select(q=>{var d=(Dictionary<string,object>)q;object r=Node(a.Chain,(string)d["method"],(object[])d["params"]);var e=r as Exception;return e!=null?O("jsonrpc","2.0","id",d["id"],"error",O("code",3,"message",e.Message)):O("jsonrpc","2.0","id",d["id"],"result",r);}).ToArray());
   }
+  public object Accounts(string chain,object[] ids){return O("context",O("slot",W.Node(chain,"getSlot",null)),"value",ids.Select(x=>Account((string)x)).ToArray());}
   object Node(string chain,string method,object[] p){
-   if(method=="getMultipleAccounts"&&(string)((Dictionary<string,object>)p[1])["encoding"]=="base64")return O("context",O("slot",W.Node(chain,"getSlot",null)),"value",((object[])p[0]).Select(x=>Account((string)x)).ToArray());
+   if(method=="getMultipleAccounts"&&(string)((Dictionary<string,object>)p[1])["encoding"]=="base64")return Accounts(chain,(object[])p[0]);
    if(method=="eth_getLogs"&&((Dictionary<string,object>)p[0])["address"] is object[]){
     var q=(Dictionary<string,object>)p[0];long from=Convert.ToInt64((string)q["fromBlock"],16),to=Convert.ToInt64((string)q["toBlock"],16);return Made.Where(m=>(long)m[0]>=from&&(long)m[0]<=to).Select(m=>{string f=(string)m[1],b="0x"+((long)m[0]).ToString("x");Func<object,string> w=x=>"0x"+Pad((string)x);
      return f=="v2"?O("address",NetChainReader.FactoryV2,"blockNumber",b,"topics",new[]{NetChainReader.MadeV2,w(m[2]),w(m[3])},"data","0x","removed",false):f=="v3"?O("address",NetChainReader.FactoryV3,"blockNumber",b,"topics",new[]{NetChainReader.MadeV3,w(m[2]),w(m[3]),"0x"+Hex(3000)},"data","0x","removed",false):O("address",NetChainReader.ManagerV4,"blockNumber",b,"topics",new[]{NetChainReader.MadeV4,(string)m[4],w(m[2]),w(m[3])},"data","0x"+Hex(3000)+Hex(60)+Pad((string)m[5])+Hex(1)+Hex(1),"removed",false);}).ToArray();}
@@ -54,6 +57,7 @@ namespace BNBIntelligence {
   static object Bytes(string owner,byte[] b){return O("owner",owner,"lamports",1,"data",new[]{Convert.ToBase64String(b),"base64"});}
   static object Held(string mint,string owner,double raw){var b=new byte[165];Id(mint).CopyTo(b,0);Id(owner).CopyTo(b,32);Put(b,64,Math.Round(raw),8);return Bytes(NetChainReader.TokenProgram,b);}
   object Account(string id){
+   if(id==NetChainReader.SolClock){var b=new byte[40];Put(b,0,Convert.ToDouble(W.Node(Chains.Solana,"getSlot",null)),8);Put(b,32,Convert.ToDouble(W.Node(Chains.Solana,"getBlockTime",null)),8);return Bytes("Sysvar1111111111111111111111111111111111111",b);}
    string wsol=Chains.Find(Chains.Solana).Wrapped,usdc="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";if(id==NetChainReader.SolVault)return Held(wsol,NetWorld.Sol(9000),50000e9);if(id==NetChainReader.SolUsdcVault)return Held(usdc,NetWorld.Sol(9000),7500000e6);
    var mint=W.Pools.FirstOrDefault(x=>x.Token==id);if(mint!=null||id==wsol){var b=new byte[82];b[44]=(byte)(mint==null?9:mint.Decimals);b[45]=1;return Bytes(NetChainReader.TokenProgram,b);}
    foreach(var p in W.Pools.Where(x=>x.Dex=="pumpswap")){
@@ -69,7 +73,7 @@ namespace BNBIntelligence {
  }
  public partial class MainForm {
   static partial void TriTests(Dictionary<string,Action> to,FakeNet net){
-   to["p2 scanner reservas"]=TriReserves;to["p2 scanner lista"]=TriLists;to["p2 scanner mercados"]=TriMarkets;to["p2 scanner posicoes"]=TriHeld;to["p2 scanner confirmar"]=TriConfirm;to["p2 scanner isolamento"]=TriApart;to["p2 scanner cota"]=()=>TriQuota(net);to["p2 scanner seguir"]=TriTrail;to["p2 scanner novos"]=TriNew;to["p2 scanner linhas"]=TriThreads;to["p2 scanner janela"]=()=>TriWindow(net);
+   to["p2 scanner reservas"]=TriReserves;to["p2 scanner lista"]=TriLists;to["p2 scanner mercados"]=TriMarkets;to["p2 scanner posicoes"]=TriHeld;to["p2 scanner confirmar"]=TriConfirm;to["p2 scanner isolamento"]=TriApart;to["p2 scanner cota"]=()=>TriQuota(net);to["p2 scanner seguir"]=TriTrail;to["p2 scanner novos"]=TriNew;to["p2 scanner linhas"]=TriThreads;to["p2 scanner janela"]=()=>TriWindow(net);NodeTests(to,net);
   }
   static void Tri(Action<TriWorld> test){P2Clean();try{var w=new TriWorld();SpareWeb.Now=w;test(w);}finally{P2Clean();}}
   static bool Close(double? a,double b,double part=1e-4){return a.HasValue&&Math.Abs(a.Value/b-1)<=part;}
@@ -254,6 +258,10 @@ namespace BNBIntelligence {
      Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.Ethereum,true}});f.TriTick(DateTime.UtcNow);Check(Until(6,()=>f.tri[1].Scanner.Candidates().Length>0),"as duas andam juntas: "+f.tri[1].Scanner.Health().LastFault);Check(P0Book(f)==cash&&f.tokens.Count==0,"a carteira e a lista da BNB Chain nao sabem delas");
      f.Go("Laboratório",12);f.roundSections.Index=f.roundPages.FindIndex(p=>p.Title=="Scanner");f.RenderTri();Check(f.triGrid.Rows.Count==2&&f.triMarkets.Rows.Count==3,"tela: "+f.triGrid.Rows.Count+" "+f.triMarkets.Rows.Count);f.triPick.SelectedIndex=1;f.RenderTri();Check(f.triMarkets.Rows.Count>0,"tela da Ethereum");
      Check(f.ChainReports().Any(r=>r.Front=="P2-B"&&r.Text.Contains("Solana: observando")&&r.Text.Contains("Não compra nem vende")),"relatorio");string stage=NewFolder();f.TriExport(stage);var files=Directory.GetFiles(stage,"*",SearchOption.AllDirectories);Check(files.Length>=1&&files.All(x=>{string text=File.ReadAllText(x);return text.Contains("hora_utc,rede,regras")&&text.IndexOf(dir,StringComparison.OrdinalIgnoreCase)<0;}),"exportacao sem caminho do computador");
+     // The node of the person is kept in the window, and its address is in no table, no report and no package.
+     f.triPick.SelectedIndex=0;f.triOwn.Text="http://no-errado.exemplo.com/CHAVE-DE-TESTE-9f31";f.TriOwn(f.triOwn.Text);Check(OwnNode.Of(Chains.Solana)==null&&f.triOwn.Text!="","endereco recusado fica no campo para corrigir");f.triOwn.Text="https://no-de-teste.exemplo.com/CHAVE-DE-TESTE-9f31";f.TriOwn(f.triOwn.Text);Check(OwnNode.Of(Chains.Solana)!=null&&f.triOwn.Text==""&&f.triOwn.Box.UseSystemPasswordChar&&f.triNodes.Rows.Count==SolanaAdapter.Public().Length+1,"o no proprio aparece na lista: "+f.triNodes.Rows.Count);
+     string seen=string.Join("\n",f.triNodes.Rows.Cast<DataGridViewRow>().SelectMany(r=>r.Cells.Cast<DataGridViewCell>()).Select(c=>Convert.ToString(c.Value)))+f.TriText()+f.triOwnNote.Text;Check(seen.Contains(OwnNode.Label),"com o nome generico");string open=NewFolder();f.ExportChainStudies(open);var inside=Directory.GetFiles(open,"*",SearchOption.AllDirectories);
+     Check(inside.Length>0&&File.Exists(Path.Combine(dir,OwnNode.FileName))&&inside.All(x=>Path.GetFileName(x)!=OwnNode.FileName)&&inside.Select(x=>File.ReadAllText(x)).Concat(new[]{seen}).All(x=>!x.Contains("CHAVE-DE-TESTE")&&!x.Contains("no-de-teste.exemplo")),"a exportacao dos estudos nao leva o endereco nem a chave");f.TriOwn("");Check(OwnNode.Of(Chains.Solana)==null&&!File.Exists(Path.Combine(dir,OwnNode.FileName)),"retirado");
      // Off again: a position goes on, and the scan stops.
      Studies.Use(new Dictionary<string,bool>());f.tri[0].Scanner.Hold(new[]{keys[Chains.Solana]});f.TriTick(DateTime.UtcNow);int scans=w.Count(a=>!a.Exit);Check(Until(6,()=>w.Count(a=>a.Exit&&TriWorld.Dex(a))>=1&&w.Count(a=>a.Exit&&!TriWorld.Dex(a))>=1)&&f.tri[0].Scanner.Price(keys[Chains.Solana]).Ok,"rede desligada: a posicao continua cotada");
     }
@@ -261,7 +269,7 @@ namespace BNBIntelligence {
     // The disk: a full one does not stop the prices, and the limit of space takes the oldest.
     var t=new TriWorld();SpareWeb.Now=t;string bad=NewFolder();Directory.Delete(bad,true);File.WriteAllText(bad,"nao e pasta");var s=t.Open(Chains.Solana,bad);var q=t.Add(Chains.Solana,1);t.Run(30,s);Check(s.Fault!=null&&s.Price(TriWorld.Key(q)).Ok&&s.Health().State==s.Fault,"sem disco, o preco continua e a falha aparece: "+s.Fault);
     File.Delete(bad);Directory.CreateDirectory(bad);foreach(var day in new[]{"20200101","20200102"})using(var file=File.Create(Path.Combine(bad,"scanner-"+day+".csv")))file.SetLength(NetScanner.Quota-1000);t.Add(Chains.Solana,2);t.Run(400,s);Check(s.Fault==null&&!File.Exists(Path.Combine(bad,"scanner-20200101.csv"))&&File.ReadAllLines(Path.Combine(bad,"scanner-"+t.Now.ToString("yyyyMMdd")+".csv")).Length>1,"volta a gravar, dentro do limite");
-   }finally{P2Clean();}
+   }finally{OwnNode.Forget();P2Clean();}
   }
  }
 }
