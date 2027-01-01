@@ -11,23 +11,28 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // The cycle of Solana and Ethereum in the window. Each network has its own two threads, so neither a slow audit nor another network delays an exit. The engine of BNB Chain is only read here.
  public partial class MainForm {
-  internal sealed class DeskWork {public NetTrader Trader;public string Switch,RulesPath,RulesFault,Error;public Task Exits,Entries;public int Faults;public double NextExit=double.NegativeInfinity,NextEntry=double.NegativeInfinity;}
+  internal sealed class DeskWork {public NetTrader Trader;public string Switch,RulesPath,RulesFault,Error;public Task Exits,Entries;public int Faults;public bool Old;public double NextExit=double.NegativeInfinity,NextEntry=double.NegativeInfinity;}
   internal List<DeskWork> desks;bool deskHalted;readonly System.Diagnostics.Stopwatch deskClock=System.Diagnostics.Stopwatch.StartNew();
-  internal string DeskFolder(string chain){return Path.Combine(folder,"redes-paper",chain);}
+  // Ethereum began with US$ 300 in the folder with its name. The wallet of US$ 1,500 is another one, with its own folder: no balance, position or result goes from one to the other.
+  internal string DeskFolder(string chain){return Path.Combine(folder,"redes-paper",chain==Chains.Ethereum?"ethereum-1500":chain);}
+  internal string DeskOldFolder{get{return Path.Combine(folder,"redes-paper",Chains.Ethereum);}}
   internal static Func<string,Func<double?,NetCost>> DeskCost=chain=>{var c=Chains.Find(chain);NetAdapter a=chain==Chains.Solana?(NetAdapter)new SolanaAdapter(new NetAccess(c,StudiesP2.Positions,SolanaAdapter.Public())):new EthereumAdapter(new NetAccess(c,StudiesP2.Positions,EthereumAdapter.Public()));return a.Cost;};
   partial void DeskStart(){
-   desks=StudiesP2.Networks.Select(chain=>{var w=new DeskWork{Switch=StudiesP2.Operate(chain),RulesPath=Path.Combine(DeskFolder(chain),"regras.json")};w.Trader=new NetTrader(chain,DeskFolder(chain),BuildNumber,DeskRules(w,chain),DeskCost(chain));return w;}).ToList();
+   desks=StudiesP2.Networks.Select(chain=>{var w=new DeskWork{Switch=StudiesP2.Operate(chain),RulesPath=Path.Combine(DeskFolder(chain),"regras.json")};w.Trader=new NetTrader(chain,DeskFolder(chain),BuildNumber,DeskRules(w,chain),DeskCost(chain),null,null,chain==Chains.Ethereum?"Ethereum US$ 1.500":null);return w;}).ToList();
+   // The wallet from before, when it exists: its book and its history stay as they are, its positions leave by the rules of their purchase, and it never buys again.
+   if(File.Exists(Path.Combine(DeskOldFolder,NetBook.Name))||File.Exists(Path.Combine(DeskOldFolder,NetBook.Twin)))desks.Add(new DeskWork{Old=true,Switch=StudiesP2.Ethereum,Trader=new NetTrader(Chains.Ethereum,DeskOldFolder,BuildNumber,NetRules.Control(Chains.Ethereum),DeskCost(Chains.Ethereum),null,null,null,"Ethereum, carteira anterior")});
+   if(deskPick!=null&&desks.Count>deskPick.Items.Count)deskPick.Items.Add(desks[desks.Count-1].Trader.Name);
   }
   // Settings that cannot be read never become other settings: nothing is bought until the person saves them again.
   static NetRules DeskRules(DeskWork w,string chain){
-   var plain=NetRules.For(chain);if(!File.Exists(w.RulesPath))return plain;try{var r=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<NetRules>(File.ReadAllText(w.RulesPath));if(r!=null&&r.Chain==chain&&r.Flaw()==null)return r;}catch(Exception){}w.RulesFault="regras ilegíveis, confira e salve de novo";return plain;
+   var plain=NetRules.For(chain);if(!File.Exists(w.RulesPath))return plain;try{var r=NetRules.Read(File.ReadAllText(w.RulesPath),chain);if(r!=null)return r;}catch(Exception){}w.RulesFault="regras ilegíveis, confira e salve de novo";return plain;
   }
-  internal static NetForce DeskForce(MainForm f,string chain){var w=f.desks==null?null:f.desks.FirstOrDefault(x=>x.Trader.Chain==chain);return w==null?null:w.Trader.InForce();}
+  internal static NetForce DeskForce(MainForm f,string chain){var w=f.desks==null?null:f.desks.FirstOrDefault(x=>!x.Old&&x.Trader.Chain==chain);return w==null?null:w.Trader.InForce();}
   string DeskPause(DeskWork w){return w.RulesFault??AccessStopped();}
   partial void DeskTick(DateTime now){
    if(desks==null)return;if(emergency&&!deskHalted){deskHalted=true;foreach(var w in desks)w.Trader.Halt();DeskSwitch(false);}else if(!emergency)deskHalted=false;
    double t=deskClock.Elapsed.TotalSeconds;foreach(var w in desks){
-    var x=w;bool on=Studies.On(w.Switch);if(Free(ref w.Exits,w)&&t>=w.NextExit){w.NextExit=t+5;w.Exits=NetRun(()=>x.Trader.ExitStep());}
+    var x=w;bool on=!w.Old&&Studies.On(w.Switch);if(Free(ref w.Exits,w)&&t>=w.NextExit){w.NextExit=t+5;w.Exits=NetRun(()=>x.Trader.ExitStep());}
     if(Free(ref w.Entries,w)&&t>=w.NextEntry){w.NextEntry=t+(on?4:15);string pause=DeskPause(w);w.Entries=NetRun(()=>x.Trader.EntryStep(on,pause));}
     foreach(var n in w.Trader.TakeNews()){Event(null,null,n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Text2);Notify(n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Cyan);Log(n.Text);}
    }
@@ -55,14 +60,14 @@ namespace BNBIntelligence {
   }
   DeskWork DeskPicked(){return desks==null?null:desks[Math.Max(0,deskPick.SelectedIndex)];}
   internal void DeskAll(){if(desks==null)return;if(storageFault){Say("As carteiras da BNB Chain não podem ser gravadas agora. Veja Diagnósticos.",DeskTitle);return;}autoScan.Checked=true;autoPaper.Checked=true;DeskSwitch(true);foreach(var w in desks)w.NextEntry=double.NegativeInfinity;RenderDesk();}
-  void DeskFree(){var w=DeskPicked();if(w==null||!Confirm("O livro da carteira de "+Chains.Find(w.Trader.Chain).Name+" foi recuperado depois de um dano. Confira o saldo e as posições antes. Liberar as compras simuladas?",DeskTitle,"Liberar"))return;string why=w.Trader.Release();if(why!=null)Say(why,DeskTitle);RenderDesk();}
+  void DeskFree(){var w=DeskPicked();if(w==null||!Confirm("O livro da carteira de "+w.Trader.Name+" foi recuperado depois de um dano. Confira o saldo e as posições antes. Liberar as compras simuladas?",DeskTitle,"Liberar"))return;string why=w.Trader.Release();if(why!=null)Say(why,DeskTitle);RenderDesk();}
   static string DeskState(DeskWork w,NetDeskView v){return w.Error!=null?"falha interna ("+w.Error+")":v.State;}
   void RenderDesk(){
    if(deskGrid==null||desks==null)return;var views=desks.Select(w=>w.Trader.View()).ToArray();var rows=new List<GridRow>();var a=Status();Func<string,string> cap=t=>string.IsNullOrEmpty(t)?Fmt.None:char.ToUpper(t[0])+t.Substring(1);
    foreach(var n in ActiveBookNames()){var w=Wallet(n);var sales=books[n].History.Where(x=>x.OutcomePnl.HasValue).ToArray();rows.Add(Money(new GridRow("bsc|"+n,"BNB Chain",a.Label,Fmt.Money(w.Cash),Fmt.Money(w.Equity),Fmt.Signed(w.Realized),Fmt.Signed(w.OpenPnl),w.Positions.ToString(),sales.Length.ToString(),sales.Count(x=>x.OutcomePnl>0).ToString(),NetUsd(2*(double)gas.Value),Names.Human(w.Halt??w.Issue??a.Detail)).Tint(1,a.Tint).Tip(9,"O valor configurado para o gás, na compra e na venda.").Tip(0,"Motor V7.4, "+Names.Label(n)+". Os detalhes ficam em Portfólio e Agente."),w.Realized,w.OpenPnl));}
    for(int i=0;i<views.Length;i++){
     var v=views[i];string why=v.LastFault??v.Block??(v.Reasons.Length>0?v.Reasons[0].Key+" ("+v.Reasons[0].Value+")":v.Watching.Length>0?string.Join(", ",v.Watching):"");double? open=v.Equity.HasValue?(double?)(v.Equity-v.Cash-v.Held.Sum(h=>h.Position.Cost)):null;
-    rows.Add(Money(new GridRow(v.Chain,v.Name,cap(DeskState(desks[i],v)),Fmt.Money(v.Cash),Fmt.Money(v.Equity),Fmt.Signed(v.Realized),Fmt.Signed(open),v.Held.Length+" de "+v.Rules.MaxPositions,v.Closed.ToString(),v.Wins.ToString(),v.CostUsd.HasValue?NetUsd(v.CostUsd):Fmt.None,cap(why)).Tint(1,v.Trouble||desks[i].Error!=null?Theme.Red:v.Working?Theme.Cyan:Theme.Text3).Tip(9,"O que a rede cobra para comprar e vender uma vez, com a parte esperada de falhas. "+(v.CostText??"Ainda não lido.")).Tip(10,cap(why)),v.Realized,open));
+    rows.Add(Money(new GridRow(Path.GetFileName(desks[i].Old?DeskOldFolder:DeskFolder(v.Chain)),v.Name,cap(DeskState(desks[i],v)),Fmt.Money(v.Cash),Fmt.Money(v.Equity),Fmt.Signed(v.Realized),Fmt.Signed(open),v.Held.Length+" de "+v.Rules.MaxPositions,v.Closed.ToString(),v.Wins.ToString(),v.CostUsd.HasValue?NetUsd(v.CostUsd):Fmt.None,cap(why)).Tint(1,v.Trouble||desks[i].Error!=null?Theme.Red:v.Working?Theme.Cyan:Theme.Text3).Tip(9,"O que a rede cobra para comprar e vender uma vez, com a parte esperada de falhas. "+(v.CostText??"Ainda não lido.")).Tip(10,cap(why)),v.Realized,open));
    }
    deskGrid.Sync(rows);var now=DateTime.UtcNow;
    var held=views.SelectMany(v=>v.Held.Select(h=>{var p=h.Position;return Money(new GridRow(p.Id,v.Name,p.Symbol,Fmt.Money(p.Spent),Fmt.Money(h.Net),Fmt.Change(h.WholePct),Fmt.Change(p.BestPct),Fmt.Change(p.WorstPct),Fmt.Span(now-p.Opened),p.Strategy,h.Isolated?"Isolada, conta como perda. "+h.Why:h.Why??(h.PriceAt==DateTime.MinValue?Fmt.None:Fmt.Ago(h.PriceAt)+", "+h.Origin)).Tip(1,p.Address).Tip(3,"O que uma venda de agora devolveria, com todos os custos."),h.WholePct,null,4);})).ToList();
@@ -79,7 +84,7 @@ namespace BNBIntelligence {
    b.Append("\r\nCusto da rede: "+(v.CostUsd.HasValue?NetUsd(v.CostUsd)+" por compra e venda, "+Fmt.Pct(v.CostUsd/r.Entry*100,1)+" da entrada. "+(v.CostText??""):v.CostText??"ainda não lido. Sem ele nada é comprado")+"\r\nSaldo inicial: "+Fmt.Money(v.Start)+". Nenhuma ordem real é enviada.\r\n");return b.ToString();
   }
   void DeskEdit(DeskWork w){
-   if(w==null)return;var r=w.Trader.Rules;bool begun=w.Trader.Started;using(var f=new Dialog("Regras em "+Chains.Find(r.Chain).Name+", só simulação",560,430)){
+   if(w==null||w.Old)return;var r=w.Trader.Rules;bool begun=w.Trader.Started;using(var f=new Dialog("Regras em "+w.Trader.Name+", só simulação",560,430)){
     var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=7,Padding=Theme.Pad(14,10,14,4),BackColor=Theme.Panel};for(int i=0;i<4;i++)panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));for(int i=0;i<7;i++)panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));int at=0;
     Func<string,double,decimal,decimal,int,NumericUpDown> put=(name,value,min,max,digits)=>{var n=N((decimal)value,max,min,digits);panel.Controls.Add(L(name),at%2*2,at/2);panel.Controls.Add(new NumberField(n,104){Margin=Theme.Pad(0,3,8,5)},at%2*2+1,at/2);at++;return n;};
     var start=put("Saldo inicial US$",r.Start,10,1000000,2);var entry=put("Entrada US$",r.Entry,1,100000,2);var take=put("Alvo %",r.TakeProfit,1,1000,1);var stop=put("Stop %",r.Stop,1,95,1);var trail=put("Trailing, pontos",r.Trail,1,95,1);var time=put("Prazo, min",r.MaxMinutes,1,1440,0);var count=put("Posições máx.",r.MaxPositions,1,20,0);var room=put("Exposição máx. US$",r.Exposure,1,1000000,2);var day=put("Perda do dia US$",r.DayLoss,1,1000000,2);var row=put("Perdas seguidas",r.LossRow,1,50,0);var fall=put("Queda máxima %",r.DrawdownPct,1,100,1);
@@ -89,7 +94,7 @@ namespace BNBIntelligence {
    }RenderDesk();
   }
   internal string DeskSave(DeskWork w,NetRules next){
-   string why=next.Flaw();if(why!=null)return "Revise os valores: "+why+".";try{Directory.CreateDirectory(Path.GetDirectoryName(w.RulesPath));Atomic(w.RulesPath,js.Serialize(next));}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return e.Message;}
+   if(w.Old)return "A carteira anterior não compra mais, e as regras dela não mudam.";next.Scenario=NetRules.ScenarioOf(next.Start);string why=next.Flaw();if(why!=null)return "Revise os valores: "+why+".";try{Directory.CreateDirectory(Path.GetDirectoryName(w.RulesPath));Atomic(w.RulesPath,js.Serialize(next));}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return e.Message;}
    string before=w.Trader.Cohort;why=w.Trader.Change(next);if(why!=null)return why;w.RulesFault=null;if(w.Trader.Cohort!=before)DiagnosticsLog.Write("redes_regras","rede,antes,depois,regras",w.Trader.Chain,before,w.Trader.Cohort,next.Key());return null;
   }
 
@@ -99,8 +104,8 @@ namespace BNBIntelligence {
   // The simulated operations, without any path of the computer.
   partial void DeskExport(string stage){
    if(desks==null)return;foreach(var w in desks.Where(x=>x.Trader.Started)){
-    string to=Path.Combine(stage,"redes-paper",w.Trader.Chain);Directory.CreateDirectory(to);var v=w.Trader.View();File.WriteAllText(Path.Combine(to,"resumo.txt"),DeskWords(v,DeskState(w,v))+DeskMoney(v),new UTF8Encoding(true));
-    foreach(string name in new[]{NetBook.Name,"regras.json"}){string from=Path.Combine(DeskFolder(w.Trader.Chain),name);if(File.Exists(from))using(var a=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var b=File.Create(Path.Combine(to,name)))a.CopyTo(b);}
+    string home=w.Old?DeskOldFolder:DeskFolder(w.Trader.Chain),to=Path.Combine(stage,"redes-paper",Path.GetFileName(home));Directory.CreateDirectory(to);var v=w.Trader.View();File.WriteAllText(Path.Combine(to,"resumo.txt"),DeskWords(v,DeskState(w,v))+DeskMoney(v),new UTF8Encoding(true));
+    foreach(string name in new[]{NetBook.Name,"regras.json"}){string from=Path.Combine(home,name);if(File.Exists(from))using(var a=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var b=File.Create(Path.Combine(to,name)))a.CopyTo(b);}
    }
   }
  }

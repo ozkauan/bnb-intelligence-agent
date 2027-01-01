@@ -20,9 +20,11 @@ namespace BNBIntelligence {
 
   // ---- Where each file counts. What is not of Solana or of Ethereum is of BNB Chain: its engine writes almost everything of the common records.
   public static string CellOf(string relative){
-   var p=relative.Replace('\\','/').Split('/');if(p.Length<2)return Own;for(int i=0;i<p.Length-1;i++)if(Chains.Find(p[i])!=null)return string.Join("/",p.Take(i+1));return p[0]=="estudos-cadeia"&&p.Length>2?p[0]+"/"+p[1]:p[0];
+   var p=relative.Replace('\\','/').Split('/');if(p.Length<2)return Own;for(int i=0;i<p.Length-1;i++)if(Net(p[i])!=null)return string.Join("/",p.Take(i+1));return p[0]=="estudos-cadeia"&&p.Length>2?p[0]+"/"+p[1]:p[0];
   }
-  public static string ChainOf(string cell){string last=cell.Substring(cell.LastIndexOf('/')+1);return last==Chains.Solana||last==Chains.Ethereum?last:Chains.Bsc;}
+  public static string ChainOf(string cell){return Net(cell.Substring(cell.LastIndexOf('/')+1))??Chains.Bsc;}
+  // A network may have more than one wallet, each in its folder: "ethereum-1500" is of Ethereum.
+  static string Net(string name){int cut=name.IndexOf('-');string first=cut<0?name:name.Substring(0,cut);return Chains.Find(first)==null?null:first;}
   // The most that a study keeps of itself. Null = it has no limit that is known here.
   public static long? CapOf(string cell){
    int cut=cell.LastIndexOf('/');string parent=cut<0?"":cell.Substring(0,cut);if(Chains.Find(cell.Substring(cut+1))==null)return null;
