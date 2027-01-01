@@ -80,6 +80,11 @@ namespace BNBIntelligence {
    var s=Source(DexHost);var r=new NetJson();var a=Send(s,"https://"+DexHost+path,null,p,r);if(a==null)return r;
    if(r.Ok){r.CacheAge=a.CacheAge;r.Json=SpareWeb.Json(a.Text);if(r.Json==null){r.Fault=NetFault.Malformed;r.Why="a resposta não é JSON";}}Record(s,r,a.Text==null?0:a.Text.Length);return r;
   }
+  // How many accounts to ask in one question now. All of them while a node that answers takes them; with only the smaller nodes left, what the largest of these takes.
+  public int Room(string method,int size){
+   var all=Nodes;var board=NodeBoard.Now;double now=clock();var good=all.Where(n=>board.Answers(Chain.Id,n,method,now)).ToArray();if(all.Length==0||good.Any(n=>n.Items==0||n.Items>=size))return size;
+   if(good.Length==0)good=all.Where(n=>n.Items>0).ToArray();return good.Length==0?size:Math.Min(size,good.Max(n=>n.Items));
+  }
   static string ProofMethod(ChainInfo c){return c.Form==AddressForm.Solana?"getGenesisHash":"eth_chainId";}
   // Several questions to one node, in the pieces that it accepts. The network is proved in the first request, each ten minutes and after any failure; before the proof
   // nothing that the node says is used. When a node cannot answer, the next one is asked from the beginning, so one reading never mixes two of them.

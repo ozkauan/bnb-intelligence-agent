@@ -160,8 +160,8 @@ namespace BNBIntelligence {
   // Before a purchase the cycle needs to know how deep a pool is. The best candidates of the moment are read here, some in each turn.
   double nextDepth=double.NegativeInfinity;
   void Depths(){
-   int most=Net.Id==Chains.Solana?30:4;Market[] all,learn;lock(gate){double t=mono();if(t<nextDepth)return;nextDepth=t+15;var now=utc();var good=markets.Values.Where(m=>Free(m)&&!m.NoPool&&m.Why==null&&m.Last!=null&&NetChainReader.FormatOf(m.Last)!=null&&NetMoney.Known(Net,m.Last.QuoteToken)&&m.Last.Volume5>0&&m.Last.Liquidity>=3000).OrderByDescending(m=>m.Last.Volume5).ToArray();
-    if(good.Length==0)return;learn=good.Where(m=>NeedsPool(m,t)).Take(Net.Id==Chains.Solana?10:3).ToArray();all=good.Where(m=>m.Pool!=null&&(!m.Last.DepthAt.HasValue||now-m.Last.DepthAt.Value>TimeSpan.FromMinutes(2))).Take(most).ToArray();}
+   bool few=reader.Narrow;int most=Net.Id==Chains.Solana?few?9:30:4;Market[] all,learn;lock(gate){double t=mono();if(t<nextDepth)return;nextDepth=t+15;var now=utc();var good=markets.Values.Where(m=>Free(m)&&!m.NoPool&&m.Why==null&&m.Last!=null&&NetChainReader.FormatOf(m.Last)!=null&&NetMoney.Known(Net,m.Last.QuoteToken)&&m.Last.Volume5>0&&m.Last.Liquidity>=3000).OrderByDescending(m=>m.Last.Volume5).ToArray();
+    if(good.Length==0)return;learn=good.Where(m=>NeedsPool(m,t)).Take(Net.Id==Chains.Solana&&!few?10:3).ToArray();all=good.Where(m=>m.Pool!=null&&(!m.Last.DepthAt.HasValue||now-m.Last.DepthAt.Value>TimeSpan.FromMinutes(2))).Take(most).ToArray();}
    if(learn.Length>0&&!Learn(reader,learn))return;all=learn.Where(m=>m.Pool!=null).Concat(all).Take(most).ToArray();if(all.Length==0)return;
    var r=reader.Read(all.Select(m=>m.Pool).ToArray());Failed(r,"reservas");if(!r.Ok)return;
    lock(gate)foreach(var m in all){NetReserves x;string why;if(!r.Rows.TryGetValue(m.Key.ToString(),out x))continue;var q=FromChain(m,x,out why);m.ChainWhy=why;if(q==null)continue;if(Math.Abs(q.PriceNative.Value/(m.Last.PriceNative??0)-1)>Apart)Count("cadeia_diverge");Deepen(m,q.DepthUsd,q.RealUsd,q.FeePct,q.DepthAt);}
