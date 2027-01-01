@@ -80,25 +80,29 @@ namespace BNBIntelligence {
   // Control.Visible is false while the page is not on the screen, so what is hidden on purpose is kept here.
   public void Show(Control c,bool on){c.Visible=on;if(on?hidden.Remove(c):hidden.Add(c))PerformLayout();}
   // The network that the screens show. One click opens the choice, in the same place of every page that follows it.
-  public static Action<Control,Rectangle> PickNetwork;bool netHot;static string NetName{get{return NetScope.Title(NetScope.Shown);}}
-  internal Rectangle NetBox{get{int x=Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(6);return !chain?Rectangle.Empty:new Rectangle(x,(Theme.S(Line)-Theme.S(30))/2,Theme.S(44)+Draw.Width(NetName,Theme.Ui(13)),Theme.S(30));}}
+  public static Action<Control,Rectangle> PickNetwork;bool netHot;static string NetName{get{return NetScope.Title(NetScope.Shown);}}bool tight; // tight = only the mark of the network, when its name would push the controls to one more row
+  int NetWide{get{return !chain?0:Theme.S(44)+(tight?-Theme.S(8):Draw.Width(NetName,Theme.Ui(13)));}}
+  internal Rectangle NetBox{get{int x=Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(6);return !chain?Rectangle.Empty:new Rectangle(x,(Theme.S(Line)-Theme.S(30))/2,NetWide,Theme.S(30));}}
   void NetOver(bool on){if(netHot==on)return;netHot=on;Cursor=on?Cursors.Hand:Cursors.Default;Invalidate();}
   protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);NetOver(NetBox.Contains(e.Location));}
   protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);NetOver(false);}
   protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left&&PickNetwork!=null&&NetBox.Contains(e.Location))PickNetwork(this,NetBox);}
-  int Lead{get{return Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(12)+(chain?Theme.S(44)+Draw.Width(NetName,Theme.Ui(13)):0);}}
+  int Lead{get{return Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(12)+NetWide;}}
   // The bar asks for one more row when its controls do not fit side by side, so nothing is ever cut.
   public override Size GetPreferredSize(Size proposed){int w=proposed.Width>1&&proposed.Width<30000?proposed.Width:Width;return new Size(w,Arrange(w,false));}
   protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(Width>0){int h=Arrange(Width,true);if(h!=Height)Height=h;}}
   int Arrange(int width,bool move){
+   if(!chain)return Rows(width,move);tight=false;int whole=Rows(width,false);tight=true;int small=Rows(width,false);if(small>=whole){tight=false;small=whole;}return move?Rows(width,true):small;
+  }
+  int Rows(int width,bool move){
    int gap=Theme.S(10),line=Theme.S(Line),step=Theme.S(40),edge=width-Theme.S(Theme.Gutter),x=Lead,row=0,start=x;Func<Control,bool> on=c=>!hidden.Contains(c);Action<Control,int> put=(c,at)=>{var p=new Point(at,row*step+(line-c.Height)/2);if(move&&c.Location!=p)c.Location=p;};
-   foreach(var c in left.Where(on)){if(x>start&&x+c.Width>edge||x+c.Width>edge&&row==0&&x==start&&start>Theme.S(Theme.Gutter)){row++;x=start=Theme.S(Theme.Gutter);}put(c,x);x+=c.Width+gap;}
+   foreach(var c in left.Where(on)){if(x>start&&x+c.Width>edge||x+c.Width>edge&&row==0&&x==start&&start>Theme.S(Theme.Gutter)){row++;x=start=Theme.S(Theme.Gutter);}put(c,x);if(c.Width>0)x+=c.Width+gap;}
    var last=right.Where(on).ToArray();if(last.Length>0){int all=last.Sum(c=>c.Width)+gap*(last.Length-1);if(x+Theme.S(10)+all<=edge){x=edge-all;foreach(var c in last){put(c,x);x+=c.Width+gap;}}else{if(x>start||row==0){row++;}x=start=Theme.S(Theme.Gutter);foreach(var c in last){if(x>start&&x+c.Width>edge){row++;x=start;}put(c,x);x+=c.Width+gap;}}}
    return line+row*step;
   }
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;int line=Theme.S(Line),x=Theme.S(Theme.Gutter),w=Draw.Width(title,Theme.Ui(17,true));Draw.Text(g,title,Theme.Ui(17,true),new Rectangle(x,0,w+2,line-1),Theme.Text);
-   if(chain){var at=NetBox;if(netHot)Draw.Box(g,at,Theme.Hover,null,8);NetMarks.Paint(g,NetScope.Shown,new Rectangle(at.X+Theme.S(6),(line-Theme.S(11))/2,Theme.S(11),Theme.S(11)));Draw.Text(g,NetName,Theme.Ui(13),new Rectangle(at.X+Theme.S(22),0,at.Width,line-1),netHot?Theme.Text:Theme.Text2);Icons.Paint(g,"chevron-down",at.Right-Theme.S(18),line/2-Theme.S(7),14,Theme.Text2);}
+   if(chain){var at=NetBox;if(netHot)Draw.Box(g,at,Theme.Hover,null,8);NetMarks.Paint(g,NetScope.Shown,new Rectangle(at.X+Theme.S(6),(line-Theme.S(11))/2,Theme.S(11),Theme.S(11)));if(!tight)Draw.Text(g,NetName,Theme.Ui(13),new Rectangle(at.X+Theme.S(22),0,at.Width,line-1),netHot?Theme.Text:Theme.Text2);Icons.Paint(g,"chevron-down",at.Right-Theme.S(18),line/2-Theme.S(7),14,Theme.Text2);}
    Draw.LineH(g,0,Height-1,Width,Theme.Border);
   }
  }
