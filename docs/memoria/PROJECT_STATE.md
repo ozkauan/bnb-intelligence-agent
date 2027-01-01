@@ -84,7 +84,7 @@ Os PRs 38 a 47, 58 e 59 foram encerrados sem merge, porque o conteúdo saiu inte
 
 ## Rodada P2
 
-Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Implementada e integrada no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), em rascunho, aguardando revisão e autorização.** Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
+Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Em revisão no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), em rascunho.** O commit `9a8ad76` foi aprovado em 31/12/2026 por uma revisão independente do Claude. Em 01/01/2027 o Kauan enviou o documento completo da rodada e pediu para não publicar antes das novas mudanças, de outra revisão e de seis horas com dados reais. Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
 
 | Frente | Conteúdo |
 |---|---|
@@ -112,7 +112,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 | Decisão | De quem | O que falta |
 |---|---|---|
 | Ligar `relogio_protegido`, que corrige o atraso das saídas quando o relógio do Windows volta | Kauan | Pronto na P2, desligado. Ligado, é outra coorte. Ver [BUG_HISTORY](BUG_HISTORY.md) |
-| Publicar a P2 | Kauan | Revisão do PR 66 e autorização |
+| Publicar a P2 | Kauan | Nova revisão do PR 66, seis horas com dados reais e autorização |
 | Conferir a passagem para a 529 | Kauan | Dizer se saldo, posições e horas de validação foram preservados. [Lista](../../REVISAO-529.md#6-o-que-conferir-depois-de-abrir) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |

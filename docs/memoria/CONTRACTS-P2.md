@@ -1,6 +1,6 @@
 # Contratos da rodada P2
 
-Atualizado em 31/12/2026. BNB Chain, Solana e Ethereum ao mesmo tempo em Paper Mode, pedida pelo Kauan em 31/12/2026. **Em andamento.** Sem merge, publicação, instalação nem número de build. As regras da [P0](CONTRACTS.md#regras-de-todos), da [P1](CONTRACTS-P1.md) e da [P1.1](CONTRACTS-P11.md) continuam valendo. Aqui está só o que é novo.
+Atualizado em 01/01/2027. BNB Chain, Solana e Ethereum ao mesmo tempo em Paper Mode, pedida pelo Kauan em 31/12/2026. Em 01/01/2027 chegou o documento completo da rodada, que substitui as instruções anteriores onde diverge. **Em andamento.** Sem merge, publicação, instalação nem número de build. As regras da [P0](CONTRACTS.md#regras-de-todos), da [P1](CONTRACTS-P1.md) e da [P1.1](CONTRACTS-P11.md) continuam valendo. Aqui está só o que é novo.
 
 - **P2.0:** operação completa nas três redes (frentes A a D). É a primeira entrega, em um só PR rascunho.
 - **P2.1:** hipóteses e refinamentos (frente E). Corre em paralelo e nunca atrasa a P2.0.
@@ -35,6 +35,7 @@ As telas são abas da tela **Redes**: cada frente entrega `…Page`. O código d
 | `ISafetyDesk` e `SafetyVerdict` | C implementa | `Allows` libera a compra. `Critical` justifica a saída, e só com fato lido |
 | `TradeFeed` (`src/270`) | D | O ciclo publica compra, marcação, venda e recusa com todos os motivos |
 | `NetRules` e `NetMath` (`src/301`) | A | Regras como valores e contas puras. A frente E usa as mesmas, nunca uma cópia |
+| `NetScope` e `NetSum` (`src/306`) | A | A rede escolhida nas telas e as contas por carteira. Os capitais nunca são somados como saldo |
 | `MarketFeed` | B publica | Toda cotação lida, com motivo quando não há preço |
 
 **Threads.** O ciclo tem duas por rede: uma só para posições, a cada 5 s, e outra para candidatos, que espera a auditoria. `Candidates`, `Hold`, `Follow`, `Price`, `Health` e `Last` respondem da memória, na hora. `Fresh`, `Cross` e `Audit` esperam a rede. Nada disso roda na thread da tela.
@@ -53,13 +54,16 @@ As telas são abas da tela **Redes**: cada frente entrega `…Page`. O código d
 
 ## Regras de compra e saída nas redes novas
 
-Partem dos padrões da carteira única da BNB: US$ 300, entrada de US$ 5, três posições, os três perfis com os limites de fábrica, stop líquido de 20%, alvo de 30% com venda de metade, trailing de 12 pontos, 120 minutos. Todas as ordens de verificação de [STRATEGIES](STRATEGIES.md#entrada) continuam, com estas trocas:
+O dinheiro e os limites de cada rede estão em [STRATEGIES](STRATEGIES.md#solana-e-ethereum-rodada-p2-não-publicada). O resto parte dos padrões da carteira única da BNB: três posições, três perfis, stop líquido de 20%, alvo de 30% com venda de metade, trailing de 12 pontos, 120 minutos. Todas as ordens de verificação de [STRATEGIES](STRATEGIES.md#entrada) continuam, com estas trocas:
 
 1. **Só pool com profundidade conhecida:** a frente B lê na cadeia e põe na cotação `DepthUsd`, `RealUsd` e `FeePct`. O PumpSwap tem reserva virtual, e sem ela lida não há compra. Pool concentrado (V3, V4) só com profundidade e taxa lidas. Um impacto inventado seria um preço inventado.
 2. **Segundo preço:** as reservas lidas na cadeia (`Cross`), com até 15% de diferença. Sem ele, não compra.
 3. **Gráfico:** candles de um minuto montados com as cotações do próprio mercado. São exigidos 12 minutos observados. Falha no meio não é preenchida.
 4. **Segurança:** o laudo da frente C, refeito na execução. Desconhecido espera e nunca libera.
 5. **Custo da rede lido há até 15 minutos** para comprar. Para vender, vale o último conhecido, porque falta de dado não pode prender uma posição.
+
+6. **Rede degradada não compra:** com `NetHealth.Degraded`, as compras param e as posições seguem com o preço de mercado.
+7. **Limite do contrato:** compra acima de `MostTokens` é recusada, como alerta de segurança.
 
 Mudar uma regra, o scanner ou a auditoria muda a coorte daquela rede.
 

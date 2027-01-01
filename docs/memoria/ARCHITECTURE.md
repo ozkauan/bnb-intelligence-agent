@@ -63,7 +63,8 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `136` a `139`, `150` a `229` | Rodada P1, na 529: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
 | `164`, `175`, `202`, `230` a `233` | Rodada P1.1, na 529, só medem: evidências das saídas, conta das operações encerradas, fatos da prontidão e a aba Prontidão |
 | `182`, `183`, `240`, `241`, `250`, `251` | Rodada P1.1, **parte da decisão**: scanner corrigido, diário financeiro, opções do motor e filas. `162` também passou para ela. Ver [CONTRACTS-P11](CONTRACTS-P11.md) |
-| `260` a `304` | Rodada P2, não publicada: scanner (`260` a `263`), registro e relatórios das operações (`270` a `275`), auditoria (`280` a `284`), hipóteses (`290` a `294`) e o ciclo de Solana e Ethereum (`300` a `304`). O motor da BNB não lê nada daqui. Ver [CONTRACTS-P2](CONTRACTS-P2.md) |
+| `252` | Rodada P2, **parte da decisão**: relógio que volta, desligado. Sem a opção, só registra |
+| `260` a `307` | Rodada P2, não publicada: scanner e nós (`260` a `264`), registro, relatórios e armazenamento (`270` a `278`), auditoria (`280` a `285`), hipóteses, controle e tamanhos (`290` a `299`), ciclo de Solana e Ethereum (`300` a `305`) e as telas por rede (`306` e `307`). O motor da BNB não lê nada daqui. Ver [CONTRACTS-P2](CONTRACTS-P2.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.

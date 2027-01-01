@@ -1,6 +1,6 @@
 # Decisões
 
-Atualizado em 31/12/2026. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+Atualizado em 01/01/2027. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
 
 ## Do projeto
 
@@ -20,7 +20,10 @@ Tomadas pelo Kauan. Só ele muda.
 | K11 | A validação tem dois indicadores separados: 72 h de observação somada por coorte e 72 h de estabilidade seguida (27/12/2026) | Fechar o computador não apaga o que foi observado, e a soma não prova estabilidade |
 | K10 | Gas de US$ 0,005 é só hipótese de sensibilidade | Falta comparar com transações reais equivalentes |
 | K12 | Relatórios públicos ficam sem horários, valores e sessão das operações (27/12/2026) | O repositório é público. O detalhe fica nos arquivos do projeto, com o Kauan. As versões antigas continuam no histórico do Git |
-| K13 | A entrada na Ethereum é de US$ 5, igual às outras redes (31/12/2026, P2) | Foram oferecidos US$ 25, para o gas pesar menos |
+| K13 | **Histórico, trocada pela K14:** a entrada na Ethereum era de US$ 5, igual às outras redes (31/12/2026, P2) | Foram oferecidos US$ 25, para o gas pesar menos |
+| K14 | A Ethereum opera com carteira nova de US$ 1.500, entrada de US$ 25, exposição de US$ 75 e perda diária de US$ 50. US$ 5 sobre US$ 300 continua só como controle em Shadow (01/01/2027, P2) | O gas é fixo por ordem. As proporções são as do cenário de US$ 300 |
+| K15 | A Solana opera com US$ 300, entrada de US$ 5, exposição de US$ 15 e perda diária de US$ 10. A carteira da BNB não muda (01/01/2027, P2) | |
+| K16 | A P2 só pede publicação depois de nova revisão independente e de seis horas com dados reais das três redes juntas (01/01/2027) | A aprovação do commit `9a8ad76` não cobre o que veio depois |
 
 ## Técnicas
 
@@ -54,6 +57,12 @@ Tomadas pelo Kauan. Só ele muda.
 | T27 | A identidade da interface é a ZIKAO, com a logo Vigília 06 nos arquivos originais. Onde o protótipo e o código divergem no comportamento, o código manda: o F12 não pede confirmação (31/12/2026, pedido do Kauan, em revisão) | Trocar a aparência não pode mudar o que um comando faz | [REVISAO-ZIKAO](../../REVISAO-ZIKAO.md) |
 | T28 | A BNB fica no motor V7.4, e Solana e Ethereum têm um ciclo novo, com carteira, coorte, custos e arquivos por rede (31/12/2026, P2, em revisão) | Operar as três sem mudar as decisões e a amostra da BNB | [CONTRACTS-P2](CONTRACTS-P2.md) |
 | T29 | O que consulta a rede nasce desligado, e "Ligar as três redes" liga tudo de uma vez, inclusive o preço depois da venda (31/12/2026, P2, em revisão) | Atualizar o programa não pode começar consultas sozinho | [REVISAO-RODADA-P2](../../REVISAO-RODADA-P2.md) |
+| T30 | Uma carteira com outro capital é outra carteira, com outra pasta. A anterior guarda o livro, só vende e não entra no saldo da nova (01/01/2027, P2) | Um aporte nunca pode parecer lucro | Teste `p2 ciclo carteira anterior` |
+| T31 | Os limites de liquidez e de volume da Ethereum são cinco vezes os da BNB, como a entrada. Nenhum limite das redes novas é mais frouxo que o da BNB (01/01/2027, P2) | US$ 25 em um pool de US$ 3 mil teria cinco vezes o impacto | [STRATEGIES](STRATEGIES.md#limites-por-rede), teste `p2 contrato limites` |
+| T32 | Sem nenhum nó da rede respondendo por um minuto, ela para de comprar. As posições seguem com o preço de mercado (01/01/2027, P2) | O que libera uma compra é lido na cadeia | Teste `p2 ciclo nos degradados` |
+| T33 | O controle de US$ 5 e o estudo de tamanhos só ouvem a avaliação do ciclo. Não consultam a rede e não mudam a entrada (01/01/2027, P2) | Um estudo não pode gastar a cota das saídas | [Hipóteses](../../REVISAO-P2-HIPOTESES.md) |
+| T34 | Uma pergunta passa por desenvolvimento e por validação posterior antes de virar hipótese, com 45 contratos e 5 dias. Só o teste com contratos novos prova (01/01/2027, P2.1) | Escolher e conferir no mesmo período acha vantagem onde não há | [Hipóteses](../../REVISAO-P2-HIPOTESES.md) |
+| T35 | Pool vazio lido na cadeia é comprovado. Visto só por cotações, é suspeita. Nenhum dos dois prova intenção. Nenhum modelo é treinado com menos de 100 contratos independentes e 14 dias (01/01/2027, P2) | | [Análise](../../REVISAO-P2-ANALISE.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas
