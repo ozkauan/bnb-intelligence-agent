@@ -10,9 +10,9 @@ namespace BNBIntelligence {
  // What the quotes after the sale say about it. Missed = the price came back, but keeping the position would still be a loss.
  public enum ExitResult {Unknown,Neutral,AvoidedLoss,KeptGain,GaveUpGain,Missed}
  // One conclusion about one operation. Code never changes. Hit null = it cannot be known, and then it is not counted as "no".
- public sealed class PostFinding {public string Code,Name,Text;public Basis Nature;public bool? Hit;}
- // The same conclusion in many operations. Of = the ones where it could be judged. Unknown = the ones where it applied and could not. Net = the result of the hits, in dollars.
- public sealed class PostTally {public string Code,Name;public int Hits,Of,Unknown,Contracts;public double Net;public double? Rate{get{return Of>0?(double?)Hits*100/Of:null;}}}
+ public sealed class PostFinding {public string Code,Name,Text;public Basis Nature;public bool? Hit;public bool Waiting;} // Waiting = it is not known because the time to answer did not end
+ // The same conclusion in many operations. Of = the ones where it could be judged. Unknown = the ones where the datum does not exist. Waiting = the ones whose time did not end. Net = the result of the hits, in dollars.
+ public sealed class PostTally {public string Code,Name;public int Hits,Of,Unknown,Waiting,Contracts;public double Net;public double? Rate{get{return Of>0?(double?)Hits*100/Of:null;}}}
 
  public static class PostReview {
   public const string Version="PO1";
@@ -31,7 +31,11 @@ namespace BNBIntelligence {
    double? held=HeldAt(c,minutes);if(!held.HasValue)return ExitResult.Unknown;double diff=(held.Value-c.Net.Value)/c.Entry.Spent*100;
    return diff<=-Points?held<0?ExitResult.AvoidedLoss:ExitResult.KeptGain:diff>=Points?held>0?ExitResult.GaveUpGain:ExitResult.Missed:ExitResult.Neutral;
   }
-  public static string Name(ExitResult r){switch(r){case ExitResult.AvoidedLoss:return "evitou prejuízo";case ExitResult.KeptGain:return "protegeu lucro";case ExitResult.GaveUpGain:return "sacrificou lucro";case ExitResult.Missed:return "vendeu antes de uma recuperação";case ExitResult.Neutral:return "não fez diferença";default:return "sem resposta";}}
+  // Why there is no verdict: the hour after the sale did not end, or it ended without a quote.
+  public static OutcomeState State(PostCase c,int minutes=Judged){return Exit(c,minutes)!=ExitResult.Unknown?OutcomeState.Known:Waits(c.After,minutes)?OutcomeState.Open:OutcomeState.Missing;}
+  public static bool Waits(PostTrail t,int minutes){return t!=null&&!t.Done&&t.Minutes.Contains(minutes)&&t.At(minutes)==null;}
+  public static string Name(OutcomeState s){return s==OutcomeState.Known?"conhecido":s==OutcomeState.Open?"ainda na janela":"sem cotação";}
+  public static string Name(ExitResult r){switch(r){case ExitResult.AvoidedLoss:return "evitou prejuízo";case ExitResult.KeptGain:return "protegeu lucro";case ExitResult.GaveUpGain:return "sacrificou lucro";case ExitResult.Missed:return "vendeu antes de uma recuperação";case ExitResult.Neutral:return "não fez diferença";default:return "sem cotação";}}
   public static string Code(ExitResult r){switch(r){case ExitResult.AvoidedLoss:return "saida_evitou_prejuizo";case ExitResult.KeptGain:return "saida_protegeu_lucro";case ExitResult.GaveUpGain:return "saida_sacrificou_lucro";case ExitResult.Missed:return "saida_antes_da_recuperacao";default:return "saida_sem_diferenca";}}
   static readonly ExitResult[] Exits={ExitResult.AvoidedLoss,ExitResult.KeptGain,ExitResult.GaveUpGain,ExitResult.Missed,ExitResult.Neutral};
   // The highest and the lowest price while the position was open, against the price of the purchase. A price that never went below it is not a fall.
@@ -46,9 +50,9 @@ namespace BNBIntelligence {
   public static List<PostFinding> Of(PostCase c){
    var list=new List<PostFinding>();if(!c.Closed.HasValue)return list;Action<string,string,Basis,bool?,string> add=(k,n,b,hit,t)=>list.Add(new PostFinding{Code=k,Name=n,Nature=b,Hit=hit,Text=t});var e=c.Entry;double net=c.Net.Value,pct=c.NetPct.Value;bool loss=net<0;
    // The exit
-   var exit=Exit(c);double? held=HeldAt(c,Judged);
-   string after=!c.After.Done&&exit==ExitResult.Unknown?"Aguardando as cotações depois da venda.":c.Exit.Drained?"O pool acabou, e não havia o que manter.":"Sem cotação do mesmo mercado 1 hora depois da venda. O mercado pode ter saído do ar.";
-   foreach(var x in Exits)add(Code(x),"Saída: "+Name(x),exit==ExitResult.Unknown?Basis.Missing:exit==x?Basis.Estimate:Basis.NoSign,exit==ExitResult.Unknown?(bool?)null:exit==x,exit==ExitResult.Unknown?after:"Mantida por mais 1 hora, a posição daria "+C(held/e.Spent*100)+" em vez de "+C(pct)+(c.After.EmptyAt.HasValue&&!c.After.At(Judged).Price.HasValue?", porque a liquidez acabou":"")+".");
+   var exit=Exit(c);double? held=HeldAt(c,Judged);bool waiting=State(c)==OutcomeState.Open;
+   string after=waiting?"Aguardando as cotações depois da venda.":c.Exit.Drained?"O pool acabou, e não havia o que manter.":"Sem cotação do mesmo mercado 1 hora depois da venda. O mercado pode ter saído do ar.";
+   foreach(var x in Exits){add(Code(x),"Saída: "+Name(x),exit==ExitResult.Unknown?Basis.Missing:exit==x?Basis.Estimate:Basis.NoSign,exit==ExitResult.Unknown?(bool?)null:exit==x,exit==ExitResult.Unknown?after:"Mantida por mais 1 hora, a posição daria "+C(held/e.Spent*100)+" em vez de "+C(pct)+(c.After.EmptyAt.HasValue&&!c.After.At(Judged).Price.HasValue?", porque a liquidez acabou":"")+".");list[list.Count-1].Waiting=waiting;}
    // Gain given back while it was open
    if(c.BestNet.HasValue){double best=c.BestNet.Value/e.Spent*100;add("lucro_devolvido","Lucro devolvido",Basis.Fact,best>=Points&&net<=0,"O melhor resultado líquido visto foi "+C(best)+" e o final foi "+C(pct)+".");}else add("lucro_devolvido","Lucro devolvido",Basis.Missing,null,"O resultado durante a posição não foi registrado.");
    // Late entry
@@ -62,6 +66,8 @@ namespace BNBIntelligence {
    // Liquidity and the contract
    double? low=c.Exit.Drained?0:c.LowLiquidity.HasValue&&c.Exit.Liquidity.HasValue?Math.Min(c.LowLiquidity.Value,c.Exit.Liquidity.Value):c.LowLiquidity??c.Exit.Liquidity;
    if(!(e.Liquidity>0)||!low.HasValue)add("liquidez_caiu","Liquidez caiu",Basis.Missing,null,"Sem a liquidez da compra ou da posição.");else{double fall=(low.Value/e.Liquidity.Value-1)*100;add("liquidez_caiu","Liquidez caiu",Basis.Fact,fall<=-LiquidityPct,"A menor liquidez vista foi "+Fmt.Usd(low)+", "+C(fall)+" em relação à compra. A queda do preço também reduz esse valor.");}
+   var gone=PostDrop.Of(c);if(gone>DropState.None)add(gone==DropState.Proven?"pool_vazio_comprovado":gone==DropState.Suspected?"retirada_suspeita":"preco_desabou",gone==DropState.Proven?"Pool vazio, comprovado":gone==DropState.Suspected?"Suspeita de retirada de liquidez":"Preço desabou",gone==DropState.Proven?Basis.Fact:gone==DropState.Suspected?Basis.Hypothesis:Basis.Fact,true,
+    gone==DropState.Proven?"A leitura da rede mostrou o pool sem nada. Isso prova que a liquidez acabou, e não prova quem tirou nem a intenção.":gone==DropState.Suspected?"Em duas cotações seguidas a liquidez ficou em 10% ou menos da inicial, bem abaixo do que a queda do preço explica. A rede não confirmou.":"Em duas cotações seguidas o preço ficou 90% ou mais abaixo, sem sinal de que a liquidez foi retirada.");
    if(c.Alerts.Count>0)add("alerta_durante","Alerta do contrato durante a posição",Basis.Fact,true,Join(c.Alerts.Select(a=>Names.Human(a))));
    return list;
   }
@@ -80,7 +86,7 @@ namespace BNBIntelligence {
   // ---- Many operations
   public static List<PostTally> Tally(IEnumerable<PostCase> cases){
    var all=cases.Where(c=>c.Closed.HasValue).SelectMany(c=>Of(c).Select(f=>new{Case=c,F=f})).GroupBy(x=>x.F.Code);
-   return all.Select(g=>new PostTally{Code=g.Key,Name=g.First().F.Name,Hits=g.Count(x=>x.F.Hit==true),Of=g.Count(x=>x.F.Hit.HasValue),Unknown=g.Count(x=>!x.F.Hit.HasValue),Net=g.Where(x=>x.F.Hit==true).Sum(x=>x.Case.Net.Value),Contracts=g.Where(x=>x.F.Hit==true).Select(x=>x.Case.Independent).Distinct().Count()}).ToList();
+   return all.Select(g=>new PostTally{Code=g.Key,Name=g.First().F.Name,Hits=g.Count(x=>x.F.Hit==true),Of=g.Count(x=>x.F.Hit.HasValue),Unknown=g.Count(x=>!x.F.Hit.HasValue&&!x.F.Waiting),Waiting=g.Count(x=>x.F.Waiting),Net=g.Where(x=>x.F.Hit==true).Sum(x=>x.Case.Net.Value),Contracts=g.Where(x=>x.F.Hit==true).Select(x=>x.Case.Independent).Distinct().Count()}).ToList();
   }
   // Behaviour after the sale, in one line. A hole says that it is a hole.
   public static string After(PostCase c){
@@ -98,7 +104,7 @@ namespace BNBIntelligence {
  }
  // What happened to a refused token. The rise is hypothetical: nobody bought.
  public enum RefusedResult {Unknown,Fell,Flat,Rose}
- public sealed class PostRule {public string Code,Name;public RefusalKind Kind;public int Tokens,Rose,Fell,Flat,Unknown,Bought;}
+ public sealed class PostRule {public string Code,Name;public RefusalKind Kind;public int Tokens,Rose,Fell,Flat,Unknown,Waiting,Bought;}
 
  public static class PostPatterns {
   public const int Least=10;public const double Alpha=.05,RoseNet=20,FellPct=20,KeptLiquidity=.5;
@@ -113,7 +119,7 @@ namespace BNBIntelligence {
    int r1=a+b,r2=c+d,c1=a+c,n=r1+r2;if(n==0)return 1;var f=new double[n+1];for(int i=0;i<=n;i++)f[i]=i<2?0:f[i-1]+Math.Log(i);
    Func<int,double> p=x=>Math.Exp(f[r1]+f[r2]+f[c1]+f[n-c1]-f[n]-f[x]-f[r1-x]-f[c1-x]-f[r2-c1+x]);double seen=p(a),sum=0;for(int x=Math.Max(0,c1-r2);x<=Math.Min(r1,c1);x++){double q=p(x);if(q<=seen*(1+1e-9))sum+=q;}return Math.Min(1,sum);
   }
-  static double? Median(IEnumerable<double> v){var a=v.OrderBy(x=>x).ToArray();return a.Length==0?(double?)null:a.Length%2==1?a[a.Length/2]:(a[a.Length/2-1]+a[a.Length/2])/2;}
+  internal static double? Median(IEnumerable<double> v){var a=v.OrderBy(x=>x).ToArray();return a.Length==0?(double?)null:a.Length%2==1?a[a.Length/2]:(a[a.Length/2-1]+a[a.Length/2])/2;}
 
   // One row for each characteristic with values. The groups are cut at the median of everything together, never at the point that gives the best result.
   public static List<PostPattern> Of(IEnumerable<PostCase> cases){
@@ -146,11 +152,12 @@ namespace BNBIntelligence {
    // A price that nobody could sell at is not a rise.
    if(!h.Liquidity.HasValue||!(r.Trail.BaseLiquidity>0))return RefusedResult.Unknown;return h.Liquidity>=r.Trail.BaseLiquidity*KeptLiquidity?RefusedResult.Rose:RefusedResult.Flat;
   }
-  public static string Name(RefusedResult r){return r==RefusedResult.Rose?"subiu":r==RefusedResult.Fell?"caiu":r==RefusedResult.Flat?"não compensaria":"sem resposta";}
+  public static string Name(RefusedResult r){return r==RefusedResult.Rose?"subiu":r==RefusedResult.Fell?"caiu":r==RefusedResult.Flat?"não compensaria":"sem cotação";}
+  public static OutcomeState State(PostRefusal r,int minutes=PostReview.Judged){return Judge(r,minutes)!=RefusedResult.Unknown?OutcomeState.Known:PostReview.Waits(r.Trail,minutes)?OutcomeState.Open:OutcomeState.Missing;}
   // By rule, one vote for each token. A token refused by two rules counts in both, and taking away only one of them would still not buy it.
   public static List<PostRule> Rules(IEnumerable<PostRefusal> refusals,int minutes=PostReview.Judged){
    var rows=new Dictionary<string,PostRule>(StringComparer.Ordinal);foreach(var g in refusals.SelectMany(r=>r.First.Reasons.GroupBy(z=>z.Key).Select(z=>new{R=r,Z=z.First(),K=z.Key})).GroupBy(x=>x.K+"\n"+x.R.Address).Select(g=>g.OrderBy(x=>x.R.First.At).First())){
-    PostRule p;if(!rows.TryGetValue(g.K,out p))rows[g.K]=p=new PostRule{Code=g.K,Name=Names.Human(g.Z.Code??g.K),Kind=g.Z.Kind};if(g.R.Bought.HasValue){p.Bought++;continue;}p.Tokens++;var j=Judge(g.R,minutes);if(j==RefusedResult.Rose)p.Rose++;else if(j==RefusedResult.Fell)p.Fell++;else if(j==RefusedResult.Flat)p.Flat++;else p.Unknown++;}
+    PostRule p;if(!rows.TryGetValue(g.K,out p))rows[g.K]=p=new PostRule{Code=g.K,Name=Names.Human(g.Z.Code??g.K),Kind=g.Z.Kind};if(g.R.Bought.HasValue){p.Bought++;continue;}p.Tokens++;var j=Judge(g.R,minutes);if(j==RefusedResult.Rose)p.Rose++;else if(j==RefusedResult.Fell)p.Fell++;else if(j==RefusedResult.Flat)p.Flat++;else if(State(g.R,minutes)==OutcomeState.Open)p.Waiting++;else p.Unknown++;}
    return rows.Values.OrderByDescending(p=>p.Tokens).ThenBy(p=>p.Code,StringComparer.Ordinal).ToList();
   }
   // Could the rise be called an opportunity? Only when the contract was approved, and the token was never bought.

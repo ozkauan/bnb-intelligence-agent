@@ -46,6 +46,7 @@ namespace BNBIntelligence {
  public sealed class SafetyVerdict {
   public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string[] Reasons=new string[0];
   public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought
+  public string Creator; // who created the token, when the audit read it. Null = not known. Only the record of src/270 reads it
   // What justifies leaving a position: a fact that was read. A missing reading is never here.
   public string[] Critical{get{return Checks.Where(c=>c.Critical&&c.State==SafetyMark.Failed).Select(c=>c.Title).ToArray();}}
   public bool Allows(AssetKey key,DateTime utc){return State==SafetyState.Approved&&Asset!=null&&Asset.Equals(key)&&KnownAt!=DateTime.MinValue&&utc>=KnownAt.AddMinutes(-1)&&utc<ExpiresAt&&BuyTaxPct.HasValue&&SellTaxPct.HasValue&&Checks.Length>0&&Checks.All(c=>c.State!=SafetyMark.Failed);}

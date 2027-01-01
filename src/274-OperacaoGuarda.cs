@@ -14,19 +14,25 @@ namespace BNBIntelligence {
   public string Fault{get;private set;}public int Steps{get;private set;}
   public PostKeeper(string folder,params string[] chains){Stores=chains.Select(c=>new PostStore(c,Path.Combine(folder,c))).ToArray();beats=new long[Stores.Length];}
   public PostStore Of(string chain){return Stores.FirstOrDefault(s=>s.Chain==chain);}
-  public static string ChainOf(object fact){var e=fact as TradeEntry;if(e!=null)return e.Asset.Chain;var m=fact as TradeMark;if(m!=null)return m.Asset.Chain;var s=fact as TradeSale;if(s!=null)return s.Chain;var r=fact as TradeRefusal;if(r!=null)return r.Asset.Chain;var p=fact as TradePast;return p==null?null:p.Chain;}
+  public static string ChainOf(object fact){var e=fact as TradeEntry;if(e!=null)return e.Asset.Chain;var m=fact as TradeMark;if(m!=null)return m.Asset.Chain;var s=fact as TradeSale;if(s!=null)return s.Chain;var r=fact as TradeRefusal;if(r!=null)return r.Asset.Chain;var f=fact as TradeFound;if(f!=null)return f.Chain;var p=fact as TradePast;return p==null?null:p.Chain;}
 
-  static DateTime TimeOf(object fact){var m=fact as TradeMark;if(m!=null)return m.KnownAt;var e=fact as TradeEntry;if(e!=null)return e.At;var s=fact as TradeSale;if(s!=null)return s.At;var r=fact as TradeRefusal;return r!=null?r.At:DateTime.MaxValue;}
+  static DateTime TimeOf(object fact){var m=fact as TradeMark;if(m!=null)return m.KnownAt;var e=fact as TradeEntry;if(e!=null)return e.At;var s=fact as TradeSale;if(s!=null)return s.At;var f=fact as TradeFound;if(f!=null)return f.At;var r=fact as TradeRefusal;return r!=null?r.At:DateTime.MaxValue;}
 
   // From any thread, in less than a millisecond.
   public void Hear(object fact){
    if(closed||fact==null)return;string chain=ChainOf(fact);if(chain==null)return;Beat(chain);
    // A purchase and a sale always enter. The quotes are the ones that wait outside when there are too many.
-   if(count>=MostWaiting&&(fact is TradeMark||fact is TradeRefusal)){System.Threading.Interlocked.Increment(ref lost);return;}System.Threading.Interlocked.Increment(ref count);waiting.Enqueue(fact);
+   if(count>=MostWaiting&&(fact is TradeMark||fact is TradeRefusal||fact is TradeFound)){System.Threading.Interlocked.Increment(ref lost);return;}System.Threading.Interlocked.Increment(ref count);waiting.Enqueue(fact);
   }
   // What the scanners read in any market. Only the followed ones stay.
+  public string Build{set{foreach(var s in Stores)s.Build=value;}}
+  // Every token that a source of the program showed counts once a day, even the ones that nobody evaluated. Of BNB Chain the ones that count are those of its own engine.
+  ConcurrentDictionary<string,byte> met=new ConcurrentDictionary<string,byte>(StringComparer.Ordinal);
+  public void Met(string chain,string address,DateTime at){
+   if(closed||Of(chain)==null)return;string key=chain+"|"+address+"|"+at.Ticks/TimeSpan.TicksPerDay;if(!met.TryAdd(key,0))return;if(met.Count>60000)met=new ConcurrentDictionary<string,byte>(StringComparer.Ordinal);Hear(new TradeFound{Chain=chain,Address=address,At=at});
+  }
   public void Hear(MarketPoint p){
-   Beat(p.Asset.Chain);var s=Of(p.Asset.Chain);if(s==null||!s.Wants(p.Asset.AssetId))return;bool empty=!p.PriceUsd.HasValue||p.LiquidityUsd==0;
+   Beat(p.Asset.Chain);if(p.Asset.Chain!=Chains.Bsc)Met(p.Asset.Chain,p.Asset.Address,p.KnownAt);var s=Of(p.Asset.Chain);if(s==null||!s.Wants(p.Asset.AssetId))return;bool empty=!p.PriceUsd.HasValue||p.LiquidityUsd==0;
    Hear(new TradeMark{Asset=p.Asset,Source=p.Source,KnownAt=p.KnownAt,SourceAt=p.SourceAt,Price=empty?null:p.PriceUsd,Liquidity=p.LiquidityUsd,Why=empty?p.LiquidityUsd==0?"mercado sem liquidez":p.Why:null});
   }
   // The network is being seen, even without operations.
