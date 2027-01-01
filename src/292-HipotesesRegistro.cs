@@ -10,7 +10,7 @@ namespace BNBIntelligence {
 
  // One hypothesis, frozen when it was written: the change, the rules it is compared with, the limits and the moment from which opportunities count.
  public sealed class Idea {
-  public string Id="",Chain="",Cohort="",Seal="",Evidence="";public int Attempt,Tried,PastPairs;public double PastDiff;public DateTime Start;public IdeaChange Change=new IdeaChange();public IdeaSettings Rules=new IdeaSettings();
+  public string Id="",Chain="",Cohort="",Seal="",Evidence="";public int Attempt,Tried,PastPairs,CheckPairs;public double PastDiff,CheckDiff;public DateTime Start;public IdeaChange Change=new IdeaChange();public IdeaSettings Rules=new IdeaSettings();
   // Seen = the sample, in the order in which it was opened. The writer of the file learns in its own thread while the window and the pass read, so each change is a new collection and the old one never changes.
   internal volatile IdeaPair[] Seen=new IdeaPair[0];internal volatile Dictionary<string,IdeaPair> Answers=new Dictionary<string,IdeaPair>(StringComparer.Ordinal);internal volatile HistoryEvent Result;
   public double Alpha{get{return IdeaRules.AlphaOf(Attempt);}}
@@ -20,11 +20,11 @@ namespace BNBIntelligence {
   // Only counts and days close the sample. No result is looked at, so luck can't choose the end.
   public bool Full{get{return Contracts>=IdeaRules.Sample&&Days>=IdeaRules.Days;}}
   internal DateTime Last{get{var all=Seen;return all.Length==0?Start:all.Max(p=>p.At);}}
-  internal Dictionary<string,object> Data(){return new Dictionary<string,object>{{"hipotese",Id},{"rede",Chain},{"coorte",Cohort},{"criterios",Seal},{"tentativa",Attempt},{"perguntas",Tried},{"inicio_utc",History.Text(Start)},{"tipo",Change.Kind.ToString()},{"valor",Change.Value},{"nome",Change.Name},{"texto",Change.Text},{"evidencia",Evidence},{"passado_n",PastPairs},{"passado_pontos",PastDiff},
+  internal Dictionary<string,object> Data(){return new Dictionary<string,object>{{"hipotese",Id},{"rede",Chain},{"coorte",Cohort},{"criterios",Seal},{"tentativa",Attempt},{"perguntas",Tried},{"inicio_utc",History.Text(Start)},{"tipo",Change.Kind.ToString()},{"valor",Change.Value},{"nome",Change.Name},{"texto",Change.Text},{"evidencia",Evidence},{"passado_n",PastPairs},{"passado_pontos",PastDiff},{"validacao_n",CheckPairs},{"validacao_pontos",CheckDiff},
    {"entrada",Rules.Amount},{"alvo",Rules.TakeProfit},{"stop",Rules.Stop},{"trailing",Rules.Trail},{"parcela",Rules.Share},{"prazo_min",Rules.Minutes},{"dinamica",Rules.Dynamic}};}
   internal static Idea Of(HistoryEvent e){
    IdeaKind kind;if(!Enum.TryParse(e.Text("tipo"),out kind)||kind==IdeaKind.Original)return null;Func<string,double> n=k=>e.Number(k)??0;
-   var i=new Idea{Id=e.Text("hipotese"),Chain=e.Text("rede"),Cohort=e.Text("coorte"),Seal=e.Text("criterios"),Attempt=(int)n("tentativa"),Tried=(int)n("perguntas"),Start=History.Time(e.Text("inicio_utc")),Evidence=e.Text("evidencia"),PastPairs=(int)n("passado_n"),PastDiff=n("passado_pontos"),Change=new IdeaChange{Kind=kind,Value=n("valor"),Name=e.Text("nome")}};
+   var i=new Idea{Id=e.Text("hipotese"),Chain=e.Text("rede"),Cohort=e.Text("coorte"),Seal=e.Text("criterios"),Attempt=(int)n("tentativa"),Tried=(int)n("perguntas"),Start=History.Time(e.Text("inicio_utc")),Evidence=e.Text("evidencia"),PastPairs=(int)n("passado_n"),PastDiff=n("passado_pontos"),CheckPairs=(int)n("validacao_n"),CheckDiff=n("validacao_pontos"),Change=new IdeaChange{Kind=kind,Value=n("valor"),Name=e.Text("nome")}};
    i.Rules=new IdeaSettings{Chain=i.Chain,Cohort=i.Cohort,Amount=n("entrada"),TakeProfit=n("alvo"),Stop=n("stop"),Trail=n("trailing"),Share=n("parcela"),Minutes=(int)n("prazo_min"),Dynamic=e.Text("dinamica").Equals("true",StringComparison.OrdinalIgnoreCase)};
    return i.Id==""||i.Attempt<1||i.Start==DateTime.MinValue||!(i.Rules.Amount>0)?null:i;
   }
@@ -71,10 +71,10 @@ namespace BNBIntelligence {
     var mine=All.Where(i=>i.Chain==source.Chain&&i.Cohort==rules.Cohort).ToArray();int room=IdeaRules.Open-mine.Count(i=>!i.Done);
     var d=room>0?IdeaMaker.Of(cases,rules,desk,mine.Select(i=>i.Change.Family),room):new IdeaDraft{Why="Já há "+IdeaRules.Open+" hipóteses em teste. Outra só depois que uma terminar."};int next=All.Where(i=>i.Chain==source.Chain).Select(i=>i.Attempt).DefaultIfEmpty(0).Max();var made=new List<HistoryEvent>();
     foreach(var h in d.Hints){
-     var i=new Idea{Chain=source.Chain,Cohort=rules.Cohort,Seal=IdeaRules.Seal,Attempt=++next,Tried=d.Tried,Start=now,Change=h.Change,Evidence=h.Evidence,PastPairs=h.Past.Pairs,PastDiff=Math.Round(h.Past.Diff,4),Rules=rules.Copy()};i.Id=History.Hash(string.Join("|","hipotese",i.Chain,i.Cohort,i.Change.Key,i.Attempt.ToString(CultureInfo.InvariantCulture),History.Text(now)),12);
+     var i=new Idea{Chain=source.Chain,Cohort=rules.Cohort,Seal=IdeaRules.Seal,Attempt=++next,Tried=d.Tried,Start=now,Change=h.Change,Evidence=h.Evidence,PastPairs=h.Past.Pairs,PastDiff=Math.Round(h.Past.Diff,4),CheckPairs=h.Later.Pairs,CheckDiff=Math.Round(h.Later.Diff,4),Rules=rules.Copy()};i.Id=History.Hash(string.Join("|","hipotese",i.Chain,i.Cohort,i.Change.Key,i.Attempt.ToString(CultureInfo.InvariantCulture),History.Text(now)),12);
      made.Add(Event(Written,i.Id,i.Data()));news.Add(Chains.Find(i.Chain).Name+": nova hipótese em teste no Shadow, \""+i.Change.Text+"\".");
     }
-    string note=d.Why!=""?d.Why:d.Hints.Count==1?"Uma hipótese nova entrou em teste.":d.Hints.Count+" hipóteses novas entraram em teste.";made.Add(Event(Look,null,new Dictionary<string,object>{{"rede",source.Chain},{"texto",note},{"perguntas",d.Tried},{"contratos",d.Contracts},{"dias",d.Days},{"novas",d.Hints.Count}}));if(!Save(made))return news;
+    string note=d.Why!=""?d.Why:d.Hints.Count==1?"Uma hipótese nova entrou em teste.":d.Hints.Count+" hipóteses novas entraram em teste.";made.Add(Event(Look,null,new Dictionary<string,object>{{"rede",source.Chain},{"texto",note},{"perguntas",d.Tried},{"contratos",d.Contracts},{"dias",d.Days},{"novas",d.Hints.Count},{"reprovadas_na_validacao",d.Failed}}));if(!Save(made))return news;
    }
    return news;
   }
