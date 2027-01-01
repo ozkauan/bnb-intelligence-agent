@@ -2,7 +2,7 @@
 
 31/12/2026. [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60). **Só Paper Mode.** O Kauan aprovou a interface e autorizou, só para esta versão, a integração, um único merge e a publicação. Base: `main` na build 528 (`6e894f9`).
 
-Publicar, instalar e validar são três coisas diferentes. Este documento trata da publicação. A instalação é do Kauan, e a validação em uso real ainda não começou.
+Publicar, instalar e validar são três coisas diferentes. Este documento trata da publicação. O Kauan confirmou em 01/01/2027 que a 529 está instalada e funcionando. Falta confirmar se saldo, posições e horas foram preservados, e a validação operacional não está concluída.
 
 ## 1. O que entra
 
