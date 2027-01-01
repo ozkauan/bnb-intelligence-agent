@@ -69,7 +69,7 @@ namespace BNBIntelligence {
   public const string Single="Carteira única";public const int AuditSeconds=180,CostSeconds=300,AskSeconds=15,RestSeconds=120,CostMinutes=15,IsolateMinutes=30,DoubtSeconds=120,MostWatches=3,AuditsPerStep=2,MarkSeconds=60,RepeatMinutes=30;
   public readonly string Chain,Wallet,Name;public readonly NetBook Book;readonly Func<DateTime> utc;readonly Func<double> mono;readonly Func<double?,NetCost> cost;readonly object gate=new object();NetRules rules;
   readonly Dictionary<string,Mark> marks=new Dictionary<string,Mark>(StringComparer.Ordinal);readonly List<Watch> watches=new List<Watch>();readonly Dictionary<string,double> rests=new Dictionary<string,double>(StringComparer.Ordinal);readonly Queue<NetNews> news=new Queue<NetNews>();readonly Dictionary<string,Told> told=new Dictionary<string,Told>(StringComparer.Ordinal);
-  NetCharge charge;double chargeAt=double.NegativeInfinity,nextCost=double.NegativeInfinity,markAt=double.NegativeInfinity,high,savedHigh;double? coin;DateTime coinAt;string state="começando",block,fault,costText;bool working,loaded,damaged,closed;KeyValuePair<string,int>[] funnel=new KeyValuePair<string,int>[0],reasons=new KeyValuePair<string,int>[0];int known;DateTime lastExit,lastEntry;
+  NetCharge charge;double chargeAt=double.NegativeInfinity,nextCost=double.NegativeInfinity,markAt=double.NegativeInfinity,high,savedHigh;double? coin;DateTime coinAt;string state="começando",block,fault,costText,nodes;bool working,loaded,damaged,closed;KeyValuePair<string,int>[] funnel=new KeyValuePair<string,int>[0],reasons=new KeyValuePair<string,int>[0];int known;DateTime lastExit,lastEntry;
   static readonly System.Diagnostics.Stopwatch since=System.Diagnostics.Stopwatch.StartNew();
   sealed class Mark {public double Opened,Audited=double.NegativeInfinity,PricedAt,WholeBefore,Doubt=double.NegativeInfinity,LastPeak;public DateTime PriceAt,Before,Moved;public double? Price,Net,Whole;public string Origin,Why,Critical,WhyTold;public bool Stuck,Isolated;public int Empty;public NetQuote Quote;public NetFill Fill;}
   sealed class Watch {public NetSeen Seen;public NetLook Look;public NetQuote Last;public double Since,Planned,Asked=double.NegativeInfinity;public double? Base;public NetQuote Dex;public NetQuote Newest;public bool Queue,Done;public DateTime Decided;public SafetyVerdict Safety;}
@@ -158,7 +158,7 @@ namespace BNBIntelligence {
 
   // ---- Limits of the wallet. Null = it may buy.
   string Stop(DateTime now){
-   if(Book.Blocked!=null)return Book.Blocked;if(fault!=null)return "Falha: "+fault;double? value=Value();if(!value.HasValue)return "Risco desconhecido: posição sem preço recente";
+   if(Book.Blocked!=null)return Book.Blocked;if(fault!=null)return "Falha: "+fault;if(nodes!=null)return nodes;double? value=Value();if(!value.HasValue)return "Risco desconhecido: posição sem preço recente";
    var today=Book.Sales.Where(s=>s.At.ToLocalTime().Date==now.ToLocalTime().Date).ToArray();double open=Book.Positions.Sum(p=>Math.Min(0,(marks[p.Id].Net??0)-p.Cost));int row=today.Reverse().Where(s=>s.Last).TakeWhile(s=>s.TotalPnl<0).Count();
    if(today.Sum(s=>s.Pnl)+open<=-rules.DayLoss)return "Limite de perda do dia";if(row>=rules.LossRow)return "Limite de perdas seguidas no dia";double top=Math.Max(high,Book.Cash+Book.Positions.Sum(p=>p.Cost));if(top>0&&(1-value.Value/top)*100>=rules.DrawdownPct)return "Drawdown máximo";
    if(Book.Positions.Count>=rules.MaxPositions)return "Todas as "+rules.MaxPositions+" posições em uso";if(Book.Positions.Sum(p=>Math.Max(p.Cost,marks[p.Id].Net??0))+rules.Entry>rules.Exposure+1e-9)return "Limite de exposição";return Book.Cash<rules.Entry?"Saldo menor que a entrada":null;
@@ -169,7 +169,9 @@ namespace BNBIntelligence {
    var s=NetDesks.Scanner(Chain);var a=NetDesks.Safety;lock(gate){if(!Ready()||on&&!Book.Begin(rules.Start)){if(Book.Fault!=null&&!damaged)fault=Book.Fault;state=damaged?"carteira ilegível":fault??"começando";working=false;block=fault;return;}}
    Again();if(s!=null)Coin(s);if(on||Holding)Costs();if(a!=null)Watchful(s,a);
    if(!on||pause!=null||s==null||a==null){lock(gate){watches.Clear();working=false;state=!on?Book.Positions.Count>0?"compras desligadas, posições em acompanhamento":"desligada":pause??(s==null?"scanner ausente":"auditoria ausente");block=null;funnel=reasons=new KeyValuePair<string,int>[0];}return;}
-   var seen=s.Candidates();var health=s.Health();foreach(var w in Waiting())Follow(w,s,a);HoldAll(s);
+   var seen=s.Candidates();var health=s.Health();
+   // What is judged needs the chain. While no node answers nothing is bought, and the exits go on with the market price.
+   lock(gate)nodes=health!=null&&health.Degraded?"Os nós da rede não respondem":null;foreach(var w in Waiting())Follow(w,s,a);HoldAll(s);
    var now=utc();string stop;NetRules r;lock(gate){stop=Stop(now);r=rules.Copy();known=seen.Length;block=stop;}
    int[] n=new int[6];var why=new Dictionary<string,int>(StringComparer.Ordinal);var next=new List<KeyValuePair<NetSeen,NetLook>>();Action<string> add=t=>{int k;why.TryGetValue(t,out k);why[t]=k+1;};
    foreach(var x in seen){n[0]++;bool old;lock(gate)old=Book.Already(x.Key.Address);var look=NetFilter.Look(x,r,now);if(old){if(look.Gates.Count==0)Weigh(DeskWeigh.Judged,x,x.Quote,look,a.Last(x.Key),r,stop,new List<NetGate>{new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira")});look.Gates.Insert(0,new NetGate(RefusalKind.Portfolio,"Ativo já operado nesta carteira"));}
