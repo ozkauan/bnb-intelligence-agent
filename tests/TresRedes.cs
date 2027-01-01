@@ -19,7 +19,12 @@ namespace BNBIntelligence {
   public string Refusal(WebAsk a){return null;}
   public static WebAnswer Fails(AskIssue issue,string why,int status=0){return new WebAnswer{Issue=issue,Why=why,Status=status};}
   public WebAnswer Ask(WebAsk a){
-   lock(gate)Asked.Add(a);var r=Rule==null?null:Rule(a);if(r==null){lock(gate){if(Live)W.Now=DateTime.UtcNow;string text=Reply(a);r=text==null?Fails(AskIssue.Transient,"sem resposta simulada"):new WebAnswer{Text=text,Status=200};}}r.AskedAt=r.ReceivedAt=Now;r.LatencyMs=80;return r;
+   lock(gate)Asked.Add(a);var r=Rule==null?null:Rule(a);if(r==null)r=TooMany(a);if(r==null){lock(gate){if(Live)W.Now=DateTime.UtcNow;string text=Reply(a);r=text==null?Fails(AskIssue.Transient,"sem resposta simulada"):new WebAnswer{Text=text,Status=200};}}r.AskedAt=r.ReceivedAt=Now;r.LatencyMs=80;return r;
+  }
+  // What the public nodes of Solana answered on 01/01/2027 to a question with more accounts than they take.
+  public static WebAnswer TooMany(WebAsk a){
+   if(a.Body==null||a.Body.IndexOf("getMultipleAccounts",StringComparison.Ordinal)<0)return null;int most=a.Url.Contains("solana-rpc.publicnode.com")?10:a.Url.Contains("solanavibestation")?5:100;
+   foreach(var q in (object[])SpareWeb.Json(a.Body)){var d=(Dictionary<string,object>)q;if((string)d["method"]=="getMultipleAccounts"&&((object[])((object[])d["params"])[0]).Length>most){var no=Fails(AskIssue.BadRequest,"HTTP 403",403);no.OnlyMethod=true;return no;}}return null;
   }
   public int Count(Func<WebAsk,bool> which){lock(gate)return Asked.Count(which);}
   static object O(params object[] kv){return NetWorld.Obj(kv);}static bool Has(Dictionary<string,double> d,string k){return d.ContainsKey(k);}

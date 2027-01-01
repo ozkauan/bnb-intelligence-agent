@@ -57,7 +57,7 @@ namespace BNBIntelligence {
    return new NetPool{Key=k,Format=format,Quote=pays,First=first,Hook=hook,Fee=fee>=0&&fee<1e6?fee/1e4:null,BaseDecimals=(int)b.Value,QuoteDecimals=(int)p.Value};
   }
   NetPoolRead PumpPools(NetQuote[] all,int[] read,NetPoolRead r){
-   var pays=read.Select(i=>Chains.Address(Chain.Id,all[i].QuoteToken)).ToArray();var a=Accounts(read.SelectMany((i,n)=>new[]{all[i].Key.Pair,all[i].Key.Address,pays[n]}).ToArray());NetResult.Copy(a,r);if(!a.Ok)return r;
+   var pays=read.Select(i=>Chains.Address(Chain.Id,all[i].QuoteToken)).ToArray();var a=Accounts(read.SelectMany((i,n)=>new[]{all[i].Key.Pair,all[i].Key.Address,pays[n]}).ToArray(),3);NetResult.Copy(a,r);if(!a.Ok)return r;
    for(int n=0;n<read.Length;n++){
     int i=read[n];var k=all[i].Key;var pool=a.Rows[3*n];if(pool==null||pool.Owner!=PumpSwap||pool.Data.Length<PumpLeast||Key58(pool.Data,43)!=k.Address||Key58(pool.Data,75)!=pays[n]){r.Whys[i]="a conta do mercado não confirma o ativo";continue;}
     int? b=MintDecimals(a.Rows[3*n+1]),q=MintDecimals(a.Rows[3*n+2]);if(!b.HasValue||!q.HasValue){r.Whys[i]="sem as casas decimais dos dois lados";continue;}
@@ -93,7 +93,16 @@ namespace BNBIntelligence {
   internal static NetStand SolStand(NetValues v,int count){
    if(v.Errors.Length>0&&v.Errors[0]!=null)return null;long slot;var rows=v.Values.Length==0?null:PublicApi.NetAccounts(v.Values[0],count,out slot);if(rows==null)return new NetStand{Flaw="contas em formato inesperado"};if(rows[count-1]==null)return null;var b=rows[count-1].Item2;if(b.Length<40)return null;double s=Little(b,32,8);return s>0&&s<4e9?new NetStand{Height=(long)Little(b,0,8),At=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(s)}:null;
   }
-  AccountsRead Accounts(string[] ids){
+  // True while the only nodes that answer take few accounts in one question: the scan then reads fewer markets in each turn.
+  public bool Narrow{get{return Chain.Form==AddressForm.Solana&&Access.Room("getMultipleAccounts",100)<100;}}
+  // A node may take only ten accounts in one question (01/01/2027). The ones of a market, three, always go together, and a reading with a part missing is no reading: a hole would look like an account that does not exist.
+  AccountsRead Accounts(string[] ids,int group=1){
+   int size=Access.Room("getMultipleAccounts",ids.Length+1)-1;size=Math.Max(group,size-size%group);if(size>=ids.Length){var all=OneRead(ids);if(all.Ok)return all;
+    // The node that took everything may have just stopped. The smaller ones are asked in the same turn.
+    size=Access.Room("getMultipleAccounts",ids.Length+1)-1;size=Math.Max(group,size-size%group);if(size>=ids.Length)return all;}
+   AccountsRead whole=null;for(int i=0;i<ids.Length;i+=size){var part=OneRead(ids.Skip(i).Take(size).ToArray());if(!part.Ok)return part;if(whole==null){whole=part;continue;}whole.Rows=whole.Rows.Concat(part.Rows).ToArray();whole.Slot=Math.Min(whole.Slot,part.Slot);whole.Ms+=part.Ms;}return whole;
+  }
+  AccountsRead OneRead(string[] ids){
    ids=ids.Concat(new[]{SolClock}).ToArray();int count=ids.Length;
    var a=Access.Ask(new[]{new ChainAsk{Method="getMultipleAccounts",Args=new object[]{ids,new Dictionary<string,object>{{"encoding","base64"},{"commitment","confirmed"}}}}},false,null,v=>SolStand(v,count));var r=NetResult.Copy(a,new AccountsRead());if(!a.Ok)return r;if(a.Errors[0]!=null)return Fail(r,NetFault.Refused,RpcCauses.Name(a.Errors[0].Cause));
    var rows=PublicApi.NetAccounts(a.Values[0],ids.Length,out r.Slot);if(rows==null)return Fail(r,NetFault.Malformed,"contas em formato inesperado");r.Rows=rows.Take(count-1).Select(x=>x==null?null:new Account{Owner=x.Item1,Data=x.Item2}).ToArray();return r;
@@ -105,7 +114,7 @@ namespace BNBIntelligence {
   // The balance of one account of this token that belongs to this owner. Null = it is something else, and that is not a balance of zero.
   static double? Held(Account a,string mint,string owner){return a==null||!Tokens(a.Owner)||a.Data.Length<165||Key58(a.Data,0)!=mint||owner!=null&&Key58(a.Data,32)!=owner?(double?)null:Little(a.Data,64,8);}
   NetReservesRead PumpRead(NetPool[] pools){
-   var a=Accounts(pools.SelectMany(p=>new[]{p.Key.Pair,p.VaultBase,p.VaultQuote}).ToArray());var r=NetResult.Copy(a,new NetReservesRead());if(!a.Ok)return r;
+   var a=Accounts(pools.SelectMany(p=>new[]{p.Key.Pair,p.VaultBase,p.VaultQuote}).ToArray(),3);var r=NetResult.Copy(a,new NetReservesRead());if(!a.Ok)return r;
    for(int i=0;i<pools.Length;i++){
     var p=pools[i];var x=new NetReserves{Block=a.Slot,At=a.Received};r.Rows[p.Key.ToString()]=x;var pool=a.Rows[3*i];double? b=Held(a.Rows[3*i+1],p.Key.Address,p.Key.Pair),q=Held(a.Rows[3*i+2],p.Quote,p.Key.Pair);
     if(pool==null||pool.Owner!=PumpSwap||!b.HasValue||!q.HasValue){x.Why="a conta do mercado não existe ou mudou";continue;}x.Base=b/Math.Pow(10,p.BaseDecimals);x.Paid=q/Math.Pow(10,p.QuoteDecimals);if(!(b>0)||!(q>0)){x.Why="pool vazio";continue;}

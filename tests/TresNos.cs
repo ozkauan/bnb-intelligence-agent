@@ -9,7 +9,7 @@ namespace BNBIntelligence {
  // The nodes of Solana and Ethereum: who is asked, for how long one rests, what the window is told, and a day of refusals with a clock of the test. Nothing here asks the internet.
  public partial class MainForm {
   const string SolOne="api.mainnet-beta.solana.com",SolTwo="solana-rpc.publicnode.com",SolThree="public.rpc.solanavibestation.com",EthOne="ethereum-rpc.publicnode.com",EthTwo="eth.drpc.org";
-  static void NodeTests(Dictionary<string,Action> to,FakeNet net){to["p2 scanner nos escolha"]=NodeChoice;to["p2 scanner nos metodo"]=()=>NodeMethod(net);to["p2 scanner nos proprio"]=()=>NodeOwn(net);to["p2 scanner nos zip"]=()=>NodeZip(net);to["p2 scanner nos 24 horas"]=NodeDay;to["p2 scanner nos sem fonte"]=NodeDark;to["p2 scanner unidades"]=NodeUnits;to["p2 scanner migracoes"]=NodeMoves;to["p2 scanner contagem"]=()=>NodeCounts(net);}
+  static void NodeTests(Dictionary<string,Action> to,FakeNet net){to["p2 scanner nos escolha"]=NodeChoice;to["p2 scanner nos metodo"]=()=>NodeMethod(net);to["p2 scanner nos contas"]=()=>NodeFew(net);to["p2 scanner nos proprio"]=()=>NodeOwn(net);to["p2 scanner nos zip"]=()=>NodeZip(net);to["p2 scanner nos 24 horas"]=NodeDay;to["p2 scanner nos sem fonte"]=NodeDark;to["p2 scanner unidades"]=NodeUnits;to["p2 scanner migracoes"]=NodeMoves;to["p2 scanner contagem"]=()=>NodeCounts(net);}
   static WebAnswer Full(double? retry=null,bool only=false){return new WebAnswer{Issue=AskIssue.Limited,Why="HTTP 429",Status=429,RetryAfter=retry,OnlyMethod=only};}
   static bool At(WebAsk a,string host){return a.Url.Contains(host);}
   // The limits, the pauses and the reserves of the program, with the sources and the clock of the test.
@@ -60,6 +60,27 @@ namespace BNBIntelligence {
     // One operator with two addresses and the agent: the sum has a limit, and the places of the exits stay.
     var two=new SpareWeb(()=>t,k=>true);new NetAccess(Chains.Find(Chains.Ethereum),StudiesP1.Ethereum,EthereumAdapter.Public());for(int i=0;i<70;i++)two.Heard(new object[]{"bsc-rpc.publicnode.com","","","",0,0,false,false,"util"});two.Need(SolTwo,Chains.Solana,8);int used=0;foreach(var n in new[]{new{H=SolTwo,C=Chains.Solana,S=StudiesP1.Solana},new{H=EthOne,C=Chains.Ethereum,S=StudiesP1.Ethereum}})while(used<200){var x=new WebAsk{Study=n.S,Chain=n.C,Url="https://"+n.H,Body="[]",Methods="m",Priority=StudyPriority.Position};if(two.Refusal(x)!=null)break;two.Ask(x);used++;}Check(used==120-70-8,"o operador tem um limite so, com o agente dentro e as saidas guardadas: "+used);Check(two.Refusal(new WebAsk{Study=StudiesP2.Positions,Chain=Chains.Solana,Url="https://"+SolTwo,Body="[]",Exit=true,Priority=StudyPriority.Position})==null,"e a saida ainda pergunta");
    }finally{lock(net.Limited)net.Limited.Clear();net.RetryAfter=null;net.LimitHeaders=null;net.Spare=null;PublicApi.ResetLimits();P2Clean();}
+  }
+
+  // The second node takes ten accounts in one question, and the third one five (real network, 01/01/2027).
+  static void NodeFew(FakeNet net){
+   Tri(w=>{
+    for(int i=0;i<12;i++)w.Add(Chains.Solana,i);var c=Chains.Find(Chains.Solana);Func<NetChainReader> open=()=>new NetChainReader(c,new NetAccess(c,StudiesP2.Operate(Chains.Solana),SolanaAdapter.Public(),()=>w.Seconds,()=>w.Now));var quotes=w.W.Pools.Select(p=>new NetQuote{Key=TriWorld.Key(p),QuoteToken=p.Quote}).ToArray();
+    Func<WebAsk,bool> many=x=>x.Body!=null&&x.Body.Contains("getMultipleAccounts");Func<string,int> asked=h=>w.Count(x=>many(x)&&At(x,h));var by=open();var pools=by.Pool(quotes).Pools;var full=by.Read(pools);Check(pools.All(p=>p!=null)&&full.Rows.Count==12&&full.Rows.Values.All(x=>x.Native>0)&&asked(SolOne)==2&&asked(SolTwo)==0&&!by.Narrow,"com o primeiro no, tudo em uma pergunta");
+    Func<NetReservesRead,bool> same=r=>r.Ok&&r.Rows.Count==12&&r.Rows.All(x=>Close(x.Value.Native,full.Rows[x.Key].Native.Value,1e-9)&&Close(x.Value.Base,full.Rows[x.Key].Base.Value,1e-9));
+    // It stops in the middle of the work: the same turn already goes to the second one, in parts.
+    w.Rule=x=>At(x,SolOne)?Full():null;var two=by.Read(pools);Check(same(two)&&two.Source==SolTwo&&asked(SolTwo)==4&&by.Narrow,"na mesma leitura, o segundo responde em 4 partes: "+two.Source+" "+two.Why+" "+asked(SolTwo));Check(by.Pool(quotes).Pools.All(p=>p!=null)&&asked(SolTwo)==8,"os dados do mercado tambem");
+    Check(w.Count(x=>At(x,SolTwo)&&many(x)&&TriWorld.TooMany(x)!=null)==0&&TriWorld.TooMany(w.Asked.First(x=>At(x,SolOne)&&many(x)))==null&&NodeBoard.Now.View(Chains.Solana,by.Access.Nodes,w.Seconds).Nodes[1].Bad==0,"e nunca recebe mais do que aceita");
+    // A part that is missing is not a market without balance.
+    int n=0;w.Rule=x=>At(x,SolOne)?Full():At(x,SolTwo)&&many(x)&&++n==3?TriWorld.Fails(AskIssue.Transient,"tempo esgotado"):At(x,SolThree)?TriWorld.Fails(AskIssue.Transient,"tempo esgotado"):null;var hole=by.Read(pools);Check(!hole.Ok&&hole.Rows.Count==0&&hole.Why!=null,"uma parte sem resposta: nenhuma reserva inventada");
+    w.Rule=x=>At(x,SolOne)||At(x,SolTwo)?Full():null;w.W.Pass(1);by.Read(pools);var three=by.Read(pools);Check(same(three)&&three.Source==SolThree&&asked(SolThree)>=12,"com o terceiro, um mercado por pergunta: "+three.Source+" "+three.Why);
+    w.Rule=null;w.W.Pass(4000);for(int i=0;i<12;i++){by.Access.Ask(new[]{new ChainAsk{Method="getSlot"}});w.W.Pass(11);}int mark=asked(SolOne);var back=by.Read(pools);Check(same(back)&&back.Source==SolOne&&asked(SolOne)==mark+1&&!by.Narrow,"o primeiro volta, e com ele a pergunta unica");
+   });
+   // The refusal of one question, over HTTP. A page of error is another thing: there the address is what failed.
+   double t=0;try{
+    PublicApi.ResetLimits();var web=new SpareWeb(()=>t,k=>true);new NetAccess(Chains.Find(Chains.Solana),StudiesP1.Solana,SolanaAdapter.Public());Func<string,WebAsk> q=m=>new WebAsk{Study=StudiesP1.Solana,Chain=Chains.Solana,Url="https://"+SolOne,Body="[]",Methods=m};string say="{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"A maximum of 10 accounts is allowed.\"},\"id\":1}";
+    net.Spare=(a,b,h)=>{h.StatusCode=403;return say;};var one=web.Ask(q("getMultipleAccounts"));Check(one.Issue==AskIssue.BadRequest&&one.Status==403&&one.OnlyMethod&&web.Refusal(q("getMultipleAccounts"))!=null&&web.Refusal(q("getSlot"))==null,"a recusa e so da pergunta: "+one.Why);say="<html>proibido</html>";one=web.Ask(q("getSlot"));Check(one.Issue==AskIssue.BadRequest&&!one.OnlyMethod,"uma pagina de erro nao e recusa da pergunta");
+   }finally{net.Spare=null;PublicApi.ResetLimits();P2Clean();}
   }
 
   // The node of the person: first in the list, and its address is nowhere.

@@ -106,7 +106,7 @@ namespace BNBIntelligence {
    if(Wire!=null){var x=Wire(ask);r.Issue=x.Issue;r.Why=x.Why;r.Text=x.Text;r.Status=x.Status;r.OnlyMethod=x.OnlyMethod&&ask.Methods!=null;retry=x.RetryAfter;r.CacheAge=x.CacheAge;r.AskedAt=x.AskedAt;}
    else try{Send(uri,ask,r,w);}
    catch(WebException e){
-    var h=e.Response as HttpWebResponse;if(h!=null){using(h){r.Status=(int)h.StatusCode;r.Issue=r.Status==429?AskIssue.Limited:r.Status>=500||r.Status==408?AskIssue.Transient:AskIssue.BadRequest;retry=Wait(h.Headers["Retry-After"],WorldClock.Now);r.OnlyMethod=r.Status==429&&ask.Methods!=null&&OneMethod(h);}r.Why="HTTP "+r.Status;}
+    var h=e.Response as HttpWebResponse;if(h!=null){using(h){r.Status=(int)h.StatusCode;r.Issue=r.Status==429?AskIssue.Limited:r.Status>=500||r.Status==408?AskIssue.Transient:AskIssue.BadRequest;retry=Wait(h.Headers["Retry-After"],WorldClock.Now);r.OnlyMethod=ask.Methods!=null&&(r.Status==429&&OneMethod(h)||(r.Status==400||r.Status==403)&&Start(h).IndexOf("\"jsonrpc\"",StringComparison.Ordinal)>=0);}r.Why="HTTP "+r.Status;}
     else{r.Issue=AskIssue.Transient;r.Why=e.Status==WebExceptionStatus.Timeout||e.Status==WebExceptionStatus.RequestCanceled?"tempo esgotado":"sem resposta: "+e.Status;}
    }catch(Exception e){r.Issue=AskIssue.Transient;r.Why=e is InvalidDataException||e is TimeoutException?e.Message:"sem resposta: "+e.GetType().Name;}
    r.RetryAfter=retry;r.LatencyMs=w.Elapsed.TotalMilliseconds;r.ReceivedAt=r.AskedAt.AddMilliseconds(r.LatencyMs);
@@ -134,8 +134,10 @@ namespace BNBIntelligence {
   // request, every time, at any pace, while everything else was answered. The address was being silenced for an hour because of one question.
   static bool OneMethod(HttpWebResponse h){
    double left,all;var inv=System.Globalization.CultureInfo.InvariantCulture;if(double.TryParse(h.Headers["x-ratelimit-method-remaining"],System.Globalization.NumberStyles.Float,inv,out left)&&double.TryParse(h.Headers["x-ratelimit-rps-remaining"],System.Globalization.NumberStyles.Float,inv,out all))return left<=0&&all>0;
-   try{using(var b=h.GetResponseStream()){var part=new byte[2048];int n=0,got;while(n<part.Length&&(got=b.Read(part,n,part.Length-n))>0)n+=got;return Encoding.UTF8.GetString(part,0,n).IndexOf("specific RPC call",StringComparison.OrdinalIgnoreCase)>=0;}}catch(Exception){return false;}
+   return Start(h).IndexOf("specific RPC call",StringComparison.OrdinalIgnoreCase)>=0;
   }
+  // The first bytes of an error. A node that refuses one question with the envelope of the protocol ("a maximum of 10 accounts is allowed", HTTP 403, 01/01/2027) is well, and goes on answering the others.
+  static string Start(HttpWebResponse h){try{using(var b=h.GetResponseStream()){var part=new byte[2048];int n=0,got;while(n<part.Length&&(got=b.Read(part,n,part.Length-n))>0)n+=got;return Encoding.UTF8.GetString(part,0,n);}}catch(Exception){return "";}}
   // Retry-After comes in seconds or as a date. What cannot be read is null, and the pause is the usual one. Never more than a day.
   internal static double? Wait(string raw,DateTime now){double sec;var inv=System.Globalization.CultureInfo.InvariantCulture;if(!double.TryParse(raw,System.Globalization.NumberStyles.Float,inv,out sec)){DateTime at;if(!DateTime.TryParse(raw,inv,System.Globalization.DateTimeStyles.AdjustToUniversal|System.Globalization.DateTimeStyles.AssumeUniversal,out at))return null;sec=(at-now).TotalSeconds;}return sec>=0?(double?)Math.Min(sec,86400):null;}
   // The path of a node may be its key, so it never leaves here: a question to a node is recorded as "/".

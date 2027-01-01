@@ -145,7 +145,7 @@ namespace BNBIntelligence {
   // (solana.com/docs/references/clusters); api.mainnet.solana.com is the same operator and is not another source. PublicNode, of Allnodes: its terms allow scripts and bots, do not tell the limit and
   // forbid going around it (publicnode.com/terms); getProgramAccounts asks for an account there. Solana Vibe Station: "rate-limited, no auth" (docs.solanavibestation.com), seen at about one a second, and each
   // account of a question counts as a request. So it is the last one, with one question at a time and few accounts. The last two were not asked from here: only the program in use proves them.
-  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet-beta.solana.com",5,1,60,"Solana Foundation"),new NetNode("Nó Solana 2","https://solana-rpc.publicnode.com",5,1,40,"Allnodes"),new NetNode("Nó Solana 3","https://public.rpc.solanavibestation.com",1,1,20,"Solana Vibe Station",5)};}
+  public static NetNode[] Public(){return new[]{new NetNode("Nó Solana 1","https://api.mainnet-beta.solana.com",5,1,60,"Solana Foundation"),new NetNode("Nó Solana 2","https://solana-rpc.publicnode.com",5,1,40,"Allnodes",10),new NetNode("Nó Solana 3","https://public.rpc.solanavibestation.com",1,1,20,"Solana Vibe Station",5)};}
   public SolanaAdapter(NetAccess access=null):base(Chains.Solana,access??new NetAccess(Chains.Find(Chains.Solana),StudiesP1.Solana,Public())){}
   static Dictionary<string,object> Options(params object[] more){var d=new Dictionary<string,object>{{"commitment","confirmed"}};for(int i=0;i+1<more.Length;i+=2)d[(string)more[i]]=more[i+1];return d;}
   // A late node gives its place to the next one.

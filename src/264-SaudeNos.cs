@@ -28,6 +28,8 @@ namespace BNBIntelligence {
   Net NetOf(string chain){Net x;if(!nets.TryGetValue(chain,out x))nets[chain]=x=new Net();return x;}
   // When this node last answered anybody. NaN = never.
   public double Heard(string chain,NetNode n){lock(gate)return Of(chain,n).LastGood;}
+  // Nothing is changed here. A node that was never asked is taken as good.
+  public bool Answers(string chain,NetNode n,string what,double now){lock(gate){double until;One o;return !(denied.TryGetValue(chain+"|"+n.Label+"|"+what,out until)&&now<until)&&(!nodes.TryGetValue(chain+"|"+n.Label,out o)||o.State=="ok");}}
   internal static string MethodsOf(IEnumerable<ChainAsk> asks){return string.Join("+",asks.Select(a=>a.Method).Distinct().OrderBy(x=>x,StringComparer.Ordinal));}
 
   // The good ones in the order of the list. One that failed goes to the end, and when its time comes it gets one question of a scan, never of an exit. What a node does not offer is not asked to it.
