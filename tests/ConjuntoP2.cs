@@ -104,14 +104,32 @@ namespace BNBIntelligence {
   });}
 
   // Testes.exe --rede-real <minutes>: the whole program, in the data folder of this user (run it with a profile of its own), with the real internet, the three networks on, in Paper Mode. It is not part of the suite, which never leaves the computer. Nothing is loosened here: with no approved market, nothing is bought.
+  // How far each asset went, counted once however many times it was judged. It only reads what the window already has in the memory.
+  sealed class RealFunnel {
+   public readonly Dictionary<string,int> Best=new Dictionary<string,int>();public readonly Dictionary<string,string[]> Why=new Dictionary<string,string[]>();public readonly Dictionary<string,string> Audit=new Dictionary<string,string>();
+   static string Short(string t){int i=t.IndexOf(": ",StringComparison.Ordinal);return i>0?t.Substring(0,i):t;}
+   public void Look(NetTrader t){
+    var s=NetDesks.Scanner(t.Chain);if(s==null)return;var rules=t.Rules;var now=DateTime.UtcNow;foreach(var x in s.Candidates()){
+     string k=x.Key.Address;var l=NetFilter.Look(x,rules,now);var hard=l.Gates.Where(g=>!g.Wait).ToArray();int at=x.Why!=null||x.Quote==null||!x.Quote.Usable?0:l.Minutes<NetFilter.Bars?1:l.Gates.Count>0?2:3;var v=NetDesks.Safety==null?null:NetDesks.Safety.Last(x.Key);
+     if(v!=null){string said=v.State==SafetyState.Approved?"aprovado":(v.State==SafetyState.Refused?"recusado: ":"sem prova: ")+string.Join(", ",v.Checks.Where(c=>c.State==(v.State==SafetyState.Refused?SafetyMark.Failed:SafetyMark.Unknown)).Select(c=>c.Title));string old;if(!Audit.TryGetValue(k,out old)||old!="aprovado")Audit[k]=said;if(at==3)at=v.State==SafetyState.Approved?5:4;}
+     int had;if(!Best.TryGetValue(k,out had)||at>had||at==had&&at==2&&hard.Length<Why[k].Length){Best[k]=at;Why[k]=hard.Select(g=>Short(g.Text)).Distinct().ToArray();}
+    }
+   }
+   static readonly string[] Names={"só sem preço","com preço, sem 12 minutos de gráfico","com gráfico, recusado no mercado","passou no mercado, sem auditoria","auditado, não aprovado","passou no mercado e na auditoria"};
+   public string Text(){var b=new System.Text.StringBuilder("    ativos diferentes vistos: "+Best.Count+"\n");for(int i=0;i<Names.Length;i++)b.Append("    "+Best.Values.Count(x=>x==i)+"  pararam em: "+Names[i]+"\n");b.Append("    motivos dos que pararam no mercado, na melhor tentativa de cada um (um ativo pode ter vários):\n");foreach(var g in Best.Where(x=>x.Value==2).SelectMany(x=>Why[x.Key]).GroupBy(x=>x).OrderByDescending(x=>x.Count()))b.Append("      "+g.Count()+"  "+g.Key+"\n");b.Append("    ativos que só tinham um motivo:\n");foreach(var g in Best.Where(x=>x.Value==2&&Why[x.Key].Length==1).GroupBy(x=>Why[x.Key][0]).OrderByDescending(x=>x.Count()))b.Append("      "+g.Count()+"  "+g.Key+"\n");b.Append("    auditorias, última ou aprovada:\n");foreach(var g in Audit.Values.GroupBy(x=>x).OrderByDescending(x=>x.Count()))b.Append("      "+g.Count()+"  "+g.Key+"\n");return b.ToString();}
+  }
+  static long BytesOf(string folder){try{return new DirectoryInfo(folder).GetFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);}catch(Exception){return -1;}}
   internal static void RealNetworks(double minutes){
    ServicePointManager.DefaultConnectionLimit=32;ServicePointManager.SecurityProtocol=(SecurityProtocolType)3072;
    using(var f=new MainForm()){
-    f.Show();f.DeskAll();var clock=System.Diagnostics.Stopwatch.StartNew();double next=0;while(clock.Elapsed.TotalMinutes<minutes){
-     Application.DoEvents();System.Threading.Thread.Sleep(15);if(clock.Elapsed.TotalSeconds<next)continue;next+=30;Console.WriteLine("== "+clock.Elapsed.TotalSeconds.ToString("F0")+"s  BNB: caixa "+f.books[W].Cash.ToString("F2")+", tokens "+f.tokens.Count+", posicoes "+f.books[W].Positions.Count);
+    f.Show();f.DeskAll();var clock=System.Diagnostics.Stopwatch.StartNew();double next=0;var far=StudiesP2.Networks.ToDictionary(c=>c,c=>new RealFunnel());var me=System.Diagnostics.Process.GetCurrentProcess();double cpu=0,cpuAt=0;int beats=0;double slowest=0,turn=0;while(clock.Elapsed.TotalMinutes<minutes){
+     turn=clock.Elapsed.TotalMilliseconds;Application.DoEvents();slowest=Math.Max(slowest,clock.Elapsed.TotalMilliseconds-turn);System.Threading.Thread.Sleep(15);if(clock.Elapsed.TotalSeconds<next)continue;next+=30;Console.WriteLine("== "+clock.Elapsed.TotalSeconds.ToString("F0")+"s  BNB: caixa "+f.books[W].Cash.ToString("F2")+", tokens "+f.tokens.Count+", posicoes "+f.books[W].Positions.Count);
+     foreach(var w in f.desks.Where(w=>!w.Old))far[w.Trader.Chain].Look(w.Trader);
+     if(beats++%10==0){me.Refresh();double c=me.TotalProcessorTime.TotalSeconds,at=clock.Elapsed.TotalSeconds;Console.WriteLine("  recursos: memoria "+(me.WorkingSet64>>20)+" MB, gerenciada "+(GC.GetTotalMemory(false)>>20)+" MB, threads "+me.Threads.Count+", processador "+(at>cpuAt?(c-cpu)/(at-cpuAt)*100:0).ToString("F1")+"% de um nucleo, disco "+(BytesOf(f.folder)/1048576.0).ToString("F1")+" MB, maior espera da janela "+slowest.ToString("F0")+" ms");cpu=c;cpuAt=at;slowest=0;}
      foreach(var w in f.desks){var v=w.Trader.View();var h=NetDesks.Scanner(w.Trader.Chain).Health();Console.WriteLine("  "+w.Trader.Chain+": "+v.State+", caixa "+w.Trader.Book.Cash.ToString("F2")+", posicoes "+v.Held.Length+", falhas "+w.Faults+" | "+string.Join(", ",v.Funnel.Select(x=>x.Key+" "+x.Value))+" | "+string.Join("; ",v.Reasons.Take(6).Select(x=>x.Key+" "+x.Value))+" | scanner "+h.State+", "+h.PerMinute+"/min, "+h.LastFault);
       foreach(var x in v.Held)Console.WriteLine("    "+x.Position.Symbol+" custo "+x.Position.Spent+" entrada "+x.Position.EntryPrice);}
     }
+    foreach(var c in far)Console.WriteLine("== funil de "+c.Key+", cada ativo uma vez\n"+c.Value.Text());
     foreach(var r in f.ChainReports().Where(r=>r.Front!=null&&r.Front.StartsWith("P2")))Console.WriteLine("-- "+r.Front+" "+r.Title+"\n"+r.Text);Console.WriteLine("falhas de fatos: "+TradeFeed.Refused+" "+TradeFeed.LastFlaw);f.closing=true;
    }
   }
