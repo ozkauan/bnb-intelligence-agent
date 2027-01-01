@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 01/01/2027. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -19,10 +19,10 @@ Atualizado em 31/12/2026. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
-| **529** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`. Rodadas P1 e P1.1 e interface ZIKAO. Canal conferido: sai só no formato novo. Ainda não instalada: o Kauan precisa confirmar. [Relatório](../../REVISAO-529.md) |
-| 528 | V7.4 | Versão de transição. Continua em `update.json`, para quem tem o atualizador antigo. Publicada em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos. Ainda não instalada: o Kauan precisa confirmar |
+| **529** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`. Rodadas P1 e P1.1 e interface ZIKAO. Canal conferido: sai só no formato novo. **É a instalada**, confirmado pelo Kauan em 01/01/2027. [Relatório](../../REVISAO-529.md) |
+| 528 | V7.4 | Versão de transição. Continua em `update.json`, para quem tem o atualizador antigo. Publicada em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos |
 | 527 | V7.4 | Substituída pela 528 no canal. [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), `09ec19d`. O Kauan não confirmou a instalação |
-| **526** | V7.4 | Substituída pela 527. **É a instalada**, confirmado pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
+| 526 | V7.4 | Substituída pela 527. Instalação confirmada pelo Kauan em 28/12/2026. `c0e001a`, [PR 27](https://github.com/ozkauan/bnb-intelligence-agent/pull/27) |
 | 525 | V7.4 | Substituída pela 526. [PR 25](https://github.com/ozkauan/bnb-intelligence-agent/pull/25), `0120187` |
 
 - A 525 trouxe só Portfólio e cartão de PnL. O motor é o mesmo da 524. A revisão independente dela foi feita pelo Claude, a pedido do Kauan, e não pelo ChatGPT.
@@ -49,7 +49,7 @@ Autorizada pelo Kauan em 29/12/2026: itens D1, D2 e D3 do [roadmap](../../ROADMA
 | A (D3) | Atualizador 2, com código de até 16 MiB, e o canal em dois formatos | [35](https://github.com/ozkauan/bnb-intelligence-agent/pull/35) |
 | B e C (D1 e D2) | Cortes temporais e integridade da pasta exportada | [36](https://github.com/ozkauan/bnb-intelligence-agent/pull/36) |
 
-A 528 é a versão de transição: leva o atualizador novo a quem tem o antigo. **A partir da próxima, o código pode passar de 2 MiB**, mas só chega a quem confirmar a troca do atualizador em Configurações. O Kauan ainda não confirmou essa troca.
+A 528 é a versão de transição: leva o atualizador novo a quem tem o antigo. **A partir da próxima, o código pode passar de 2 MiB**, mas só chega a quem confirmar a troca do atualizador em Configurações. Como a 529 só sai no canal novo e está instalada, o computador do Kauan já aceita versões maiores.
 
 ## Rodada P1
 
@@ -100,9 +100,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Instalar a 528 e trocar o atualizador | Kauan | Confirmar saldo, posições e horas, e só então trocar. [Relatório](../../REVISAO-INFRAESTRUTURA.md#20-publicação-da-build-528) |
 | Corrigir o atraso das saídas quando o relógio do Windows volta | Kauan | Muda o motor. Ver [BUG_HISTORY](BUG_HISTORY.md) |
-| Instalar a 529 | Kauan | Depois da 528 e da troca do atualizador. [Passos](../../REVISAO-529.md#5-como-atualizar) |
+| Conferir a passagem para a 529 | Kauan | Dizer se saldo, posições e horas de validação foram preservados. [Lista](../../REVISAO-529.md#6-o-que-conferir-depois-de-abrir) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |
 | Rodada depois da P1 | Kauan | D4 a D6, em [depois da 527](../../ROADMAP.md#depois-da-527) |
