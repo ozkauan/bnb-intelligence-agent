@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace BNBIntelligence {
  // Hypotheses in Shadow. Every contract, price and result here is made up by formulas.
  public partial class MainForm {
-  static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net){
+  static partial void IdeaTests(Dictionary<string,Action> to,FakeNet net){TwinTests(to,net);
    to["p2 hipoteses simulacao"]=IdeaSimulation;to["p2 hipoteses redes"]=IdeaNetworks;to["p2 hipoteses sem futuro"]=IdeaNoFuture;to["p2 hipoteses formulacao"]=IdeaWriting;to["p2 hipoteses prova"]=IdeaProof;to["p2 hipoteses recusadas"]=IdeaRefused;to["p2 hipoteses acaso"]=IdeaChance;to["p2 hipoteses registro"]=IdeaRecord;to["p2 hipoteses leitura"]=IdeaTogether;to["p2 hipoteses fontes"]=IdeaFacts;to["p2 hipoteses ciclo"]=IdeaCycle;to["p2 hipoteses fora do motor"]=IdeaApart;to["p2 hipoteses tela"]=IdeaScreen;
   }
   static readonly DateTime Idea0=new DateTime(2026,3,2,0,0,0,DateTimeKind.Utc);
