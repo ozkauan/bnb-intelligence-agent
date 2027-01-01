@@ -18,7 +18,7 @@ namespace BNBIntelligence {
  public sealed class NetPoolRead:NetResult {public NetPool[] Pools=new NetPool[0];public string[] Whys=new string[0];public NetPool Pool{get{return Pools.Length==0?null:Pools[0];}}}
  public sealed class NetCoinRead:NetResult {public double? Usd;}
  // Hook = the contract that Uniswap V4 calls in each trade of that market. It may charge or refuse anything, so a market with one has no known fee.
- public sealed class NetNewPools:NetResult {public NetFind[] Rows=new NetFind[0];public Dictionary<string,string> Hooks=new Dictionary<string,string>(StringComparer.Ordinal);public int Pools,Other;public long To,Missed;}
+ public sealed class NetNewPools:NetResult {public NetFind[] Rows=new NetFind[0];public Dictionary<string,string> Hooks=new Dictionary<string,string>(StringComparer.Ordinal);public int Pools,Other,Repeated;public long To,Missed;public bool Hole;}
 
  public sealed class NetChainReader {
   public readonly ChainInfo Chain;public readonly NetAccess Access;public const int StaleSeconds=120,LogBlocks=100,Pieces=3;
