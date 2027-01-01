@@ -9,7 +9,7 @@ namespace BNBIntelligence {
  // What the market says of one candidate, from the readings of this same market. Null = not known.
  public sealed class NetLook {public PaperProfile Profile;public string Setup,Structure;public double Score;public double? Age,VolumeRatio,Growth,Liquidity;public int Minutes;public List<NetGate> Gates=new List<NetGate>();}
 
- // The filters of purchase of the new networks. They are the ones of BNB Chain, with the default limits of the program, read from another source. Pure.
+ // The filters of purchase of the new networks. They ask the same questions as BNB Chain, with the limits of the rules of each network. Pure.
  public static class NetFilter {
   public const int Bars=12,MaxSpan=15,QuoteSeconds=120;
   static double Part(double? v,double full,double points){return v>0?Math.Min(1,v.Value/full)*points:0;}
@@ -30,7 +30,7 @@ namespace BNBIntelligence {
    if(old!=null&&old.Volume5>0&&q.Volume5.HasValue){x.VolumeRatio=q.Volume5/old.Volume5;x.Growth=(x.VolumeRatio-1)*100;}
    x.Score=Math.Round(Part(x.Liquidity,50000,25)+Part(q.Volume5,10000,25)+Part(q.Change5,30,20)+(q.Buys5+q.Sells5>0?Math.Max(0,(q.Buys5.Value/(double)(q.Buys5.Value+q.Sells5.Value)-.5)*2)*20:0)+Part(x.Growth,100,10));
    // The most careful profile that accepts it. When none does, the reasons are the ones of the least careful, which are the last word.
-   var limits=ProfileSettings.Defaults();foreach(var p in PaperProfile.All){var g=Profile(p,limits.Profiles[p.Name],q,x);if(g.Count==0){x.Profile=p;break;}if(p==PaperProfile.All[PaperProfile.All.Length-1])x.Gates.AddRange(g);}
+   var limits=r.Profiles??NetProfile.For(r.Chain);foreach(var p in limits){var g=Profile(p,q,x);if(g.Count==0){x.Profile=PaperProfile.Find(p.Name);break;}if(p==limits[limits.Length-1])x.Gates.AddRange(g);}
    if(!q.Change5.HasValue||!q.Buys5.HasValue||!q.Sells5.HasValue)no(RefusalKind.Data,"Variação ou negócios de 5 min não informados");else if(q.Change5<=0||q.Buys5<=q.Sells5)no(RefusalKind.Market,"Sem alta com mais compras que vendas");
    var all=Candles(s.Series,utc);var c=all.Skip(Math.Max(0,all.Count-Bars)).ToList();x.Minutes=c.Count;
    if(c.Count<Bars)x.Gates.Add(new NetGate(RefusalKind.Data,"Observando o gráfico: "+c.Count+" de "+Bars+" minutos",true));
@@ -40,13 +40,13 @@ namespace BNBIntelligence {
     bool up=t.Structure=="Alta HH/HL"||t.Structure=="Rompimento alta";x.Setup=up&&x.VolumeRatio>=1?"Momentum":x.Age>=0&&x.Age<=60?"New Pool":null;if(x.Setup==null)no(RefusalKind.Market,"Nenhum setup: sem alta com volume e pool acima de 60 min");
    }return x;
   }
-  static List<NetGate> Profile(PaperProfile p,ProfileLimits l,NetQuote q,NetLook x){
+  static List<NetGate> Profile(NetProfile p,NetQuote q,NetLook x){
    var g=new List<NetGate>();Action<RefusalKind,string> no=(k,t)=>g.Add(new NetGate(k,t));Func<double,string> usd=v=>v.ToString("#,0",CultureInfo.InvariantCulture).Replace(',','.');
    if(!x.Liquidity.HasValue)no(RefusalKind.Data,"Liquidez não verificada");else if(x.Liquidity<p.MinLiq)no(RefusalKind.Market,"Liquidez abaixo de US$ "+usd(p.MinLiq));
    if(!q.Volume5.HasValue)no(RefusalKind.Data,"Volume de 5 min não informado");else if(q.Volume5<p.MinVol)no(RefusalKind.Market,"Volume de 5 min abaixo de US$ "+usd(p.MinVol));
    if(x.Score<p.MinScore)no(RefusalKind.Market,"Oportunidade abaixo de "+p.MinScore);
-   if(!ObservationResearch.Positive(q.Cap))no(RefusalKind.Data,"Market cap não informado");else if(q.Cap<l.MinMC)no(RefusalKind.Market,"Market cap abaixo de US$ "+usd(l.MinMC));else if(q.Cap>l.MaxMC)no(RefusalKind.Market,"Market cap acima de US$ "+usd(l.MaxMC));
-   if(!(x.Age>=0))no(RefusalKind.Data,"Idade do pool não informada");else if(x.Age<l.MinAge)no(RefusalKind.Market,"Pool jovem demais");else if(x.Age>l.MaxAge)no(RefusalKind.Market,"Pool acima da idade máxima");return g;
+   if(!ObservationResearch.Positive(q.Cap))no(RefusalKind.Data,"Market cap não informado");else if(q.Cap<p.MinCap)no(RefusalKind.Market,"Market cap abaixo de US$ "+usd(p.MinCap));else if(q.Cap>p.MaxCap)no(RefusalKind.Market,"Market cap acima de US$ "+usd(p.MaxCap));
+   if(!(x.Age>=0))no(RefusalKind.Data,"Idade do pool não informada");else if(x.Age<p.MinAge)no(RefusalKind.Market,"Pool jovem demais");else if(x.Age>p.MaxAge)no(RefusalKind.Market,"Pool acima da idade máxima");return g;
   }
   // Two prices of different sources, close in time.
   public static NetGate Second(NetPrice a,NetPrice b,double maxPct){

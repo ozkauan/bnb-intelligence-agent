@@ -7,32 +7,49 @@ namespace BNBIntelligence {
  // The rules of the cycle of one network, as values. They begin equal to the defaults of the single wallet of BNB Chain, and changing one of them opens another cohort.
  // The person may change them; no study and no model does.
  // The money of each network is a decision of the person of 2027-01-01: Ethereum has the same proportions with five times the money, because the gas is a fixed cost for each order.
+ // What one profile asks of the market in one network.
+ public sealed class NetProfile {
+  public string Name;public double MinLiq,MinVol,MinScore,MinCap,MaxCap,MinAge,MaxAge;
+  // Each network has its own table, and each number has its reason in docs/memoria/STRATEGIES.md.
+  // Solana enters with the same US$ 5 as BNB Chain, so the same pool charges the same impact and the same part of the volume: nothing observed until now asks for another number.
+  // Ethereum enters with US$ 25. The limits that only make sense beside the size of the order, liquidity and volume, go up in the same proportion, and never down. The others do not depend on the size.
+  // The control of US$ 5 uses the table of Ethereum too: there, only the money may be different.
+  public const double EthereumTimes=5;
+  public static NetProfile[] For(string chain){
+   double times=chain==Chains.Ethereum?EthereumTimes:1;var limits=ProfileSettings.Defaults();
+   return PaperProfile.All.Select(p=>{var l=limits.Profiles[p.Name];return new NetProfile{Name=p.Name,MinLiq=p.MinLiq*times,MinVol=p.MinVol*times,MinScore=p.MinScore,MinCap=l.MinMC,MaxCap=l.MaxMC,MinAge=l.MinAge,MaxAge=l.MaxAge};}).ToArray();
+  }
+  static string F(double x){return x.ToString("R",CultureInfo.InvariantCulture);}
+  public string Key(){return Name+":"+string.Join(",",new[]{MinLiq,MinVol,MinScore,MinCap,MaxCap,MinAge,MaxAge}.Select(F));}
+  public bool Valid(){return PaperProfile.Find(Name)!=null&&MinLiq>0&&MinLiq<=1e9&&MinVol>=0&&MinVol<=1e9&&MinScore>=0&&MinScore<=100&&MinCap>=0&&MaxCap>MinCap&&MaxCap<=1e12&&MinAge>=0&&MaxAge>MinAge&&MaxAge<=525600;}
+ }
  public sealed class NetRules {
-  public const string Version="N2";
+  public const string Version="N3";
   public string Chain,Scenario;public double Start=300,Entry=5,TakeProfit=30,Stop=20,Trail=12,PartialPct=50,LiquidityFallPct=50;public int MaxMinutes=120,MaxPositions=3;
   public double Exposure=15,DrawdownPct=15,DayLoss=10;public int LossRow=3;
+  public NetProfile[] Profiles; // from the most careful to the least
   public double SlipPct=1,FillTolerancePct=1,MaxTaxPct=5,MaxGapPct=15;public int QuoteSeconds=45,WatchLeast=8,WatchMost=90,QueueMost=45,ExitQuoteSeconds=30;
   // The wallet that operates. Only the money changes: the percentages, the counts, the filters and the safety are the same ones in every scenario.
   public static NetRules For(string chain){return chain==Chains.Ethereum?Money(chain,1500,25,75,50):Money(chain,300,5,15,10);}
   // The same rules with the money that Ethereum had before. Only Shadow uses it, to compare: it never buys in the wallet that operates.
   public static NetRules Control(string chain){return Money(chain,300,5,15,10);}
-  static NetRules Money(string chain,double start,double entry,double exposure,double dayLoss){StudiesP2.Operate(chain);return new NetRules{Chain=chain,Scenario=ScenarioOf(start),Start=start,Entry=entry,Exposure=exposure,DayLoss=dayLoss};}
+  static NetRules Money(string chain,double start,double entry,double exposure,double dayLoss){StudiesP2.Operate(chain);return new NetRules{Chain=chain,Scenario=ScenarioOf(start),Start=start,Entry=entry,Exposure=exposure,DayLoss=dayLoss,Profiles=NetProfile.For(chain)};}
   public static string ScenarioOf(double start){return "capital-"+start.ToString("0.##",CultureInfo.InvariantCulture);}
   // Settings saved in a file. A value that is missing is never completed with the default of another network.
-  static readonly string[] Needed={"Chain","Start","Entry","TakeProfit","Stop","Trail","PartialPct","LiquidityFallPct","MaxMinutes","MaxPositions","Exposure","DrawdownPct","DayLoss","LossRow","SlipPct","FillTolerancePct","MaxTaxPct","MaxGapPct","QuoteSeconds","WatchLeast","WatchMost","QueueMost","ExitQuoteSeconds"};
+  static readonly string[] Needed={"Chain","Start","Entry","TakeProfit","Stop","Trail","PartialPct","LiquidityFallPct","MaxMinutes","MaxPositions","Exposure","DrawdownPct","DayLoss","LossRow","SlipPct","FillTolerancePct","MaxTaxPct","MaxGapPct","QuoteSeconds","WatchLeast","WatchMost","QueueMost","ExitQuoteSeconds","Profiles"};
   public static NetRules Read(string json,string chain){
    var js=new System.Web.Script.Serialization.JavaScriptSerializer();var raw=js.DeserializeObject(json) as Dictionary<string,object>;if(raw==null||Needed.Any(k=>!raw.ContainsKey(k)||raw[k]==null))return null;
    var r=js.Deserialize<NetRules>(json);if(r.Chain!=chain||r.Flaw()!=null)return null;r.Scenario=ScenarioOf(r.Start);return r;
   }
-  public NetRules Copy(){return (NetRules)MemberwiseClone();}
+  public NetRules Copy(){return (NetRules)MemberwiseClone();} // the table of profiles is never changed, only replaced
   static string F(double x){return x.ToString("R",CultureInfo.InvariantCulture);}
-  // The profiles are the ones of the program, with their default limits.
-  public string Key(){return string.Join("|",new[]{Version,Chain,Scenario??"",NetMath.Version,F(Start),F(Entry),F(TakeProfit),F(Stop),F(Trail),F(PartialPct),F(LiquidityFallPct),F(MaxMinutes),F(MaxPositions),F(Exposure),F(DrawdownPct),F(DayLoss),F(LossRow),F(SlipPct),F(FillTolerancePct),F(MaxTaxPct),F(MaxGapPct),F(QuoteSeconds),F(WatchLeast),F(WatchMost),F(QueueMost),F(ExitQuoteSeconds),ProfileSettings.Defaults().Key()});}
+  public string Key(){return string.Join("|",new[]{Version,Chain,Scenario??"",NetMath.Version,F(Start),F(Entry),F(TakeProfit),F(Stop),F(Trail),F(PartialPct),F(LiquidityFallPct),F(MaxMinutes),F(MaxPositions),F(Exposure),F(DrawdownPct),F(DayLoss),F(LossRow),F(SlipPct),F(FillTolerancePct),F(MaxTaxPct),F(MaxGapPct),F(QuoteSeconds),F(WatchLeast),F(WatchMost),F(QueueMost),F(ExitQuoteSeconds),string.Join("|",(Profiles??new NetProfile[0]).Select(p=>p==null?"":p.Key()))});}
   public string Cohort(string scanner,string safety){return Chain+"-"+Version+"-"+History.Hash(Key()+"|"+scanner+"|"+safety,8);}
   public string Flaw(){
    if(!(Start>=10&&Start<=1000000))return "saldo inicial de US$ 10 a US$ 1.000.000";if(!(Entry>=1&&Entry<=Start))return "entrada de US$ 1 até o saldo inicial";if(!(TakeProfit>0&&TakeProfit<=1000)||!(Stop>0&&Stop<=95)||!(Trail>0&&Trail<=95)||!(PartialPct>0&&PartialPct<100))return "alvo, stop ou trailing fora do limite";
    if(MaxMinutes<1||MaxMinutes>1440||MaxPositions<1||MaxPositions>20||LossRow<1)return "prazo ou número de posições fora do limite";if(!(Exposure>=Entry))return "a exposição máxima não cobre uma entrada";
    if(!(Exposure<=1000000)||!(DrawdownPct>0&&DrawdownPct<=100)||!(DayLoss>0&&DayLoss<=1000000))return "limite de risco inválido";if(!(LiquidityFallPct>0&&LiquidityFallPct<=100)||!(SlipPct>=0&&SlipPct<=50)||!(FillTolerancePct>0&&FillTolerancePct<=50)||!(MaxTaxPct>=0&&MaxTaxPct<=100)||!(MaxGapPct>0&&MaxGapPct<=100))return "tolerância de preço, imposto ou liquidez fora do limite";
+   if(Profiles==null||Profiles.Length!=PaperProfile.All.Length||Profiles.Where((p,i)=>p==null||!p.Valid()||p.Name!=PaperProfile.All[i].Name).Any())return "limites dos perfis inválidos";
    return QuoteSeconds<1||ExitQuoteSeconds<1||WatchLeast<0||WatchMost<=WatchLeast||QueueMost<1?"tempos de cotação inválidos":null;
   }
  }
