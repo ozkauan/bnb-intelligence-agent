@@ -45,7 +45,7 @@ namespace BNBIntelligence {
   List<SourceStatus> Sources(){
    var rows=DiagnosticsLog.ApiRows();var list=new List<SourceStatus>();var now=DateTime.UtcNow;
    foreach(var h in Hosts){
-    var mine=rows.Where(r=>h[2].Split('|').Any(x=>r.Provider.IndexOf(x,StringComparison.OrdinalIgnoreCase)>=0)).ToArray();var s=new SourceStatus{Name=h[0],Short=h[1],Detail="Nenhuma consulta nesta sessão."};list.Add(s);if(mine.Length==0)continue;
+    var mine=rows.Where(r=>FromHost(r,h)).ToArray();var s=new SourceStatus{Name=h[0],Short=h[1],Detail="Nenhuma consulta nesta sessão."};list.Add(s);if(mine.Length==0)continue;
     var last=mine.OrderByDescending(r=>r.Last).First();s.Seen=last.Last;var timed=mine.Where(r=>r.LastMs>0).OrderByDescending(r=>r.Last).FirstOrDefault();if(timed!=null)s.Latency=timed.LastMs;string st=last.LastStatus??"";bool good=st.StartsWith("HTTP OK",StringComparison.Ordinal)||st.StartsWith("RPC OK",StringComparison.Ordinal)||st=="RPC parcial"||st.StartsWith("Cache",StringComparison.Ordinal)||st.StartsWith("RSS OK",StringComparison.Ordinal);
     s.State=st=="HTTP 429"||st.StartsWith("Pausa 429",StringComparison.Ordinal)?SourceState.Limited:st.StartsWith("Orcamento",StringComparison.Ordinal)||st.StartsWith("Pausa local",StringComparison.Ordinal)?SourceState.Waiting:!good?SourceState.Down:now-last.Last>TimeSpan.FromMinutes(2)?h[1]=="DEX"&&autoScan.Checked?SourceState.Stale:SourceState.Waiting:SourceState.Ok;
     s.Detail="Última resposta: "+Names.Human(st)+". "+mine.Sum(r=>r.Calls)+" consultas e "+mine.Sum(r=>r.Failures)+" falhas nesta sessão.";
