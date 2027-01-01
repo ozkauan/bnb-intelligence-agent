@@ -8,7 +8,7 @@ namespace BNBIntelligence {
  public partial class MainForm {
   static partial void ReviewP2(Dictionary<string,Action> to){
    to.Add("p2 revisao drenado",ReviewDrain);to.Add("p2 revisao disco",ReviewDisk);to.Add("p2 revisao pico",ReviewPeak);to.Add("p2 revisao isolada",ReviewStuck);to.Add("p2 revisao reabrir",ReviewReopen);
-   to.Add("p2 revisao vagas",ReviewRoom);to.Add("p2 revisao fila",ReviewQueue);to.Add("p2 revisao relogio",ReviewClock);to.Add("p2 revisao vazio",ReviewEmpty);to.Add("p2 revisao bloqueio",ReviewHold);
+   to.Add("p2 revisao vagas",ReviewRoom);to.Add("p2 revisao vendido com fila",ReviewBusyTrail);to.Add("p2 revisao fila",ReviewQueue);to.Add("p2 revisao relogio",ReviewClock);to.Add("p2 revisao vazio",ReviewEmpty);to.Add("p2 revisao bloqueio",ReviewHold);
    to.Add("p2 revisao carteira nao lida",ReviewUnread);to.Add("p2 revisao limite com imposto",ReviewLimitTax);to.Add("p2 revisao custo bloqueada",ReviewStuckCost);to.Add("p2 revisao caminho",ReviewPath);
   }
   // Third review (01/01/2027). A wallet that cannot be read shows nothing known: not the money of the beginning, and not zero.
@@ -74,6 +74,12 @@ namespace BNBIntelligence {
    Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.After,true}});var s=w.Open(Chains.Solana);w.Run(5,s);for(int i=1;i<=NetScanner.FollowMost+5;i++)s.Follow(new AssetKey(NetWorld.Sol(5000+i),NetWorld.Sol(7000+i),"pumpswap",Chains.Solana),w.Now.AddHours(24));int no;s.Counts.TryGetValue("acompanhamento_sem_vaga",out no);Check(no==5,"o limite dos recusados continua: "+no);
    var p=w.Add(Chains.Solana,3);var k=TriWorld.Key(p);s.Hold(new[]{k});w.Run(20,s);s.Follow(k,w.Now.AddHours(24));s.Hold(new AssetKey[0]);w.Asked.Clear();w.Run(400,s);int asked=w.Asked.Count(a=>a.Study==StudiesP2.After&&a.Url.Contains(p.Pair));Check(asked>=5,"o vendido e perguntado a cada minuto: "+asked);
    s.Counts.TryGetValue("acompanhamento_sem_vaga",out no);Check(no==5,"e nao foi recusado");
+  });}
+  // Found in the six-hour run: with the scan full, the quota of the network was always spent and the sold one was asked once in many minutes. Ten places a minute, as the real one divides them.
+  static void ReviewBusyTrail(){Tri(w=>{
+   Studies.Use(new Dictionary<string,bool>{{StudiesP2.Solana,true},{StudiesP2.After,true}});var sent=new Queue<double>();int refused=0,got=0;string pair=null;w.Rule=a=>{if(!a.Url.Contains(NetAccess.DexHost)||a.Exit)return null;while(sent.Count>0&&w.Seconds-sent.Peek()>=60)sent.Dequeue();if(sent.Count>=(a.Priority==StudyPriority.Background?5:7)){refused++;return TriWorld.Fails(AskIssue.Busy,"a cota desta rede acabou neste minuto");}sent.Enqueue(w.Seconds);if(a.Study==StudiesP2.After&&pair!=null&&a.Url.Contains(pair))got++;return null;};
+   for(int i=1;i<=150;i++)w.Add(Chains.Solana,i);var s=w.Open(Chains.Solana);w.Run(1200,s);var p=w.W.Pools.First(x=>x.Chain==Chains.Solana);var k=TriWorld.Key(p);s.Hold(new[]{k});w.Run(30,s);s.Follow(k,w.Now.AddHours(24),true);s.Hold(new AssetKey[0]);pair=p.Pair;refused=0;
+   w.Run(3900,s);Check(refused>50,"a cota estava cheia: "+refused);int all;s.Counts.TryGetValue("mercados",out all);Check(all>=140,"o scanner estava cheio: "+all);Check(got>=55,"o vendido foi perguntado a cada minuto na primeira hora: "+got);
   });}
 
   // 6. The answer that comes from the memory does not take the place of the first audit of another contract.

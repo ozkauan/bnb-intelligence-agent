@@ -52,8 +52,8 @@ namespace BNBIntelligence {
   // ---- The turn that looks for markets. on = the network operates. Following what was sold goes on without it.
   public void Step(bool on){
    try{
-    if(on){lock(gate)lastTurn=mono();Failed(radar.Poll(Scan),"lista de projetos");Hear(radar.Take(Net.Id));Pools();Prices();Depths();}
-    Trail();lock(gate)if(!closed)Sweep();
+    Trail(true);if(on){lock(gate)lastTurn=mono();Failed(radar.Poll(Scan),"lista de projetos");Hear(radar.Take(Net.Id));Pools();Prices();Depths();}
+    Trail(false);lock(gate)if(!closed)Sweep();
    }finally{Tell();}
   }
   void Hear(IEnumerable<NetFind> all){
@@ -174,10 +174,11 @@ namespace BNBIntelligence {
   }
   // A market that this program did not find in this session: a position of before, or one that left the list.
   Market Find(AssetKey key){Market m;double t=mono();if(markets.TryGetValue(key.ToString(),out m)){m.Wanted=t;return m;}m=new Market{Wanted=t,Key=key,Found=utc(),Opened=t,Due=t,State=new NetMarket{Address=key.Address,Pair=key.Pair,Dex=key.Dex,Discovered=utc()}};markets[key.ToString()]=m;return m;}
-  void Trail(){
-   Market[] due;lock(gate){double t=mono();if(!Studies.On(StudiesP2.After))return;var all=markets.Values.Where(m=>!m.Held&&m.FollowUntil!=DateTime.MinValue).ToArray();if(!all.Any(m=>m.Due<=t-GatherSeconds))return;due=all.Where(m=>m.Due<=t+15).OrderBy(m=>m.Sold?0:1).ThenBy(m=>m.Due).Take(Batch).ToArray();}
-   var r=PublicApi.NetPairs(Net,After.Dex("/latest/dex/pairs/"+Net.Id+"/"+string.Join(",",due.Select(m=>m.Key.Pair)),StudyPriority.Background));Failed(r,"acompanhamento");
-   lock(gate){double t=mono();foreach(var m in due){double every=t-m.Opened<7200?60:300;var row=r.Ok?r.Rows.FirstOrDefault(q=>q.Key.Equals(m.Key)):null;if(row!=null)Take(m,row);else if(!r.Waits)Miss(m,r.Ok?"mercado ausente na resposta":NetResult.Name(r.Fault));m.Due=t+(r.Waits?10:every);}}
+  // What was sold goes first, at the pace of the scan: with many markets the scan takes the whole quota of the network, and the price after a sale was almost never asked. The refused ones go with what is left.
+  void Trail(bool sold){
+   Market[] due;lock(gate){double t=mono();if(!Studies.On(StudiesP2.After))return;var all=markets.Values.Where(m=>!m.Held&&m.FollowUntil!=DateTime.MinValue).ToArray();if(!all.Any(m=>sold?m.Sold&&m.Due<=t:m.Due<=t-GatherSeconds))return;due=all.Where(m=>m.Due<=t+15).OrderBy(m=>m.Sold?0:1).ThenBy(m=>m.Due).Take(Batch).ToArray();}
+   var r=PublicApi.NetPairs(Net,After.Dex("/latest/dex/pairs/"+Net.Id+"/"+string.Join(",",due.Select(m=>m.Key.Pair)),sold?StudyPriority.Normal:StudyPriority.Background));Failed(r,"acompanhamento");
+   lock(gate){double t=mono();foreach(var m in due){double every=t-m.Opened<7200||m.Sold&&(m.FollowUntil-utc()).TotalHours>KeepHours-1.25?60:300;var row=r.Ok?r.Rows.FirstOrDefault(q=>q.Key.Equals(m.Key)):null;if(row!=null)Take(m,row);else if(!r.Waits)Miss(m,r.Ok?"mercado ausente na resposta":NetResult.Name(r.Fault));m.Due=t+(r.Waits?sold?2:10:every);}}
   }
 
   // ---- The positions

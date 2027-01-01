@@ -25,7 +25,7 @@ namespace BNBIntelligence {
   // The decision code of build 529 with one more screen in 22. Changing this line says that --decisoes is still equal to build 529 with every option of EngineLab off: run it before.
   internal const string Round="09f173ac4c653056";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"6269102259a2dd1e"}};
+   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"62ac8b9771c1a137"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
