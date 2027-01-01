@@ -45,6 +45,7 @@ namespace BNBIntelligence {
  public sealed class SafetyCheck {public string Key,Title,Text,Source,Why;public double? Value;public SafetyMark State;public long? Block;public DateTime KnownAt;public bool Critical,StopsSale;} // StopsSale = with this, nobody can sell: the position is worth nothing
  public sealed class SafetyVerdict {
   public const int Minutes=5;public AssetKey Asset;public SafetyState State;public string Rules;public SafetyCheck[] Checks=new SafetyCheck[0];public string Creator;public string[] Reasons=new string[0];
+  public double? MostTokens; // the smallest limit of one transaction or of one wallet that was read in the contract, in tokens. Null = none, or not read: the checks say which
   public DateTime KnownAt,ExpiresAt;public double? BuyTaxPct,SellTaxPct; // null = not known, and then nothing is bought. Creator = who made the contract, null when it is not known
   // What justifies leaving a position: a fact that was read. A missing reading is never here.
   public string[] Critical{get{return Checks.Where(c=>c.Critical&&c.State==SafetyMark.Failed).Select(c=>c.Title).ToArray();}}
