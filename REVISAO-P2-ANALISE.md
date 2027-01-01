@@ -26,7 +26,7 @@ O programa passa a guardar cada operação simulada das três redes, seguir o me
 | Custos estimados e simulados | `PostSections.Costs` em `src/277` | `liquidez` | Nada |
 | Evolução de preço e liquidez, máximas e mínimas, desfechos | Registro e tabela por horizonte no acumulado | `registro`, `trilha`, `estados` | Nada |
 | Rug pulls confirmados e suspeitos | `PostDrop` em `src/276` | `liquidez` | A intenção de quem tirou a liquidez não é comprovada por nenhum dado daqui |
-| Criadores e carteiras relacionadas | Criador, parte do criador e das maiores carteiras, e criadores com mais de um token | `laudo`, `liquidez` | O criador na Solana e na Ethereum depende de a auditoria preencher `SafetyVerdict.Creator`. Ligação entre carteiras diferentes não é registrada aqui |
+| Criadores e carteiras relacionadas | Criador, parte do criador e das maiores carteiras, e criadores com mais de um token | `laudo`, `liquidez` | O criador vem da auditoria (frente C, `ce3cff7`). Na Ethereum é o que a GoPlus declara, sem confirmação na rede. Ligação entre carteiras diferentes não é registrada aqui |
 | Qualidade e cobertura dos dados | Tempo observado, respostas por horizonte, sem cotação e o que ficou fora | `estados`, `periodos` | Nada |
 | Separar rede, coorte, versão, estratégia e origem | Um arquivo por rede. Build, estratégia e origem em cada linha | `aprendizado`, `funil` | Nada |
 | Comparações futuras entre mercados | Relatório "Comparação entre redes", sem total | `comparacao` | Amostra: a tela diz quanto falta |
