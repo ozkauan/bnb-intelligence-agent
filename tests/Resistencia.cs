@@ -25,7 +25,7 @@ namespace BNBIntelligence {
   public Func<string,string,HttpListenerResponse,string> Spare; // the nodes of the experimental access
   public string NewPools; // what GeckoTerminal answers in the page of new pools
   public Func<int,double> CandleTimes; // how many times each candle is multiplied, by its age in minutes
-  public bool Refuse;public string RetryAfter;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
+  public bool Refuse;public string RetryAfter;public Dictionary<string,string> LimitHeaders;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
   // BNB Chain: raw balance of the token the pool pays with. Null = no node answers. Other = what the nodes after the first one say.
   public double? Reserve,Other,Supply;public double CreatorHeld;public bool Proxy,NoCode;public int ChainLag,NoBlock;public double? Decimals=18;public const string Wbnb="0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",Usdt="0x55d398326f99059ff775485246999027b3197955";public string Quote=Wbnb;
@@ -44,8 +44,8 @@ namespace BNBIntelligence {
    // Windows takes seconds to give up on a closed port, so most outages just cut the connection. Refuse=true uses the closed port.
    if(Has(Down,host)||FailPath!=null&&path.Contains(FailPath)){c.Response.Abort();return;}if(SlowPath!=null&&path.Contains(SlowPath))Thread.Sleep(SlowMs);if(SlowAudit>0&&host.Contains("goplus"))Thread.Sleep(SlowAudit);
    string sent;using(var reader=new StreamReader(c.Request.InputStream,Encoding.UTF8))sent=reader.ReadToEnd();lock(Hits){int n;Hits.TryGetValue(host,out n);Hits[host]=n+1;}
-   if(Spare!=null&&(host.Contains("48.club")||host.Contains("blockmachine")||host.Contains("pocket"))){var own=Encoding.UTF8.GetBytes(Spare(host,sent,c.Response));c.Response.OutputStream.Write(own,0,own.Length);c.Response.Close();return;}
-   string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);body="{}";}
+   if(Spare!=null&&(host.Contains("48.club")||host.Contains("blockmachine")||host.Contains("pocket")||host.Contains("solana.com"))){var own=Encoding.UTF8.GetBytes(Spare(host,sent,c.Response));c.Response.OutputStream.Write(own,0,own.Length);c.Response.Close();return;}
+   string body;if(Has(Limited,host)){c.Response.StatusCode=429;if(RetryAfter!=null)c.Response.AddHeader("Retry-After",RetryAfter);if(LimitHeaders!=null)foreach(var h in LimitHeaders)c.Response.AddHeader(h.Key,h.Value);body="{}";}
    else if(Has(Broken,host)){c.Response.StatusCode=503;body="indisponivel";}
    else if(Has(Garbage,host))body="[{\"chainId\":\"bsc\",\"baseTok";
    else body=host.Contains("publicnode")||host.Contains("bnbchain")||host.Contains("nodereal")?RefuseHost!=null&&host.Contains(RefuseHost)?"["+string.Join(",",System.Text.RegularExpressions.Regex.Matches(sent,"\"id\":(\\d+)").Cast<System.Text.RegularExpressions.Match>().Select(m=>"{\"id\":"+m.Groups[1].Value+",\"error\":{\"code\":"+RefusalCode+",\"message\":\""+RefusalText+"\"}}"))+"]":Chain(sent,!host.Contains("publicnode")):Body(host,path.Substring(host.Length),c.Request.Url.Query);

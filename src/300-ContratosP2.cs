@@ -27,7 +27,9 @@ namespace BNBIntelligence {
  public sealed class NetPrice {public NetQuote Quote;public double? Price;public DateTime At;public string Origin,Why;public bool Ok{get{return ObservationResearch.Positive(Price)&&Why==null;}}}
  // One market that was found. Series = usable readings of this same market, oldest first, for the chart. Why = it has no usable price now. KnownMoney = what pays is the coin of the network or a dollar, and not another token.
  public sealed class NetSeen {public AssetKey Key;public NetQuote Quote;public DateTime Discovered;public DateTime? Created;public string From,Why;public bool KnownMoney;public NetQuote[] Series=new NetQuote[0];}
- public sealed class NetHealth {public string State,LastFault;public bool Working;public DateTime LastGood,PausedUntil;public int PerMinute,Known;}
+ public sealed class NetHealth {public string State,LastFault;public bool Working;public DateTime LastGood,PausedUntil;public int PerMinute,Known;
+  // The nodes of the chain. Degraded = none answered for a minute, so nothing that depends on them may open a position. Silent = seconds since the last answer, null before the first question. NextTry = MinValue when nothing waits.
+  public bool Degraded;public string ChainCause;public DateTime ChainLastGood,ChainNextTry;public double? ChainSilentSeconds;public NodeView[] Nodes=new NodeView[0];}
  public interface INetScanner {
   string Chain{get;}string Rules{get;} // Rules enters the cohort
   NetSeen[] Candidates();              // no filter of purchase: who decides is the cycle and the audit

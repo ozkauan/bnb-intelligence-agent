@@ -42,6 +42,7 @@ namespace BNBIntelligence {
   static string Big(double units,int decimals){double v=units*Math.Pow(10,decimals);var b="";while(v>=1){int x=(int)(v%16);b="0123456789abcdef"[x]+b;v=Math.Floor(v/16);}return b.PadLeft(64,'0');}
   static string Address(string a){return a.Substring(2).PadLeft(64,'0');}
   public long Block{get{return 20000000+(long)((Now-new DateTime(2026,12,1,0,0,0,DateTimeKind.Utc)).TotalSeconds/12);}}
+  TriWorld Bytes; // the accounts by their bytes are the ones of the test of the scanner
   public object Node(string chain,string method,object[] p){
    long unix=(long)(Now.AddSeconds(-BlockLate)-zero).TotalSeconds;
    switch(method){
@@ -54,7 +55,7 @@ namespace BNBIntelligence {
      if(data=="0x0dfe1681")return "0x"+Address(m.Token);if(data=="0xd21220a7")return "0x"+Address(m.Quote);if(data=="0x0902f1ac"){double y=m.Liquidity/2/m.Coin;return "0x"+Big(y/m.Native,m.Decimals)+Big(y,18)+Word(unix);}return "0x";}
     case "getSlot":return 380000000L+(long)Seconds;case "getBlockTime":return unix;case "getRecentPrioritizationFees":return new[]{0,1000,2000}.Select(x=>O("slot",1,"prioritizationFee",x)).ToArray();case "getMinimumBalanceForRentExemption":return 2039280;
     case "getSignaturesForAddress":return Enumerable.Range(0,10).Select(i=>O("signature","s"+i,"slot",380000000+i,"err",i==0?O("InstructionError",1):null,"blockTime",unix-i*3)).ToArray();
-    case "getMultipleAccounts":{string mint=(string)((object[])p[0])[0];var t=Pools.First(x=>x.Token==mint);return O("context",O("slot",380000000),"value",new[]{Mint(t.Decimals,"1000000000000000",null,mint.EndsWith("Z")?mint:null)});}
+    case "getMultipleAccounts":if((string)((Dictionary<string,object>)p[1])["encoding"]=="base64"){if(Bytes==null)Bytes=new TriWorld(this);return Bytes.Accounts(chain,(object[])p[0]);}{string mint=(string)((object[])p[0])[0];var t=Pools.First(x=>x.Token==mint);return O("context",O("slot",380000000),"value",new[]{Mint(t.Decimals,"1000000000000000",null,mint.EndsWith("Z")?mint:null)});}
     case "getTokenAccountsByOwner":{string owner=(string)p[0],mint=(string)((Dictionary<string,object>)p[1])["mint"];var m=Pools.FirstOrDefault(x=>x.Pair==owner);if(m==null)return O("context",O("slot",380000000),"value",new object[0]);double y=m.Liquidity/2/m.Coin,x2=y/m.Native;bool b=mint==m.Token;int d=b?m.Decimals:9;return O("context",O("slot",380000000),"value",new[]{Held(mint,owner,(b?x2:y)*Math.Pow(10,d),d)});}
    }return new Exception("method not found");
   }
@@ -148,7 +149,7 @@ namespace BNBIntelligence {
      var s=o.Summary(true);long disk=new DirectoryInfo(Path.Combine(root,o.Chain.Id)).GetFiles().Sum(f=>f.Length);int asked;w.Asked.TryGetValue(o.Chain.Id,out asked);Console.WriteLine("  "+o.Chain.Id+": "+s.Open+" abertos, "+s.Closed+" encerrados, cobertura "+(s.Coverage??0).ToString("0.0")+"%, "+asked/26+" consultas por hora, "+(disk/1048576.0*24/26).ToString("0.0")+" MB por dia, estado "+new FileInfo(Path.Combine(root,o.Chain.Id,"mercados.json")).Length/1024+" KB");
      Check(s.State=="observando"&&s.Coverage>99&&s.Horizons[1440][0]>3&&s.Horizons[5][0]>s.Horizons[1440][0]&&s.Horizons[5][1]==0,"observacao completa: "+o.Chain.Id+" "+s.State+" "+s.Coverage+" "+string.Join(" ",s.Horizons.Select(h=>h.Key+":"+h.Value[0]+"/"+h.Value[1])));
      Check(asked<NetAccess.PerDay&&s.Decimals==s.Open&&s.RoundTrip5>0&&s.DiscoveryP50>=3&&s.DiscoveryP50<10&&s.CoinUsd>0,"custos, decimais e atraso: "+o.Chain.Id+" "+s.RoundTrip5+" "+s.DiscoveryP50+" "+s.Decimals+"/"+s.Open+" "+s.CostWhy);
-     foreach(var file in Directory.GetFiles(Path.Combine(root,o.Chain.Id),"*.csv")){var lines=File.ReadAllLines(file);int width=NetCells(lines[0]).Length;Check(lines.Length>1&&lines.Skip(1).All(l=>l.Replace("\"","").StartsWith(o.Chain.Id+","+o.Cohort+",O1,",StringComparison.Ordinal)),"cada linha diz a rede e a coorte: "+Path.GetFileName(file));Check(lines.Skip(1).All(l=>NetCells(l).Length==width),"colunas: "+Path.GetFileName(file));}
+     foreach(var file in Directory.GetFiles(Path.Combine(root,o.Chain.Id),"*.csv")){var lines=File.ReadAllLines(file);int width=NetCells(lines[0]).Length;Check(lines.Length>1&&lines.Skip(1).All(l=>l.Replace("\"","").StartsWith(o.Chain.Id+","+o.Cohort+","+NetObserver.Rules+",",StringComparison.Ordinal)),"cada linha diz a rede e a coorte: "+Path.GetFileName(file));Check(lines.Skip(1).All(l=>NetCells(l).Length==width),"colunas: "+Path.GetFileName(file));}
      Check(File.ReadAllLines(Path.Combine(root,o.Chain.Id,"desfechos.csv")).Skip(1).Select(NetCells).GroupBy(c=>c[3]+c[4]+c[12]).All(g=>g.Count()==1),"um desfecho para cada mercado e horizonte");Check(MarketFeed.CostOf(o.Chain.Id).SwapUsd>0,"custo publicado: "+o.Chain.Id);
     }
     // Same symbol: two assets in each network, six in all. Same 20 bytes in BNB Chain and Ethereum: two assets.
@@ -175,7 +176,7 @@ namespace BNBIntelligence {
     double t=0;var web=new SpareWeb(()=>t,k=>true);foreach(var n in EthereumAdapter.Public())Check(web.Refusal(new WebAsk{Study=StudiesP1.Ethereum,Chain=Chains.Ethereum,Url=n.Url})==null&&web.Refusal(new WebAsk{Study=StudiesP1.Solana,Chain=Chains.Solana,Url=n.Url})!=null,"o no da Ethereum so responde pela Ethereum");
     // The two sources of the security audit are not nodes. The agent also uses them, so, like DEX Screener and GeckoTerminal, they must keep at least half of the quota for it.
     SafetySources.Register();var audit=SpareWeb.Sources.Where(x=>x.Host==SafetySources.GoPlus||x.Host==SafetySources.Honeypot).ToArray();Check(audit.Length==2&&audit.All(x=>x.Reserve*2>=x.PerMinute),"as fontes da auditoria deixam a maior parte para o agente");
-    Check(SpareWeb.Sources.Where(x=>x.Host!=NetAccess.DexHost&&!x.Host.Contains("gecko")&&!audit.Contains(x)).All(x=>!HealthNames().Any(h=>x.Host=="ethereum-rpc.publicnode.com"?x.Name.IndexOf(h,StringComparison.OrdinalIgnoreCase)>=0:x.Host.Contains(h))&&!SpareAccess.Public().Any(n=>n.Host==x.Host)&&x.Host!="bsc-rpc.publicnode.com"),"nenhum no das redes e um no do agente");Check(SpareWeb.Sources.Count(x=>x.Host.Contains("publicnode"))==1,"do PublicNode, so o endereco da Ethereum");
+    Check(SpareWeb.Sources.Where(x=>x.Host!=NetAccess.DexHost&&!x.Host.Contains("gecko")&&!audit.Contains(x)).All(x=>!HealthNames().Any(h=>x.Host=="ethereum-rpc.publicnode.com"||x.Host=="solana-rpc.publicnode.com"?x.Name.IndexOf(h,StringComparison.OrdinalIgnoreCase)>=0:x.Host.Contains(h))&&!SpareAccess.Public().Any(n=>n.Host==x.Host)&&x.Host!="bsc-rpc.publicnode.com"),"nenhum no das redes e um no do agente");Check(SpareWeb.Sources.Where(x=>x.Host.Contains("publicnode")).Select(x=>x.Host).OrderBy(x=>x).SequenceEqual(new[]{"ethereum-rpc.publicnode.com","solana-rpc.publicnode.com"})&&SpareWeb.OperatorOf("bsc-rpc.publicnode.com")==SpareWeb.OperatorOf("solana-rpc.publicnode.com"),"do PublicNode, so os enderecos das duas redes, e um so operador com o do agente");
    }finally{P1Clean();}
   }
 

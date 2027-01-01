@@ -55,7 +55,7 @@ namespace BNBIntelligence {
    deskText=R();deskPick=Choice(StudiesP2.Networks.Select(c=>(object)Chains.Find(c).Name).ToArray());deskPick.SelectedIndex=0;deskPick.SelectedIndexChanged+=delegate{RenderDesk();};
    deskAll=B("Ligar as três redes",DeskAll,Tone.Primary,"play");deskRelease=B("Liberar compras",DeskFree,Tone.Quiet,"shield-check");deskRelease.Visible=false;
    Func<string,Control> toggle=chain=>PrefToggle(Chains.Find(chain).Name,()=>Studies.On(StudiesP2.Operate(chain)),on=>{Prefs.Studies[StudiesP2.Operate(chain)]=on;Studies.Use(Prefs.Studies);});
-   var bar=Strip(new Control[]{deskAll}.Concat(StudiesP2.Networks.Select(toggle)).Concat(new Control[]{new Picker(deskPick,170,"Detalhes"),B("Regras",()=>DeskEdit(DeskPicked()),Tone.Quiet,"sliders-horizontal"),deskRelease}).ToArray());
+   var bar=Strip(new Control[]{deskAll}.Concat(StudiesP2.Networks.Select(toggle)).Concat(new Control[]{new Picker(deskPick,170,"Detalhes"),B("Regras",()=>DeskEdit(DeskPicked()),Tone.Quiet,"sliders-horizontal"),B("Limites",()=>DeskLimits(DeskPicked()),Tone.Quiet,"filter"),deskRelease}).ToArray());
    var low=new Deck(false,8).Add(Frame(deskSales),3,240).Add(Frame(deskText,8),2,220);return Stack(new Deck(true,8).AddFixed(Frame(deskGrid),150,110).Add(Frame(deskOpen),2,100).Add(low,3,140),bar);
   }
   DeskWork DeskPicked(){return desks==null?null:desks[Math.Max(0,deskPick.SelectedIndex)];}
@@ -93,6 +93,20 @@ namespace BNBIntelligence {
     f.Controls.Add(panel);var foot=Strip(save,B("Cancelar",delegate{f.Close();}));foot.Dock=DockStyle.Bottom;foot.BackColor=Theme.BgAlt;foot.Padding=Theme.Pad(14,10,14,8);f.Controls.Add(foot);if(IsHandleCreated&&Visible)f.ShowDialog(this);
    }RenderDesk();
   }
+  // What each profile asks of the market in this network. Another number is another sample, as with any other rule.
+  static readonly string[] LimitNames={"Liquidez mínima, US$","Volume mínimo em 5 min, US$","Oportunidade mínima","Market cap mínimo, US$","Market cap máximo, US$","Idade mínima, min","Idade máxima, min"};
+  void DeskLimits(DeskWork w){
+   if(w==null||w.Old)return;var r=w.Trader.Rules;using(var f=new Dialog("Limites em "+w.Trader.Name+", só simulação",620,400)){int rows=LimitNames.Length;
+    var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=rows+2,Padding=Theme.Pad(14,10,14,4),BackColor=Theme.Panel};panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,37));for(int i=0;i<3;i++)panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,21));for(int i=0;i<rows+2;i++)panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+    var all=new NumericUpDown[3,rows];decimal[] most={1000000000,1000000000,100,1000000000,1000000000000,525600,525600};for(int p=0;p<3;p++)panel.Controls.Add(L(r.Profiles[p].Name),p+1,0);
+    for(int k=0;k<rows;k++){panel.Controls.Add(L(LimitNames[k]),0,k+1);for(int p=0;p<3;p++){var n=N((decimal)Limits(r.Profiles[p])[k],most[k],0,0);all[p,k]=n;panel.Controls.Add(new NumberField(n,112){Margin=Theme.Pad(0,3,8,5)},p+1,k+1);}}
+    var note=new Label{Dock=DockStyle.Fill,AutoSize=false,Height=Theme.S(40),ForeColor=Theme.Text2,Font=Theme.Ui(12.5),UseMnemonic=false,Text="Vale o perfil mais cuidadoso que aceitar o token. Mudar um limite começa outra amostra."};panel.Controls.Add(note,0,rows+1);panel.SetColumnSpan(note,4);
+    var save=B("Salvar",delegate{f.ActiveControl=null;var next=r.Copy();next.Profiles=Enumerable.Range(0,3).Select(p=>WithLimits(r.Profiles[p].Name,Enumerable.Range(0,rows).Select(k=>(double)all[p,k].Value).ToArray())).ToArray();string why=DeskSave(w,next);if(why!=null){Say(why,"Limites não salvos");return;}f.DialogResult=DialogResult.OK;},Tone.Primary,"save");
+    f.Controls.Add(panel);var foot=Strip(save,B("Cancelar",delegate{f.Close();}));foot.Dock=DockStyle.Bottom;foot.BackColor=Theme.BgAlt;foot.Padding=Theme.Pad(14,10,14,8);f.Controls.Add(foot);if(IsHandleCreated&&Visible)f.ShowDialog(this);
+   }RenderDesk();
+  }
+  internal static double[] Limits(NetProfile p){return new[]{p.MinLiq,p.MinVol,p.MinScore,p.MinCap,p.MaxCap,p.MinAge,p.MaxAge};}
+  internal static NetProfile WithLimits(string name,double[] v){return new NetProfile{Name=name,MinLiq=v[0],MinVol=v[1],MinScore=v[2],MinCap=v[3],MaxCap=v[4],MinAge=v[5],MaxAge=v[6]};}
   internal string DeskSave(DeskWork w,NetRules next){
    if(w.Old)return "A carteira anterior não compra mais, e as regras dela não mudam.";next.Scenario=NetRules.ScenarioOf(next.Start);string why=next.Flaw();if(why!=null)return "Revise os valores: "+why+".";try{Directory.CreateDirectory(Path.GetDirectoryName(w.RulesPath));Atomic(w.RulesPath,js.Serialize(next));}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return e.Message;}
    string before=w.Trader.Cohort;why=w.Trader.Change(next);if(why!=null)return why;w.RulesFault=null;if(w.Trader.Cohort!=before)DiagnosticsLog.Write("redes_regras","rede,antes,depois,regras",w.Trader.Chain,before,w.Trader.Cohort,next.Key());return null;

@@ -18,7 +18,7 @@ namespace BNBIntelligence {
   public const double Together=10; // minutes. Two quotes farther than this do not confirm each other
   public DateTime From;public double Base;public double? BaseLiquidity;public List<PostHorizon> Horizons=new List<PostHorizon>();public int[] Minutes=new int[0];
   // High and Low were seen in two quotes in a row, so one wrong number is never a peak. They are still prices of a quote, and not of a sale.
-  public double? High,HighLiquidity,Low;public DateTime? HighAt,LowAt,LastAt,EmptyAt;public int Readings,Unpriced,EmptyReads;public double LongestGap; // LongestGap in seconds, between two reliable quotes
+  public double? High,HighLiquidity,Low;public DateTime? HighAt,LowAt,LastAt,EmptyAt;public int Readings,Unpriced,EmptyReads;public PostDrop Drop=new PostDrop();public double LongestGap; // LongestGap in seconds, between two reliable quotes
   public double? Last,LastLiquidity,Suspect;public bool Done;
   public static PostTrail Start(DateTime from,double price,double? liquidity,int[] minutes){return new PostTrail{From=from,Base=price,BaseLiquidity=liquidity,Minutes=minutes,LastAt=from,Last=price,LastLiquidity=liquidity};}
   // How late the quote of a horizon may arrive.
@@ -28,7 +28,7 @@ namespace BNBIntelligence {
   public double? HighPct{get{return Percent(High);}}public double? LowPct{get{return Percent(Low);}}
   public DateTime End{get{int last=Minutes.Length==0?0:Minutes.Max();return From.AddMinutes(last+Late(last));}}
   public void Take(PostReading r){
-   if(Done||r.At<=From||LastAt.HasValue&&r.At<LastAt)return;
+   if(Done||r.At<=From||LastAt.HasValue&&r.At<LastAt)return;Drop.See(r,Base,BaseLiquidity);
    if(!r.Price.HasValue){Unpriced++;if(r.Liquidity==0&&++EmptyReads>=2&&!EmptyAt.HasValue)EmptyAt=r.At;return;}
    // Ten times more or less in one step needs a second quote that agrees, unless the liquidity fell with it.
    double step=Last>0?r.Price.Value/Last.Value:1;bool explained=step<=.1&&LastLiquidity>0&&r.Liquidity<=.5*LastLiquidity;
@@ -48,7 +48,7 @@ namespace BNBIntelligence {
    foreach(int m in Minutes)if(At(m)==null&&now>From.AddMinutes(m+Late(m))){Horizons.Add(new PostHorizon{Minutes=m,Why=EmptyAt.HasValue?"mercado sem liquidez":Unpriced>0&&Readings==0?"cotações sem preço confiável":"sem cotação na janela"});changed=true;}
    if(Horizons.Count>=Minutes.Length){Done=changed=true;}return changed;
   }
-  public PostTrail Copy(){var c=(PostTrail)MemberwiseClone();c.Horizons=Horizons.ToList();return c;}
+  public PostTrail Copy(){var c=(PostTrail)MemberwiseClone();c.Horizons=Horizons.ToList();c.Drop=Drop.Copy();return c;}
  }
 
  // One simulated position, from the purchase to a day after the last sale.
@@ -56,7 +56,7 @@ namespace BNBIntelligence {
   public static readonly int[] AfterMinutes={5,15,30,60,240,1440};
   public string Id,Chain,Address,Pair,Dex;public int Rev;public TradeEntry Entry;public List<TradeSale> Sales=new List<TradeSale>();
   // While it was open. In percent over the price of the purchase, and in dollars when it says Net. Null = no quote said it.
-  public double? BestGross,WorstGross,BestNet,WorstNet,LastNet,LowLiquidity;public DateTime? BestGrossAt,WorstGrossAt,BestNetAt,WorstNetAt,LastAt;public int Readings,Unpriced;public double LongestGap;public List<string> Alerts=new List<string>();
+  public double? BestGross,WorstGross,BestNet,WorstNet,LastNet,LowLiquidity;public DateTime? BestGrossAt,WorstGrossAt,BestNetAt,WorstNetAt,LastAt;public int Readings,Unpriced;public double LongestGap;public List<string> Alerts=new List<string>();public PostDrop Drop=new PostDrop();public string Build; // Build = the version of the program that recorded it
   public PostTrail After;public DateTime? Closed,IsolatedAt; // IsolatedAt = since when the wallet counts it as lost, because nobody quotes it. A new price ends it
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex,Chain);}}
   [ScriptIgnore] public string Independent{get{return string.IsNullOrEmpty(Entry.Creator)?Chain+"|"+Address:Chain+"|criador|"+Entry.Creator;}} // two purchases of the same token, or of the same creator, are not two proofs
@@ -72,7 +72,7 @@ namespace BNBIntelligence {
   public static string IdOf(string chain,string wallet,string position){return chain+"|"+wallet+"|"+position;}
   public static PostCase Start(TradeEntry e){var a=e.Asset;TradeTraits.Derive(e.Traits);return new PostCase{Id=IdOf(a.Chain,e.Wallet,e.PositionId),Chain=a.Chain,Address=a.Address,Pair=a.Pair,Dex=a.Dex,Entry=e,LastAt=e.At};}
   public void Take(PostReading r){
-   if(Closed.HasValue){if(After!=null)After.Take(r);return;}if(r.At<Entry.At||LastAt.HasValue&&r.At<LastAt)return;
+   if(Closed.HasValue){if(After!=null)After.Take(r);return;}if(r.At<Entry.At||LastAt.HasValue&&r.At<LastAt)return;Drop.See(r,Entry.Price,Entry.Liquidity);
    if(r.Alert!=null&&!Alerts.Contains(r.Alert)&&Alerts.Count<20)Alerts.Add(r.Alert);if(!r.Price.HasValue){Unpriced++;if(r.Isolated&&!IsolatedAt.HasValue)IsolatedAt=r.At;return;}IsolatedAt=null;
    double gross=(r.Price.Value/Entry.Price-1)*100;LongestGap=Math.Max(LongestGap,(r.At-LastAt.Value).TotalSeconds);LastAt=r.At;Readings++;
    if(!(BestGross>=gross)){BestGross=gross;BestGrossAt=r.At;}if(!(WorstGross<=gross)){WorstGross=gross;WorstGrossAt=r.At;}if(r.Liquidity.HasValue&&!(LowLiquidity<=r.Liquidity))LowLiquidity=r.Liquidity;
@@ -91,13 +91,13 @@ namespace BNBIntelligence {
    double gross=x.Quantity*x.Price,impact=x.Costs!=null&&gross>0?(x.Costs.Impact??0)/gross:0,later=impact>0&&x.Liquidity>0&&h.Liquidity>0?Math.Min(1,impact*ratio*x.Liquidity.Value/h.Liquidity.Value):impact;
    double part=impact<1?Math.Max(0,before*ratio*(1-later)/(1-impact)-fixedCost+deposit):0;return Sales.Where(s=>s!=x).Sum(s=>s.Received)+part-Entry.Spent;
   }
-  public PostCase Copy(){var c=(PostCase)MemberwiseClone();c.Sales=Sales.ToList();c.Alerts=Alerts.ToList();c.After=After==null?null:After.Copy();return c;}
+  public PostCase Copy(){var c=(PostCase)MemberwiseClone();c.Sales=Sales.ToList();c.Alerts=Alerts.ToList();c.Drop=Drop.Copy();c.After=After==null?null:After.Copy();return c;}
  }
 
  // One token that was evaluated and not bought, with what it did in the next 24 hours. The first evaluation is the one that is judged.
  public sealed class PostRefusal {
   public static readonly int[] AfterMinutes={15,60,240,1440};
-  public string Id,Chain,Address,Pair,Dex;public int Rev,Times=1;public TradeRefusal First;public Dictionary<string,int> Rules=new Dictionary<string,int>();public DateTime LastAt;public DateTime? Bought;public bool? AuditedLater;public PostTrail Trail;
+  public string Id,Chain,Address,Pair,Dex;public int Rev,Times=1;public TradeRefusal First;public Dictionary<string,int> Rules=new Dictionary<string,int>();public DateTime LastAt;public DateTime? Bought;public bool? AuditedLater;public PostTrail Trail;public string Build;
   [ScriptIgnore] public AssetKey Asset{get{return new AssetKey(Address,Pair,Dex,Chain);}}
   // Refused by the market or by the cost, in a contract that the audit had approved. Only these say something about a filter: a rise never makes a refused contract safe.
   [ScriptIgnore] public bool Clean{get{return First.Audited==true&&First.Reasons.All(r=>r.Kind!=RefusalKind.Safety&&r.Kind!=RefusalKind.Data);}}
@@ -118,6 +118,7 @@ namespace BNBIntelligence {
   // MostDoubtful = how many refusals without an approved audit are followed at the same time, so that they never take the place of the others. Spare = minutes after a deadline in which the quotes are still close together: a purchase that is simulated later has its own deadline later.
   sealed class State {public int V;public DateTime Saved;public List<PostCase> Cases;public Dictionary<string,int> Hours,Counts;public Dictionary<string,DateTime> Reports;}
   sealed class Waiting {public int V;public List<PostRefusal> Refusals;}
+  public string Build;readonly PostFunnel funnel=new PostFunnel();public PostFunnel FunnelNow(){lock(gate)return funnel.Copy();}
   public readonly string Chain;readonly string folder;readonly object gate=new object();
   readonly Dictionary<string,PostCase> cases=new Dictionary<string,PostCase>(StringComparer.Ordinal);readonly Dictionary<string,PostRefusal> refusals=new Dictionary<string,PostRefusal>(StringComparer.Ordinal); // refusals: by market and cohort, the newest one
   readonly Queue<PostRefusal> past=new Queue<PostRefusal>();readonly Dictionary<string,Dictionary<string,PostReading>> lastKept=new Dictionary<string,Dictionary<string,PostReading>>(StringComparer.Ordinal);
@@ -139,14 +140,14 @@ namespace BNBIntelligence {
   void Write(PostRefusal r){r.Rev++;Line("recusas.ndjson",Js().Serialize(r));dirtyRefusals=true;}
   public void Take(object fact){
    lock(gate){
-    var m=fact as TradeMark;if(m!=null){Quote(m);return;}var e=fact as TradeEntry;if(e!=null){Open(e);return;}var s=fact as TradeSale;if(s!=null){Sold(s);return;}var r=fact as TradeRefusal;if(r!=null){Refused(r);return;}var p=fact as TradePast;if(p!=null)Past(p);
+    var m=fact as TradeMark;if(m!=null){Quote(m);return;}var e=fact as TradeEntry;if(e!=null){Open(e);return;}var s=fact as TradeSale;if(s!=null){Sold(s);return;}var r=fact as TradeRefusal;if(r!=null){funnel.Take(r);dirtyRefusals=true;Refused(r);return;}var f=fact as TradeFound;if(f!=null){funnel.Take(f);dirtyRefusals=true;return;}var p=fact as TradePast;if(p!=null)Past(p);
    }
   }
   void Open(TradeEntry e){
-   string id=PostCase.IdOf(e.Asset.Chain,e.Wallet,e.PositionId);if(cases.ContainsKey(id))return;var c=cases[id]=PostCase.Start(e);Write(c);
+   string id=PostCase.IdOf(e.Asset.Chain,e.Wallet,e.PositionId);if(cases.ContainsKey(id))return;var c=cases[id]=PostCase.Start(e);c.Build=e.Origin==null?Build:null;if(e.Origin==null)funnel.Take(e);Write(c);
    foreach(var r in refusals.Values.Where(r=>!r.Bought.HasValue&&r.Chain==c.Chain&&r.Address==c.Address&&r.First.At<=e.At))r.Bought=e.At;dirtyRefusals=true;Rewatch();
   }
-  void Sold(TradeSale s){PostCase c;if(!cases.TryGetValue(PostCase.IdOf(s.Chain,s.Wallet,s.PositionId),out c)){int v;Counts.TryGetValue("vendas sem compra registrada",out v);Counts["vendas sem compra registrada"]=v+1;dirty=true;return;}if(c.Sell(s)){Write(c);if(c.Done)Rewatch();}}
+  void Sold(TradeSale s){PostCase c;if(!cases.TryGetValue(PostCase.IdOf(s.Chain,s.Wallet,s.PositionId),out c)){int v;Counts.TryGetValue("vendas sem compra registrada",out v);Counts["vendas sem compra registrada"]=v+1;dirty=true;return;}if(c.Sell(s)){if(c.Entry.Origin==null)funnel.Sold(c,s);dirtyRefusals=true;Write(c);if(c.Done)Rewatch();}}
   void Past(TradePast p){
    PostCase c;if(!cases.TryGetValue(PostCase.IdOf(p.Chain,p.Wallet,p.PositionId),out c)||c.Entry.Origin==null||c.Readings>0||c.After!=null&&c.After.Horizons.Count>0)return;
    c.BestGross=p.BestGross;c.WorstGross=p.WorstGross;c.BestNet=p.BestNet;c.WorstNet=p.WorstNet;c.LowLiquidity=p.LowLiquidity;c.BestGrossAt=p.BestGrossAt;c.BestNetAt=p.BestNetAt;c.WorstNetAt=p.WorstNetAt;c.Readings=p.Readings;if(c.After!=null&&!c.After.Done){c.After.Horizons.AddRange(p.After.Where(h=>c.After.Minutes.Contains(h.Minutes)));c.After.EmptyAt=p.EmptyAt;}Write(c);
@@ -155,7 +156,7 @@ namespace BNBIntelligence {
    string key=r.Asset+"|"+r.Cohort;PostRefusal x;Func<string,bool> miss=why=>{int v;Counts.TryGetValue(why,out v);Counts[why]=v+1;dirty=true;return true;};
    if(refusals.TryGetValue(key,out x)&&(!x.Trail.Done||(r.At-x.First.At).TotalHours<EpisodeHours)){x.Again(r);dirtyRefusals=true;return;}
    if(!r.Price.HasValue){miss("recusas sem preço");return;}if(crowded||r.Audited!=true&&doubtful){miss("recusas sem vaga");return;}var open=refusals.Values.Where(z=>!z.Trail.Done).ToArray();crowded=open.Length>=MostOpen;doubtful=open.Count(z=>z.First.Audited!=true)>=MostDoubtful;if(crowded||r.Audited!=true&&doubtful){miss("recusas sem vaga");return;}
-   if(x!=null)Past(x);refusals[key]=x=PostRefusal.Start(r);Write(x);Rewatch();
+   if(x!=null)Past(x);refusals[key]=x=PostRefusal.Start(r);x.Build=Build;Write(x);Rewatch();
   }
   void Past(PostRefusal x){past.Enqueue(x);while(past.Count>KeptRefusals)past.Dequeue();}
 
@@ -225,9 +226,9 @@ namespace BNBIntelligence {
    Damaged=bad;File.Replace(tmp,path,null);compactedTo[name]=new FileInfo(path).Length;
   }
   void Save(bool waiting){
-   string text,path=Path.Combine(folder,waiting?"recusas-andamento.json":"andamento.json");
-   lock(gate){if(!Loaded||!(waiting?dirtyRefusals:dirty))return;if(waiting){dirtyRefusals=false;text=Js().Serialize(new Waiting{V=Schema,Refusals=refusals.Values.ToList()});}else{dirty=false;text=Js().Serialize(new State{V=Schema,Saved=DateTime.UtcNow,Cases=cases.Values.Where(c=>!c.Done).ToList(),Hours=Hours,Counts=Counts,Reports=Reports});}}
-   try{Directory.CreateDirectory(folder);Put(path,text,true);}
+   string text,more=null,path=Path.Combine(folder,waiting?"recusas-andamento.json":"andamento.json");
+   lock(gate){if(!Loaded||!(waiting?dirtyRefusals:dirty))return;if(waiting){dirtyRefusals=false;text=Js().Serialize(new Waiting{V=Schema,Refusals=refusals.Values.ToList()});more=Js().Serialize(funnel.Keep());}else{dirty=false;text=Js().Serialize(new State{V=Schema,Saved=DateTime.UtcNow,Cases=cases.Values.Where(c=>!c.Done).ToList(),Hours=Hours,Counts=Counts,Reports=Reports});}}
+   try{Directory.CreateDirectory(folder);Put(path,text,true);if(more!=null)Put(Path.Combine(folder,PostFunnel.File),more,true);}
    catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;Fault="gravação falhou: "+e.GetType().Name;lock(gate)if(waiting)dirtyRefusals=true;else dirty=true;}
   }
   // The file is always the old one or the new one, never half of it.
@@ -257,7 +258,7 @@ namespace BNBIntelligence {
     var all=new Dictionary<string,PostRefusal>(StringComparer.Ordinal);Action<PostRefusal> hold=r=>{if(!Whole(r)){Damaged++;return;}PostRefusal old;if(all.TryGetValue(r.Id,out old)&&old.Rev>r.Rev)return;r.First.Asset=r.Asset;all[r.Id]=r;};
     foreach(var r in Rows<PostRefusal>("recusas.ndjson"))hold(r);var some=Read<Waiting>("recusas-andamento.json");if(some!=null&&some.Refusals!=null)foreach(var r in some.Refusals)hold(r);
     foreach(var r in all.Values.OrderBy(r=>r.First.At)){string key=r.Asset+"|"+r.First.Cohort;PostRefusal old;if(refusals.TryGetValue(key,out old))Past(old);refusals[key]=r;}
-    Loaded=true;Rewatch();
+    funnel.Load(Read<PostFunnel.State>(PostFunnel.File));Loaded=true;Rewatch();
    }
   }
 

@@ -12,7 +12,7 @@ namespace BNBIntelligence {
   public NetPrice Price(AssetKey k){if(Broken)throw new InvalidOperationException("teste");NetQuote q;if(Chain2!=null&&PriceWhy==null){var c=Chain2(k);return new NetPrice{Quote=c,Price=c.Price,At=c.Received,Origin=c.Origin};}if(PriceWhy!=null||!Quotes.TryGetValue(k.Address,out q))return new NetPrice{Why=PriceWhy??"nunca cotado"};return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};}
   public NetPrice Fresh(AssetKey k){FreshAsked++;return Price(k);}
   public NetPrice Cross(AssetKey k){Crossed++;if(OnCross!=null)OnCross();if(Empty)return new NetPrice{Why="pool vazio",Quote=new NetQuote{Key=k,Origin="cadeia",RealUsd=0,DepthAt=Now(),Received=Now()}};if(CrossWhy!=null)return new NetPrice{Why=CrossWhy};var q=Quotes[k.Address];if(Chain2!=null)return new NetPrice{Quote=q,Price=q.Price,At=q.Received,Origin=q.Origin};return new NetPrice{Quote=q,Price=q.Price*(1+CrossGap/100),At=Now(),Origin="cadeia"};}
-  public NetHealth Health(){return new NetHealth{Working=true,State="procurando"};}
+  public bool Degraded;public NetHealth Health(){return new NetHealth{Working=true,State="procurando",Degraded=Degraded};}
  }
  sealed class FakeSafe:ISafetyDesk {public double? Most;
   public Func<DateTime> Now;public SafetyState State=SafetyState.Approved;public double? BuyTax=0,SellTax=0;public bool Danger,Stuck,Throw;public int Asked;public SafetyVerdict Kept;

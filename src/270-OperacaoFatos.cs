@@ -77,10 +77,18 @@ namespace BNBIntelligence {
   static readonly Fan<object> fan=new Fan<object>("Operações");static int refused;public static string LastFlaw;
   public static int Refused{get{return refused;}}
   public static void Listen(string study,Action<object> hear){fan.Listen(study,hear);}public static void Silence(string study){fan.Silence(study);}
-  public static void Publish(TradeEntry e){Tell(e,Flaw(e));}
+  // What the audit had read until that moment. A verdict that arrived later never completes a decision of before.
+  internal static void Complete(AssetKey asset,DateTime at,Dictionary<string,double?> traits,ref string creator){
+   try{
+    var desk=NetDesks.Safety;if(asset==null||asset.Chain==Chains.Bsc||desk==null||traits==null)return;var v=desk.Last(asset);if(v==null||v.Asset==null||!v.Asset.Equals(asset)||v.KnownAt==DateTime.MinValue||v.KnownAt>at)return;
+    if(string.IsNullOrEmpty(creator)&&!string.IsNullOrEmpty(v.Creator))creator=asset.Chain==Chains.Solana?v.Creator:v.Creator.ToLowerInvariant();
+    foreach(var c in v.Checks??new SafetyCheck[0]){string k=c.Key=="carteiras"?TradeTraits.Top:c.Key=="criador"?TradeTraits.Dev:null;double? old;if(k!=null&&c.Value.HasValue&&Good(c.Value.Value)&&c.KnownAt<=at&&!(traits.TryGetValue(k,out old)&&old.HasValue))traits[k]=c.Value;}
+   }catch(Exception e){DiagnosticsLog.Write("falhas","origem,tipo,detalhe","Operações",e.GetType().Name,"o laudo não completou o registro");}
+  }
+  public static void Publish(TradeEntry e){if(e!=null)Complete(e.Asset,e.At,e.Traits,ref e.Creator);Tell(e,Flaw(e));}
   public static void Publish(TradeMark m){Tell(m,Flaw(m));}
   public static void Publish(TradeSale s){Tell(s,Flaw(s));}
-  public static void Publish(TradeRefusal r){Tell(r,Flaw(r));}
+  public static void Publish(TradeRefusal r){if(r!=null)Complete(r.Asset,r.At,r.Traits,ref r.Creator);Tell(r,Flaw(r));}
   static void Tell(object fact,string flaw){
    try{
     if(flaw==null){fan.Raise(fact);return;}

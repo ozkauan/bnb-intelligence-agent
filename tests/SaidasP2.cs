@@ -8,7 +8,7 @@ namespace BNBIntelligence {
  // Round P2, item 2.3: the exits of BNB with everything as build 529 brings it, and the protection of the clock, which is off. Every number, address and price is invented.
  public partial class MainForm {
   static partial void ExitsP2(Dictionary<string,Action> to,FakeNet net){
-   to.Add("p2 saidas bnb relogio",()=>LaneProgram(net,ExitClock));to.Add("p2 saidas bnb memoria",ExitLedger);to.Add("p2 saidas bnb fonte",()=>LaneProgram(net,ExitSource));to.Add("p2 saidas bnb parcial",()=>LaneProgram(net,ExitPartial));to.Add("p2 saidas redes tempos",ExitTimes);to.Add("p2 ciclo limite do contrato",ContractMost);
+   to.Add("p2 saidas bnb relogio",()=>LaneProgram(net,ExitClock));to.Add("p2 saidas bnb memoria",ExitLedger);to.Add("p2 saidas bnb fonte",()=>LaneProgram(net,ExitSource));to.Add("p2 saidas bnb parcial",()=>LaneProgram(net,ExitPartial));to.Add("p2 saidas redes tempos",ExitTimes);to.Add("p2 ciclo limite do contrato",ContractMost);to.Add("p2 ciclo nos degradados",NodesDown);
   }
   // A quote that arrived when the clock of the computer was ten minutes ahead of the one of now.
   static void Ahead(MainForm f,double price,TimeSpan jump){
@@ -63,6 +63,12 @@ namespace BNBIntelligence {
    var rows=CsvFile.Rows(new StringReader(QLog("redes_saidas_tempos").TrimStart('\uFEFF'))).ToArray();Check(rows.Length==2,c+": uma linha por venda: "+rows.Length);Func<string,string> of=k=>{int i=Array.FindIndex(rows[0],x=>x.TrimStart('\uFEFF')==k);Check(i>=0,"coluna "+k);return rows[1][i];};Func<string,double> num=k=>double.Parse(of(k),CultureInfo.InvariantCulture);
    Check(of("rede")==c&&of("posicao")==h.Position.Id&&of("motivo").Contains("Stop"),"quem e por que");Near(num("sem_ver_o_preco_s"),30,"30 s sem preco novo ficam com a fonte");Near(num("idade_da_informacao_s"),0,"a informacao era do momento");Near(num("decisao_ate_venda_s"),0,"e a venda saiu na mesma passada");
    Check(num("resultado_anterior_pct")>-15&&num("resultado_violacao_pct")<-40,"antes ainda nao era o stop, e depois ja era: "+of("resultado_anterior_pct")+" e "+of("resultado_violacao_pct"));DiagnosticsLog.Close();
+  });}
+  // The nodes of one network stop: nothing is bought there, also what was already being confirmed, and what is held goes on being sold.
+  static void NodesDown(){foreach(var c in StudiesP2.Networks)Desk2((d,facts)=>{
+   var w=new DeskWorld(c,Path.Combine(d,"a"),facts);w.Scan.Degraded=true;var v=w.Buy();Check(v.Held.Length==0&&v.Block!=null&&v.Block.Contains("nós"),c+": degradada nao compra, e diz por que: "+v.Block);w.Scan.Degraded=false;Check(w.Buy().Held.Length==1,"os nos voltam e a rede compra");
+   w.Scan.Degraded=true;w.Buy();Check(w.At(.5).Held.Length==0&&w.Desk.View().Sales.Length==1,"a posicao sai mesmo com os nos parados");
+   var x=new DeskWorld(c,Path.Combine(d,"b"),facts);int i=0;for(;i<7&&x.Desk.View().Watching.Length==0;i++){x.Now(x.Token);x.Desk.EntryStep(true);x.Pass(10);}Check(x.Desk.View().Watching.Length==1,"em confirmacao");x.Scan.Degraded=true;for(i=0;i<7;i++){x.Now(x.Token);x.Desk.EntryStep(true);x.Pass(10);}Check(x.Desk.View().Held.Length==0,"a confirmacao nao passa por cima do bloqueio");
   });}
   // A limit of one transaction or of one wallet, read in the contract, smaller than what the entry buys.
   static void ContractMost(){foreach(var c in StudiesP2.Networks)Desk2((d,facts)=>{
