@@ -7,13 +7,13 @@ namespace BNBIntelligence {
  // Every transfer of a young token, from the block in which it was created. Whole = what was created is the supply of now, so no holder is missing.
  public sealed class EvmLedger {
   public const string Transfer="0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",Zero="0x0000000000000000000000000000000000000000",Dead="0x000000000000000000000000000000000000dead";
-  public sealed class Row {public string From,To,Tx;public long Block;public double Units;}
+  public sealed class Row {public string From,To,Tx;public long Block;public int Index;public double Units;}
   public readonly List<Row> Rows=new List<Row>();public readonly Dictionary<string,double> Owners=new Dictionary<string,double>(StringComparer.Ordinal);public string FirstOwner;
   // null = one event does not have the form of a transfer of this kind of token.
   public static EvmLedger Read(IEnumerable<ChainLog> logs){
    var l=new EvmLedger();foreach(var e in logs){
     if(e.Topics.Length!=3||e.Topics[0]!=Transfer)return null;string from=ChainWord.Address(e.Topics[1]),to=ChainWord.Address(e.Topics[2]);double? n=ChainWord.Number(e.Data);if(from==null||to==null||!n.HasValue)return null;
-    l.Rows.Add(new Row{From=from,To=to,Units=n.Value,Tx=e.Tx,Block=e.Block});l.Add(from,-n.Value);l.Add(to,n.Value);if(l.FirstOwner==null&&from==Zero&&n>0)l.FirstOwner=to;}return l;
+    l.Rows.Add(new Row{From=from,To=to,Units=n.Value,Tx=e.Tx,Block=e.Block,Index=e.Index});l.Add(from,-n.Value);l.Add(to,n.Value);if(l.FirstOwner==null&&from==Zero&&n>0)l.FirstOwner=to;}return l;
   }
   void Add(string who,double n){double was;Owners.TryGetValue(who,out was);Owners[who]=was+n;}
   public double Of(string who){double n;return who!=null&&Owners.TryGetValue(who,out n)?Math.Max(0,n):0;}
@@ -22,13 +22,13 @@ namespace BNBIntelligence {
 
  // Ethereum. The chain says who holds and who can take the liquidity. GoPlus and Honeypot.is say what the code of the contract allows, which the public nodes do not tell.
  public sealed class EthereumSafety {
-  public const string Rules="eth-1",FactoryV2="0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f",FactoryV3="0x1f98431c8ad98523631ae4a59f267346ea31f984",ManagerV3="0xc36442b4a4522e871399cd717abdd847ab11fe88";
+  public const string Rules="eth-2",FactoryV2="0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f",FactoryV3="0x1f98431c8ad98523631ae4a59f267346ea31f984",ManagerV3="0xc36442b4a4522e871399cd717abdd847ab11fe88";
   public const string PoolsV4="0x000000000004444c5dc75cb358380d2e3de08a90",ManagerV4="0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",ViewV4="0x7ffe42c4a5deea5b0fec41c94c136cf115597227"; // developers.uniswap.org, deployments, 12/2026
   public const string MintV3="0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde",MoreV3="0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f",ChangeV4="0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec";
   const string ImplementationSlot="0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",AdminSlot="0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103";
   // Window = blocks of events that the first public node answers without a key, about 33 hours. A token older than that cannot be proved here, and waits.
   public const int Window=9900,RecentBlocks=100,StaleSeconds=120,MostPositions=12;public const double EmptyLp=10000;
-  static readonly string[] plan={"formato=Formato do mercado","contrato=Contrato do token","troca=Contrato substituível","pausa=Transferências pausadas","poderes=Poderes do dono","venda=Venda permitida","imposto=Imposto do token","taxa=Taxa do mercado","liquidez=Liquidez presa","vendas=Vendas recentes","carteiras=Dez maiores carteiras","criador=Saldo do criador","iguais=Carteiras com saldo igual","transferencias=Padrão das compras"};
+  static readonly string[] plan={"formato=Formato do mercado","contrato=Contrato do token","troca=Contrato substituível","pausa=Transferências pausadas","poderes=Poderes do dono","venda=Venda permitida","limites=Limites por carteira e por transação","historico=Histórico do criador","imposto=Imposto do token","taxa=Taxa do mercado","liquidez=Liquidez presa","vendas=Vendas recentes","carteiras=Dez maiores carteiras","criador=Saldo do criador","iguais=Carteiras com saldo igual","transferencias=Padrão das compras"};
   readonly SafetyAccess access;readonly Dictionary<string,DateTime> big;SafetySheet s;AssetKey key;NetQuote quote;long block;NetValues read;
   string kind,market,token0,token1;double supply;double? tick,active,poolFee; // market = the contract that holds the tokens of the pool
   public EthereumSafety(SafetyAccess access,Dictionary<string,DateTime> big){this.access=access;this.big=big;}
@@ -63,7 +63,8 @@ namespace BNBIntelligence {
   bool Contract(){
    var r=At(ChainAsk.Code(key.Address),Call(key.Address,"0x18160ddd"),Call(key.Address,"0x8da5cb5b"),Call(key.Address,"0x5c975abb"),new ChainAsk{Method="eth_getStorageAt",Args=new object[]{key.Address,ImplementationSlot}},new ChainAsk{Method="eth_getStorageAt",Args=new object[]{key.Address,AdminSlot}});read=r;
    var wallet=r.Ok?Wallet(r.Values[0]):null;if(!wallet.HasValue){s.Doubt("contrato",SafetyAccess.Why(r,0),r,block);return false;}if(wallet.Value){s.Fail("contrato","não há contrato neste endereço",r,block,null,true,true);return true;}
-   double? n=ChainWord.Number(r.Values[1]);if(!(n>0)){s.Doubt("contrato","o contrato não informa a oferta",r,block);return false;}supply=n.Value;owner=ChainWord.Address(r.Values[2]);
+   double? n=ChainWord.Number(r.Values[1]);if(!(n>0)){s.Doubt("contrato","o contrato não informa a oferta",r,block);return false;}supply=n.Value;owner=ChainWord.Address(r.Values[2]);access.Left.Block=block;access.Left.Supply=supply;
+   foreach(var w in new[]{access.Past.Code(key,(string)r.Values[0]),access.Past.Supply(key,supply),owner==null?null:access.Past.Owner(key,Gone(owner))})if(w!=null)s.Moved(w,r,block,true);
    if(Late(r,3))s.Doubt("pausa",SafetyAccess.Why(r,3),r,block);else{double? p=ChainWord.Number(r.Values[3]);if(p==1)s.Fail("pausa","as transferências estão pausadas",r,block,null,true,true);else if(p==0)s.Pass("pausa","não estão pausadas",r,block);else if(ChainWord.Count(r.Values[3])==0)s.Pass("pausa","o contrato não tem essa função com o nome comum",r,block);else s.Doubt("pausa","resposta inesperada",r,block);}
    string a=ChainWord.Address(r.Values[4]),b=ChainWord.Address(r.Values[5]);if(a==null||b==null)s.Doubt("troca","os endereços de substituição não foram lidos",r,block);else if(!Gone(a)||!Gone(b))s.Fail("troca","o código do token pode ser trocado",r,block);
    else proxyRead=r;return true;
@@ -93,19 +94,32 @@ namespace BNBIntelligence {
   static readonly Dictionary<string,string> words=new Dictionary<string,string>{{"transfer_pausable","pausar as transferências"},{"slippage_modifiable","mudar o imposto"},{"personal_slippage_modifiable","mudar o imposto de uma carteira"},{"owner_change_balance","mudar saldos"},{"can_take_back_ownership","voltar a ser dono"},{"hidden_owner","agir como dono oculto"},{"selfdestruct","destruir o contrato"},{"is_mintable","criar unidades"},{"is_blacklisted","bloquear carteiras"}};
   static string Said(IEnumerable<string> names){return string.Join(", ",names.Select(x=>words[x]));}
   object Said(){
-   var j=access.Web("https://"+SafetySources.GoPlus+"/api/v1/token_security/1?contract_addresses="+key.Address);var v=j.Ok?SafeJson.V(j.Json,"result",key.Address) as Dictionary<string,object>:null;if(v==null){string why=j.Ok?"a GoPlus ainda não analisou este token":SafetyAccess.Why(j);foreach(var k in new[]{"poderes","venda","imposto"})s.Doubt(k,why,j);if(proxyRead!=null)s.Doubt("troca",why,j);if(!s.Known("contrato"))s.Doubt("contrato",why,j);return null;}
-   web=j;var open=SafeJson.Flag(v,"is_open_source");if(open==true)s.Pass("contrato","código publicado",j);else if(open==false)s.Fail("contrato","o código não foi publicado, e ninguém pode conferir o que ele faz",j);else s.Doubt("contrato","a fonte não informou se o código foi publicado",j);
+   var j=access.Web("https://"+SafetySources.GoPlus+"/api/v1/token_security/1?contract_addresses="+key.Address);var v=j.Ok?SafeJson.V(j.Json,"result",key.Address) as Dictionary<string,object>:null;if(v==null){string why=j.Ok?"a GoPlus ainda não analisou este token":SafetyAccess.Why(j);foreach(var k in new[]{"poderes","venda","limites","historico","imposto"})s.Doubt(k,why,j);if(proxyRead!=null)s.Doubt("troca",why,j);if(!s.Known("contrato"))s.Doubt("contrato",why,j);return null;}
+   web=j;string maker=Chains.Address(Chains.Ethereum,SafeJson.S(v,"creator_address"));if(maker!=null&&!Gone(maker))s.Creator=access.Left.Creator=maker;access.Left.Market=market;var open=SafeJson.Flag(v,"is_open_source");if(SafeJson.Flag(v,"is_airdrop_scam")==true||SafeJson.S(v,"fake_token","value")=="1")s.Fail("contrato","a GoPlus marca este token como golpe ou imitação de outro",j);else if(open==true)s.Pass("contrato","código publicado",j);else if(open==false)s.Fail("contrato","o código não foi publicado, e ninguém pode conferir o que ele faz",j);else s.Doubt("contrato","a fonte não informou se o código foi publicado",j);
    var proxy=SafeJson.Flag(v,"is_proxy");if(proxy==true)s.Fail("troca","o código do token pode ser trocado",j);else if(proxy==false&&proxyRead!=null)s.Pass("troca","nenhum indício de que o código possa ser trocado",j,block);else if(proxyRead!=null)s.Doubt("troca","a fonte não informou",j);
    // Without an owner, the powers that only the owner has are over. The others are refused always, as in BNB Chain.
    bool nobody=owner!=null&&Gone(owner);var bad=never.Where(x=>SafeJson.Flag(v,x)==true).Concat(nobody?new string[0]:live.Where(x=>SafeJson.Flag(v,x)==true)).ToArray();var missing=never.Concat(live).Where(x=>!SafeJson.Flag(v,x).HasValue).ToArray();
-   if(bad.Length>0)s.Fail("poderes","alguém pode "+Said(bad),j);else if(missing.Length>0)s.Doubt("poderes","a fonte não informou se alguém pode "+Said(missing),j);else s.Pass("poderes",nobody?"o contrato não tem dono":"nenhum poder perigoso apontado",j);
+   if(bad.Length>0)s.Fail("poderes","alguém pode "+Said(bad),j);else if(missing.Length>0)s.Doubt("poderes","a fonte não informou se alguém pode "+Said(missing),j);else s.Pass("poderes",nobody?"sem dono na cadeia, e a fonte não aponta dono oculto nem retomada do contrato":"nenhum poder perigoso apontado",j);Limits(v,nobody,j);
+   var same=SafeJson.N(v,"honeypot_with_same_creator");if(same>0)s.Fail("historico","quem criou este token já criou um honeypot, pela GoPlus",j);else if(same==0)s.Pass("historico","a GoPlus não aponta honeypot do mesmo criador",j);else s.Doubt("historico","a fonte não informou se o criador já fez um honeypot",j);
    // A sale that the quote shows in the last minutes contradicts the claim that nobody sells: then the position leaves by the price, and is not written off.
    var honey=SafeJson.Flag(v,"is_honeypot");var stuck=SafeJson.Flag(v,"cannot_sell_all");if(honey==true||stuck==true)s.Fail("venda",honey==true?"a venda falha (honeypot)":"não é possível vender tudo",j,0,null,true,honey==true&&!(quote!=null&&quote.Sells5>0));else if(honey==false&&stuck==false)s.Pass("venda","a GoPlus não aponta bloqueio de venda",j);else s.Doubt("venda","a fonte não informou se a venda funciona",j);
    // Before it finds the market, GoPlus answers zero to the taxes. That zero was not measured, so it only counts when this exact market is in its list.
    bool mine=SafeJson.Flag(v,"is_in_dex")==true&&SafeJson.A(SafeJson.V(v,"dex")).Any(d=>string.Equals(SafeJson.S(d,"pair"),key.Pair,StringComparison.OrdinalIgnoreCase));double? buy=SafeJson.N(v,"buy_tax")*100,sell=SafeJson.N(v,"sell_tax")*100;
-   if(mine)SafetyMath.TaxCheck(s,buy,sell,j);else s.Doubt("imposto","a GoPlus ainda não mediu este mercado",j);return v;
+   if(mine){SafetyMath.TaxCheck(s,buy,sell,j);string rose=buy>=0&&sell>=0?access.Past.Tax(key,Math.Max(buy.Value,sell.Value)):null;if(rose!=null)s.Moved(rose,j,0,false);}else s.Doubt("imposto","a GoPlus ainda não mediu este mercado",j);return v;
   }
   NetResult web;
+
+  // ---- Who may operate, and how much. A list, a wait or a limit that the owner can change serves to keep the buyer inside.
+  static readonly string[] limits={"0x7d1db4a5","0xc8c8ebe4","0xc3f70b52","0x8c0b5e22","0xf8b45b05","0x8f9a55c0","0xaa4bde28","0x6c0a24eb","0x82247ec0","0x8f3fa860"}; // _maxTxAmount, maxTransactionAmount, maxTransaction, maxTxAmount, maxWallet, _maxWalletSize, maxWalletAmount, _maxWalletAmount, _maxWallet, maxWalletSize
+  void Limits(object v,bool nobody,NetResult j){
+   Func<string,bool?> f=k=>SafeJson.Flag(v,k);var missing=new[]{"cannot_buy","is_whitelisted","is_anti_whale","anti_whale_modifiable","trading_cooldown"}.Where(k=>!f(k).HasValue).ToArray();
+   string no=f("cannot_buy")==true?"a compra está bloqueada":f("trading_cooldown")==true?"o contrato obriga a esperar entre operações, e a saída pode ser barrada":!nobody&&f("is_whitelisted")==true?"o dono escolhe carteiras com tratamento especial":!nobody&&f("anti_whale_modifiable")==true?"o dono pode mudar o limite por transação ou por carteira":null;
+   if(no!=null){s.Fail("limites",no,j);return;}if(missing.Length>0){s.Doubt("limites","a fonte não informou: "+string.Join(", ",missing),j);return;}if(f("is_anti_whale")==false){s.Pass("limites","a GoPlus não aponta lista, espera nem limite por operação",j);return;}if(access.Holding){s.Doubt("limites","há limite por operação, não lido de novo na posição",j);return;}
+   // There is a limit that nobody can change. The number is in the contract, and the cycle compares it with what it would buy: each scenario has its own entry.
+   var r=At(new[]{Call(key.Address,"0x313ce567")}.Concat(limits.Select(x=>Call(key.Address,x))).ToArray());double? dec=r.Ok?ChainWord.Number(r.Values[0]):null;if(!r.Ok||!(dec>=0&&dec<=36)){s.Doubt("limites",r.Ok?"há um limite por operação, e as casas decimais não foram lidas":SafetyAccess.Why(r),r,block);return;}
+   var late=Enumerable.Range(1,limits.Length).Where(i=>Late(r,i)).ToArray();var said=r.Values.Skip(1).Where(x=>ChainWord.Count(x)==1).Select(x=>ChainWord.Number(x)).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();if(late.Length>0){s.Doubt("limites",SafetyAccess.Why(r,late[0]),r,block);return;}if(said.Length==0){s.Doubt("limites","há um limite por operação com nome desconhecido, e o valor não foi lido",r,block);return;}
+   double least=said.Min(),share=Math.Min(100,100*least/supply);if(!(least>0)){s.Doubt("limites","o limite por operação lido é zero, que pode ser um bloqueio ou um limite desligado",r,block);return;}s.Most=least/Math.Pow(10,dec.Value);s.Pass("limites","limite fixo de "+SafetyMath.Pct(share)+" da oferta por operação ou carteira. O ciclo confere se a entrada cabe",r,block,share);
+  }
 
   // ---- Who can take the liquidity away.
   static DateTime? End(object detail){
@@ -162,7 +176,7 @@ namespace BNBIntelligence {
    DateTime until;lock(big)if(big.TryGetValue(key.Address,out until)&&DateTime.UtcNow<until){Doubts("transferências demais para uma só leitura desta fonte",null);return;}
    NetValues r;var rows=Logs(key.Address,First,block,out r,EvmLedger.Transfer);if(rows==null){if(r.Why!=null&&r.Why.IndexOf("grande demais",StringComparison.Ordinal)>=0)lock(big)big[key.Address]=DateTime.UtcNow.AddMinutes(60);Doubts(SafetyAccess.Why(r,0),r);return;}
    var l=EvmLedger.Read(rows);if(l==null||!l.Whole(supply)){Doubts("o token é mais antigo que os eventos disponíveis, ou os saldos não seguem os eventos",r);return;}
-   string creator=Chains.Address(Chains.Ethereum,SafeJson.S(said,"creator_address"));var skip=new HashSet<string>(StringComparer.Ordinal){market,EvmLedger.Zero,EvmLedger.Dead};
+   access.Left.Ledger=l;string creator=Chains.Address(Chains.Ethereum,SafeJson.S(said,"creator_address"));var skip=new HashSet<string>(StringComparer.Ordinal){market,EvmLedger.Zero,EvmLedger.Dead};
    var shares=l.Owners.Where(x=>!skip.Contains(x.Key)&&x.Value>0).OrderByDescending(x=>x.Value).ToArray();var ten=shares.Take(10).Select(x=>x.Key).ToArray();var makers=new[]{creator,l.FirstOwner}.Where(x=>x!=null&&!skip.Contains(x)).Distinct().ToArray();
    // The balance that the contract says must be the one of the events. A contract that lies in one of them is caught here.
    var ask=ten.Concat(makers).Concat(new[]{market}).Distinct().ToArray();var b=At(ask.Select(a=>Call(key.Address,"0x70a08231"+Word(a))).ToArray());if(!b.Ok){Doubts(SafetyAccess.Why(b),b);return;}double gap=0;var now=new Dictionary<string,double>(StringComparer.Ordinal);for(int i=0;i<ask.Length;i++){double? n=ChainWord.Number(b.Values[i]);if(!n.HasValue){Doubts(SafetyAccess.Why(b,i),b);return;}now[ask[i]]=100*n.Value/supply;gap+=Math.Abs(now[ask[i]]-100*l.Of(ask[i])/supply);}
