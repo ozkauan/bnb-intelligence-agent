@@ -6,11 +6,12 @@ using System.Linq;
 namespace BNBIntelligence {
  // The limits, written before any result existed. Every hypothesis keeps the seal of the ones it was written with, and other limits can't judge it later. None of them comes from data of the project.
  public static class IdeaRules {
-  public const int Version=1,Learn=30,LearnDays=3,Changed=10,Open=3,Sample=60,Days=7,DayCap=50,Deadline=45,Settle=26;public const double Alpha=.05,Missing=20,Drift=5,Hint=.10,TraitKnown=.8;
+  public const int Version=2,Learn=30,LearnDays=3,Changed=10,Check=15,CheckDays=2,CheckChanged=5,Open=3,Sample=60,Days=7,DayCap=50,Deadline=45,Settle=26;public const double Alpha=.05,Missing=20,Drift=5,Hint=.10,TraitKnown=.8;
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
-  // Learn = independent contracts already finished before a hypothesis may be written. Sample and Days = what its own test needs, only with opportunities that begin later. DayCap = the first ones of each day that count.
+  // Three periods, in the order of time. Development chooses the question and its number. Validation, later and never used to choose, has to agree. The test only has opportunities that begin after the hypothesis was written.
+  // Learn = independent contracts already finished that development needs. Check = the ones of validation, which begin after the last of development could still be open. Sample and Days = what its own test needs, only with opportunities that begin later. DayCap = the first ones of each day that count.
   // Deadline = days. Settle = hours that the last opportunity has to finish. Missing = percent without an answer. Drift = points between the Shadow and the paper position. Hint = one-sided error accepted only to choose what is worth testing.
-  public static readonly string Seal=Version+"-"+History.Hash(string.Join("|",new object[]{Version,Learn,LearnDays,Changed,Open,Sample,Days,DayCap,Deadline,Settle,Alpha,Missing,Drift,Hint,TraitKnown,IdeaRun.Hole,IdeaRun.Wait}.Select(x=>Convert.ToString(x,Inv))),10);
+  public static readonly string Seal=Version+"-"+History.Hash(string.Join("|",new object[]{Version,Learn,LearnDays,Changed,Check,CheckDays,CheckChanged,Open,Sample,Days,DayCap,Deadline,Settle,Alpha,Missing,Drift,Hint,TraitKnown,IdeaRun.Hole,IdeaRun.Wait}.Select(x=>Convert.ToString(x,Inv))),10);
   // Each hypothesis of a network is one more look at the same market. The error of all of them together stays under 5%, however many are written, and the count never starts again.
   public static double AlphaOf(int attempt){return Alpha/(attempt*(attempt+1.0));}
  }
@@ -50,8 +51,8 @@ namespace BNBIntelligence {
  }
 
  // One candidate looked at in the past, with the numbers that made it interesting. It proves nothing: it was chosen because it looked good.
- public sealed class IdeaHint {public IdeaChange Change;public IdeaTally Past;public string Evidence="";}
- public sealed class IdeaDraft {public int Cases,Contracts,Days,Tried;public string Why="";public List<IdeaHint> Hints=new List<IdeaHint>();} // Why = what is missing when nothing can be written
+ public sealed class IdeaHint {public IdeaChange Change;public IdeaTally Past,Later;public string Evidence="";}
+ public sealed class IdeaDraft {public int Cases,Contracts,Days,Tried,Failed;public string Why="";public List<IdeaHint> Hints=new List<IdeaHint>();} // Why = what is missing when nothing can be written
 
  // Writes hypotheses from what already happened. The questions are a fixed list; the past only says which of them are worth a test, and the test never uses that past.
  public static class IdeaMaker {
@@ -69,7 +70,10 @@ namespace BNBIntelligence {
    var all=new List<IdeaChange>();Action<IdeaKind,double> add=(k,v)=>all.Add(new IdeaChange{Kind=k,Value=Math.Round(v,4)});
    foreach(double k in new[]{.5,.75,1.5})add(IdeaKind.Stop,Math.Min(95,s.Stop*k));foreach(double k in new[]{.5,1.5,2})add(IdeaKind.Target,s.TakeProfit*k);
    if(s.Dynamic){foreach(double k in new[]{.5,1.5,2})add(IdeaKind.Trail,s.Trail*k);foreach(double v in new[]{0,.25,.75,1.0})if(Math.Abs(v-s.Share)>1e-9)add(IdeaKind.Share,v);}
-   foreach(double k in new[]{.25,.5})add(IdeaKind.Minutes,Math.Max(1,Math.Round(s.Minutes*k)));add(IdeaKind.Delay,30);add(IdeaKind.Delay,120);add(IdeaKind.Early,0);
+   foreach(double k in new[]{.25,.5})add(IdeaKind.Minutes,Math.Max(1,Math.Round(s.Minutes*k)));foreach(double k in new[]{.25,.5})add(IdeaKind.Stale,Math.Max(1,Math.Round(s.Minutes*k)));
+   // The liquidity may only be asked to protect sooner than the rule in use, never later. What protects a gain begins before the target, where today nothing does.
+   foreach(double v in new[]{20.0,35})add(IdeaKind.Fall,v);foreach(double v in new[]{20.0,35})add(IdeaKind.Drain,v);foreach(double k in new[]{1.0/3,2.0/3}){add(IdeaKind.Guard,s.TakeProfit*k);add(IdeaKind.Lead,s.TakeProfit*k);}
+  add(IdeaKind.Delay,30);add(IdeaKind.Delay,120);add(IdeaKind.Early,0);
    foreach(double k in new[]{1.0/3,.25})add(IdeaKind.Cost,s.TakeProfit*k);foreach(double k in new[]{2.0,5})add(IdeaKind.Amount,s.Amount*k);
    foreach(var name in bought.SelectMany(c=>c.Traits.Keys).Distinct(StringComparer.Ordinal).OrderBy(n=>n,StringComparer.Ordinal)){
     var known=bought.Select(c=>c.Trait(name)).Where(v=>v.HasValue).Select(v=>v.Value).OrderBy(v=>v).ToArray();if(known.Length<IdeaRules.Learn||known.Length<bought.Length*IdeaRules.TraitKnown||known[0]==known[known.Length-1])continue;
@@ -77,21 +81,32 @@ namespace BNBIntelligence {
    }
    foreach(var g in refused.Where(c=>c.Safe&&c.Reasons.Length==1&&!Rejections.Protects(c.Reasons[0])).GroupBy(c=>c.Reasons[0],StringComparer.Ordinal).OrderBy(g=>g.Key,StringComparer.Ordinal))all.Add(new IdeaChange{Kind=IdeaKind.Allow,Name=g.Key});return all;
   }
+  // Development and validation of one list, by time. Validation begins only when the last position of development could not be open anymore, so no price is in both.
+  public static bool Split(IdeaCase[] all,int minutes,out IdeaCase[] learn,out IdeaCase[] check){
+   all=all.OrderBy(c=>c.At).ThenBy(c=>c.Id,StringComparer.Ordinal).ToArray();int n=Math.Max(IdeaRules.Learn,all.Length*2/3);learn=all.Take(n).ToArray();check=new IdeaCase[0];if(learn.Length<IdeaRules.Learn)return false;
+   var end=learn.Max(c=>c.At.AddMinutes(Math.Max(minutes,c.MaxMinutes)));check=all.Skip(n).Where(c=>c.At>end).ToArray();return check.Length>=IdeaRules.Check&&learn.Select(c=>c.At.Date).Distinct().Count()>=IdeaRules.LearnDays&&check.Select(c=>c.At.Date).Distinct().Count()>=IdeaRules.CheckDays;
+  }
   // asked = what was already written for these rules. A question is not repeated until luck answers it.
   public static IdeaDraft Of(IEnumerable<IdeaCase> cases,IdeaSettings s,IdeaDesk desk,IEnumerable<string> asked,int room){
-   var mine=cases.Where(c=>c.Chain==s.Chain&&c.Cohort==s.Cohort&&c.Ended).ToArray();var bought=Newest(First(mine.Where(c=>c.Entered)));var refused=First(mine.Where(c=>!c.Entered));
-   var d=new IdeaDraft{Cases=mine.Length,Contracts=bought.Length,Days=bought.Select(c=>c.At.Date).Distinct().Count()};var seen=new HashSet<string>(asked??new string[0],StringComparer.Ordinal);var found=new List<IdeaHint>();
-   foreach(var v in Questions(s,bought,refused)){
-    var of=v.Kind==IdeaKind.Allow?Newest(First(mine.Where(v.Asks))):bought;if(of.Length<IdeaRules.Learn||of.Select(c=>c.At.Date).Distinct().Count()<IdeaRules.LearnDays)continue;d.Tried++;if(seen.Contains(v.Family))continue;
-    var t=IdeaTally.Of(of.Select(c=>IdeaPair.Of(c,v,s,desk,Later(c,mine))),IdeaRules.Hint);if(t.Pairs<IdeaRules.Learn||t.Changed<IdeaRules.Changed||t.Missing>IdeaRules.Missing||!(t.Low>0)||!(t.Worse>0))continue;
-    found.Add(new IdeaHint{Change=v,Past=t,Evidence=Tell(v,t,of,s,desk)});
+   var mine=cases.Where(c=>c.Chain==s.Chain&&c.Cohort==s.Cohort&&c.Ended).ToArray();var bought=Newest(First(mine.Where(c=>c.Entered)));var refused=First(mine.Where(c=>!c.Entered));IdeaCase[] learn,check;bool ready=Split(bought,s.Minutes,out learn,out check);
+   var d=new IdeaDraft{Cases=mine.Length,Contracts=bought.Length,Days=bought.Select(c=>c.At.Date).Distinct().Count()};var seen=new HashSet<string>(asked??new string[0],StringComparer.Ordinal);var found=new List<IdeaHint>();var checks=new Dictionary<IdeaHint,IdeaCase[]>();
+   // The limits of each question come from development too: a number taken from the later part would have seen it.
+   foreach(var v in Questions(s,ready?learn:new IdeaCase[0],refused)){
+    var of=learn;var after=check;if(v.Kind==IdeaKind.Allow){if(!Split(Newest(First(mine.Where(v.Asks))),s.Minutes,out of,out after))continue;}else if(!ready)continue;d.Tried++;if(seen.Contains(v.Family))continue;
+    var t=Look(of,v,s,desk,mine);if(t.Pairs<IdeaRules.Learn||t.Changed<IdeaRules.Changed||t.Missing>IdeaRules.Missing||!(t.Low>0)||!(t.Worse>0))continue;
+    var h=new IdeaHint{Change=v,Past=t};checks[h]=after;found.Add(h);h.Evidence=Tell(v,t,of,s,desk);
    }
-   if(d.Tried==0)d.Why="Faltam operações encerradas para escrever uma hipótese: "+d.Contracts+" de "+IdeaRules.Learn+" contratos, em "+d.Days+" de "+IdeaRules.LearnDays+" dias.";
-   else if(found.Count==0)d.Why="Nenhuma das "+d.Tried+" perguntas examinadas mostrou diferença que valha um teste.";
-   d.Hints=found.OrderByDescending(h=>h.Past.Low).ThenBy(h=>h.Change.Key,StringComparer.Ordinal).GroupBy(h=>h.Change.Family,StringComparer.Ordinal).Select(g=>g.First()).Take(Math.Max(0,room)).ToList();return d;
+   // One question for each subject goes to validation, and only once. Who fails there is not replaced by the second best of the same subject.
+   foreach(var h in found.OrderByDescending(h=>h.Past.Low).ThenBy(h=>h.Change.Key,StringComparer.Ordinal).GroupBy(h=>h.Change.Family,StringComparer.Ordinal).Select(g=>g.First())){
+    if(d.Hints.Count>=room)break;var after=checks[h];var t=h.Later=Look(after,h.Change,s,desk,mine);if(t.Pairs<IdeaRules.Check||t.Changed<IdeaRules.CheckChanged||t.Missing>IdeaRules.Missing||!(t.Diff>0)||!(t.Worse>0)){d.Failed++;continue;}
+    h.Evidence+=" Na validação, com "+t.Pairs+" contratos posteriores, de "+after[0].At.ToString("dd/MM",Pt)+" a "+after[after.Length-1].At.ToString("dd/MM",Pt)+", a diferença foi de "+Sign(t.Diff)+" pontos.";d.Hints.Add(h);
+   }
+   int need=IdeaRules.Learn+IdeaRules.Check;if(d.Tried==0)d.Why="Faltam operações encerradas para escrever uma hipótese: "+d.Contracts+" de "+need+" contratos, em "+d.Days+" de "+(IdeaRules.LearnDays+IdeaRules.CheckDays)+" dias. Os mais antigos servem para desenvolver, e os seguintes, para validar.";
+   else if(d.Hints.Count==0&&room>0)d.Why=found.Count==0?"Nenhuma das "+d.Tried+" perguntas examinadas mostrou diferença que valha um teste.":"Das "+d.Tried+" perguntas examinadas, "+d.Failed+" pareciam boas no desenvolvimento e falharam na validação.";return d;
   }
+  static IdeaTally Look(IdeaCase[] of,IdeaChange v,IdeaSettings s,IdeaDesk desk,IdeaCase[] all){return IdeaTally.Of(of.Select(c=>IdeaPair.Of(c,v,s,desk,Later(c,all))),IdeaRules.Hint);}
   static string Tell(IdeaChange v,IdeaTally t,IdeaCase[] of,IdeaSettings s,IdeaDesk desk){
-   string text="Em "+t.Pairs+" contratos já encerrados, "+t.Changed+" teriam outro resultado: "+Sign(t.Diff)+" pontos por oportunidade, na média.";
+   string text="No desenvolvimento, com "+t.Pairs+" contratos já encerrados, de "+of[0].At.ToString("dd/MM",Pt)+" a "+of[of.Length-1].At.ToString("dd/MM",Pt)+", "+t.Changed+" teriam outro resultado: "+Sign(t.Diff)+" pontos por oportunidade, na média.";
    if(v.Kind==IdeaKind.Allow)return text+" O agente não comprou nenhum deles.";var ends=of.Select(c=>new{C=c,Base=IdeaRun.Of(c,new IdeaChange(),s,desk),Alt=IdeaRun.Of(c,v,s,desk)}).Where(x=>x.Base.Known&&x.Alt.Known).ToArray();
    var other=ends.Where(x=>x.Alt.State==IdeaState.Closed&&x.Base.State==IdeaState.Closed&&(x.Alt.Why!=x.Base.Why||x.Alt.Exit!=x.Base.Exit)).ToArray();int skipped=ends.Count(x=>x.Alt.State==IdeaState.Skipped&&x.Base.State==IdeaState.Closed),lost=ends.Count(x=>x.Alt.State==IdeaState.Skipped&&x.Base.State==IdeaState.Closed&&x.Base.Net<=0);
    if(skipped>0)text+=" Deixaria de entrar em "+skipped+", e "+lost+" deles deram prejuízo.";
