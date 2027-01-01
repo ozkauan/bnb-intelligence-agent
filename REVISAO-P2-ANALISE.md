@@ -97,8 +97,8 @@ Todos eram deste código novo. Nenhum chegou a uma versão publicada.
 - Os 21 grupos `p2 analise`, só com dados fictícios, passam no Mono. Entre eles: reabrir depois de uma queda sem perder operação, linha cortada, arquivo preso por outro programa, limite de disco, mercado que esvazia, cotação dez vezes errada e puro acaso (no máximo 6 sinais falsos em 60 amostras).
 - `p2 analise ciclo` usa o ciclo de verdade da Solana e da Ethereum, já com a carteira de US$ 1.500, e mercados fictícios. O resultado do registro é igual ao da carteira.
 - `p2 analise bnb` e `p2 analise janela` fazem o mesmo com o motor da BNB, e conferem que nenhum pedido sai pelas fontes do agente.
-- Juntos com a carteira nova da frente A (`ff3cd90`): todos os grupos `p2` (8.519 verificações) e `interface` (23.732), sem falha.
-- `--decisoes`: as 84.076 linhas são idênticas às da versão 529.
+- Juntos com a integração em `bffe799`: todos os grupos `p2` (9.706 verificações), `interface` e `p0 contrato` (24.274), sem falha.
+- `--decisoes`: as 84.076 linhas são idênticas às da versão 529. Medido com a integração em `ff3cd90`, antes da última junção.
 - Uma falha vista e não explicada: `p1.1 integridade lab46 pico` falhou uma vez, com três suítes rodando ao mesmo tempo. Sozinho e com o grupo inteiro passou, nesta versão e na anterior. O teste não usa este código. A causa não foi comprovada.
 - As telas Rejeitadas e Relatórios foram conferidas em imagem a 1440.
 
