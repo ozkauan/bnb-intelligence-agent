@@ -142,4 +142,4 @@ Cada auditoria usou 5 consultas na Solana e de 2 a 9 na Ethereum. Amostra pequen
 
 ## 8. Testes
 
-11 grupos `p2 seguranca`, com 1.582 verificações: cada critério passando, reprovando e sem dado, consulta a consulta, respostas estragadas ao acaso, fontes que caem, memória, disco e tela. `--decisoes` é idêntico ao da build 529. O resultado da suíte no Windows está no PR.
+17 grupos `p2 seguranca`, com 4.220 verificações: cada critério passando, reprovando e sem dado, consulta a consulta, respostas estragadas ao acaso, fontes que caem, memória, disco, tela, limites, mudanças, filtros e indicadores. `--decisoes` é idêntico ao da build 529. O resultado da suíte no Windows está no PR.
