@@ -58,14 +58,17 @@ namespace BNBIntelligence {
  public sealed class NetCharge {
   public double SwapUsd,ApprovalUsd,DepositUsd,FailureUsd,CoinUsd;public bool Measured;public string Text;public DateTime KnownAt;
   public NetCharge Copy(){return (NetCharge)MemberwiseClone();}
+  // Ethereum had no measure of the trades that fail. This one was counted in public receipts, and it is only for the cycle of P2: the studies of before keep their table.
+  static readonly CostFact EthereumFailed=new CostFact("Trocas revertidas",3.6,8.5,39.1,"%",ChainCosts.Seen,"45 de 529 trocas por quatro roteadores da Uniswap, em 140 blocos lidos em 01/01/2027 por um nó público. O baixo é o roteador universal e o alto é o da V2, de 64 trocas. Todas as carteiras, inclusive robôs: não é a taxa de uma ordem do agente");
+  public static CostFact Failed(string chain){return chain==Chains.Ethereum?EthereumFailed:ChainCosts.Find(chain).Reverted;}
   // side = the cost of one trade that was read in the network. The premise of the table is a floor: a quiet minute never makes a trade cheaper than the usual one.
   public static NetCharge Of(string chain,double? coinUsd,double? side,DateTime at){
    var c=ChainCosts.Find(chain);if(c==null)return null;bool known=coinUsd>0&&side>=0;double coin=coinUsd>0?coinUsd.Value:c.CoinUsd.Base,table=c.GasUsd(0,coin);var r=new NetCharge{CoinUsd=coin,Measured=known,KnownAt=at,ApprovalUsd=c.Approval.Base*coin,DepositUsd=c.DepositUsd(coin)};
    r.SwapUsd=chain==Chains.Solana?Math.Max(table,side??0):side.HasValue&&known?Math.Max(c.GasUsd(-1,coin),side.Value):table;
    // The authorization follows the price of the gas of now, in the proportion of the table. It is never cheaper than the premise.
    if(known&&c.Approval.Base>0&&c.Gas.Base>0)r.ApprovalUsd=Math.Max(r.ApprovalUsd,r.SwapUsd*c.Approval.Base/c.Gas.Base);
-   // Each reverted attempt pays the network. The rate is the one of all the wallets of the network, so it is a premise and not a measure of this program.
-   if(c.Reverted!=null){double p=c.Reverted.Base/100;r.FailureUsd=r.SwapUsd*p/(1-p);}r.Text=known?"lido na rede":"premissa da tabela de custos";return r;
+   // Each reverted attempt pays the network. The rate is the one of all the wallets of the network, so it is a premise and not a measure of this program. A failed one is charged as a whole one, though it usually spends less gas.
+   var failed=Failed(chain);if(failed!=null){double p=failed.Base/100;r.FailureUsd=r.SwapUsd*p/(1-p);}r.Text=known?"lido na rede":"premissa da tabela de custos";return r;
   }
  }
  // The result of one order. Why = it cannot be calculated, and then there is no number.
@@ -73,7 +76,7 @@ namespace BNBIntelligence {
 
  // The accounts of a purchase, of a sale and of an exit. Pure: the operation and the hypotheses use these same functions.
  public static class NetMath {
-  public const string Version="C1";
+  public const string Version="C2"; // C2: the failed orders of Ethereum are charged too
   // The depth comes from the chain. Without it, only a V2 can be calculated from the declared balances, and the smaller of the readings counts. In the others an invented impact
   // would be an invented price. leaving = a sale: a PumpSwap without the reading of its virtual reserve is calculated only with the real balance, which charges more impact and never less.
   // What the depth read in the chain is still worth in this quote. When the declared one is newer, the pool never pays more than it declares now: money that left after the reading is not received by anybody.
