@@ -91,7 +91,7 @@ Os testes são grupos `p2 seguranca ...`. "S1" é o que já estava entregue em 3
 | Taxa do mercado não esconde risco | **Refutado** | Mercados V4 reais com taxas de 90% a 99,99% | Taxa acima de 5% recusa |
 | Uma carteira com delegação (EIP-7702) parece um contrato | **Confirmado** como risco, tratado | Teste `p2 seguranca ethereum liquidez` | Conta como carteira |
 | A S1 deixava passar limite, lista e espera que o dono controla | **Confirmado** | Os campos da GoPlus não eram lidos | Corrigido na S2. Teste `limites e historico` |
-| Vários `getTransaction` em um pedido cabem na cota da Solana | **Refutado** | Cinco em um pedido foram recusados. Um a cada 6 s passou em uma de três tentativas | Um por pedido, a cada 20 s. Se o nó limitar, os indicadores param 30 min. O ritmo de 20 s não foi provado na rede real |
+| Vários `getTransaction` em um pedido cabem na cota da Solana | **Refutado** | Cinco em um pedido foram recusados. Um por pedido também foi recusado depois de uns 10 a 20 seguidos, a cada 6 ou 20 s, em quatro de cinco tentativas com um só nó | Um por pedido, a cada 20 s, e o nó seguinte assume quando um recusa. Com essa troca, um token real fechou 40 consultas, com 3 recusas e nenhuma pausa. Se todos recusarem, os indicadores param 30 min e continuam do mesmo ponto, até três vezes |
 | Uma compra da Ethereum passa naturalmente | **Não observado** | Seção 6 | Os filtros não foram afrouxados |
 | A auditoria melhora o resultado | **Inconclusivo** | Falta amostra de operações | Precisa de uso real |
 
@@ -142,4 +142,4 @@ Cada auditoria usou 5 consultas na Solana e de 2 a 9 na Ethereum. Amostra pequen
 
 ## 8. Testes
 
-17 grupos `p2 seguranca`, com 4.220 verificações: cada critério passando, reprovando e sem dado, consulta a consulta, respostas estragadas ao acaso, fontes que caem, memória, disco, tela, limites, mudanças, filtros e indicadores. `--decisoes` é idêntico ao da build 529. O resultado da suíte no Windows está no PR.
+17 grupos `p2 seguranca`, com 7.811 verificações: cada critério passando, reprovando e sem dado, consulta a consulta, respostas estragadas ao acaso, fontes que caem, memória, disco, tela, limites, mudanças, filtros e indicadores. `--decisoes` é idêntico ao da build 529. O resultado da suíte no Windows está no PR.

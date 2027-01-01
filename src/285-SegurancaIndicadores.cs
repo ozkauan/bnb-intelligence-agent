@@ -28,14 +28,14 @@ namespace BNBIntelligence {
  // Experimental indicators about the tokens that the audit already judged: who made them, who paid, who bought first and who makes the volume. Nothing here approves or refuses:
  // the limits were never tested against what happened later. It works apart, one request at a time, with what is left of the quota, and stops for half an hour when a source limits it.
  public sealed class SafetyProbe {
-  public const string Rules="SX1";public const int PaceSeconds=10,SolanaSeconds=20,RestMinutes=30,PerDay=1500,Waiting=60,AgainHours=6,RefusedMinutes=20,Pages=5,First=20,Sample=20,Wallets=5,OnePage=1000,EarlySeconds=10;public const double ThinSol=10;
+  public const string Rules="SX1";public const int PaceSeconds=10,SolanaSeconds=20,RestMinutes=30,RestsEach=3,BusyMinutes=2,PerDay=1500,Waiting=60,AgainHours=6,RefusedMinutes=20,Pages=5,First=20,Sample=20,Wallets=5,OnePage=1000,EarlySeconds=10;public const double ThinSol=10;
   public sealed class Totals {public int Done,Partial,Rests,Queue;public string Why;public DateTime Until;}
-  sealed class Case {public AssetKey Key;public SafetyLeft Left;public int Rank;public DateTime At;public bool Cut;public IEnumerator<NetResult> Work;public readonly Dictionary<string,bool> Told=new Dictionary<string,bool>(StringComparer.Ordinal);}
+  sealed class Case {public AssetKey Key;public SafetyLeft Left;public int Rank;public DateTime At;public bool Cut;public int Rests;public IEnumerator<NetResult> Work;public readonly Dictionary<string,bool> Told=new Dictionary<string,bool>(StringComparer.Ordinal);}
   sealed class Seat {public string Chain;public NetNode[] Nodes;public SafetyAccess Access;public readonly List<Case> Queue=new List<Case>();public Case Now;public DateTime Next=DateTime.MinValue,Refused=DateTime.MinValue;public int Busy;public readonly Totals Sum=new Totals();}
   readonly Dictionary<string,Seat> seats=new Dictionary<string,Seat>(StringComparer.Ordinal);readonly Dictionary<string,DateTime> seen=new Dictionary<string,DateTime>(StringComparer.Ordinal);readonly object gate=new object();readonly Func<DateTime> utc;
   internal Action<AssetKey,StudyReading> Tell=ReadingBoard.Put;
   public SafetyProbe(Func<string,NetNode[]> nodes=null,Func<DateTime> utc=null){
-   this.utc=utc??(()=>DateTime.UtcNow);nodes=nodes??SafetyDesk.Nodes;foreach(var c in StudiesP2.Networks){var n=nodes(c);seats[c]=new Seat{Chain=c,Nodes=n,Access=new SafetyAccess{Net=new NetAccess(Chains.Find(c),StudiesP2.Operate(c),n){DayLimit=PerDay},Study=StudiesP2.Operate(c),Priority=StudyPriority.Background}};}
+   Func<double> mono=null;if(utc!=null)mono=()=>(utc()-new DateTime(2020,1,1)).TotalSeconds;this.utc=utc??(()=>DateTime.UtcNow);nodes=nodes??SafetyDesk.Nodes;foreach(var c in StudiesP2.Networks){var n=nodes(c);seats[c]=new Seat{Chain=c,Nodes=n,Access=new SafetyAccess{Net=new NetAccess(Chains.Find(c),StudiesP2.Operate(c),n,mono,utc){DayLimit=PerDay},Study=StudiesP2.Operate(c),Priority=StudyPriority.Background}};}
   }
   public void Pause(string chain,string why){Seat s;if(seats.TryGetValue(chain,out s))s.Access.Net.Stopped=why;}
   public void Stop(){foreach(var s in seats.Values)s.Access.Net.Stopped="o programa está fechando";}
@@ -52,7 +52,7 @@ namespace BNBIntelligence {
   }
   // Called by the window. It starts at most one request for each network and never waits for it.
   public void Tick(DateTime now){foreach(var s in seats.Values){var seat=s;if(!Ready(seat,now))continue;if(System.Threading.Interlocked.CompareExchange(ref seat.Busy,1,0)!=0)continue;Task.Run(()=>{try{Step(seat);}finally{System.Threading.Interlocked.Exchange(ref seat.Busy,0);}});}}
-  // The public node of Solana refused transactions asked every 6 seconds, in two of three tries (01/01/2027).
+  // The public node of Solana refused transactions after some 10 to 20 in a row, even with 20 seconds between them (01/01/2027).
   internal static int Pace(string chain){return chain==Chains.Solana?SolanaSeconds:PaceSeconds;}
   internal bool One(string chain){var s=seats[chain];if(!Ready(s,utc()))return false;Step(s);return true;}
   bool Ready(Seat s,DateTime now){
@@ -60,12 +60,14 @@ namespace BNBIntelligence {
    // Only with what the normal work would leave: the priority of background has half of the places.
    return s.Nodes.Length>0&&SpareWeb.Now.Refusal(new WebAsk{Study=s.Access.Study,Chain=s.Chain,Url=s.Nodes[0].Url,Priority=StudyPriority.Background})==null;
   }
+  static bool Later(NetResult r){return r.Fault==NetFault.Limited||r.Fault==NetFault.Busy;}
   void Step(Seat s){
    Case c;lock(gate){if(s.Now==null){s.Now=s.Queue.OrderByDescending(x=>x.Rank).ThenBy(x=>x.At).FirstOrDefault();if(s.Now==null)return;s.Queue.Remove(s.Now);s.Now.Work=(s.Chain==Chains.Solana?Solana(s.Access,s.Now):Ethereum(s.Access,s.Now)).GetEnumerator();}c=s.Now;}
    bool more=false;string error=null;try{more=c.Work.MoveNext();}catch(Exception e){error=e.GetType().Name;c.Cut=true;}var r=more?c.Work.Current:null;
-   if(r!=null&&!r.Ok)c.Cut=true;bool limited=r!=null&&r.Fault==NetFault.Limited;if(more&&!limited)return;
-   var now=utc();if(limited||error!=null)Blank(c,limited?"a fonte limitou as consultas":"falha interna: "+error,ReadingState.Failed);
-   lock(gate){s.Now=null;if(c.Cut)s.Sum.Partial++;else s.Sum.Done++;seen[c.Key.ToString()]=now;if(seen.Count>3000)foreach(var old in seen.OrderBy(x=>x.Value).Take(1000).Select(x=>x.Key).ToArray())seen.Remove(old);if(limited){s.Sum.Rests++;s.Sum.Why=r.Why;s.Sum.Until=s.Next=now.AddMinutes(RestMinutes);}else if(error!=null)s.Sum.Why="falha interna: "+error;}
+   bool limited=r!=null&&Later(r);if(r!=null&&!r.Ok&&!limited)c.Cut=true;if(more&&!limited)return;
+   // Limited by the source: nothing is asked for half an hour, or for two minutes when it is only our own quota, and then the same token goes on from where it was. The third time, it ends with what it has.
+   var now=utc();if(limited)lock(gate){s.Sum.Rests++;s.Sum.Why=r.Why;s.Sum.Until=s.Next=now.AddMinutes(r.Fault==NetFault.Limited?RestMinutes:BusyMinutes);if(++c.Rests<RestsEach)return;c.Cut=true;}if(limited||error!=null)Blank(c,limited?"a fonte limitou as consultas":"falha interna: "+error,ReadingState.Failed);
+   lock(gate){s.Now=null;if(c.Cut)s.Sum.Partial++;else s.Sum.Done++;seen[c.Key.ToString()]=now;if(seen.Count>3000)foreach(var old in seen.OrderBy(x=>x.Value).Take(1000).Select(x=>x.Key).ToArray())seen.Remove(old);if(error!=null)s.Sum.Why="falha interna: "+error;}
   }
 
   // ---- Writing. Each key is written once for each case, and the ones that the work did not reach say why.
@@ -124,7 +126,7 @@ namespace BNBIntelligence {
 
    // The newest trades of the market.
    r=net.Ask(new[]{Signed(c.Key.Pair,100)});yield return r;var list=Signatures(r);var deals=new List<SolDeal>();var take=list==null?new string[0]:list.Where(Done).Take(Sample).Select(Sig).ToArray();
-   foreach(var t in take){r=net.Ask(new[]{Trade(t)});yield return r;if(r.Ok)deals.AddRange(r.Values.Select(x=>SolDeal.Read(x,mint)).Where(x=>x!=null&&!x.Failed));}
+   foreach(var t in take){for(int again=0;again<2;again++){r=net.Ask(new[]{Trade(t)});yield return r;if(!Later(r))break;}if(r.Ok)deals.AddRange(r.Values.Select(x=>SolDeal.Read(x,mint)).Where(x=>x!=null&&!x.Failed));}
    if(take.Length==0)Blank(c,list==null?SafetyAccess.Why(r,0):"nenhuma transação recente",list==null?ReadingState.Failed:ReadingState.Unknown,"participantes_efetivos_n","participantes_maior_pct","volume_mesmas_carteiras_pct");
    else{var who=new Dictionary<string,double[]>(StringComparer.Ordinal);foreach(var m in deals.Where(d=>d.Moves.ContainsKey(c.Key.Pair)).SelectMany(d=>d.Moves).Where(m=>m.Key!=c.Key.Pair&&m.Value!=0)){double[] x;if(!who.TryGetValue(m.Key,out x))who[m.Key]=x=new double[2];x[m.Value>0?0:1]+=Math.Abs(m.Value);}Volume(c,who,deals.Select(d=>d.Slot).DefaultIfEmpty(0).Max(),(double)deals.Count/take.Length,"Só as últimas "+take.Length+" transações do mercado. ");}
 
@@ -135,7 +137,7 @@ namespace BNBIntelligence {
     string before=null,why=null;var oldest=new List<object>();bool whole=false;for(int p=0;p<Pages&&!whole&&why==null;p++){r=net.Ask(new[]{Signed(curve,OnePage,before)});yield return r;var page=Signatures(r);if(page==null){why=SafetyAccess.Why(r,0);break;}whole=page.Length<OnePage;if(page.Length>0){before=Sig(page[page.Length-1]);oldest.AddRange(page);if(oldest.Count>First*3)oldest.RemoveRange(0,oldest.Count-First*3);}}
     if(why!=null||!whole)Blank(c,why??"a curva teve mais de "+Pages*OnePage+" transações, e o começo não foi lido",why!=null?ReadingState.Failed:ReadingState.Unknown,early);
     else{
-     oldest.Reverse();take=oldest.Where(Done).Take(First).Select(Sig).ToArray();deals.Clear();int lost=0;foreach(var t in take){r=net.Ask(new[]{Trade(t)});yield return r;if(!r.Ok){lost++;continue;}foreach(var x in r.Values){var d=SolDeal.Read(x,mint);if(d==null)lost++;else if(!d.Failed)deals.Add(d);}}
+     oldest.Reverse();take=oldest.Where(Done).Take(First).Select(Sig).ToArray();deals.Clear();int lost=0;foreach(var t in take){for(int again=0;again<2;again++){r=net.Ask(new[]{Trade(t)});yield return r;if(!Later(r))break;}if(!r.Ok){lost++;continue;}foreach(var x in r.Values){var d=SolDeal.Read(x,mint);if(d==null)lost++;else if(!d.Failed)deals.Add(d);}}
      if(lost>0||deals.Count==0)Blank(c,"parte das primeiras transações não foi lida",ReadingState.Failed,early);else Launch(c,deals,curve,maker,early);
     }
    }
@@ -144,7 +146,7 @@ namespace BNBIntelligence {
    var ask=new[]{maker}.Concat(c.Left.Largest.Take(Wallets)).Where(x=>x!=null).Distinct().ToArray();var payers=new Dictionary<string,string>(StringComparer.Ordinal);string no=null;
    foreach(var w in ask){
     r=net.Ask(new[]{Signed(w,OnePage)});yield return r;var page=Signatures(r);string bad=page==null?SafetyAccess.Why(r,0):page.Length==0?"a carteira não tem transações":page.Length>=OnePage?"a carteira tem transações demais para achar a primeira":null;
-    if(bad==null){r=net.Ask(new[]{Trade(Sig(page[page.Length-1]))});yield return r;var d=r.Ok&&r.Errors[0]==null?SolDeal.Read(r.Values[0],mint):null;string from=d==null?null:d.Payer(w);if(from==null)bad=d==null?SafetyAccess.Why(r,0):"a primeira transação não mostra quem enviou";else{payers[w]=from;if(w==maker)Word(c,"financiador",from,ReadingState.Proven,d.Slot,null,"Quem enviou os primeiros SOL ao criador. Uma corretora ou um serviço envia para muita gente.");}}
+    if(bad==null){for(int again=0;again<2;again++){r=net.Ask(new[]{Trade(Sig(page[page.Length-1]))});yield return r;if(!Later(r))break;}var d=r.Ok&&r.Errors[0]==null?SolDeal.Read(r.Values[0],mint):null;string from=d==null?null:d.Payer(w);if(from==null)bad=d==null?SafetyAccess.Why(r,0):"a primeira transação não mostra quem enviou";else{payers[w]=from;if(w==maker)Word(c,"financiador",from,ReadingState.Proven,d.Slot,null,"Quem enviou os primeiros SOL ao criador. Uma corretora ou um serviço envia para muita gente.");}}
     if(w==maker)no=bad;
    }
    Blank(c,maker==null?"o mercado não diz quem criou o token":no??"não consultado",ReadingState.Unknown,"financiador");int most=payers.GroupBy(x=>x.Value).Select(g=>g.Count()).DefaultIfEmpty(0).Max();
