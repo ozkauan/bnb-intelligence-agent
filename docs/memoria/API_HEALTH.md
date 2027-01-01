@@ -40,8 +40,9 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 ## Comportamentos que enganam
 
 - **GoPlus responde imposto zero antes de medir.** Só vale quando `is_in_dex` é 1 e o mercado exato está em `dex`. A lista de donos de um token novo também atrasa (31/12/2026, [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md)).
-- **Nó público da Solana:** recusa um lote com duas buscas `getTokenAccountsByOwner` ou com cinco `getTransaction`, em qualquer ritmo (01/01/2027). `getTokenLargestAccounts` foi recusado em 5 de 5. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
+- **Nó público da Solana:** recusa um lote com duas buscas `getTokenAccountsByOwner` ou com cinco `getTransaction`, em qualquer ritmo (01/01/2027). `getTokenLargestAccounts` foi recusado em 5 de 5. `solana-rpc.publicnode.com` aceita no máximo 10 contas por pergunta e recusa mais com HTTP 403. `public.rpc.solanavibestation.com` encerrou a conexão em todas as tentativas feitas na nuvem e não foi provado. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
 - **`ethereum-rpc.publicnode.com`:** aceitou 9.900 blocos de eventos de um endereço em uma consulta e recusou 50.400, pedindo chave.
+- **DEX Screener já recusou com HTTP 429 a menos de 30 pedidos por minuto** (01/01/2027, na nuvem, onde outros programas podem usar o mesmo endereço de internet). O limite das rotas de preço não é publicado.
 - **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes. O conteúdo novo já nasce cerca de 11 s atrás da cadeia, medido em um só pool por 11 minutos (PR 24).
 - **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.

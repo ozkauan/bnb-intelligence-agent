@@ -38,6 +38,7 @@ Seis defeitos achados na integração, nove na revisão independente e um na su�
 | Recusas sem preço ou sem vaga ficavam fora da contagem por motivo | A contagem vinha depois da vaga. Teste `p2 analise funil` |
 | Uma pergunta de hipótese era escolhida e conferida no mesmo período | Não havia validação posterior. Teste `p2 hipoteses prova` |
 | A auditoria da Ethereum não lia lista, espera nem limite por operação que o dono controla | Os campos da fonte não eram consultados. Corrigido nas regras S2. Teste `p2 seguranca limites e historico` |
+| O segundo nó da Solana era dado como caído quando só recusava uma pergunta grande | Ele aceita 10 contas por pergunta, e iam até 91. A leitura se divide, e falta de uma parte é falha inteira. Teste `p2 scanner nos` |
 | Carteira que não pôde ser lida mostrava o saldo de fábrica e custos zero | O desconhecido virava número. Teste `p2 revisao carteira nao lida` |
 | Limite por operação do contrato comparado depois do imposto | O contrato limita o que sai do pool. Teste `p2 revisao limite com imposto` |
 | Ordens que falham na Ethereum custavam zero | A tabela não tinha a medida, e o desconhecido virou zero. Teste `p2 contrato falhas` |
