@@ -30,6 +30,8 @@ namespace BNBIntelligence {
  // The rules in use, as the agent of that network and cohort has them.
  public sealed class IdeaSettings {
   public string Chain="",Cohort="";public double Amount=5,TakeProfit=30,Stop=20,Trail=12,Share=.5;public int Minutes=120;public bool Dynamic=true;
+  // Exits that no agent has. Zero = not asked. They only add a reason to leave: the ones of the rules in use always come first, and none of them is taken away.
+  public double Fall,Drain,Guard,Lead,Stale;
   public IdeaSettings Copy(){return (IdeaSettings)MemberwiseClone();}
  }
  // The money and the exits of one network, with the same calculation of its agent. Null = some number is missing, and a missing number is never zero. Worse = the costs of a bad moment.
@@ -64,13 +66,13 @@ namespace BNBIntelligence {
  }
 
  // What a hypothesis may change. There is no kind for the safety of a contract, so no hypothesis can ask for less of it.
- public enum IdeaKind {Original,Stop,Target,Trail,Share,Minutes,Delay,Early,Cost,Amount,AtLeast,AtMost,Allow}
+ public enum IdeaKind {Original,Stop,Target,Trail,Share,Minutes,Delay,Early,Cost,Amount,AtLeast,AtMost,Allow,Fall,Drain,Guard,Lead,Stale}
  public sealed class IdeaChange {
   public IdeaKind Kind;public double Value;public string Name=""; // Name = the trait, or the reason of refusal to ignore
   static readonly CultureInfo Inv=CultureInfo.InvariantCulture,Pt=CultureInfo.GetCultureInfo("pt-BR");
   public string Key{get{return Kind+":"+Value.ToString("R",Inv)+":"+Name;}}
   // One question at a time for each family: two stops tested together are the same question twice.
-  public string Family{get{return Kind==IdeaKind.AtLeast||Kind==IdeaKind.AtMost?"filtro "+Name:Kind==IdeaKind.Allow?"recusa "+Name:Kind==IdeaKind.Delay||Kind==IdeaKind.Early?"entrada":Kind.ToString();}}
+  public string Family{get{return Kind==IdeaKind.AtLeast||Kind==IdeaKind.AtMost?"filtro "+Name:Kind==IdeaKind.Allow?"recusa "+Name:Kind==IdeaKind.Delay||Kind==IdeaKind.Early?"entrada":Kind==IdeaKind.Fall||Kind==IdeaKind.Drain?"liquidez":Kind==IdeaKind.Guard||Kind==IdeaKind.Lead?"ganho":Kind==IdeaKind.Minutes||Kind==IdeaKind.Stale?"tempo":Kind.ToString();}}
   static string N(double v){return v.ToString(Math.Abs(v)>=1000?"#,0":"0.##",Pt);}
   string Label{get{string n=TradeTraits.Name(Name);return n.Length>0?char.ToLower(n[0],Pt)+n.Substring(1):Name;}}
   public string Text{get{switch(Kind){
@@ -78,9 +80,11 @@ namespace BNBIntelligence {
    case IdeaKind.Share:return Value<=0?"Não vender no alvo, só pelo trailing":"Vender "+N(Value*100)+"% no alvo";case IdeaKind.Minutes:return "Prazo de "+N(Value)+" min";
    case IdeaKind.Delay:return "Entrar "+N(Value)+" s depois";case IdeaKind.Early:return "Entrar na decisão, sem esperar a confirmação";case IdeaKind.Cost:return "Só entrar com custo de ida e volta até "+N(Value)+"%";
    case IdeaKind.Amount:return "Entrada de US$ "+N(Value);case IdeaKind.AtLeast:return "Só entrar com "+Label+" de "+N(Value)+" ou mais";case IdeaKind.AtMost:return "Só entrar com "+Label+" de até "+N(Value);
+   case IdeaKind.Fall:return "Sair se a liquidez cair "+N(Value)+"% desde a entrada";case IdeaKind.Drain:return "Sair se a liquidez cair "+N(Value)+"% desde o maior valor";case IdeaKind.Stale:return "Sair depois de "+N(Value)+" min se não houver lucro";
+   case IdeaKind.Guard:return "Depois de +"+N(Value)+"%, sair se o ganho voltar a zero";case IdeaKind.Lead:return "Trailing a partir de +"+N(Value)+"%, antes do alvo";
    case IdeaKind.Allow:return "Aceitar quem só foi recusado por \""+Names.Human(Name)+"\"";default:return "Regras em uso";}}}
   public IdeaSettings Apply(IdeaSettings s){
-   var x=s.Copy();switch(Kind){case IdeaKind.Stop:x.Stop=Value;break;case IdeaKind.Target:x.TakeProfit=Value;break;case IdeaKind.Trail:x.Trail=Value;break;case IdeaKind.Share:x.Share=Value;break;case IdeaKind.Minutes:x.Minutes=(int)Value;break;case IdeaKind.Amount:x.Amount=Value;break;}return x;
+   var x=s.Copy();switch(Kind){case IdeaKind.Stop:x.Stop=Value;break;case IdeaKind.Target:x.TakeProfit=Value;break;case IdeaKind.Trail:x.Trail=Value;break;case IdeaKind.Share:x.Share=Value;break;case IdeaKind.Minutes:x.Minutes=(int)Value;break;case IdeaKind.Amount:x.Amount=Value;break;case IdeaKind.Fall:x.Fall=Value;break;case IdeaKind.Drain:x.Drain=Value;break;case IdeaKind.Guard:x.Guard=Value;break;case IdeaKind.Lead:x.Lead=Value;break;case IdeaKind.Stale:x.Stale=Value;break;}return x;
   }
   // Which opportunities can answer the question: the ones that the agent bought, or the ones refused by that reason and by nothing else, with the contract approved.
   // A rule that protects from a trap is never one of these, however much the refused tokens rose. The low liquidity is one of them.
@@ -95,6 +99,11 @@ namespace BNBIntelligence {
  }
  // Follows one opportunity with one set of rules, quote by quote. A decision only sees what had already arrived.
  public static class IdeaRun {
+  // The exits that only a hypothesis has. best and deepest = what this position had already shown until this quote, and never after it.
+  static string Extra(Position p,IdeaPoint q,double whole,double best,double deepest,double minutes,IdeaSettings s){
+   if(s.Fall>0&&p.EntryLiquidity>0&&q.Liquidity<p.EntryLiquidity*(1-s.Fall/100))return "Liquidez caiu desde a entrada";if(s.Drain>0&&deepest>0&&q.Liquidity<deepest*(1-s.Drain/100))return "Liquidez caiu desde o maior valor";
+   if(s.Guard>0&&best>=s.Guard&&whole<=0)return "Ganho voltou a zero";if(s.Lead>0&&!p.Partial&&best>=s.Lead&&whole<best-s.Trail)return "Trailing antes do alvo";return s.Stale>0&&minutes>=s.Stale&&whole<=0?"Sem lucro no tempo":null;
+  }
   public const int Hole=120,Wait=90; // seconds: the longest hole between two usable quotes, and how long an entry waits for one
   public static IdeaOutcome Of(IdeaCase c,IdeaChange v,IdeaSettings rules,IdeaDesk desk,bool worse=false){
    var s=v.Apply(rules);if(v.Kind!=IdeaKind.Minutes&&c.MaxMinutes>0)s.Minutes=c.MaxMinutes;Func<IdeaState,string,double,DateTime,IdeaOutcome> say=(state,why,net,at)=>new IdeaOutcome{State=state,Why=why,Net=net,Spent=s.Amount,Exit=at};
@@ -111,11 +120,11 @@ namespace BNBIntelligence {
    bool same=c.Entered&&c.Quantity>0&&v.Kind!=IdeaKind.Early&&v.Kind!=IdeaKind.Delay&&c.Spent.HasValue&&Math.Abs(c.Spent.Value-s.Amount)<1e-9;if(same){var usual=worse?desk.Tokens(c,q,s.Amount,false):null;got=!worse?c.Quantity:got.HasValue&&usual>0?c.Quantity*got/usual:c.Quantity*.97;}
    if(!got.HasValue)return say(IdeaState.Unknown,"custo da compra desconhecido",0,q.Known);if(!(got>0))return say(IdeaState.Skipped,"a compra não cobre os custos",0,q.Known);
    double? tax=q.SellTax;if(v.Kind==IdeaKind.Cost){var back=desk.Money(c,q,got.Value,tax,true,true,worse);if(!back.HasValue)return say(IdeaState.Unknown,"custo da venda desconhecido",0,q.Known);if(100*(1-back.Value/s.Amount)>v.Value)return say(IdeaState.Skipped,"custo acima do limite",0,q.Known);}
-   var p=new Position{Address=c.Contract,Strategy=string.IsNullOrEmpty(c.Strategy)?"Shadow":c.Strategy,MaxMinutes=s.Minutes,Qty=got.Value,Cost=s.Amount,InitialCost=s.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity??0,Created=q.Known};var priced=q.Known;
+   var p=new Position{Address=c.Contract,Strategy=string.IsNullOrEmpty(c.Strategy)?"Shadow":c.Strategy,MaxMinutes=s.Minutes,Qty=got.Value,Cost=s.Amount,InitialCost=s.Amount,EntryPrice=q.Price,EntryLiquidity=q.Liquidity??0,Created=q.Known};var priced=q.Known;double best=double.NegativeInfinity,deepest=q.Liquidity??0;
    for(i++;i<path.Count;i++){
     q=path[i];if(!q.Ok&&!q.Alert)continue;if((q.Known-priced).TotalSeconds>Hole)return say(IdeaState.Lost,"buraco nas cotações",p.Proceeds-p.InitialCost,priced);
     var sold=desk.Money(c,q,p.Qty,q.SellTax??tax,!p.Partial,true,worse);if(!sold.HasValue)continue;priced=q.Known;tax=q.SellTax??tax;
-    double net=(sold.Value/p.Cost-1)*100,whole=ExitRules.Whole(p,sold.Value);string why=desk.Exit(p,q,net,whole,(q.Known-p.Created).TotalMinutes,s);
+    double net=(sold.Value/p.Cost-1)*100,whole=ExitRules.Whole(p,sold.Value),minutes=(q.Known-p.Created).TotalMinutes;best=Math.Max(best,whole);deepest=Math.Max(deepest,q.Liquidity??0);string why=desk.Exit(p,q,net,whole,minutes,s)??Extra(p,q,whole,best,deepest,minutes,s);
     bool part=why==null&&desk.Partial(p,net,s);if(part&&s.Share>=1){why="Take profit";part=false;}
     if(why!=null)return say(IdeaState.Closed,why,p.Proceeds+sold.Value-p.InitialCost,q.Known);
     if(part){if(s.Share>0){var some=desk.Money(c,q,p.Qty*s.Share,tax,true,false,worse);p.Proceeds+=some??0;p.Qty*=1-s.Share;p.Cost*=1-s.Share;}p.Partial=true;p.PeakPnl=whole;}

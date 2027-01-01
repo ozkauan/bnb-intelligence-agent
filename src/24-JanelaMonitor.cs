@@ -75,7 +75,7 @@ namespace BNBIntelligence {
   }
   bool ProfileActive(string name){return autoPaper.Checked&&!storageFault&&!closing&&ActiveBookNames().Contains(name);}
   async Task Monitor(){
-   var qs=queues.ToArray();var ws=watches.ToArray();
+   ClockTick();var qs=queues.ToArray();var ws=watches.ToArray();
    var held=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Where(PublicApi.IsAddress).Distinct(StringComparer.OrdinalIgnoreCase).Count();PublicApi.LaneNeed((held+29)/30);var ids=books.Values.SelectMany(b=>b.Positions).Select(p=>p.Address).Concat(qs.Select(x=>x.Value.Address)).Concat(ws.Select(x=>x.Value.Address)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
    if(ids.Length==0){MonitorPassed(false);if(monitorState!=null)monitorState.Text="Monitor 5s: aguardando candidatos / posicoes";return;}monitoring=true;UpdateLiveUi();
    long laneAsked=PublicApi.EarlyAsks;var laneBooks=LaneBefore();

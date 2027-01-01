@@ -12,19 +12,21 @@ namespace BNBIntelligence {
  // Where the hypotheses meet the window: a tab that only shows. It has no button that applies, stops or erases one.
  public partial class MainForm {
   internal IdeaBook ideas;Task ideaTask;DateTime ideaNext;string ideaFault;Grid ideaGrid;RichTextBox ideaView;Label ideaNote;string ideaPick;internal static Func<MainForm,IEnumerable<IIdeaSource>> IdeaSources; // tests give their own
-  partial void IdeaStart(){ideas=new IdeaBook(StudyFolder("hipoteses")){Who=()=>journal==null?new RunContext():journal.Now};}
+  partial void IdeaStart(){ideas=new IdeaBook(StudyFolder("hipoteses")){Who=()=>journal==null?new RunContext():journal.Now};TwinStart();SizeStart();}
   // The rules are read here, in the thread of the window. The work runs behind, with low priority, once a minute.
   partial void IdeaTick(DateTime now){
+   TwinTick();SizeTick();
    if(ideas==null||closing)return;if(ideaTask!=null){if(!ideaTask.IsCompleted)return;if(ideaTask.IsFaulted){ideaFault=ideaTask.Exception.GetBaseException().GetType().Name;Crash("Hipóteses",ideaTask.Exception.GetBaseException());ideaNext=now.AddMinutes(10);}ideaTask=null;}
    if(!Studies.On(StudiesP2.Ideas)||now<ideaNext&&ideaNext-now<TimeSpan.FromHours(1))return;ideaNext=now.AddMinutes(1);var sources=(IdeaSources??IdeaLive)(this).ToArray();if(sources.Length==0)return;var book=ideas;
    ideaTask=Task.Factory.StartNew(()=>{System.Threading.Thread.CurrentThread.Priority=System.Threading.ThreadPriority.Lowest;var news=book.Step(sources);ideaFault=null;if(news.Count>0)IdeaTell(news);},System.Threading.CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
   }
   void IdeaTell(List<string> news){if(closing||!IsHandleCreated)return;BeginInvoke((Action)(()=>{if(closing)return;foreach(var n in news)Log("Hipóteses, "+n);Notify(news.Count==1?news[0]:news.Count+" novidades nas hipóteses em Shadow. Veja em Redes, Hipóteses.","target",Theme.Cyan);}));}
-  partial void IdeaClose(){if(ideaTask!=null)try{ideaTask.Wait(5000);}catch(AggregateException){}if(ideas!=null)ideas.Close();ideas=null;}
-  partial void IdeaReport(List<StudyReport> to){if(ideas!=null&&(Studies.On(StudiesP2.Ideas)||ideas.All.Length>0))to.Add(new StudyReport{Front="P2-E",Title="Hipóteses em Shadow",Text=IdeaText.All(ideas,Studies.On(StudiesP2.Ideas),ideaFault)});}
-  partial void IdeaExport(string stage){if(ideas!=null&&ideas.All.Length>0)File.WriteAllText(Path.Combine(stage,"hipoteses.txt"),IdeaText.All(ideas,Studies.On(StudiesP2.Ideas),ideaFault),new UTF8Encoding(true));}
+  partial void IdeaClose(){TwinClose();SizeClose();if(ideaTask!=null)try{ideaTask.Wait(5000);}catch(AggregateException){}if(ideas!=null)ideas.Close();ideas=null;}
+  partial void IdeaReport(List<StudyReport> to){TwinReport(to);SizeReport(to);if(ideas!=null&&(Studies.On(StudiesP2.Ideas)||ideas.All.Length>0))to.Add(new StudyReport{Front="P2-E",Title="Hipóteses em Shadow",Text=IdeaText.All(ideas,Studies.On(StudiesP2.Ideas),ideaFault)});}
+  partial void IdeaExport(string stage){TwinExport(stage);SizeExport(stage);if(ideas!=null&&ideas.All.Length>0)File.WriteAllText(Path.Combine(stage,"hipoteses.txt"),IdeaText.All(ideas,Studies.On(StudiesP2.Ideas),ideaFault),new UTF8Encoding(true));}
 
   partial void IdeaPage(List<StudyPage> to){
+   TwinPage(to);SizePage(to);
    ideaGrid=G("Rede","Mudança em teste","Situação","Desde","Contratos","Dias","Diferença","Limite de baixo").Widths(85,330,190,115,90,70,95,110).Right(4,5,6,7);ideaGrid.Empty="Nenhuma hipótese ainda. Elas nascem das operações encerradas, com a opção Hipóteses de melhoria ligada em Configurações.";
    ideaGrid.CellClick+=delegate(object x,DataGridViewCellEventArgs e){if(e.RowIndex<0)return;string id=ideaGrid.Rows[e.RowIndex].Tag as string;ideaPick=id==ideaPick?null:id;IdeaShow();};ideaView=R();ideaNote=L(IdeaVerdict.Constant);
    to.Add(new StudyPage{Title="Hipóteses",Content=Stack(new Deck(true,8).Add(Frame(ideaGrid),3,140).Add(Frame(ideaView,8),2,120),Strip(ideaNote)),Render=RenderIdeas});
@@ -45,9 +47,9 @@ namespace BNBIntelligence {
   public static string State(Idea i){return i.Result!=null?i.Result.Text("titulo"):i.Full?"Esperando os últimos desfechos":"Em teste";}
   // Until the end only the size of the sample is shown.
   public static string One(Idea i){
-   var b=new StringBuilder();b.Append(Chains.Find(i.Chain).Name+": "+i.Change.Text+"\r\n"+State(i)+"\r\n\r\n");b.Append("Por que foi escrita: "+i.Evidence+" Foram examinadas "+i.Tried+" perguntas, então parte dessa vantagem pode ser acaso. Isso não prova nada.\r\n");
+   var b=new StringBuilder();b.Append(Chains.Find(i.Chain).Name+": "+i.Change.Text+"\r\n"+State(i)+"\r\n\r\n");b.Append("Por que foi escrita: "+i.Evidence+" Foram examinadas "+i.Tried+" perguntas, então parte dessa vantagem pode ser acaso. Isso não prova nada, e por isso existe o teste.\r\n");
    b.Append("Regras em uso na comparação: entrada de US$ "+N(i.Rules.Amount,2)+", stop de "+N(i.Rules.Stop)+"%, alvo de "+N(i.Rules.TakeProfit)+"%, trailing de "+N(i.Rules.Trail)+" pontos, "+N(i.Rules.Share*100,0)+"% vendidos no alvo, prazo de "+i.Rules.Minutes+" min. Coorte "+i.Cohort+".\r\n");
-   b.Append("Teste: só oportunidades depois de "+i.Start.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+", uma por contrato, até "+IdeaRules.Sample+" contratos em "+IdeaRules.Days+" dias, ou "+IdeaRules.Deadline+" dias de prazo. Tentativa "+i.Attempt+" desta rede, com erro aceito de "+N(100*i.Alpha,3)+"%.\r\n");
+   b.Append("Teste, o terceiro período: só oportunidades depois de "+i.Start.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+", uma por contrato, até "+IdeaRules.Sample+" contratos em "+IdeaRules.Days+" dias, ou "+IdeaRules.Deadline+" dias de prazo. Tentativa "+i.Attempt+" desta rede, com erro aceito de "+N(100*i.Alpha,3)+"%.\r\n");
    b.Append("Até agora: "+i.Contracts+(i.Contracts==1?" contrato":" contratos")+" em "+i.Days+(i.Days==1?" dia":" dias")+", "+i.Answered+" com desfecho.\r\n");var e=i.Result;
    if(e==null)b.Append("O resultado parcial fica oculto até o fim.\r\n");
    else{

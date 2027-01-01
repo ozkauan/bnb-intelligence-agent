@@ -15,7 +15,7 @@ namespace BNBIntelligence {
  // The ledger compares the intervals. It never invents an origin time. When nothing is known about either quote, the one asked later wins, as before, so that
  // a stop is not delayed. When there is a sign that the new one may be older, the quote in use stays while
  // the source keeps confirming it, and for 15 seconds after that. The next different answer of either address decides, which in practice takes up to about 30 seconds.
- public sealed class QuoteLedger {
+ public sealed partial class QuoteLedger {
   public const int HoldSeconds=15,MemorySeconds=180;
   sealed class Shot {public string Print;public DateTime After,First,Last;}
   sealed class Lane {public Shot Shot;public DateTime Last;}

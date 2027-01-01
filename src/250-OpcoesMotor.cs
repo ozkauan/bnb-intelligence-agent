@@ -10,10 +10,11 @@ namespace BNBIntelligence {
  // On, the key of the option enters ReplayKey, so the parameters, the orders, the replay and the cohort separate by themselves. Off again, everything goes back to the earlier cohort.
  public sealed class EngineOption {public string Key,Front,Title,Note;}
  public static class EngineLab {
-  public const string ExitQueues="filas_saida",Scanner="scanner_corrigido";
+  public const string ExitQueues="filas_saida",Scanner="scanner_corrigido",Clock="relogio_protegido";
   public static readonly EngineOption[] All={
    new EngineOption{Key=ExitQueues,Front="P1.1-B",Title="Filas separadas para as saídas",Note="Uma recusa recebida pelo scanner deixa de calar o monitor das posições. Muda quando uma posição é avaliada."},
-   new EngineOption{Key=Scanner,Front="P1.1-C",Title="Scanner corrigido",Note="Renova a página de pools novos no ritmo previsto e organiza os candidatos. Muda quais tokens o agente vê."}};
+   new EngineOption{Key=Scanner,Front="P1.1-C",Title="Scanner corrigido",Note="Renova a página de pools novos no ritmo previsto e organiza os candidatos. Muda quais tokens o agente vê."},
+   new EngineOption{Key=Clock,Front="P2",Title="Saídas com o relógio que volta",Note="Se o Windows atrasar a hora, as saídas continuam no mesmo ritmo em vez de esperar a hora antiga. Com o relógio certo nada muda."}};
   static volatile string[] chosen=new string[0];
   public static string[] Chosen{get{return chosen.ToArray();}}
   public static bool Any{get{return chosen.Length>0;}}
