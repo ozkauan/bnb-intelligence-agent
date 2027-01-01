@@ -84,7 +84,7 @@ Os PRs 38 a 47, 58 e 59 foram encerrados sem merge, porque o conteúdo saiu inte
 
 ## Rodada P2
 
-Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Em revisão no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), em rascunho.** O commit `9a8ad76` foi aprovado em 31/12/2026 por uma revisão independente do Claude. Em 01/01/2027 o Kauan enviou o documento completo da rodada e pediu para não publicar antes das novas mudanças, de outra revisão e de seis horas com dados reais. Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
+Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Em revisão no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66).** O commit `9a8ad76` foi aprovado em 31/12/2026 por uma revisão independente do Claude. Em 01/01/2027 o Kauan enviou o documento completo da rodada e pediu para não publicar antes das novas mudanças, de outra revisão e de seis horas com dados reais. Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
 
 | Frente | Conteúdo |
 |---|---|

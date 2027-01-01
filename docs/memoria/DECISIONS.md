@@ -63,6 +63,7 @@ Tomadas pelo Kauan. Só ele muda.
 | T33 | O controle de US$ 5 e o estudo de tamanhos só ouvem a avaliação do ciclo. Não consultam a rede e não mudam a entrada (01/01/2027, P2) | Um estudo não pode gastar a cota das saídas | [Hipóteses](../../REVISAO-P2-HIPOTESES.md) |
 | T34 | Uma pergunta passa por desenvolvimento e por validação posterior antes de virar hipótese, com 45 contratos e 5 dias. Só o teste com contratos novos prova (01/01/2027, P2.1) | Escolher e conferir no mesmo período acha vantagem onde não há | [Hipóteses](../../REVISAO-P2-HIPOTESES.md) |
 | T35 | Pool vazio lido na cadeia é comprovado. Visto só por cotações, é suspeita. Nenhum dos dois prova intenção. Nenhum modelo é treinado com menos de 100 contratos independentes e 14 dias (01/01/2027, P2) | | [Análise](../../REVISAO-P2-ANALISE.md) |
+| T36 | A auditoria S2 recusa também lista, espera ou limite que o dono controla, honeypot do mesmo criador e mudança para pior depois da primeira leitura. Indicadores de bundle, sniper, insider e criador só são registrados (01/01/2027, P2) | Um indicador sem precisão medida não pode decidir. As amostras da S1 e da S2 não se misturam | [Segurança](../../REVISAO-P2-SEGURANCA.md) |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas

@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 01/01/2027. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -14,10 +14,10 @@ Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial ant
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
-| GoPlus e Honeypot.is nas redes novas | Auditoria de Solana e Ethereum (P2), **desligada** | Não | Sem compra na rede. A Honeypot.is é opcional e nunca foi testada na Ethereum real |
+| GoPlus e Honeypot.is nas redes novas | Auditoria de Solana e Ethereum (P2), **desligada** | Não | Sem compra na rede. A Honeypot.is é opcional |
 | DEX Screener, estudo `depois_da_venda` (P2) | Preço na BNB depois da venda ou da recusa, até 12 pedidos por minuto pela cota dos estudos | Não | O horizonte fica sem resposta. O motor não é afetado |
-| `api.mainnet-beta.solana.com` | Observação (P1) e operação simulada (P2) da Solana, **desligadas** | Não | Só essa rede para. Testado na rede real em 31/12/2026, por minutos |
-| `ethereum-rpc.publicnode.com` | Observação (P1) e operação simulada (P2) da Ethereum, **desligadas** | Não | `eth.drpc.org` assume, depois `rpc.flashbots.net`, os dois nunca testados na rede real. O primeiro foi testado em 31/12/2026, por minutos |
+| `api.mainnet-beta.solana.com` | Observação (P1) e operação simulada (P2) da Solana, **desligadas** | Não | `solana-rpc.publicnode.com` assume, depois `public.rpc.solanavibestation.com`. Sem nenhum por um minuto, a rede para de comprar |
+| `ethereum-rpc.publicnode.com` | Observação (P1) e operação simulada (P2) da Ethereum, **desligadas** | Não | `eth.drpc.org` assume, depois `rpc.flashbots.net`. Sem nenhum por um minuto, a rede para de comprar |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -40,7 +40,7 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 ## Comportamentos que enganam
 
 - **GoPlus responde imposto zero antes de medir.** Só vale quando `is_in_dex` é 1 e o mercado exato está em `dex`. A lista de donos de um token novo também atrasa (31/12/2026, [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md)).
-- **Nó público da Solana:** `getTokenLargestAccounts` foi recusado em 5 de 5. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
+- **Nó público da Solana:** recusa um lote com duas buscas `getTokenAccountsByOwner` ou com cinco `getTransaction`, em qualquer ritmo (01/01/2027). `getTokenLargestAccounts` foi recusado em 5 de 5. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
 - **`ethereum-rpc.publicnode.com`:** aceitou 9.900 blocos de eventos de um endereço em uma consulta e recusou 50.400, pedindo chave.
 - **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes. O conteúdo novo já nasce cerca de 11 s atrás da cadeia, medido em um só pool por 11 minutos (PR 24).
 - **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.

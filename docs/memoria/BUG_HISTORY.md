@@ -27,7 +27,7 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 
 ## Corrigidos na P2, ainda não publicada
 
-Seis defeitos achados na integração, nove na revisão independente e um na suíte do Windows, todos em código novo. Os da segunda etapa, de 01/01/2027, estão na tabela abaixo. A lista, com causa e teste, está na [seção 5 do relatório](../../REVISAO-RODADA-P2.md#5-defeitos-achados-na-integração). Os dois que mais importam: a venda usava liquidez que já tinha saído (`p2 revisao drenado`), e uma compra em espera parava o scanner (`p2 ciclo confirmacao`).
+Seis defeitos achados na integração, nove na revisão independente e um na suíte do Windows, todos em código novo. Os da segunda etapa, de 01/01/2027, estão na tabela abaixo. A lista, com causa e teste, está na [seção 20 do relatório](../../REVISAO-RODADA-P2.md#20-defeitos-da-primeira-etapa-até-9a8ad76). Os dois que mais importam: a venda usava liquidez que já tinha saído (`p2 revisao drenado`), e uma compra em espera parava o scanner (`p2 ciclo confirmacao`).
 
 | Defeito (01/01/2027) | Causa raiz |
 |---|---|
@@ -37,6 +37,7 @@ Seis defeitos achados na integração, nove na revisão independente e um na su�
 | O limite de 5 GB só cobria os registros detalhados | Teste `p2 analise espaco` |
 | Recusas sem preço ou sem vaga ficavam fora da contagem por motivo | A contagem vinha depois da vaga. Teste `p2 analise funil` |
 | Uma pergunta de hipótese era escolhida e conferida no mesmo período | Não havia validação posterior. Teste `p2 hipoteses prova` |
+| A auditoria da Ethereum não lia lista, espera nem limite por operação que o dono controla | Os campos da fonte não eram consultados. Corrigido nas regras S2. Teste `p2 seguranca limites e historico` |
 | Ordens que falham na Ethereum custavam zero | A tabela não tinha a medida, e o desconhecido virou zero. Teste `p2 contrato falhas` |
 
 ## Corrigidos e publicados na 528

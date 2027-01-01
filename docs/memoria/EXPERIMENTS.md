@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 31/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 01/01/2027. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -212,4 +212,6 @@ Relatório: [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md). A auditoria r
 |---|---|---|
 | Fontes gratuitas provam donos e liquidez na Solana e na Ethereum | **Confirmada, com limite** (31/12/2026) | 15 mercados da Solana e 11 da Ethereum lidos de verdade. Na Ethereum, só tokens com até cerca de 33 horas |
 | Oito carteiras com saldo quase igual e 10% da oferta indicam um só dono | **Inconclusiva** | Premissa escolhida antes de qualquer operação |
+| Bundles, snipers, insiders, criador e volume repetido avisam de um golpe | **Inconclusiva** (01/01/2027) | Só registrados, sem decidir. Nenhum tem precisão medida, e os do lançamento na Solana não foram vistos em um token real |
+| Algum token novo da Ethereum passa pelas regras sem afrouxar | **Ainda não observado** (01/01/2027) | Em 17 mercados reais, os 8 que chegaram à liquidez reprovaram: o dono podia retirar tudo |
 | 95% da liquidez presa evita a retirada | **Inconclusiva** | Premissa. Falta comparar com o que aconteceu depois |
