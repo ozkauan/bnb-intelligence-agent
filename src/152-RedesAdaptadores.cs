@@ -190,7 +190,7 @@ namespace BNBIntelligence {
  }
 
  public sealed class SolMint {public int Decimals;public double? Supply;public string MintAuthority,FreezeAuthority,Program="";public bool MintKnown,FreezeKnown;public string[] Extensions=new string[0];public double? TransferFeePct;public long Slot;}
- public sealed class SolSignature {public long Slot;public bool Failed;public DateTime? At;}
+ public sealed class SolSignature {public string Id;public long Slot;public bool Failed;public DateTime? At;}
  public static partial class PublicApi {
   static T Fill<T>(NetJson j,T to) where T:NetResult {return NetResult.Copy(j,to);}
   internal static NetFound NetTokens(ChainInfo c,NetJson j){
@@ -218,7 +218,7 @@ namespace BNBIntelligence {
    slot=Slot(answer);if(slot==0)return null;double sum=0;int n=0;foreach(var x in A(V(answer,"value"))){var info=V(V(V(V(x,"account"),"data"),"parsed"),"info");if(S(info,"mint")!=mint||S(info,"owner")!=owner)return null;var t=V(info,"tokenAmount");double? raw=N(t,"amount");int? d=I(t,"decimals");if(!(raw>=0)||!(d>=0&&d<=255))return null;sum+=raw.Value/Math.Pow(10,d.Value);n++;}return n==0?(double?)null:sum;
   }
   internal static List<SolSignature> SolanaSignatures(object answer){
-   if(!(answer is System.Collections.IList))return null;var rows=new List<SolSignature>();foreach(var x in A(answer)){double? slot=N(x,"slot"),at=N(x,"blockTime");if(!(slot>0)||S(x,"signature")=="")return null;rows.Add(new SolSignature{Slot=(long)slot.Value,Failed=V(x,"err")!=null,At=at>0&&at<4e9?(DateTime?)new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(at.Value):null});}return rows;
+   if(!(answer is System.Collections.IList))return null;var rows=new List<SolSignature>();foreach(var x in A(answer)){double? slot=N(x,"slot"),at=N(x,"blockTime");if(!(slot>0)||S(x,"signature")=="")return null;rows.Add(new SolSignature{Id=S(x,"signature"),Slot=(long)slot.Value,Failed=V(x,"err")!=null,At=at>0&&at<4e9?(DateTime?)new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(at.Value):null});}return rows;
   }
   // Median of the last blocks, in millionths of lamport for each compute unit.
   internal static double? SolanaPriority(object answer){var a=A(answer).Select(x=>N(x,"prioritizationFee")).ToArray();return a.Length==0||a.Any(x=>!(x>=0))?null:SourceHealth.Percentile(a.Select(x=>(float)x.Value),.5);}

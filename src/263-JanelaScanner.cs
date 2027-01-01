@@ -30,7 +30,7 @@ namespace BNBIntelligence {
   public void Stop(){stop.Set();Scanner.Stop();}
  }
  public partial class MainForm {
-  internal List<NetTurns> tri;Grid triGrid,triMarkets,triNodes;ComboBox triPick;Label triNote,triOwnNote;internal TextField triOwn;bool triOwnBad;
+  internal List<NetTurns> tri;Grid triGrid,triMarkets,triNodes,triDex;ComboBox triPick;Label triNote,triOwnNote;internal TextField triOwn;bool triOwnBad;
   internal string TriFolder(string chain){return Path.Combine(folder,"estudos-cadeia","redes-scanner",chain);}
   partial void TriStart(){
    Func<double> mono=NetAccess.Mono;triOwnBad=!OwnNode.Load(folder);var radar=new NetRadar(StudiesP2.Networks,mono);
@@ -45,7 +45,8 @@ namespace BNBIntelligence {
   partial void TriClose(){if(tri==null)return;foreach(var t in tri){var x=t;CloseStudy("Scanner "+t.Scanner.Net.Name,()=>x.Stop());}}
 
   // ---- Screen Redes
-  partial void TriPage(List<StudyPage> to){to.Add(new StudyPage{Title="Scanner",Content=BuildTri(),Render=RenderTri});}
+  partial void TriPage(List<StudyPage> to){to.Add(new StudyPage{Title="Scanner",Content=BuildTri(),Render=RenderTri});
+   triDex=G("Rede","DEX","Suporte","Descoberta","Preço","Segunda fonte","O que isso quer dizer").Widths(80,190,90,260,110,190,420);to.Add(new StudyPage{Title="DEX",Content=Stack(Frame(triDex),Strip(L("Sem a segunda fonte de preço, um mercado é acompanhado e não é comprado."))),Render=()=>triDex.Sync(DexCoverage.All.Select(d=>new GridRow(d.Chain+d.Dex,Chains.Find(d.Chain).Name,d.Dex,char.ToUpper(d.State[0])+d.State.Substring(1),d.Discovery,d.Price,d.Proof,d.Why).Tint(2,d.State=="completo"?Theme.Cyan:d.State=="parcial"?Theme.Amber:Theme.Text3).Tip(6,d.Why)).ToList())});}
   Control BuildTri(){
    triGrid=G("Rede","Situação","Mercados","Com preço atual","Em posição","Último preço","Consultas por minuto","Descobertos","Última falha").Widths(90,190,80,110,85,100,120,95,260).Right(2,3,4,5,6,7);triGrid.Empty="Nenhuma rede.";
    triMarkets=G("Ativo","Endereço","DEX","Preço","Liquidez","Profundidade","Volume 5 min","Idade do mercado","Preço há","Leituras","Origem","Aviso").Widths(85,105,85,90,85,95,95,105,75,70,130,200).Right(3,4,5,6,7,8,9);triMarkets.Empty="Nenhum mercado nesta rede. A operação de cada rede é ligada em Configurações.";
@@ -75,10 +76,11 @@ namespace BNBIntelligence {
   internal string TriText(){
    var b=new StringBuilder("Scanner de Solana e Ethereum. Encontra mercados e lê preços. Não compra nem vende.\r\n");foreach(var t in tri){
     var s=t.Scanner;var h=s.Health();var all=s.Candidates();b.Append("\r\n"+s.Net.Name+": "+h.State+". Regras "+s.Rules+".\r\n");if(h.State=="desligado")continue;b.Append("  Mercados: "+h.Known+". Com preço atual: "+all.Count(x=>x.Why==null)+" de "+all.Length+". Com profundidade lida: "+all.Count(x=>x.Quote!=null&&x.Quote.DepthUsd.HasValue)+". Em posição: "+s.HeldCount+".\r\n");
-    b.Append("  Desde a abertura: "+string.Join("; ",s.Counts.OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+" "+x.Value))+".\r\n");foreach(var g in all.Where(x=>x.Why!=null).GroupBy(x=>x.Why).OrderByDescending(g=>g.Count()).Take(5))b.Append("  Sem preço: "+g.Key+", "+g.Count()+".\r\n");
+    b.Append("  Desde a abertura: "+string.Join("; ",s.Counts.OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+" "+x.Value))+".\r\n");b.Append("  Sem mercado ainda: "+s.Curved+" na curva de lançamento, à espera da migração, e "+s.Awaiting+" que a fonte ainda não mostra.\r\n");foreach(var x in s.Delays)b.Append("  "+x+".\r\n");foreach(var g in all.Where(x=>x.Why!=null).GroupBy(x=>x.Why).OrderByDescending(g=>g.Count()).Take(5))b.Append("  Sem preço: "+g.Key+", "+g.Count()+".\r\n");
     foreach(var x in s.Exit.View(v=>v.Where(y=>y.Asked>0).Select(y=>"  Saídas em "+y.Host+": "+y.Good+" de "+y.Asked+" respostas, p95 "+NetMs(SourceHealth.Percentile(y.Latency,.95))+".\r\n").ToArray()))b.Append(x);foreach(var n in h.Nodes)b.Append("  Nó "+NodeBoard.Text(n)+".\r\n");if(h.ChainCause!=null)b.Append("  Cadeia sem resposta há "+NetSeconds(h.ChainSilentSeconds??0)+": "+h.ChainCause+(h.Degraded?". Rede degradada, sem compras novas.":".")+"\r\n");if(h.LastFault!=null)b.Append("  Última falha: "+h.LastFault+".\r\n");
    }
-   b.Append("\r\nLimites: a Solana entra pela lista de projetos divulgados, que não representa todos os tokens novos. A Ethereum entra também pelos mercados criados na Uniswap V2, V3 e V4. O DEX Screener guarda cada resposta por cerca de 30 s.\r\n");return b.ToString();
+   b.Append("\r\nSuporte por DEX:\r\n");foreach(var d in DexCoverage.All)b.Append("  "+Chains.Find(d.Chain).Name+", "+d.Dex+": "+d.State+". "+d.Why+"\r\n");
+   b.Append("\r\nLimites: a Solana entra pelas migrações da Pump.fun, lidas na rede, e pela lista de projetos divulgados. Mercados novos da Raydium, da Meteora e da Orca só entram quando são divulgados. A Ethereum entra também pelos mercados criados na Uniswap V2, V3 e V4. O DEX Screener guarda cada resposta por cerca de 30 s.\r\n");return b.ToString();
   }
   partial void TriExport(string stage){
    if(tri==null)return;foreach(var t in tri){var from=new DirectoryInfo(TriFolder(t.Scanner.Chain));if(!from.Exists)continue;string to=Path.Combine(stage,"redes-scanner",t.Scanner.Chain);Directory.CreateDirectory(to);foreach(var f in from.GetFiles("scanner-*.csv").OrderByDescending(f=>f.Name,StringComparer.Ordinal).Take(3))using(var r=new FileStream(f.FullName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(var o=File.Create(Path.Combine(to,f.Name)))r.CopyTo(o);}

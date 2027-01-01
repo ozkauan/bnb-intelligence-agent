@@ -32,8 +32,8 @@ namespace BNBIntelligence {
    var digits=new List<int>();foreach(byte b in data){int carry=b;for(int i=0;i<digits.Count;i++){carry+=digits[i]<<8;digits[i]=carry%58;carry/=58;}while(carry>0){digits.Add(carry%58);carry/=58;}}
    digits.Reverse();return new string('1',data.TakeWhile(b=>b==0).Count())+string.Concat(digits.Select(d=>Letters[d]));
   }
-  public static byte[] Base58(string text){
-   if(string.IsNullOrEmpty(text)||text.Length>90)return null;var bytes=new List<byte>();
+  public static byte[] Base58(string text,int most=90){
+   if(string.IsNullOrEmpty(text)||text.Length>most)return null;var bytes=new List<byte>();
    foreach(char ch in text){int carry=Letters.IndexOf(ch);if(carry<0)return null;for(int i=0;i<bytes.Count;i++){carry+=bytes[i]*58;bytes[i]=(byte)carry;carry>>=8;}while(carry>0){bytes.Add((byte)carry);carry>>=8;}}
    for(int i=0;i<text.Length&&text[i]=='1';i++)bytes.Add(0);bytes.Reverse();return bytes.ToArray();
   }

@@ -17,7 +17,14 @@ namespace BNBIntelligence {
    public NetMarket State;public AssetKey Key;public string From;public DateTime Found,FollowUntil;public NetQuote Last,Chain,Empty;public string Why="aguardando a primeira cotação",ChainWhy;public readonly List<NetQuote> Series=new List<NetQuote>();
    public double Due,Opened,Wanted,PoorSince=double.NaN,ProofAt=double.NegativeInfinity,PoolDue=double.NegativeInfinity,ApartSince=double.NaN,Jump;public bool Held,Proven,NoPool,Sold;public NetPool Pool;
   }
-  sealed class Waiting {public string From;public DateTime Found;public double Since,Due;public int Tries;}
+  // Curve = it is still sold by the curve of its launcher, and has no market. Born = its market was created at this time, and DEX Screener does not show it yet.
+  sealed class Waiting {public string From;public DateTime Found;public DateTime? Born;public double Since,Due;public int Tries;public bool Curve;}
+  public const int CurveSeconds=600;static readonly string[] Curves={"pumpfun","meteoradbc","launchlab"};
+  static bool OnCurve(NetQuote q){return q!=null&&q.Key.Chain==Chains.Solana&&!(q.Liquidity>0)&&Curves.Contains(q.Key.Dex);}
+  readonly PumpMigrations pumps;DateTime begun;
+  // How long each step took, in seconds, apart for who found the market. Only what was created with the scanner on: an old project that was announced today is not a late discovery.
+  sealed class Steps {public readonly Queue<float> Found=new Queue<float>(),Quoted=new Queue<float>();public int Older;}
+  readonly Dictionary<string,Steps> steps=new Dictionary<string,Steps>(StringComparer.Ordinal);static void Keep(Queue<float> q,double v){q.Enqueue((float)Math.Max(0,v));if(q.Count>1000)q.Dequeue();}
 
   public readonly ChainInfo Net;public readonly NetAccess Scan,Exit,After;readonly NetChainReader reader,exitReader;readonly NetRadar radar;readonly Func<DateTime> utc;readonly Func<double> mono;readonly string folder;readonly object gate=new object();
   readonly Dictionary<string,Market> markets=new Dictionary<string,Market>(StringComparer.Ordinal);readonly Dictionary<string,Waiting> waiting=new Dictionary<string,Waiting>(StringComparer.Ordinal);readonly Dictionary<string,double> past=new Dictionary<string,double>(StringComparer.Ordinal);readonly Dictionary<string,string> hooks=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -25,11 +32,11 @@ namespace BNBIntelligence {
   double nextPools=double.NegativeInfinity,nextDex=double.NegativeInfinity,nextChain=double.NegativeInfinity,nextNote=double.NegativeInfinity,exitCoinDue=double.NegativeInfinity,lastTurn=double.NegativeInfinity;long nextBlock;double? coin;DateTime coinAt,lastGood;string lastFault;bool closed;
   public NetScanner(string chain,NetRadar radar,string folder,Func<DateTime> utc=null,Func<double> mono=null){
    Net=Chains.Find(chain);this.radar=radar;this.folder=folder;this.utc=utc??(()=>DateTime.UtcNow);this.mono=mono??NetAccess.Mono;Func<string,bool,int,NetAccess> access=(study,exit,day)=>new NetAccess(Net,study,NetChainReader.Nodes(chain),this.mono,this.utc){Exit=exit,DayLimit=day,Rest=exit?20:NetAccess.RestSeconds};
-   Scan=access(StudiesP2.Operate(chain),false,14400);Exit=access(StudiesP2.Positions,true,int.MaxValue);After=access(StudiesP2.After,false,NetAccess.PerDay);reader=new NetChainReader(Net,Scan);exitReader=new NetChainReader(Net,Exit);
+   Scan=access(StudiesP2.Operate(chain),false,chain==Chains.Solana?21600:14400);Exit=access(StudiesP2.Positions,true,int.MaxValue);After=access(StudiesP2.After,false,NetAccess.PerDay);reader=new NetChainReader(Net,Scan);exitReader=new NetChainReader(Net,Exit);begun=this.utc();if(chain==Chains.Solana)pumps=new PumpMigrations(Scan,this.utc);
   }
   public string Chain{get{return Net.Id;}}
   // What changes the prices, the markets or the readings that the cycle receives. Changing one of them opens another cohort of this network.
-  public string Rules{get{return Version+"-"+History.Hash(string.Join("|",new object[]{Net.Id,Most,Batch,Readings,YoungMinutes,FastSeconds,OldSeconds,SlowSeconds,PoorSeconds,WaitMinutes,KeepHours,HeldSeconds,ChainSeconds,ChainFresh,PriceFresh,SeenFresh,Proof,Apart,PoorUsd,NetQuality.FrozenSeconds,string.Join(",",radar.Feeds.Select(f=>f.Path+f.Every))}.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture))),8);}}
+  public string Rules{get{return Version+"-"+History.Hash(string.Join("|",new object[]{Net.Id,Most,Batch,Readings,YoungMinutes,FastSeconds,OldSeconds,SlowSeconds,PoorSeconds,WaitMinutes,KeepHours,HeldSeconds,ChainSeconds,ChainFresh,PriceFresh,SeenFresh,Proof,Apart,PoorUsd,NetQuality.FrozenSeconds,pumps==null?"":PumpMigrations.From+PumpMigrations.Every,string.Join(",",radar.Feeds.Select(f=>f.Path+f.Every))}.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture))),8);}}
   // Always inside the lock. When the clock of Windows goes back, the times that were kept go back with it. Otherwise every new quote would look older than the last one, and a position would have no price until the clock came again to where it was.
   DateTime clockAt;double clockMono=double.NaN;
   DateTime Clock(){
@@ -52,11 +59,12 @@ namespace BNBIntelligence {
   void Hear(IEnumerable<NetFind> all){
    lock(gate)foreach(var f in all){
     double t=mono(),was;var known=markets.Values.FirstOrDefault(m=>m.Key.Address==f.Token);if(known!=null){if(known.From==null)known.From=f.From;else if(!known.From.Contains(f.From))known.From+=", "+f.From;continue;}
-    Waiting w;if(waiting.TryGetValue(f.Token,out w)){if(!w.From.Contains(f.From))w.From+=", "+f.From;continue;}if(past.TryGetValue(f.Token,out was)&&t-was<3600||NetMoney.Known(Net,f.Token))continue;
-    if(waiting.Count>=Most*2){Count("sem_vaga");continue;}waiting[f.Token]=new Waiting{From=f.From,Found=f.At,Since=t,Due=t};Count("descobertos");
+    Waiting w;if(waiting.TryGetValue(f.Token,out w)){if(!w.From.Contains(f.From))w.From+=", "+f.From;if(f.Born.HasValue){if(w.Curve)Count("saiu_da_curva");w.Born=f.Born;w.Curve=false;w.Tries=0;w.Since=w.Due=t;w.Found=f.At;}continue;}if(!f.Born.HasValue&&past.TryGetValue(f.Token,out was)&&t-was<3600||NetMoney.Known(Net,f.Token))continue;
+    if(waiting.Count>=Most*2){var old=waiting.Where(x=>x.Value.Curve).OrderBy(x=>x.Value.Since).Select(x=>x.Key).FirstOrDefault();if(old==null){Count("sem_vaga");continue;}waiting.Remove(old);Count("curva_sem_vaga");}waiting[f.Token]=new Waiting{From=f.From,Found=f.At,Born=f.Born,Since=t,Due=t};Count("descobertos");
    }
   }
   void Pools(){
+   if(pumps!=null){lock(gate){if(mono()<nextPools)return;nextPools=mono()+PumpMigrations.Every;}var p=pumps.Step();lock(gate){Count("migracoes",p.Pools);Count("migracoes_repetidas",p.Repeated);if(p.Missed>0)Count("migracoes_nao_lidas",(int)p.Missed);if(p.Hole)Note("período não lido","","assinaturas da Pump.fun sem leitura, em número desconhecido");}Failed(p,"migrações");Hear(p.Rows);return;}
    if(Net.Id!=Chains.Ethereum)return;long from;lock(gate){if(mono()<nextPools)return;nextPools=mono()+PoolsSeconds;from=nextBlock;}
    var r=reader.NewPools(from);lock(gate){if(r.To>0)nextBlock=r.To+1;if(r.Waits)nextPools=mono()+20;Count("pools_novos",r.Pools);if(r.Missed>0){Count("blocos_nao_lidos",(int)Math.Min(1000000,r.Missed));Note("período não lido","",r.Missed+" blocos sem leitura de mercados novos");}foreach(var h in r.Hooks)hooks[h.Key]=h.Value;if(hooks.Count>5000)hooks.Clear();}Failed(r,"mercados novos");Hear(r.Rows);
   }
@@ -73,7 +81,7 @@ namespace BNBIntelligence {
     if(!r.Ok){foreach(var m in markets.Values.Where(m=>mine.Contains(m.Key.Address)&&m.Due<=t)){m.Due=t+(r.Waits?2:20);if(!r.Waits)Miss(m,NetResult.Name(r.Fault));}foreach(var token in ask){Waiting w;if(waiting.TryGetValue(token,out w))w.Due=t+(r.Waits?2:20);}return;}
     lastGood=r.Received;foreach(string token in ask){
      var rows=r.Rows.Where(q=>q.Key.Address==token).ToArray();var best=rows.OrderByDescending(q=>ObservationResearch.Positive(q.Liquidity)?q.Liquidity:0).ThenBy(q=>q.Key.ToString(),StringComparer.Ordinal).FirstOrDefault();var have=markets.Values.Where(m=>m.Key.Address==token).ToArray();Waiting w;
-     if(have.Length==0){if(!waiting.TryGetValue(token,out w))continue;if(best==null){w.Tries++;if(t-w.Since>WaitMinutes*60){waiting.Remove(token);past[token]=t;Count("sem_mercado");}else w.Due=t+Math.Min(600,30*Math.Pow(2,Math.Min(5,w.Tries-1)));continue;}waiting.Remove(token);Take(Open(best,w.From,w.Found),best);continue;}
+     if(have.Length==0){if(!waiting.TryGetValue(token,out w))continue;if(OnCurve(best)&&!w.Born.HasValue){if(!w.Curve)Count("na_curva");w.Curve=true;if(t-w.Since>KeepHours*3600){waiting.Remove(token);past[token]=t;Count("curva_sem_migrar");}else w.Due=t+CurveSeconds;continue;}w.Curve=false;if(best==null||OnCurve(best)){w.Tries++;if(t-w.Since>WaitMinutes*60){waiting.Remove(token);past[token]=t;Count("sem_mercado");}else w.Due=t+Math.Min(w.Born.HasValue?120:600,30*Math.Pow(2,Math.Min(5,w.Tries-1)));continue;}waiting.Remove(token);Measure(w,best);Take(Open(best,w.From,w.Found),best);continue;}
      foreach(var m in have){
       if(m.Held||m.FollowUntil!=DateTime.MinValue)continue;var row=rows.FirstOrDefault(q=>q.Key.Equals(m.Key));
       // The list brings the main market of the token. When it is another one, the series ends and a new one begins: two pools never make one chart.
@@ -83,6 +91,14 @@ namespace BNBIntelligence {
     }
    }
   }
+  void Measure(Waiting w,NetQuote q){
+   string who=w.From.Split(',')[0];if(w.Born.HasValue)who=PumpMigrations.From;Steps s;if(!steps.TryGetValue(who,out s))steps[who]=s=new Steps();DateTime? made=w.Born??q.PairCreated;if(!made.HasValue)return;if(made.Value<begun){s.Older++;return;}
+   Keep(s.Found,(w.Found-made.Value).TotalSeconds);Keep(s.Quoted,(q.Received-w.Found).TotalSeconds);
+  }
+  // One line for each way of finding: how many, and the median of the two delays. The instant of an announcement is not told by its source, so it is not measured.
+  public string[] Delays{get{lock(gate)return steps.OrderBy(x=>x.Key,StringComparer.Ordinal).Select(x=>x.Key+": "+x.Value.Found.Count+" mercados criados com o scanner ligado"+(x.Value.Found.Count==0?"":", da criação à descoberta "+Span(x.Value.Found)+", da descoberta ao primeiro preço "+Span(x.Value.Quoted)+" (medianas)")+". Mais antigos: "+x.Value.Older).ToArray();}}
+  static string Span(IEnumerable<float> v){return Fmt.Span(TimeSpan.FromSeconds(SourceHealth.Percentile(v,.5).Value));}
+  public int Curved{get{lock(gate)return waiting.Values.Count(w=>w.Curve);}}public int Awaiting{get{lock(gate)return waiting.Values.Count(w=>!w.Curve);}}
   Market Open(NetQuote q,string from,DateTime found){
    double t=mono();var m=new Market{Key=q.Key,From=from,Found=found,Opened=t,Due=t,Last=q,State=new NetMarket{Address=q.Key.Address,Pair=q.Key.Pair,Dex=q.Key.Dex,Discovered=found,PairCreated=q.PairCreated??DateTime.MinValue}};markets[q.Key.ToString()]=m;Count("mercados");if(!NetMoney.Known(Net,q.QuoteToken))Count("outro_token_paga");Note("mercado",q.Key.ToString(),from+(q.PairCreated.HasValue?", criado "+q.PairCreated.Value.ToString("o",CultureInfo.InvariantCulture):""));
    // Without room, the one that leaves is the poorest among those that were already followed for a while. Nobody that is held or followed leaves.

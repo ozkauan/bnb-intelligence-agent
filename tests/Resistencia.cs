@@ -23,7 +23,7 @@ namespace BNBIntelligence {
   public double WorldAhead;public int Slow;public string FailPath; // FailPath cuts only the requests whose address contains it
   public Func<string,string,string> Extra;public string SlowPath,RefuseHost;public int SlowMs; // Extra answers one call of a contract. SlowPath delays the requests whose address contains it
   public Func<string,string,HttpListenerResponse,string> Spare; // the nodes of the experimental access
-  public string NewPools; // what GeckoTerminal answers in the page of new pools
+  public string Rss,NewPools; // what GeckoTerminal answers in the page of new pools
   public Func<int,double> CandleTimes; // how many times each candle is multiplied, by its age in minutes
   public bool Refuse;public string RetryAfter;public Dictionary<string,string> LimitHeaders;public int SlowAudit; // SlowAudit = ms that GoPlus takes to answer
   public string BuyTax="0.01",SellTax="0.01",Owner="0",Honeypot="0",Mint="0",Blacklist="0",CannotSell="0";public bool OwnerFields=true;public double AltTax=2;public string Creator="0.01",HolderCount;public bool NoAnalysis;
@@ -84,7 +84,7 @@ namespace BNBIntelligence {
     // Forty candles of one minute, the newest one still open, as GeckoTerminal answers.
     if(host=="api.geckoterminal.com"&&path.Contains("/ohlcv/")){long open=(long)(DateTime.UtcNow.AddSeconds(WorldAhead)-new DateTime(1970,1,1)).TotalSeconds/60*60;return "{\"data\":{\"attributes\":{\"ohlcv_list\":["+string.Join(",",Enumerable.Range(0,40).Select(i=>{double k=CandleTimes==null?1:CandleTimes(i);return "["+(open-60*i)+","+N(k)+","+N(1.1*k)+","+N(.9*k)+","+N(k)+","+(100+i)+"]";}))+"]}}}";}
     if(host=="api.honeypot.is"&&path.Contains("IsHoneypot")){var q=query.TrimStart('?').Split('&').Select(x=>x.Split('=')).ToDictionary(x=>x[0],x=>x[1]);return "{\"token\":{\"address\":\""+q["address"]+"\"},\"pairAddress\":\""+q["pair"]+"\",\"pair\":{\"chainId\":\"56\"},\"simulationSuccess\":true,\"honeypotResult\":{\"isHoneypot\":false},\"simulationResult\":{\"buyTax\":1,\"sellTax\":"+N(AltTax)+"}}";}
-    if(NewPools!=null&&path.EndsWith("/new_pools"))return NewPools;return "{}";
+    if(Rss!=null&&path=="/rss")return Rss;if(NewPools!=null&&path.EndsWith("/new_pools"))return NewPools;return "{}";
    }
   }
   public void Dispose(){PublicApi.Route=null;listener.Close();}

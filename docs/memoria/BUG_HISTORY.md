@@ -1,6 +1,6 @@
 # Histórico de defeitos
 
-Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 01/01/2027. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
@@ -13,7 +13,7 @@ Atualizado em 31/12/2026. Resume causa e correção. A prova completa está no r
 | A fila experimental de pools novos alongava a espera depois de uma recusa, prendia o token por 48 horas, seguia só o primeiro pool e perdia o que chegava com o estudo cheio | Só o estudo da P1, desligado | **Confirmado** com os vetores do laboratório 44 do Duet. Corrigido na P1.1 (`p1.1 scanner vetores do Duet`). O scanner corrigido repetia três dos erros, também resolvidos (`vetores no corrigido`) |
 | O custo simulado é o mesmo em qualquer pool, cobra o impacto nos dois lados e não vê outra carteira no mesmo pool | Todas | Medido na P1 e na P1.1, sem mudança no motor: pesado demais em US$ 5 na BNB Chain e leve demais quando três carteiras entram juntas com cerca de US$ 100 ou mais num pool de US$ 50 mil. A fórmula confere com a referência; o que difere são gas e taxa configurados. Ver [REVISAO-P11-CUSTOS](../../REVISAO-P11-CUSTOS.md#o-motor) |
 | Um HTTP 429 recebido pelo scanner cala também o monitor de saídas, pelo prazo do `Retry-After` | Motor, até a 527 | **Confirmado** no código (`p1 cotacoes pausa compartilhada`). Nenhum 429 do DEX Screener em 26 h de uso real. **Corrigido atrás da opção `filas_saida`**, desligada de fábrica (P1.1, [saídas](../../REVISAO-P11-SAIDAS.md)). Ligar abre outra coorte |
-| Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 528, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender, contra 5 s. 60 s atrás, 55 s. Raro. Corrigir mexe no motor e espera autorização |
+| Relógio do computador atrasado adia as saídas até a hora antiga: a cotação nova não substitui a guardada, e a pausa por 429 se prolonga | Motor, até a 528, com ou sem `filas_saida` | Medido na [revisão do PR 47](../../REVISAO-RODADA-P11.md#o-que-fica-aberto): 10 min atrás, 485 s para vender, contra 5 s. 60 s atrás, 55 s. Raro. **Corrigido atrás da opção `relogio_protegido`** (P2), desligada: a venda sai na primeira passagem, e a volta do relógio é sempre registrada. Teste `p2 saidas bnb relogio`. Ligar abre outra coorte |
 | Um candle com casas decimais erradas entra em suporte, resistência e estrutura | Motor, até a 527 | **Confirmado** com dado simulado. `CandleAudit` só anota |
 | O motor pede até 6 consultas por minuto à GeckoTerminal, e a fonte documenta cerca de 5 | Motor, até a 527 | **Sem sinal de dano** com o limitador atual: uma recusa em cerca de 1.630 pedidos da 521. 78 das 79 recusas citadas na P1 vieram de uma build antiga, sem limitador (P1.1). O limite continua em 6 |
 | A observação da Solana (P1) compara o preço com os saldos sem a reserva virtual do PumpSwap, e aponta diferença onde não há | Só o estudo `rede_solana`, desligado | **Confirmado** em pools reais em 31/12/2026: 0,79 a 0,94. O scanner da P2 já soma a reserva. O estudo antigo não foi corrigido |
@@ -27,7 +27,17 @@ Já corrigidos e publicados: cotação repetida em compra e venda e relógio err
 
 ## Corrigidos na P2, ainda não publicada
 
-Seis defeitos achados na integração, nove na revisão independente e um na suíte do Windows, todos em código novo. A lista, com causa e teste, está na [seção 5 do relatório](../../REVISAO-RODADA-P2.md#5-defeitos-achados-na-integração). Os dois que mais importam: a venda usava liquidez que já tinha saído (`p2 revisao drenado`), e uma compra em espera parava o scanner (`p2 ciclo confirmacao`).
+Seis defeitos achados na integração, nove na revisão independente e um na suíte do Windows, todos em código novo. Os da segunda etapa, de 01/01/2027, estão na tabela abaixo. A lista, com causa e teste, está na [seção 5 do relatório](../../REVISAO-RODADA-P2.md#5-defeitos-achados-na-integração). Os dois que mais importam: a venda usava liquidez que já tinha saído (`p2 revisao drenado`), e uma compra em espera parava o scanner (`p2 ciclo confirmacao`).
+
+| Defeito (01/01/2027) | Causa raiz |
+|---|---|
+| A Solana recusava com HTTP 429 todas as leituras de dono, e a pausa calava o nó inteiro | Não era excesso de consultas. Um lote levava duas buscas `getTokenAccountsByOwner`, que o nó público recusa em qualquer ritmo. Agora a pausa é por método. Testes `p2 scanner nos` |
+| O aviso de casas decimais trocadas era falso na PumpSwap e podia esconder o preço de uma posição | A comparação não somava a reserva virtual. Teste `p2 scanner unidades` |
+| O relatório chamava de "sem resposta" o que ainda ia ser respondido | Dois estados no mesmo nome. Teste `p2 analise estados` |
+| O limite de 5 GB só cobria os registros detalhados | Teste `p2 analise espaco` |
+| Recusas sem preço ou sem vaga ficavam fora da contagem por motivo | A contagem vinha depois da vaga. Teste `p2 analise funil` |
+| Uma pergunta de hipótese era escolhida e conferida no mesmo período | Não havia validação posterior. Teste `p2 hipoteses prova` |
+| Ordens que falham na Ethereum custavam zero | A tabela não tinha a medida, e o desconhecido virou zero. Teste `p2 contrato falhas` |
 
 ## Corrigidos e publicados na 528
 

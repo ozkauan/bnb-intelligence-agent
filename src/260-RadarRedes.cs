@@ -17,8 +17,8 @@ namespace BNBIntelligence {
   public static bool Known(ChainInfo c,string token){return IsCoin(c,token)||IsDollar(c,token);}
  }
 
- // One token that somebody named. From = who. At = when the program knew it.
- public sealed class NetFind {public string Token,From;public DateTime At;}
+ // One token that somebody named. From = who. At = when the program knew it. Pair and Born = its market and when it was created, only from who reads that in the chain.
+ public sealed class NetFind {public string Token,From,Pair;public DateTime At;public DateTime? Born;}
  // One answer of a list has the tokens of every network, so it is asked once and read by all. Whoever has room asks for it: when one network cannot, the next one does.
  // Real answers of 12/31/2026: 26 of 30 profiles were of Solana and none of Ethereum. That network finds its markets in the contracts that create them (src/261).
  public sealed class NetRadar {

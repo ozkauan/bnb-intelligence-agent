@@ -23,7 +23,7 @@ namespace BNBIntelligence {
  // One source of one network. The latency keeps the last 300 answers.
  public sealed class NetSource {
   public const int Samples=300;public readonly string Host;public int Asked,Good,Avoided,Row;public int Rests;public long Bytes;public readonly Dictionary<NetFault,int> Faults=new Dictionary<NetFault,int>();public readonly Queue<float> Latency=new Queue<float>();
-  public string LastFault;public DateTime LastFaultAt,LastGood;public double ProvedAt=double.NegativeInfinity,Until=double.NegativeInfinity;public string Rest;public NetFault RestFor;
+  public string LastFault;public DateTime LastFaultAt,LastGood;public double ProvedAt=double.NegativeInfinity,Until=double.NegativeInfinity,RestAt=double.NegativeInfinity;public string Rest;public NetFault RestFor;
   public NetSource(string host){Host=host;}
  }
  // A public node without a key. Batch = the most questions that it accepts in one request. Logs = blocks in one question about events, 0 = not asked. PerMinute = requests. Operator = who runs
@@ -70,7 +70,7 @@ namespace BNBIntelligence {
     s.Asked++;s.Bytes+=bytes;if(r.Ok){s.Good++;s.Row=s.Rests=0;s.LastGood=r.Received;s.Latency.Enqueue((float)r.Ms);while(s.Latency.Count>NetSource.Samples)s.Latency.Dequeue();return;}
     int n;s.Faults.TryGetValue(r.Fault,out n);s.Faults[r.Fault]=n+1;s.LastFault=r.Why;s.LastFaultAt=r.Received;double rest=0;
     if(r.Fault==NetFault.WrongNetwork)rest=WrongSeconds;else if(only){}else if(r.Fault==NetFault.Limited){if(bytes>0)rest=Longer(s);}else if(++s.Row>=Failures){s.Row=0;rest=Spread(Rest);}
-    if(r.Fault!=NetFault.Refused)s.ProvedAt=double.NegativeInfinity;if(rest>0){s.Until=clock()+rest;s.RestFor=r.Fault;s.Rest=NetResult.Name(r.Fault)+": espera de "+(rest<60?Math.Round(rest)+" s":Math.Round(rest/60)+" min");}
+    if(r.Fault!=NetFault.Refused)s.ProvedAt=double.NegativeInfinity;if(rest>0){s.RestAt=clock();s.Until=s.RestAt+rest;s.RestFor=r.Fault;s.Rest=NetResult.Name(r.Fault)+": espera de "+(rest<60?Math.Round(rest)+" s":Math.Round(rest/60)+" min");}
    }
    DiagnosticsLog.Write("redes_falhas","rede,fonte,falha,detalhe",Chain.Id,s.Host,NetResult.Name(r.Fault),r.Why);
   }
@@ -95,7 +95,8 @@ namespace BNBIntelligence {
   // A reading of several steps found out at the end that the node is late.
   public void Late(string label,string why){var n=Nodes.FirstOrDefault(x=>x.Label==label);if(n!=null)NodeBoard.Now.Told(Chain.Id,n,new NetValues{Fault=NetFault.Stale,Why=why,Received=utc()},clock(),utc());}
   NetValues AskNode(NetNode n,ChainAsk[] asks,string what,Func<NetValues,NetStand> stand,NodeBoard board){
-   var s=Source(n.Label);bool prove;lock(gate)prove=!(clock()-s.ProvedAt<=ProofSeconds);var all=prove?new[]{new ChainAsk{Method=ProofMethod(Chain)}}.Concat(asks).ToArray():asks;
+   // Another turn of the program already had an answer from this node after the rest began: it came back. What was a limit or another network is waited until the end.
+   var s=Source(n.Label);bool prove;double heard=board.Heard(Chain.Id,n);lock(gate)if(s.RestFor!=NetFault.Limited&&s.RestFor!=NetFault.WrongNetwork&&clock()<s.Until&&heard>s.RestAt)s.Until=double.NegativeInfinity;lock(gate)prove=!(clock()-s.ProvedAt<=ProofSeconds);var all=prove?new[]{new ChainAsk{Method=ProofMethod(Chain)}}.Concat(asks).ToArray():asks;
    var r=new NetValues{Source=n.Label};var values=new List<object>();var errors=new List<RpcException>();
    for(int i=0;i<all.Length;i+=n.Batch){
     var part=new NetValues();var ask=all.Skip(i).Take(n.Batch).ToArray();string methods=NodeBoard.MethodsOf(ask.Where(x=>asks.Contains(x)));if(methods=="")methods=ProofMethod(Chain);var a=Send(s,n.Url,PublicApi.NetBody(ask),StudyPriority.Normal,part,methods);bool only=a!=null&&a.OnlyMethod;

@@ -10,7 +10,11 @@ namespace BNBIntelligence {
  // Rule = the failure of the test for one question. Null = the source answers normally.
  public sealed class TriWorld:ISpareWeb {
   public readonly NetWorld W;public TriWorld():this(new NetWorld()){}public TriWorld(NetWorld w){W=w;}public Func<WebAsk,WebAnswer> Rule;public readonly List<WebAsk> Asked=new List<WebAsk>();readonly object gate=new object();
-  public readonly Dictionary<string,double> Virtual=new Dictionary<string,double>(),Factor=new Dictionary<string,double>();public readonly HashSet<string> Empty=new HashSet<string>(),Idle=new HashSet<string>();public readonly Dictionary<string,string> Hook=new Dictionary<string,string>();public int Fee=3000,Short;public readonly List<object[]> Made=new List<object[]>();public double FeedLate=60;public bool NoPositions;public bool Live;
+  public readonly Dictionary<string,double> Virtual=new Dictionary<string,double>(),Factor=new Dictionary<string,double>();public readonly HashSet<string> Empty=new HashSet<string>(),Idle=new HashSet<string>();public readonly Dictionary<string,string> Hook=new Dictionary<string,string>();public int Fee=3000,Short;public readonly List<object[]> Made=new List<object[]>();public double FeedLate=60;
+  // What the migration account of Pump.fun signed, oldest first. Creates = the market was made here. Hidden = the node does not have the transaction yet.
+  public sealed class Move {public string Id;public DateTime At;public NetWorld.Pool Pool;public bool Failed,Creates=true,Hidden;}
+  public readonly List<Move> Moves=new List<Move>();
+  public Move Migrate(NetWorld.Pool p,bool creates=true){var m=new Move{Id="assinatura"+Moves.Count,At=Now,Pool=p,Creates=creates};Moves.Add(m);return m;}public bool NoPositions;public bool Live;
   public DateTime Now{get{return Live?DateTime.UtcNow:W.Now;}}public double Seconds{get{return W.Seconds;}}
   public string Refusal(WebAsk a){return null;}
   public static WebAnswer Fails(AskIssue issue,string why,int status=0){return new WebAnswer{Issue=issue,Why=why,Status=status};}
@@ -37,6 +41,14 @@ namespace BNBIntelligence {
   }
   public object Accounts(string chain,object[] ids){return O("context",O("slot",W.Node(chain,"getSlot",null)),"value",ids.Select(x=>Account((string)x)).ToArray());}
   object Node(string chain,string method,object[] p){
+   if(method=="getSignaturesForAddress"&&(string)p[0]==PumpMigrations.Authority){
+    var how=(Dictionary<string,object>)p[1];var all=Moves.AsEnumerable().Reverse();if(how.ContainsKey("until"))all=all.TakeWhile(m=>m.Id!=(string)how["until"]);
+    return all.Take(Convert.ToInt32(how["limit"])).Select(m=>O("signature",m.Id,"slot",380000000L,"blockTime",(long)(m.At-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalSeconds,"err",m.Failed?O("InstructionError",1):null)).ToArray();
+   }
+   if(method=="getTransaction"){
+    if(Convert.ToInt32(((Dictionary<string,object>)p[1])["maxSupportedTransactionVersion"])<1)return new Exception("Transaction version (1) is not supported");var m=Moves.Single(x=>x.Id==(string)p[0]);if(m.Hidden)return null;var made=new byte[70];new byte[]{0xe9,0x92,0xd1,0x8e,0xcf,0x68,0x40,0xbc}.CopyTo(made,0);made[69]=1;
+    return O("version",1,"transaction",O("message",O("instructions",new[]{O("programId","6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P","data","YQq8B6nbicx","accounts",new[]{PumpMigrations.Authority})})),"meta",O("err",null,"innerInstructions",m.Creates?new object[]{O("index",2,"instructions",new object[]{O("program","spl-token","parsed",O("type","transfer")),O("programId",NetChainReader.PumpSwap,"data",Chains.ToBase58(made),"accounts",new[]{m.Pool.Pair,NetWorld.Sol(9001),NetWorld.Sol(9002),m.Pool.Token,m.Pool.Quote})})}:new object[0]));
+   }
    if(method=="getMultipleAccounts"&&(string)((Dictionary<string,object>)p[1])["encoding"]=="base64")return Accounts(chain,(object[])p[0]);
    if(method=="eth_getLogs"&&((Dictionary<string,object>)p[0])["address"] is object[]){
     var q=(Dictionary<string,object>)p[0];long from=Convert.ToInt64((string)q["fromBlock"],16),to=Convert.ToInt64((string)q["toBlock"],16);return Made.Where(m=>(long)m[0]>=from&&(long)m[0]<=to).Select(m=>{string f=(string)m[1],b="0x"+((long)m[0]).ToString("x");Func<object,string> w=x=>"0x"+Pad((string)x);

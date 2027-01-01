@@ -9,7 +9,7 @@ namespace BNBIntelligence {
  // The nodes of Solana and Ethereum: who is asked, for how long one rests, what the window is told, and a day of refusals with a clock of the test. Nothing here asks the internet.
  public partial class MainForm {
   const string SolOne="api.mainnet-beta.solana.com",SolTwo="solana-rpc.publicnode.com",SolThree="public.rpc.solanavibestation.com",EthOne="ethereum-rpc.publicnode.com",EthTwo="eth.drpc.org";
-  static void NodeTests(Dictionary<string,Action> to,FakeNet net){to["p2 scanner nos escolha"]=NodeChoice;to["p2 scanner nos metodo"]=()=>NodeMethod(net);to["p2 scanner nos proprio"]=()=>NodeOwn(net);to["p2 scanner nos zip"]=()=>NodeZip(net);to["p2 scanner nos 24 horas"]=NodeDay;to["p2 scanner nos sem fonte"]=NodeDark;to["p2 scanner unidades"]=NodeUnits;}
+  static void NodeTests(Dictionary<string,Action> to,FakeNet net){to["p2 scanner nos escolha"]=NodeChoice;to["p2 scanner nos metodo"]=()=>NodeMethod(net);to["p2 scanner nos proprio"]=()=>NodeOwn(net);to["p2 scanner nos zip"]=()=>NodeZip(net);to["p2 scanner nos 24 horas"]=NodeDay;to["p2 scanner nos sem fonte"]=NodeDark;to["p2 scanner unidades"]=NodeUnits;to["p2 scanner migracoes"]=NodeMoves;to["p2 scanner contagem"]=()=>NodeCounts(net);}
   static WebAnswer Full(double? retry=null,bool only=false){return new WebAnswer{Issue=AskIssue.Limited,Why="HTTP 429",Status=429,RetryAfter=retry,OnlyMethod=only};}
   static bool At(WebAsk a,string host){return a.Url.Contains(host);}
   // The limits, the pauses and the reserves of the program, with the sources and the clock of the test.
@@ -75,6 +75,43 @@ namespace BNBIntelligence {
     Check(new NetAccess(Chains.Find(Chains.Bsc),StudiesP1.Bsc,new NetNode[0]).Nodes.Length==0,"quem nao usa nos continua sem");Check(OwnNode.Save(dir,Chains.Solana," ")==null&&!File.Exists(Path.Combine(dir,OwnNode.FileName))&&a.Nodes.Length==3,"retirado, o arquivo sai");
     File.WriteAllText(Path.Combine(dir,OwnNode.FileName),"estragado");Check(!OwnNode.Load(dir)&&OwnNode.Of(Chains.Solana)==null,"arquivo ilegivel: seguem as fontes publicas");
    }finally{OwnNode.Forget();LogTaps.Reset();P2Clean();try{Directory.Delete(dir,true);}catch(Exception){}}
+  }
+
+  // The markets that Pump.fun creates, read in the chain: announced or not.
+  static void NodeMoves(){Tri(w=>{
+   var old=w.Add(Chains.Solana,1);old.Born=w.Now.AddHours(-2);w.Migrate(old).At=w.Now.AddHours(-2);var s=w.Open(Chains.Solana);w.Run(70,s);Check(s.Counts["migracoes"]==0&&!w.Asked.Any(a=>a.Body!=null&&a.Body.Contains("getTransaction")),"ao abrir, o que e antigo nao e lido");
+   // Created now, and DEX Screener shows it two minutes later.
+   var p=w.Add(Chains.Solana,2);p.Hidden=true;p.Born=w.Now;w.Migrate(p);w.Migrate(p,false);w.Migrate(p).Failed=true;w.Run(40,s);int found;s.Counts.TryGetValue("migracoes",out found);Check(found==1&&s.Counts["migracoes_repetidas"]==1&&s.Awaiting==1&&s.Candidates().All(x=>x.Key.Pair!=p.Pair),"um mercado novo; a ordem repetida e a que falhou nao sao outro: "+found);
+   w.Run(80,s);p.Hidden=false;w.Run(200,s);var c=s.Candidates().SingleOrDefault(x=>x.Key.Pair==p.Pair);Check(c!=null&&c.From.StartsWith(PumpMigrations.From)&&c.Why==null,"cotado quando a fonte passa a mostrar: "+(c==null?"ausente":c.From+" "+c.Why));string told=s.Delays.Single(x=>x.StartsWith(PumpMigrations.From));Check(told.Contains("1 mercados criados")&&told.Contains("da criação à descoberta")&&told.Contains("primeiro preço"),"os dois atrasos, separados: "+told);
+   int asked=w.Count(a=>a.Body!=null&&a.Body.Contains("getTransaction"));w.Run(300,s);Check(w.Count(a=>a.Body!=null&&a.Body.Contains("getTransaction"))==asked,"cada assinatura e lida uma vez: "+asked);
+   // A token of the curve, announced: it takes no place of a market, and the migration brings it back at once.
+   var q=w.Add(Chains.Solana,3,"pumpfun",.002,0);w.Run(500,s);Check(s.Curved==1&&s.Counts["na_curva"]==1&&s.Candidates().All(x=>x.Key.Address!=q.Token),"na curva nao e mercado: "+s.Curved);
+   q.Dex="pumpswap";q.Liquidity=40000;w.Virtual[q.Pair]=30;w.Migrate(q);w.Run(60,s);Check(s.Curved==0&&s.Counts["saiu_da_curva"]==1&&s.Candidates().Any(x=>x.Key.Address==q.Token&&x.Why==null),"migrou e ja tem preco");
+   // The node does not answer for some minutes, or does not have the transaction yet: nothing is lost and nothing is counted twice.
+   var r=w.Add(Chains.Solana,4);w.Migrate(r);w.Rule=a=>a.Chain==Chains.Solana&&!TriWorld.Dex(a)?Full(20):null;w.Run(240,s);int before=s.Counts["migracoes"];w.Rule=null;w.Run(200,s);Check(s.Counts["migracoes"]==before+1&&s.Candidates().Any(x=>x.Key.Address==r.Token),"depois da falha, retoma de onde parou: "+before+" "+s.Counts["migracoes"]);
+   var late=w.Add(Chains.Solana,5);var move=w.Migrate(late);move.Hidden=true;w.Run(40,s);move.Hidden=false;w.Run(60,s);Check(s.Counts["migracoes"]==before+2&&!s.Counts.ContainsKey("migracoes_nao_lidas"),"ainda nao disponivel nao e sem mercado");
+   // More than one page while the scanner was away: what is new is read, and the hole is said.
+   for(int i=0;i<PumpMigrations.Limit+20;i++)w.Migrate(late,false);w.Run(1200,s);Check(s.Counts["migracoes_repetidas"]==1+PumpMigrations.Limit,"uma pagina cheia: "+s.Counts["migracoes_repetidas"]);
+   Check(w.Asked.Where(a=>a.Body!=null&&a.Body.Contains("getTransaction")).All(a=>!a.Exit)&&DexCoverage.All.Count(d=>d.Chain==Chains.Solana)>=6&&DexCoverage.All.All(d=>d.Why!=""&&Chains.Find(d.Chain)!=null),"so com a cota do scanner");
+   // A strange answer is no market.
+   Check(PublicApi.SolanaMigration(null)==null&&PublicApi.SolanaMigration(SpareWeb.Json("{\"meta\":{\"err\":null,\"innerInstructions\":[{\"instructions\":[{\"programId\":\""+NetChainReader.PumpSwap+"\",\"data\":\"Qa1aXaeHmNn\",\"accounts\":[]}]}]}}"))==null,"outra instrucao do mesmo programa");
+  });}
+
+  // Real news, studies of two networks and the agent in the same minutes. Each one in its own line, and the lines add up to what was recorded.
+  static void NodeCounts(FakeNet net){
+   P2Clean();PublicApi.ResetLimits();string dir=NewFolder();DiagnosticsLog.Close();DiagnosticsLog.Init(dir);var w=new TriWorld();SpareWeb.Now=Wired(w);Studies.Use(new Dictionary<string,bool>{{StudiesP1.Solana,true},{StudiesP2.Solana,true},{StudiesP2.Ethereum,true}});try{
+    Func<Dictionary<string,int[]>> read=()=>HealthBySource().ToDictionary(x=>x.Name,x=>new[]{x.Sent,x.Usable,x.Limited,x.Failed});var was=read();Func<string,int,int> more=(name,i)=>{int[] a,b;read().TryGetValue(name,out b);return (b==null?0:b[i])-(was.TryGetValue(name,out a)?a[i]:0);};
+    int lines=0;LogTaps.Listen("teste contagem","api_health",v=>{lines++;});
+    net.Rss="<rss><channel><item><title>Primeira</title></item><item><title><![CDATA[Segunda]]></title></item></channel></rss>";var news=PublicApi.News();Check(news.Count==2,"noticias de verdade, pelo mesmo caminho do programa");DiagnosticsLog.Api("cointelegraph.com","/rss","","Timeout",9000,0,true);
+    w.Rule=x=>At(x,SolOne)?Full():null;Func<string,string,string,WebAnswer> ask=(study,chain,url)=>SpareWeb.Now.Ask(new WebAsk{Study=study,Chain=chain,Url=url,Body=url.Contains(NetAccess.DexHost)?null:"[]",Priority=StudyPriority.Normal});
+    w.Add(Chains.Solana,1);for(int i=0;i<3;i++)Check(ask(StudiesP1.Solana,Chains.Solana,"https://"+NetAccess.DexHost+"/token-profiles/latest/v1").Ok,"lista");Check(!ask(StudiesP1.Solana,Chains.Solana,"https://"+SolOne).Ok,"limite do no");ask(StudiesP2.Ethereum,Chains.Ethereum,"https://"+NetAccess.DexHost+"/token-boosts/latest/v1");
+    Check(more("Notícias (Cointelegraph)",0)==2&&more("Notícias (Cointelegraph)",1)==1&&more("Notícias (Cointelegraph)",2)==0&&more("Notícias (Cointelegraph)",3)==1,"as noticias contam so as noticias");
+    Check(more("Estudos, DEX Screener na Solana",0)==3&&more("Estudos, DEX Screener na Solana",1)==3&&more("Estudos, Nó Solana 1 (Solana Foundation)",2)==1&&more("Redes, DEX Screener na Ethereum",0)==1,"cada estudo, rede e operador na sua linha: "+string.Join("; ",read().Keys));
+    Check(more("DEX Screener",0)==0&&more("RPC BNB",0)==0&&!read().ContainsKey("Notícias (RSS)"),"o agente nao recebe nada dos estudos");Check(read().Keys.Sum(k=>more(k,0))==lines&&lines==7,"a soma das linhas e o que foi gravado: "+lines);
+    DiagnosticsLog.Api("estudo P1 Nó publicnode ethereum","/","","ConnectFailure",5,0,true);Check(more("RPC BNB",0)==0,"nem pelo nome do servidor");
+    // The summary of the hours has the same lines. An hour of an old build keeps its sum, and says what it is.
+    var log=new StabilityLog("teste");log.Sources(DateTime.UtcNow,HealthBySource());log.Add(DateTime.UtcNow,h=>h.Sources["Notícias (RSS)"]=new[]{30,30,20,10});string text=SourceLabel(log.Report(new Trade[0]));Check(text.Contains("Notícias (Cointelegraph)")&&text.Contains("Estudos, Nó Solana 1 (Solana Foundation)")&&text.Contains("Notícias (RSS) e estudos, contagem até a build 529"),"o resumo de estabilidade separa igual");
+   }finally{net.Rss=null;LogTaps.Reset();P2Clean();PublicApi.ResetLimits();DiagnosticsLog.Close();try{Directory.Delete(dir,true);}catch(Exception){}}
   }
 
   // The whole package, with the address kept in the folder of the program.

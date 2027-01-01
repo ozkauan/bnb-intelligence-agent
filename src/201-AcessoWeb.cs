@@ -128,7 +128,7 @@ namespace BNBIntelligence {
     else if(r.Issue==AskIssue.Transient){if(++l.Failures>=3){double rest=Math.Ceiling(Spread(Math.Min(1800,60*Math.Pow(2,Math.Min(5,l.Failures-3)))));l.Until=now+rest;l.Why="três falhas seguidas ou mais. Espera de "+rest+" s";}}
     else{l.Failures=0;if(r.Ok&&limits.ContainsKey(s.Host)&&now-limited[s.Host]>RampSeconds)limits.Remove(s.Host);}
    }
-   DiagnosticsLog.Api("estudo P1 "+s.Name+" "+ask.Chain,ask.Body==null?Endpoint(uri):"/","",r.Ok?"HTTP OK / JSON":r.Status>0?"HTTP "+r.Status:r.Why=="tempo esgotado"?"Timeout":"ConnectFailure",(long)r.LatencyMs,r.Text==null?0:Encoding.UTF8.GetByteCount(r.Text),!r.Ok);return r;
+   DiagnosticsLog.Api((StudiesP2.Owns(ask.Study)?"estudo P2 ":"estudo P1 ")+s.Name+" "+ask.Chain,ask.Body==null?Endpoint(uri):"/","",r.Ok?"HTTP OK / JSON":r.Status>0?"HTTP "+r.Status:r.Why=="tempo esgotado"?"Timeout":"ConnectFailure",(long)r.LatencyMs,r.Text==null?0:Encoding.UTF8.GetByteCount(r.Text),!r.Ok);return r;
   }
   // The public node of Solana says what was left of this question and of the whole address. "Too many requests for a specific RPC call" came on 01/01/2027 from two searches by owner in one
   // request, every time, at any pace, while everything else was answered. The address was being silenced for an hour because of one question.

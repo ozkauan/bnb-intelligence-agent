@@ -19,6 +19,7 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Ideas,Front="P2",Title="Hipóteses de melhoria",Note="Testa alternativas ao lado da regra em vigor. Nunca muda uma regra. Não faz consultas."}};
   internal static readonly StudySwitch[] Hidden={new StudySwitch{Key=Positions,Front="P2-A",Title="Preço das posições das redes",Note="Cotações das posições simuladas abertas.",Asks=true,Default=true}};
   public static string Operate(string chain){if(chain==Chains.Solana)return Solana;if(chain==Chains.Ethereum)return Ethereum;throw new ArgumentException("esta rede nao opera no ciclo novo: "+chain);}
+  public static bool Owns(string key){return All.Any(s=>s.Key==key)||Hidden.Any(s=>s.Key==key);}
   public static readonly string[] Networks={Chains.Solana,Chains.Ethereum};
  }
 
