@@ -39,8 +39,8 @@ namespace BNBIntelligence {
   public static List<CardLine> Cells(CardData d,CardStyle s){
    var l=new List<CardLine>();Action<bool,string,string> add=(on,label,value)=>{if(on)l.Add(new CardLine{Label=label,Value=value});};Func<double?,bool,string> cash=(v,sign)=>s.HideMoney?"oculto":d.Cash(v,sign);var x=d.General;
    if(x!=null){
-    add(true,"Realizado",cash(x.Realized,true));add(x.Current,x.Quarantined>0&&!x.LostQuarantine?"Aberto, sem quarentena":"Em aberto",cash(x.Unrealized,true));add(true,"Acertos",x.Closed==0?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+" ("+x.Wins+" de "+x.Closed+")");
-    add(s.ShowNetwork&&(x.Wallets<2||d.Network!=x.Scope),d.Network.EndsWith(" redes",StringComparison.Ordinal)?"Consolidado":"Rede",d.Network);add(x.Quarantined>0,x.LostQuarantine?"Quarentena, como perda":"Em quarentena",Count(x.Quarantined,"posição","posições"));add(s.ShowTrades,"Operações",Count(d.Buys,"compra","compras")+", "+Count(d.Sells,"venda","vendas"));
+    add(true,"Realizado",cash(x.Realized,true));add(x.Current,x.Quarantined>0&&!x.LostQuarantine?"Aberto, sem quarentena":"Em aberto",cash(x.Unrealized,true));add(true,"Acertos",x.Closed==0||x.Missing!=null?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+" ("+x.Wins+" de "+x.Closed+")");
+    add(s.ShowNetwork&&(x.Wallets<2||d.Network!=x.Scope),d.Network.EndsWith(" redes",StringComparison.Ordinal)?"Consolidado":"Rede",d.Network);add(x.Quarantined>0,x.LostQuarantine?"Quarentena, como perda":"Em quarentena",Count(x.Quarantined,"posição","posições"));add(s.ShowTrades,"Operações",x.Missing!=null?Fmt.None:Count(d.Buys,"compra","compras")+", "+Count(d.Sells,"venda","vendas"));
     add(s.ShowStrategy&&x.Filtered&&x.Engine!=null,"Motor",x.Engine);add(s.ShowStrategy&&x.Filtered&&d.Strategy!=null,"Estratégia",d.Strategy);add(x.Wallets>1,"Carteiras",x.Wallets+" separadas");return l;
    }
    add(s.ShowBought,"Comprado",cash(d.Bought,false));add(s.ShowSold,d.Open?"Vendido (estimado)":"Vendido",cash(d.Sold,false));add(s.ShowDuration,d.Open?"Aberta há":"Duração",d.Minutes.HasValue?Fmt.Span(TimeSpan.FromMinutes(d.Minutes.Value)):Fmt.None);
@@ -48,10 +48,12 @@ namespace BNBIntelligence {
   }
   // The year appears only when it is not the one of the card, so that the line stays short.
   public static string Dates(CardData d){
-   var now=d.Taken.ToLocalTime();Func<DateTime?,string> at=t=>!t.HasValue?"sem registro":t.Value.ToLocalTime().ToString(t.Value.ToLocalTime().Year==now.Year||(now-t.Value.ToLocalTime()).TotalDays<60?"dd/MM HH:mm":"dd/MM/yyyy HH:mm");var x=d.General;
-   if(x!=null)return (x.Days??x.Period)+(x.Current||x.Days==null||d.Moment==d.Taken?", valores de "+now.ToString("dd/MM HH:mm"):"")+(x.UnknownSales>0?", há vendas sem resultado":"")+(x.Missing!=null?", sem leitura de "+x.Missing:"");
+   var now=(d.Open&&d.PricedAt.HasValue?d.PricedAt.Value:d.Taken).ToLocalTime();Func<DateTime?,string> at=t=>!t.HasValue?"sem registro":t.Value.ToLocalTime().ToString(t.Value.ToLocalTime().Year==now.Year||(now-t.Value.ToLocalTime()).TotalDays<60?"dd/MM HH:mm":"dd/MM/yyyy HH:mm");var x=d.General;
+   if(x!=null)return (x.Days??x.Period)+(x.Current||x.Days==null||d.Moment==d.Taken?", valores de "+now.ToString("dd/MM HH:mm"):"")+(x.Warning==null?"":", "+x.Warning);
    return d.Open?"Aberta em "+at(d.From)+", valores de "+now.ToString("dd/MM HH:mm"):at(d.From)+" até "+at(d.To);
   }
+  // The line of the dates. What makes a total incomplete is not a choice: it stays when the dates are off.
+  public static string Line(CardData d,CardStyle s){string warn=d.General==null?null:d.General.Warning;return !s.ShowDates?(warn==null?null:char.ToUpper(warn[0])+warn.Substring(1)):Dates(d);}
   public static string Note(CardData d,CardStyle s){return d.Rate==null||s.HideMoney?null:"Registro em US$. "+d.Rate.Words;}
 
   // ---- Letters. Geist for what it has; Segoe UI, with the fallbacks of Windows, for a name in Chinese, an emoji or any other sign. Each thread has its own copy: the video is drawn outside the window.
@@ -99,7 +101,7 @@ namespace BNBIntelligence {
   sealed class Lay {public Plan P;public float K,Top,Full;public RectangleF Area;public int Rows,Columns;public bool Dates,Note;}
   static float CellHeight(Plan p){return p.Label*1.32f+p.Value*1.3f;}
   static Lay Arrange(Size c,CardData d,CardStyle s){
-   float u=Unit(c),w=c.Width/u,h=c.Height/u;var p=Of(c,s);var l=new Lay{P=p,Dates=s.ShowDates,Note=Note(d,s)!=null};int n=Cells(d,s).Count;l.Columns=p.Split?2:Math.Max(1,Math.Min(p.Columns,p.Columns==6?n:p.Columns));l.Rows=(n+l.Columns-1)/l.Columns;
+   float u=Unit(c),w=c.Width/u,h=c.Height/u;var p=Of(c,s);var l=new Lay{P=p,Dates=Line(d,s)!=null,Note=Note(d,s)!=null};int n=Cells(d,s).Count;l.Columns=p.Split?2:Math.Max(1,Math.Min(p.Columns,p.Columns==6?n:p.Columns));l.Rows=(n+l.Columns-1)/l.Columns;
    float top=p.Chip*1.95f+p.AfterChip+p.Head*1.12f+p.Word*1.25f;Func<float> grid=()=>l.Rows==0?0:l.Rows*CellHeight(p)+(l.Rows-1)*p.RowGap,tail=()=>(l.Dates?p.BeforeDates+p.Small*1.3f:0)+(l.Note?p.Small*(l.Dates?.5f:1.2f)+p.Small*1.15f:0),whole=()=>p.Split?Math.Max(top+tail(),grid()):top+(l.Rows>0?p.AfterWord+grid():0)+tail();float from=p.Edge+p.Logo+p.Edge*.28f,to=h-p.Strip-p.Edge*(p.Split||p.Columns==6?.62f:.98f);
    // The tall card has room to spare when it says little: the rows open up, instead of leaving a hole above the result.
    if(h>w){float gaps=(l.Rows>0?p.AfterWord+(l.Rows-1)*p.RowGap:0)+(l.Dates?p.BeforeDates:0),more=gaps>0?Math.Max(0,Math.Min(1,(to-from-whole())*.62f/gaps)):0;p.AfterWord*=1+more;p.RowGap*=1+more;p.BeforeDates*=1+more;}
@@ -126,7 +128,7 @@ namespace BNBIntelligence {
    Write(g,word,ws,true,ink,new RectangleF(wx,y,ww+ws,ws*1.25f),0,-.014f);if(aw>0)Write(g,aside,as1,false,soft,new RectangleF(wx+ww+(ww>0?ws*.32f:0),y+ws*.13f,aw+as1,ws*1.25f));y+=p.Word*1.25f*k;
    var cells=Cells(d,s);if(cells.Count>0){float gy=p.Split?l.Top+(l.Full-(l.Rows*CellHeight(p)+(l.Rows-1)*p.RowGap)*k)/2:y+p.AfterWord*k;if(p.Split)using(var pen=new Pen(CardArt.Fade(ink,.16),2)){float px=side==2?gx+gw+wide*.04f:gx-wide*.04f;g.DrawLine(pen,px,l.Top+4,px,l.Top+l.Full-4);}
     Grid(g,cells,l,gx,gy,gw,side==1?1:0,ink,soft);if(!p.Split)y=gy+(l.Rows*CellHeight(p)+(l.Rows-1)*p.RowGap)*k;}
-   if(l.Dates){y+=p.BeforeDates*k;Write(g,Dates(d),p.Small*k,false,soft,new RectangleF(left,y,span,p.Small*1.3f*k),side);y+=p.Small*1.3f*k;}
+   if(l.Dates){y+=p.BeforeDates*k;Write(g,Line(d,s),p.Small*k,false,soft,new RectangleF(left,y,span,p.Small*1.3f*k),side);y+=p.Small*1.3f*k;}
    if(l.Note){y+=p.Small*(l.Dates?.5f:1.2f)*k;Write(g,Note(d,s),p.Small*.86f*k,false,soft,new RectangleF(left,y,span,p.Small*1.15f*k),side);}
   }
   // An amount only gets smaller: it is never cut, because a part of a number is another number.

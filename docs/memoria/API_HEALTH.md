@@ -18,7 +18,7 @@ Atualizado em 02/01/2027. Limites e preços mudam: confira a página oficial ant
 | DEX Screener, estudo `depois_da_venda` (P2) | Preço na BNB depois da venda ou da recusa, até 12 pedidos por minuto pela cota dos estudos | Não | O horizonte fica sem resposta. O motor não é afetado |
 | `api.mainnet-beta.solana.com` | Observação (P1) e operação simulada (P2) da Solana, **desligadas** | Não | `solana-rpc.publicnode.com` assume, depois `public.rpc.solanavibestation.com`. Sem nenhum por um minuto, a rede para de comprar |
 | `ethereum-rpc.publicnode.com` | Observação (P1) e operação simulada (P2) da Ethereum, **desligadas** | Não | `eth.drpc.org` assume, depois `rpc.flashbots.net`. Sem nenhum por um minuto, a rede para de comprar |
-| `data-api.binance.vision` e `olinda.bcb.gov.br` | Moeda do cartão de PnL, só quando a pessoa escolhe BNB, SOL, ETH ou R$ | Não | O cartão fica em US$ |
+| `data-api.binance.vision` e `olinda.bcb.gov.br` | Moeda do cartão de PnL, só com BNB, SOL, ETH ou R$ escolhido: na escolha e em cada abertura do editor. Fora do limitador do motor | Não | O cartão fica em US$ |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido

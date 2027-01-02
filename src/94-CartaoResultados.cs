@@ -40,11 +40,11 @@ namespace BNBIntelligence {
   }}
   public CardData Card(){
    if(OnScreen)return Screen.Copy();var set=Of(Scope);bool one=set.Length==1&&!Scope.StartsWith(Network,StringComparison.Ordinal)&&Scope!=Everything;bool current=!Steps;var when=Steps?Period.Days(First,Last):Period.All;
-   var g=new GeneralResult{Title=Span=="Dia"?"PnL diário":Span=="Semana"?"PnL semanal":Span=="Mês"?"PnL mensal":"PnL geral",Period="Todo o período",Days=Days,Current=current,Wallets=set.Length};double? realized=0,open=0,capital=0;int buys=0,sells=0;var missing=new List<string>();
+   var g=new GeneralResult{Title=Span=="Dia"?"PnL diário":Span=="Semana"?"PnL semanal":Span=="Mês"?"PnL mensal":"PnL geral",Period="Todo o período",Days=Days,Current=current,Wallets=set.Length};double? realized=0,open=0,capital=0;int buys=0,sells=0;var missing=new List<string>();var dark=new List<string>();
    foreach(var p in set){
-    var s=p.In(when);g.Closed+=s.Closed;g.Wins+=s.Wins;g.UnknownSales+=s.UnknownSales;buys+=s.Buys;sells+=s.Sells;if(p.Unread)missing.Add(p.Name);realized+=p.Unread||s.UnknownSales>0?(double?)null:s.Realized;open+=one?p.Open:p.Open-p.Isolated;capital+=p.Capital;if(current)g.Quarantined+=p.Quarantined;
+    var s=p.In(when);g.Closed+=s.Closed;g.Wins+=s.Wins;g.UnknownSales+=s.UnknownSales;buys+=s.Buys;sells+=s.Sells;if(p.Unread)missing.Add(p.Name);else if(current&&!p.Open.HasValue)dark.Add(p.Name);realized+=p.Unread||s.UnknownSales>0?(double?)null:s.Realized;open+=one?p.Open:p.Open-p.Isolated;capital+=p.Capital;if(current)g.Quarantined+=p.Quarantined;
    }
-   if(set.Length==0)realized=open=capital=null;g.Realized=realized;g.Unrealized=current?open:null;g.Capital=capital;g.LostQuarantine=!one;g.Missing=missing.Count==0?null:string.Join(", ",missing);var nets=set.Select(p=>p.Chain).Distinct().ToArray();
+   if(set.Length==0)realized=open=capital=null;g.Realized=realized;g.Unrealized=current?open:null;g.Capital=capital;g.LostQuarantine=!one;g.Missing=missing.Count==0?null:string.Join(", ",missing);g.Unpriced=dark.Count==0?null:string.Join(", ",dark);var nets=set.Select(p=>p.Chain).Distinct().ToArray();
    g.Scope=Scope==Everything?Together(nets.Select(c=>Chains.Find(c).Name).ToArray()):one?(set[0].Chain==Chains.Bsc?Label(Scope)+", BNB Chain":Label(Scope)):Label(Scope);
    var end=Steps?when.To:Taken;return new CardData{Symbol="Geral",Wallet=Label(Scope),Network=nets.Length>1?nets.Length+" redes":nets.Length==1?Chains.Find(nets[0]).Name:Fmt.None,Buys=buys,Sells=sells,Taken=Taken,To=end<Taken?end:(DateTime?)null,Net=g.Total,General=g};
   }
@@ -61,20 +61,24 @@ namespace BNBIntelligence {
     b.Purses.Add(new CardPurse{Key="bsc|"+x.Key,Chain=Chains.Bsc,Name=Names.Label(x.Key),Agent=agent.Contains(x.Key),Capital=book.Legacy!=null||BookIssue(book,InitialCash(x.Key))!=null?(double?)null:InitialCash(x.Key),Open=w.OpenPnl,Isolated=w.Isolated,Quarantined=book.Positions.Count(p=>{var m=RiskValue(p);return m.HasValue&&m.Value==0&&Isolated(p)&&!MarkValue(p).HasValue;}),Book=Ledger.Build(book)});
    }
    if(desks!=null)foreach(var d in desks){
-    var v=d.Trader.View();if(d.Old&&v.Sales.Length+v.Held.Length==0&&!v.Unread)continue;double cost=v.Held.Sum(h=>h.Position.Cost);b.Purses.Add(new CardPurse{Key=d.Trader.Book.Folder,Chain=v.Chain,Name=v.Name,Agent=!d.Old,Unread=v.Unread,Capital=v.Start>0?(double?)v.Start:null,Open=v.Equity.HasValue?v.Equity-v.Cash-cost:null,Quarantined=v.Held.Count(h=>h.Isolated),Deals=d.Trader.Deals(),Sales=v.Sales});
+    var v=d.Trader.View();double cost=v.Held.Sum(h=>h.Position.Cost);b.Purses.Add(new CardPurse{Key=d.Trader.Book.Folder,Chain=v.Chain,Name=v.Name,Agent=!d.Old,Unread=v.Unread,Capital=v.Start>0?(double?)v.Start:null,Open=v.Equity.HasValue?v.Equity-v.Cash-cost:null,Quarantined=v.Held.Count(h=>h.Isolated),Deals=d.Trader.Deals(),Sales=v.Sales});
    }
    if(b.Scope==null||!b.Scopes.Contains(b.Scope))b.Scope=b.Scopes.Contains("bsc|"+BookName())?"bsc|"+BookName():b.Scopes.FirstOrDefault();b.Home=b.Scope;if(screen!=null)b.Span="Tela";return b;
   }
 
-  // One position of Solana or Ethereum. Every number is the one that the wallet of the network recorded, or the exit that its screen estimates now.
+  // One position of Solana or Ethereum. Every number is the one that the wallet of the network recorded, or the exit that it estimates now.
+  // The wallet does not count a price of more than a minute ago, and the card does not either: the result is then unknown. What it says is the time of the price, and not the one of the click.
+  const int HeldPriceSeconds=60;
   internal static CardData NetCard(string chain,string wallet,NetHeld h,DateTime now){
-   var p=h.Position;double? sold=h.Net.HasValue?p.Proceeds+h.Net:null;return new CardData{Symbol=p.Symbol,Address=p.Address,Strategy=p.Strategy,Wallet=wallet,Network=Chains.Find(chain).Name,Open=true,Bought=p.Spent,Sold=sold,Net=sold-p.Spent,Percent=h.WholePct,Minutes=Math.Max(0,(now-p.Opened).TotalMinutes),Buys=1,From=p.Opened,Taken=now};
+   var p=h.Position;bool fresh=h.Net.HasValue&&Math.Abs((now-h.PriceAt).TotalSeconds)<=HeldPriceSeconds;double? sold=fresh?p.Proceeds+h.Net:null;return new CardData{Symbol=p.Symbol,Address=p.Address,Strategy=p.Strategy,Wallet=wallet,Network=Chains.Find(chain).Name,Open=true,Bought=p.Spent,Sold=sold,Net=sold-p.Spent,Percent=fresh?h.WholePct:null,PricedAt=fresh?(DateTime?)h.PriceAt:null,Minutes=Math.Max(0,(now-p.Opened).TotalMinutes),Buys=1,From=p.Opened,Taken=now};
   }
   internal static CardData NetCard(string chain,string wallet,NetSale last,NetPosition bought,NetSale[] all,DateTime now){
    var sales=all.Where(s=>s.PositionId==last.PositionId).ToArray();double? spent=bought==null?(double?)null:bought.Spent;return new CardData{Symbol=last.Symbol,Address=last.Address,Strategy=bought==null?Fmt.None:bought.Strategy,Wallet=wallet,Network=Chains.Find(chain).Name,Bought=spent,Sold=sales.Sum(s=>s.Received),Net=last.TotalPnl,Percent=last.TotalPct,Minutes=last.Minutes,Buys=1,Sells=sales.Length,From=bought==null?(DateTime?)null:bought.Opened,To=last.At,Taken=now};
   }
-  internal CardData NetCard(AssetKey held){
-   foreach(var d in desks){var v=d.Trader.View();var h=v.Held.FirstOrDefault(x=>x.Position.Key(v.Chain).Equals(held));if(h!=null){var c=NetCard(v.Chain,v.Name,h,DateTime.UtcNow);c.Sells=v.Sales.Count(s=>s.PositionId==h.Position.Id);return c;}}return null;
+  // The wallet goes with the position: two wallets of the same network may hold the same token.
+  internal static string HeldKey(DeskWork d,NetPosition p){return "n"+d.Trader.Book.Folder+"|"+p.Id;}
+  internal CardData HeldCard(string key){
+   foreach(var d in desks){var v=d.Trader.View();var h=v.Held.FirstOrDefault(x=>HeldKey(d,x.Position)==key);if(h!=null){var c=NetCard(v.Chain,v.Name,h,DateTime.UtcNow);c.Sells=v.Sales.Count(s=>s.PositionId==h.Position.Id);return c;}}return null;
   }
   internal CardData NetCard(string sale){
    foreach(var d in desks){var v=d.Trader.View();var s=v.Sales.FirstOrDefault(x=>x.Id==sale&&x.Last);if(s!=null)return NetCard(v.Chain,v.Name,s,d.Trader.Deals().FirstOrDefault(x=>x.Id==s.PositionId),v.Sales,DateTime.UtcNow);}return null;
@@ -82,7 +86,7 @@ namespace BNBIntelligence {
   // The totals of the page of the networks: of the network on the screen, or of all of them.
   internal CardEditor NetEditor(){var b=Board(null,NetScope.Shown==NetScope.Everything?CardBoard.Everything:CardBoard.Network+NetScope.Shown);return new CardEditor(b,LoadCard(),KeepCard);}
   // The rows of the pages of the networks. A row of BNB Chain opens the same card as its own page.
-  void ShareHeld(object tag){var k=tag as AssetKey;if(k!=null){ShareNet(NetCard(k));return;}string id=tag as string;foreach(var n in ActiveBookNames())foreach(var p in books[n].Positions)if("bsc|"+n+p.Address==id){ShareFrom(n,x=>x.Live==p);return;}ShareNet(null);}
+  void ShareHeld(object tag){string id=tag as string;if(id==null)return;if(id[0]=='n'){ShareNet(HeldCard(id));return;}foreach(var n in ActiveBookNames())foreach(var p in books[n].Positions)if("bsc|"+n+p.Address==id){ShareFrom(n,x=>x.Live==p);return;}ShareNet(null);}
   void ShareDeal(object tag){string id=tag as string;if(id==null)return;if(id[0]=='v'){ShareNet(NetCard(id.Substring(1)));return;}foreach(var n in ActiveBookNames())foreach(var t in books[n].History)if("b"+n+t.Time.Ticks+t.Address+t.Side==id){ShareFrom(n,x=>x.Trades.Contains(t));return;}}
   void ShareFrom(string wallet,Func<LedgerPosition,bool> which){CardData d=null;ViewBook(wallet,()=>{var p=Positions().FirstOrDefault(which);if(p!=null)d=Card(p);});ShareNet(d);}
   void ShareNetwork(){using(var f=NetEditor())ShowCard(f);}

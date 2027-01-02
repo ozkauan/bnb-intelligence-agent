@@ -24,19 +24,20 @@ Comandos novos: "Compartilhar" em cada posição e em cada venda final de Solana
 - **Os mesmos das telas.** Uma operação usa o registro da venda. Um total usa as mesmas somas do Portfólio e das páginas das redes. Nenhuma conta nova decide resultado.
 - **Dia, semana e mês** mostram só o resultado realizado, porque não existe registro de quanto valiam as posições abertas em cada dia. "Geral" soma o que está aberto agora.
 - **Percentual de um total:** sobre o capital inicial das carteiras somadas. Não aparece com filtro de motor ou de estratégia, nem quando o capital de uma carteira não está comprovado. Nesse caso, o destaque é o valor.
-- **Desconhecido é `ND`.** Uma carteira que não pôde ser lida, ou uma posição sem preço, deixa o total sem número, e o cartão diz qual faltou.
+- **Desconhecido é `ND`.** Uma carteira que não pôde ser lida, ou uma posição sem preço recente, deixa o total sem número, e o cartão diz em qual carteira, mesmo com as datas desligadas. Sem uma das carteiras, acertos e operações também ficam `ND`.
+- **Posição aberta:** só com preço recente, de até 15 s na BNB e 60 s nas redes novas, a mesma regra de cada carteira. Nas redes novas, a hora escrita é a do preço.
 - Uma posição em quarentena nas redes novas conta como perda, como na tela, e o cartão avisa.
 
 ## 3. Moeda de apresentação
 
-O registro é sempre em US$, e nem o resultado nem o percentual mudam. Ao escolher outra moeda, **uma única cotação**, a do fechamento da operação ou do fim do período, converte todos os valores. Para o que está aberto, vale a do momento do clique. O cartão escreve a cotação usada, a fonte e a hora.
+O registro é sempre em US$, e nem o resultado nem o percentual mudam. Ao escolher outra moeda, **uma única cotação**, a do fechamento da operação ou do fim do período, converte todos os valores. Para o que está aberto, vale a do momento do clique. O cartão escreve que o registro é em US$, a cotação usada, a fonte e a hora, nos dois modelos e mesmo com as datas desligadas.
 
 | Moeda | Fonte | Regra |
 |---|---|---|
 | BNB, SOL, ETH | Candles públicos de 1 minuto da Binance, par com USDT | Abertura do minuto da operação. Nunca um minuto posterior |
 | R$ | PTAX de venda do Banco Central | O último boletim antes da operação. Em fim de semana ou feriado, o do dia útil anterior |
 
-Sem cotação que prove o momento, o cartão continua em US$ e o editor diz o motivo. A consulta só existe quando a pessoa escolhe outra moeda, leva apenas o par e a data, e não usa a cota das fontes do motor. O par é em USDT, tratado como dólar: a diferença costuma ser de frações de um por cento, mas não é zero.
+Sem cotação que prove o momento, o cartão continua em US$ e o editor diz o motivo. **São duas fontes novas de consulta**, `data-api.binance.vision` e `olinda.bcb.gov.br`, sem chave e sem custo. Elas só são usadas com outra moeda escolhida: na hora da escolha e, como a moeda fica guardada, em cada abertura do editor depois disso. A consulta leva apenas o par e a data, e fica fora do limitador do motor. O par é em USDT, tratado como dólar: a diferença costuma ser de frações de um por cento, mas não é zero.
 
 ## 4. Privacidade
 
@@ -48,7 +49,7 @@ Sem cotação que prove o momento, o cartão continua em US$ e o editor diz o mo
 
 | Teste | Resultado |
 |---|---|
-| Suíte completa no Linux | 389.954 verificações, nenhuma falha |
+| Suíte completa no Linux | 389.954 verificações, nenhuma falha, antes das correções da revisão. Depois delas, só os grupos afetados, e a suíte inteira no Windows |
 | Suíte completa no Windows, atualizador e decisões com e sem os estudos | Nas verificações do PR 66, no commit integrado |
 | Textos, positivo, negativo, zero, perda total, valores enormes, nome longo, caracteres asiáticos, sem resultado | Conferidos nos três formatos. Nada sai das margens, encosta no logo ou chega ao rodapé. Nome longo termina em reticências, e um valor nunca é cortado |
 | Referências | O número e o selo do cartão quadrado ficam no lugar das imagens aprovadas, com até 24 pixels de tolerância em 1.080, e a comparação lado a lado foi feita |
@@ -61,6 +62,15 @@ Sem cotação que prove o momento, o cartão continua em US$ e o editor diz o mo
 | Estilo antigo | Abre igual. Aplicar o novo leva as escolhas, e uma cor mudada depois não se perde ao repetir |
 
 Defeito encontrado e corrigido nesta rodada: no Windows, a camada escura atrás do editor era aberta desativada, o que o sistema recusa, e o editor não abriria. O teste agora passa pelo mesmo caminho dos botões.
+
+A primeira revisão independente, feita pelo Claude sobre `83ea2f4`, achou quatro defeitos, todos confirmados e corrigidos, com o teste `530 cartao revisao`:
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| Posição aberta nas redes novas com preço de 30 minutos aparecia como atual | O cartão não olhava a idade do preço | Mais de 60 s é `ND`, e a hora é a do preço |
+| Mesmo token nas duas carteiras de Ethereum abria o cartão da primeira. A carteira anterior vazia ficava fora do capital somado | A linha levava só o token | A linha leva a carteira e a posição. A base é a da tela |
+| Com uma carteira sem leitura, acertos e operações pareciam completos, e o aviso sumia com as datas desligadas | Contagens parciais e aviso preso à linha das datas | `ND` e aviso sempre visível |
+| No modelo clássico, outra moeda podia sair sem a cotação e sem dizer que o registro é em US$ | A nota dependia das datas | Linha própria, a mesma do modelo ZIKAO |
 
 ## 6. Prova de que é só visual
 

@@ -11,6 +11,8 @@ namespace BNBIntelligence {
  // What a card shows. Every number comes from the trades of the wallet; nothing here can be typed by hand.
  public sealed class CardData {
   public string Symbol,Address,Strategy,Wallet;public bool Open;public double? Bought,Sold,Net,Percent,Minutes;public int Buys,Sells;public DateTime? From,To;public DateTime Taken;
+  // When the price behind an open result was read, if it is known apart from the click.
+  public DateTime? PricedAt;
   // Set in the card of the whole portfolio. Net is then the total of the filters. Percent exists only when the whole capital behind it is known.
   public GeneralResult General;
   // Name = the one the source of the token gives. Rate = the currency of the texts: null is the dollar, which is the currency of the record. No number above changes with it.
@@ -37,7 +39,9 @@ namespace BNBIntelligence {
   // Cards by day, week, month, wallet and network. Capital = the money the wallets began with, the base that the screens of the networks already use. Null = no valid base, and then there is no percentage.
   public string Title="PnL geral",Scope,Days;public double? Capital;public int Wallets=1;public bool Filtered;
   // LostQuarantine = what is in quarantine is in the total as a loss, as in the screens of the networks. Missing = wallets that could not be read: the total is then unknown.
-  public bool LostQuarantine;public string Missing;
+  // Unpriced = wallets with an open position without a recent price.
+  public bool LostQuarantine;public string Missing,Unpriced;
+  public string Warning{get{var l=new System.Collections.Generic.List<string>();if(UnknownSales>0)l.Add("há vendas sem resultado");if(Missing!=null)l.Add("sem leitura de "+Missing);if(Unpriced!=null)l.Add("sem preço recente em "+Unpriced);return l.Count==0?null:string.Join(", ",l);}}
   public static CardData Card(BookStats stats,double? open,int quarantined,bool current,string wallet,string period,string engine,string strategy,DateTime now){
    var g=new GeneralResult{Period=period,Engine=engine,Current=current,Closed=stats.Closed,Wins=stats.Wins,UnknownSales=stats.UnknownSales,Quarantined=current?quarantined:0,Realized=stats.UnknownSales>0?(double?)null:stats.Realized,Unrealized=current?open:null};
    return new CardData{Symbol="Geral",Wallet=wallet,Strategy=strategy,Buys=stats.Buys,Sells=stats.Sells,Taken=now,Net=g.Total,General=g};
@@ -97,15 +101,18 @@ namespace BNBIntelligence {
    if(x!=null){
     add(!s.HideMoney,"PnL realizado",d.Cash(x.Realized,true));add(!s.HideMoney,x.Quarantined>0?"PnL aberto, sem quarentena":"PnL aberto (agora)",x.Current?d.Cash(x.Unrealized,true):"fora do período");
     add(x.Quarantined>0,"Em quarentena",x.Quarantined+(x.Quarantined==1?" posição":" posições")+" fora da conta");
-    add(s.ShowTrades,"Operações",(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(true,"Taxa de acerto",x.Closed==0?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+"  ("+x.Wins+" de "+x.Closed+")");
+    add(s.ShowTrades,"Operações",x.Missing!=null?Fmt.None:(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(true,"Taxa de acerto",x.Closed==0||x.Missing!=null?Fmt.None:Fmt.Pct(100.0*x.Wins/x.Closed,0)+"  ("+x.Wins+" de "+x.Closed+")");
     add(s.ShowStrategy&&x.Engine!=null,"Motor",x.Engine);add(s.ShowStrategy&&d.Strategy!=null,"Estratégia",d.Strategy);return l;
    }
    add(s.ShowBought&&!s.HideMoney,"Comprado",d.Cash(d.Bought));add(s.ShowSold&&!s.HideMoney,d.Open?"Vendido + saída estimada":"Vendido",d.Cash(d.Sold));add(s.ShowTrades,"Transações",(d.Buys+d.Sells)+"  ("+d.Buys+(d.Buys==1?" compra, ":" compras, ")+d.Sells+(d.Sells==1?" venda)":" vendas)"));add(s.ShowDuration,d.Open?"Aberta há":"Duração",d.Minutes.HasValue?Fmt.Span(TimeSpan.FromMinutes(d.Minutes.Value)):Fmt.None);add(s.ShowStrategy,"Estratégia",Names.Label(d.Strategy));return l;
   }
   public static string Dates(CardData d){
-   if(d.General!=null)return "Valores de "+d.Taken.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+(d.General.UnknownSales>0?", há vendas sem resultado":"");
-   Func<DateTime?,string> at=t=>t.HasValue?t.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"):"sem registro";return d.Open?"Entrada "+at(d.From)+", valores de "+d.Taken.ToLocalTime().ToString("dd/MM HH:mm"):at(d.From)+" até "+at(d.To);
+   if(d.General!=null)return "Valores de "+d.Taken.ToLocalTime().ToString("dd/MM/yyyy HH:mm")+(d.General.Warning==null?"":", "+d.General.Warning);
+   Func<DateTime?,string> at=t=>t.HasValue?t.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm"):"sem registro";return d.Open?"Entrada "+at(d.From)+", valores de "+(d.PricedAt??d.Taken).ToLocalTime().ToString("dd/MM HH:mm"):at(d.From)+" até "+at(d.To);
   }
+
+  // The same rule as in the other model: a warning and the currency of the record do not depend on the dates.
+  public static string Line(CardData d,CardStyle s){string warn=d.General==null?null:d.General.Warning;return !s.ShowDates?(warn==null?null:char.ToUpper(warn[0])+warn.Substring(1)):Dates(d);}
 
   internal static Color Fade(Color c,double alpha){return Color.FromArgb((int)Math.Round(255*Math.Max(0,Math.Min(1,alpha))),c.R,c.G,c.B);}
   internal static GraphicsPath Round(RectangleF r,float radius){var p=new GraphicsPath();float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));if(d<1){p.AddRectangle(r);return p;}p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
@@ -130,7 +137,7 @@ namespace BNBIntelligence {
    if(s.Dim>0)using(var b=new SolidBrush(Fade(s.IsClassic?Color.Black:CardStyle.Read(s.Tones[0]),s.Dim/100)))g.FillRectangle(b,0,0,c.Width,c.Height);
   }
   // Rows get shorter when there are more of them than the picture holds.
-  static float Fixed(CardData d,CardStyle s){return 44+(s.ShowToken||d.General!=null?148:0)+58+150+(s.HideMoney?0:78)+(s.ShowDates?66:0)+36;}
+  static float Fixed(CardData d,CardStyle s){return 44+(s.ShowToken||d.General!=null?148:0)+58+150+(s.HideMoney?0:78)+(Line(d,s)!=null?66:0)+(ZikaoCard.Note(d,s)!=null?44:0)+36;}
   static float RowHeight(Size c,CardData d,CardStyle s,int rows){float u=Unit(c),room=(c.Height-BandHeight(c)-96*u)/u-Fixed(d,s);return (rows==0?62:Math.Min(62,room/rows))*u;}
   // Place of the block. Position 0 to 1 is the share of the free space, so it can never leave the picture nor reach the mark.
   public static RectangleF Block(Size c,CardData d,CardStyle s){
@@ -149,7 +156,8 @@ namespace BNBIntelligence {
    Write(g,Headline(d,s),136*u,true,tint,new RectangleF(x,y,w,150*u));y+=150*u;if(!s.HideMoney){Write(g,Second(d,s),58*u,true,tint,new RectangleF(x,y,w/2,64*u));Write(g,d.General!=null?(d.General.Current?"realizado + aberto, líquido":"vendas do período, líquido"):"líquido, com todos os custos",26*u,false,soft,new RectangleF(x+w/2,y,w/2,64*u),2);y+=78*u;}
    var lines=Lines(d,s);float row=RowHeight(c,d,s,lines.Count),k=row/(62*u);
    using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))foreach(var l in lines){g.DrawLine(line,x,y,x+w,y);Write(g,l.Label,30*u*k,false,soft,new RectangleF(x,y,w*.46f,row));Write(g,l.Value,32*u*k,true,text,new RectangleF(x+w*.42f,y,w*.58f,row),2);y+=row;}
-   if(s.ShowDates){using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))g.DrawLine(line,x,y,x+w,y);Write(g,Dates(d)+(d.Rate!=null&&!s.HideMoney?"  ·  "+d.Rate.Words:""),26*u,false,soft,new RectangleF(x,y+8*u,w,50*u));}
+   string last=Line(d,s),note=ZikaoCard.Note(d,s);if(last!=null||note!=null)using(var line=new Pen(Fade(text,.14),Math.Max(1,1.5f*u)))g.DrawLine(line,x,y,x+w,y);
+   if(last!=null){Write(g,last,26*u,false,soft,new RectangleF(x,y+8*u,w,50*u));y+=50*u;}if(note!=null)Write(g,note,26*u,false,soft,new RectangleF(x,y+6*u,w,40*u));
   }
   // The logo of the program, whole and in its own colors, at the right of the name. The file is the one for a dark background, so a light block goes without it. Returns the width it takes.
   static float Signature(Graphics g,CardStyle s,float right,float y,float u){
