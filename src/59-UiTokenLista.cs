@@ -66,7 +66,7 @@ namespace BNBIntelligence {
  // Order of a list that can be frozen: values keep updating, but no token changes place under the mouse.
  public static class FrozenOrder {
   public static List<TokenView> Apply(List<TokenView> shown,List<TokenView> target,bool frozen,out int waiting){
-   waiting=0;if(!frozen||shown.Count==0)return target;var fresh=target.ToDictionary(v=>v.Key);
+   waiting=0;if(!frozen||shown.Count==0||shown.Any(v=>v.Market==null?NetScope.Shown!=Chains.Bsc:NetScope.Shown==Chains.Bsc||!NetScope.Has(v.Market.Chain)))return target;var fresh=target.ToDictionary(v=>v.Key);
    var result=new List<TokenView>(shown.Count);foreach(var old in shown){TokenView v;if(fresh.TryGetValue(old.Key,out v)){result.Add(v);fresh.Remove(old.Key);}else{old.Gone=true;result.Add(old);}}
    waiting=fresh.Count;return result;
   }
@@ -110,7 +110,7 @@ namespace BNBIntelligence {
   // Called with the views of every token. force = the person asked for a new order.
   public void Load(List<TokenView> views){all=views;Refresh(false);}
   internal void Refresh(bool force){
-   string q=Search.Text.Trim();var target=TokenOrder.Sort(all.Where(v=>TokenViews.Match(prefs.View,v)&&(q.Length==0||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||MainForm.MatchesSearch(v.T,q))&&prefs.Filter.Pass(v)),prefs.Sort,prefs.Ascending).ToList();
+   string q=Search.Text.Trim();var target=TokenOrder.Sort(all.Where(v=>TokenViews.Match(prefs.View,v)&&MainForm.Searched(v,q)&&prefs.Filter.Pass(v)),prefs.Sort,prefs.Ascending).ToList();
    List.Loading=host.FirstLoad;List.EmptyText=host.Offline!=null?host.Offline:q.Length>0||prefs.Filter.Active>0?"Nenhum token passa na busca e nos filtros desta coluna.":TokenViews.Empty(prefs.View);
    List.Selected=host.SelectedAddress;List.Set(FrozenOrder.Apply(List.Rows,target,!force&&Frozen,out waiting));head.Invalidate();
   }

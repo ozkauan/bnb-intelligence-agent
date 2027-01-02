@@ -18,7 +18,7 @@ namespace BNBIntelligence {
    var t=v.T;bool compact=density=="Compacto";string id=v.Key+"|";var back=selected?Theme.Selected:hot?Theme.Hover:Theme.Panel;var small=Theme.Ui(12);
    if(g!=null){Draw.Fill(g,r,back);Draw.LineH(g,r.X,r.Bottom-1,r.Width,Theme.Border);if(selected)Draw.Fill(g,new Rectangle(r.X,r.Y,Theme.S(3),r.Height-1),Theme.Gold);}
    int side=Theme.S(compact?36:44);var pic=new Rectangle(r.X+Theme.S(17),compact?r.Y+(r.Height-side)/2-1:r.Y+Theme.S(17),side,side);
-   if(g!=null){TokenImages.Paint(g,host.Picture(t),t.Symbol,t.Address,pic);TokenImages.Mark(g,pic,t.Migrated==true,t.Migrated==false?t.CurveProgress:null,back);}
+   if(g!=null){TokenImages.Paint(g,host.Picture(t),t.Symbol,t.Address,pic);TokenImages.Mark(g,pic,t.Migrated==true,t.Migrated==false?t.CurveProgress:null,back,v.Market==null?Chains.Bsc:v.Market.Chain);}
    Add(hits,pic,id+"pic",null,()=>new Tip(v.Symbol+"  "+v.Name,t.Migrated==true?"Migração do Four.meme confirmada no contrato.":t.Migrated==false?"Na curva do Four.meme"+(t.CurveProgress.HasValue?", "+Fmt.Pct(t.CurveProgress)+" da arrecadação (lido no contrato).":"."):"Migração não verificada.").Row("Pool",Fmt.Short(t.Pair)).Row("DEX",t.Dex??Fmt.None).Row("Tipo",PoolIdentity.Kind(t)).Row("Cotação",Fmt.Ago(t.Seen)));
    int left=pic.Right+Theme.S(13),end=r.Right-Theme.S(16),h=Theme.S(18),line=r.Y+Theme.S(compact?4:14);
    bool stale=DateTime.UtcNow-t.Seen>=TimeSpan.FromMinutes(2)||v.Gone,flash=DateTime.UtcNow<v.FlashUntil;

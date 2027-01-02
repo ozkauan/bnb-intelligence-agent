@@ -28,7 +28,7 @@ namespace BNBIntelligence {
    }else if(name=="Agente"){
     s.Stage=G("Rede","Etapa","Quantidade","Atividade","Restrição atual").Widths(135,220,105,175,330);
     tab("Central",new Deck(true,8).AddFixed(Frame(s.Main),160,100).Add(new Deck(false,8).Add(Frame(s.Bars),1,250).Add(Frame(s.Low),1.6,350),1,130));
-    tab("Funil do ciclo",Frame(s.Stage));tab("Uso dos limites",Frame(s.ByChain));
+    tab("Decisões",new Timeline(()=>events.Where(e=>NetScope.Has(e.Chain)).ToList()){Open=OpenAddress});tab("Funil do ciclo",Frame(s.Stage));tab("Uso dos limites",Frame(s.ByChain));
    }else if(name=="Laboratório"){
     s.Stage=G("Rede","Análise pós-operação","Shadow","Em teste","Encerradas","Último exame").Widths(120,165,100,90,95,520);
     tab("Resultados",new Deck(true,8).AddFixed(Frame(s.Main),165,100).Add(new Deck(false,8).Add(Frame(s.Bars),1,240).Add(Frame(s.Low),1.6,325),1,140));
@@ -89,6 +89,7 @@ namespace BNBIntelligence {
      s.Daily.Days=days;s.Daily.Invalidate();
     }
    }else if(page=="Agente"){
+    if(s.Tabs.Page is Timeline)s.Tabs.Page.Invalidate();
     bars.Title="Mercados por etapa";var stages=new List<GridRow>();
     Action<string,string,int,string,string> stage=(chain,label,count,activity,why)=>{
      string title=NetScope.Title(chain);

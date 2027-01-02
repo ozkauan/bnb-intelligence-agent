@@ -12,6 +12,7 @@ namespace BNBIntelligence {
   static readonly string[] observers={StudiesP1.Bsc,StudiesP1.Solana,StudiesP1.Ethereum};
   void ChooseSettings(){
    if(settingsScopes==null)return;
+   foreach(var sync in prefSync)sync();
    settingsScopes.Index=Array.IndexOf(NetScope.Keys,NetScope.Shown);
    settingsScopes.Page.Refresh();
   }

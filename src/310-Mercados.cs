@@ -23,7 +23,7 @@ namespace BNBIntelligence {
     if(q==null||!rules.ContainsKey(k.Chain)||!Prefs.ShowIgnored&&Prefs.Ignored.Contains(id))continue;
     var look=NetFilter.Look(x,rules[k.Chain],now);
     var token=new Token{Address=k.Address,Pair=k.Pair,Dex=k.Dex,Symbol=q.Symbol,Name=q.Name,Price=q.Price,MC=q.Cap,Liquidity=look.Liquidity??q.Liquidity,
-     Volume=q.Volume5,Change=q.Change5,Buys=q.Buys5,Sells=q.Sells5,Seen=q.Received,Source=q.Origin,Age=x.Created.HasValue?(double?)(now-x.Created.Value).TotalMinutes:null};
+     Volume=q.Volume5,VolumeGrowth=look.Growth,Change=q.Change5,Buys=q.Buys5,Sells=q.Sells5,Seen=q.Received,Source=q.Origin,Age=x.Created.HasValue?(double?)(now-x.Created.Value).TotalMinutes:null};
     bool bought=held.Contains(id),follow=Prefs.Follow.Contains(id),market=look.Gates.Count==0;
     var audit=NetDesks.Safety==null?null:NetDesks.Safety.Last(k);
     bool rejected=audit!=null&&audit.Checks.Any(c=>c.State==SafetyMark.Failed);

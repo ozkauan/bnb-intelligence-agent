@@ -14,10 +14,10 @@ namespace BNBIntelligence {
    var snapshot=Purse();
    var total=AgentTotal(snapshot);
    string scope=NetScope.Shown==NetScope.Everything?"Todas as redes":NetScope.Title(NetScope.Shown);
-   s.Wallet=scope;s.Differs=false;s.Following=true;
+   if(NetScope.Shown!=Chains.Bsc){s.Wallet=scope;s.Differs=false;s.Following=true;s.AgentName="Agente · "+scope;}
    s.Balance=s.Equity=Fmt.Money(total.Equity);
    s.Role="Caixa "+Fmt.Money(total.Cash)+" · patrimônio simulado";
-   s.AgentWallet=s.AgentName="Agente · "+scope;
+   s.AgentWallet="Agente · "+scope;
    s.DayPnl=s.AgentDay=Fmt.Signed(total.Today);s.AgentToday=s.Day=total.Today??0;
    s.Total=Fmt.Signed(total.Realized);s.Open=Fmt.Signed(total.Open);
    s.Positions=total.Held;s.Places=total.Count(total.Held)+" de "+total.Places;

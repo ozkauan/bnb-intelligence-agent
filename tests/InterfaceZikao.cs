@@ -112,12 +112,12 @@ namespace BNBIntelligence {
    f.alert.Set(null,"Religar saídas");Application.DoEvents();Check(!f.alert.Visible&&At(f,f.late).Top==At(f,f.header).Bottom&&At(f,f.late).Bottom==f.work.Top,"so a faixa de atraso");f.alert.Set("Posições sem monitoramento","Religar saídas");f.late.Set(null,"Ver fontes");Application.DoEvents();Check(!f.late.Visible&&At(f,f.alert).Top==At(f,f.header).Bottom&&At(f,f.alert).Bottom==f.work.Top,"so a faixa das posicoes");f.alert.Set(null,"Religar saídas");Application.DoEvents();Check(f.work.Top==f.header.Bottom,"sem faixa a tela comeca no cabecalho");
    DiagnosticsLog.Api("api.dexscreener.com","/latest/dex/tokens","","HTTP OK / JSON",182,900,false);set(true,true);
   }
-  // Decisions and positions at the foot of every page: closed at first, only reading, with every wallet.
+  // Decisions and positions at the foot of every page: closed at first, only reading, with every active agent book.
   static void DockTest(MainForm f){
-   Check(!f.DockOpen&&!f.dock.Visible,"painel inferior comeca recolhido");string books=State(f);int all=f.books.Values.Sum(b=>b.Positions.Count),events=f.events.Count;f.autoScan.Checked=true;
+   Check(!f.DockOpen&&!f.dock.Visible,"painel inferior comeca recolhido");string books=State(f);int all=f.ActiveBookNames().Sum(key=>f.books[key].Positions.Count),events=f.events.Count;f.autoScan.Checked=true;
    foreach(var page in HeaderBar.Pages){
     f.Go(page);f.dockPages.Index=0;Check(Press(f,Keys.Control|Keys.J)&&f.DockOpen&&f.dock.Visible&&f.dockEvents.Visible,"Ctrl+J abre as decisoes em "+page);Application.DoEvents();Check(f.work.Bottom==At(f,f.dock).Top&&At(f,f.dock).Bottom==At(f,f.bar).Top&&At(f,f.bar).Bottom==f.ClientSize.Height,"painel inferior entre a tela e o rodape em "+page);Fits(f,"painel inferior "+page);
-    f.ToggleDock(1);Check(f.DockOpen&&f.dockGrid.Rows.Count==all&&all>0,"posicoes de todas as carteiras em "+page+": "+f.dockGrid.Rows.Count);foreach(DataGridViewRow r in f.dockGrid.Rows){var p=(Position)r.Tag;Check(Convert.ToString(r.Cells[1].Value)==Names.Label(f.books.First(b=>b.Value.Positions.Contains(p)).Key),"carteira da posicao no painel");}
+    f.ToggleDock(1);Check(f.DockOpen&&f.dockGrid.Rows.Count==all&&all>0,"posicoes de todas as carteiras ativas em "+page+": "+f.dockGrid.Rows.Count);foreach(DataGridViewRow r in f.dockGrid.Rows){var p=(Position)r.Tag;Check(f.ActiveBookNames().Any(key=>f.books[key].Positions.Contains(p)),"somente livros ativos");Check(Convert.ToString(r.Cells[1].Value)==Names.Label(f.books.First(b=>b.Value.Positions.Contains(p)).Key),"carteira da posicao no painel");}
     f.ToggleDock(1);Check(!f.DockOpen&&!f.dock.Visible&&f.work.Bottom==At(f,f.bar).Top,"o mesmo comando recolhe em "+page);}
    Check(State(f)==books&&f.events.Count==events,"painel inferior so le");f.ToggleDock(1);int stops=f.stops;Check(Press(f,Keys.F12)&&f.stops==stops+1,"F12 com o painel inferior aberto");f.RestoreExits();Check(!f.Status().Label.StartsWith("Emerg"),"religar saidas apaga a marca de emergencia");f.ToggleDock(1);
   }

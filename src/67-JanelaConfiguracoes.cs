@@ -68,7 +68,7 @@ namespace BNBIntelligence {
    var keys=G("Atalho","Ação").Widths(60,240);foreach(var k in new[]{"Ctrl+K|Buscar token, contrato, pool ou tela","Ctrl+F|Filtrar a lista da tela atual","Ctrl+1|Pulse","Ctrl+2|Portfólio","Ctrl+3|Agente","Ctrl+4|Laboratório","Setas e Enter|Percorrer a lista e abrir o token selecionado","Ctrl+J|Abrir ou recolher as decisões e posições no pé da janela","Esc|Fechar menu, reduzir o gráfico ou recolher o painel","F12|Parada de emergência: desliga scanner, compras e monitor de saídas"})keys.Rows.Add(k.Split('|'));
    return SettingsScopes(lists,motion,data,agent,keys);
   }
-  Toggle PrefToggle(string text,Func<bool> read,Action<bool> write){var box=Option(read());box.CheckedChanged+=delegate{if(box.Checked!=read())write(box.Checked);SavePrefs();RenderTokens();};prefSync.Add(()=>box.Checked=read());return new Toggle(text,box);}
+  Toggle PrefToggle(string text,Func<bool> read,Action<bool> write){var box=Option(read());box.CheckedChanged+=delegate{if(box.Checked==read())return;write(box.Checked);SavePrefs();RenderTokens();};prefSync.Add(()=>box.Checked=read());return new Toggle(text,box);}
   readonly List<Action> prefSync=new List<Action>();
   void RestoreLook(){
    var d=new UiPrefs();Prefs.Density=d.Density;Prefs.Animations=Theme.Animations=true;Prefs.HoverFreeze=Prefs.Images=true;images.Enabled=true;Prefs.TableMode=Prefs.ShowIgnored=false;Prefs.Metrics=d.Metrics;Prefs.TableColumns=d.TableColumns;Prefs.Presets=d.Presets;Prefs.InspectorWidth=d.InspectorWidth;Prefs.ColumnWeights=null;pulseDeck.Weights=new double[]{1,1,1};work.Resize(inspector,d.InspectorWidth);

@@ -34,7 +34,7 @@ namespace BNBIntelligence {
    double t=deskClock.Elapsed.TotalSeconds;foreach(var w in desks){
     var x=w;bool on=!w.Old&&Studies.On(w.Switch);if(Free(ref w.Exits,w)&&t>=w.NextExit){w.NextExit=t+5;w.Exits=NetRun(()=>x.Trader.ExitStep());}
     if(Free(ref w.Entries,w)&&t>=w.NextEntry){w.NextEntry=t+(on?4:15);string pause=DeskPause(w);w.Entries=NetRun(()=>x.Trader.EntryStep(on,pause));}
-    foreach(var n in w.Trader.TakeNews()){Event(null,null,n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Text2);Notify(n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Cyan);Log(n.Text);}
+    foreach(var n in w.Trader.TakeNews()){Event(null,null,n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Text2,null,w.Trader.Chain);Notify(n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Cyan);Log(n.Text);}
    }
    if(page=="Redes"&&netSections!=null&&netPages[netSections.Index].Title==DeskTitle)RenderDesk();
   }

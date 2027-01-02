@@ -106,7 +106,12 @@ namespace BNBIntelligence {
    if(pulseTable==null||!Showing("Pulse"))return;var scoped=ScopeTokens();if(!Prefs.TableMode){foreach(var c in pulseColumns)if(!c.Settings.Hidden){c.Load(scoped);if(force)c.Refresh(true);}return;}
    string q=pulseSearch.Text.Trim();FillTable(pulseTable,scoped.Where(v=>Searched(v,q)),force);
   }
-  static bool Searched(TokenView v,string q){return q.Length==0||MatchesSearch(v.T,q)||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;}
+  internal static bool Searched(TokenView v,string q){
+   if(q.Length==0)return true;
+   if(v.Market==null||v.Market.Chain!=Chains.Solana)return MatchesSearch(v.T,q)||(v.T.Pair??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
+   return v.Market.Address.IndexOf(q,StringComparison.Ordinal)>=0||v.Market.Pair.IndexOf(q,StringComparison.Ordinal)>=0||
+    (v.T.Symbol??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||(v.T.Name??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
+  }
   void FillTable(TokenTable table,IEnumerable<TokenView> rows,bool force){
    var target=TokenOrder.Sort(rows,table.Order.Sort,table.Order.Ascending).ToList();bool hover=!force&&Prefs.HoverFreeze&&table.IsHandleCreated&&table.Visible&&Form.ActiveForm!=null&&table.ClientRectangle.Contains(table.PointToClient(Cursor.Position));
    table.Loading=FirstLoad;table.EmptyText=Offline??"Nenhum token passa nos filtros.";table.Selected=SelectedAddress;table.Set(FrozenOrder.Apply(table.Rows,target,hover,out pulseWaiting));
@@ -124,7 +129,7 @@ namespace BNBIntelligence {
   public Bitmap Picture(Token t){return images==null?null:images.Get(t.Image);}
   public void TokenMenu(TokenView v){
    if(Remote(v)){MarketMenu(v);return;}
-   var t=Live(v);Choose(t);string low=v.Address.ToLowerInvariant();bool followed=Prefs.Follow.Contains(low),hidden=Prefs.Ignored.Contains(low),pool=PublicApi.IsAddress(t.Pair);
+   var t=Live(v);if(v.Market!=null)netToken=v.Market;Choose(t);string low=v.Address.ToLowerInvariant();bool followed=Prefs.Follow.Contains(low),hidden=Prefs.Ignored.Contains(low),pool=PublicApi.IsAddress(t.Pair);
    Ui.Menu(Ui.Head(v.Symbol+"  "+Fmt.Short(v.Address)),Ui.Item("Investigar",()=>OpenToken(v)),Ui.Item("Por que o agente decidiu assim",()=>Explain(v)),Ui.Item("Simular compra…",OpenTicket),Ui.Line(),
     Ui.Item("Copiar contrato",()=>CopyText(v.Address,"Contrato copiado")),Ui.Item("Copiar pool",()=>CopyText(t.Pair,"Pool copiado"),false,!string.IsNullOrEmpty(t.Pair)),Ui.Line(),
     Ui.Item(v.Favorite?"Remover dos favoritos":"Favoritar",()=>ToggleFavorite(v)),Ui.Item(followed?"Parar de acompanhar":"Acompanhar na lista",()=>{UiPrefs.Flip(Prefs.Follow,low);SavePrefs();RenderTokens();}),Ui.Item(hidden?"Voltar a mostrar":"Ocultar da interface",()=>{UiPrefs.Flip(Prefs.Ignored,low);SavePrefs();PulseMode();RenderTokens();Notify(hidden?v.Symbol+" voltou às listas":v.Symbol+" oculto só na interface. O agente continua avaliando.","eye-off",Theme.Cyan,false);}),Ui.Line(),

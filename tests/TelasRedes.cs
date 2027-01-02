@@ -54,6 +54,20 @@ namespace BNBIntelligence {
      if(net!=NetScope.Everything&&p!="Configurações"){string other=Chains.Find(net==Chains.Solana?Chains.Ethereum:Chains.Solana).Name;Check(!cells.Any(x=>x==other||x=="BNB Chain"),net+", "+p+": nada de outra rede");}
      if(net==NetScope.Everything&&(p=="Pulse"||p=="Agente"||p=="Laboratório"||p=="Diagnósticos"))Check(Cells(s.Main).Count(x=>x=="BNB Chain")==1&&cells.Contains("Solana")&&cells.Any(x=>x.StartsWith("Ethereum",StringComparison.Ordinal)),p+": as tres juntas");
     }
+    f.Go("Pulse");f.ToggleDock(1);
+    foreach(var chain in new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum,NetScope.Everything,Chains.Bsc}){
+     f.ShowChain(chain);f.RenderDock();
+     Check(f.dockGrid.Rows.Count==AgentTotal(f.Purse()).Held,"painel inferior soma posições do agente por filtro "+chain);
+     if(chain==Chains.Bsc)continue;
+     var row=f.marketRows.First(v=>Remote(v));
+     Check(f.Find(row.Market.Address).Any(i=>i.Token!=null&&i.Token.Address==row.Market.Address),"busca global encontra o mercado na rede correta");
+     if(chain==Chains.Solana){
+      var mint=row.Market.Address;var wrong=mint==mint.ToLowerInvariant()?mint.ToUpperInvariant():mint.ToLowerInvariant();
+      Check(mint==wrong||!Searched(row,wrong),"mint Solana diferencia maiúsculas");
+      Check(f.Find("").Where(i=>i.Token!=null).All(i=>i.Detail.StartsWith("Solana")),"atalho não mostra BNB no filtro da Solana");
+     }
+    }
+    f.ToggleDock(1);
     // One token of each network, from the list to its investigation.
     foreach(var c in StudiesP2.Networks){f.ShowChain(c);f.Go("Descobrir");f.RenderNetwork();var k=f.marketRows.First().Market;f.OpenNetToken(k);Check(f.page=="Investigador"&&f.sheetOn.Text.Text.Contains(k.Address)&&f.sheetOn.Text.Text.Contains(k.Pair),c+": investigacao com contrato e pool");}
     f.ShowChain(NetScope.Everything);f.Go("Descobrir");f.RenderNetwork();var bnb=f.marketRows.Select(r=>r.Market).First(x=>x.Chain==Chains.Bsc);f.OpenNetToken(bnb);Check(!f.NetworkPage&&NetScope.Shown==NetScope.Everything&&f.page=="Investigador"&&f.selected.Address==bnb.Address,"token da BNB Chain abre a investigacao dela");
