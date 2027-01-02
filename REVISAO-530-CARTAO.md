@@ -1,6 +1,6 @@
 # Novo cartão de PnL
 
-Atualizado em 02/01/2027. Pedido pelo Kauan em 02/01/2027: nove itens, com duas imagens de referência aprovadas. Base: PR 66 (`31cecf4`). Entra nele para formar o candidato da build 530. **Merge, publicação e instalação dependem da autorização expressa do Kauan.**
+Atualizado em 02/01/2027. Pedido pelo Kauan em 02/01/2027: nove itens, com duas imagens de referência aprovadas. Base: PR 66 (`31cecf4`). Entra nele para formar o candidato da build 530. **O Kauan aprovou o visual e autorizou a publicação em 02/01/2027.** A entrega está em [REVISAO-530](REVISAO-530.md).
 
 Só a camada visual muda. Motor, estratégias, risco, contabilidade e o ciclo de Solana e Ethereum não foram tocados.
 

@@ -1,6 +1,6 @@
 # Rodada P2: BNB, Solana e Ethereum ao mesmo tempo em Paper Mode
 
-Atualizado em 02/01/2027. Relatório único da rodada, para a revisão. O detalhe de cada frente está no relatório dela. **Só Paper Mode. Sem merge, publicação, instalação ou número de build.**
+Atualizado em 02/01/2027. Relatório único da rodada, para a revisão. O detalhe de cada frente está no relatório dela. **Só Paper Mode.** A publicação, autorizada pelo Kauan em 02/01/2027, está em [REVISAO-530](REVISAO-530.md).
 
 ## Resumo
 

@@ -1,6 +1,6 @@
 # Interface
 
-## Cartão de PnL (02/01/2027, em revisão, com a build 530)
+## Cartão de PnL (02/01/2027, na build 530)
 
 Modelo ZIKAO, editor novo, moedas, períodos e cartões das três redes. Tudo em [REVISAO-530-CARTAO](REVISAO-530-CARTAO.md).
 
