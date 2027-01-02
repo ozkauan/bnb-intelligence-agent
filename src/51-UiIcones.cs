@@ -93,6 +93,7 @@ namespace BNBIntelligence {
   static readonly Dictionary<string,Bitmap> Cache=new Dictionary<string,Bitmap>();
   public static int Cached{get{return Cache.Count;}}
   public static bool Has(string name){return Shapes.ContainsKey(name);}
+  internal static string Shape(string name){return Shapes[name];}
   public static IEnumerable<string> Names{get{return Shapes.Keys;}}
   // Each icon is drawn once per size and color; after that it is only copied.
   public static void Paint(Graphics g,string name,int x,int y,double size,Color color,bool filled=false){

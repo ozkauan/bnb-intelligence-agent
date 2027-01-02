@@ -78,9 +78,9 @@ namespace BNBIntelligence {
   static void CardDrawing524(){
    var win=CardData.Of(Sample524(4,3.5),null,"Teste",DateTime.UtcNow);var loss=CardData.Of(Sample524(3,0),null,"Teste",DateTime.UtcNow);
    using(var back=Quarters(300,200))foreach(var format in CardStyle.Formats){
-    var plain=new CardStyle{Format=format};int[] mark;using(var b=CardArt.Draw(win,plain,null,null)){Check(b.Size==plain.Canvas,"tamanho "+format);mark=Strip524(b);int gold=mark.Count(c=>Like(Color.FromArgb(c),Color.FromArgb(243,186,47),6)),ink=mark.Count(c=>Like(Color.FromArgb(c),Color.FromArgb(11,13,16),20));Check(gold>mark.Length/2&&ink>50,"faixa PAPER MODE "+format+", "+gold+" e "+ink+" de "+mark.Length);}
+    var plain=new CardStyle{Model=CardStyle.Classic,Format=format};int[] mark;using(var b=CardArt.Draw(win,plain,null,null)){Check(b.Size==plain.Canvas,"tamanho "+format);mark=Strip524(b);int gold=mark.Count(c=>Like(Color.FromArgb(c),Color.FromArgb(243,186,47),6)),ink=mark.Count(c=>Like(Color.FromArgb(c),Color.FromArgb(11,13,16),20));Check(gold>mark.Length/2&&ink>50,"faixa PAPER MODE "+format+", "+gold+" e "+ink+" de "+mark.Length);}
     // Every option at its extreme, and the strip is the same, pixel by pixel.
-    foreach(var look in CardStyle.Looks)foreach(double at in new[]{0.0,1.0}){var s=new CardStyle{Format=format,HideMoney=at>0,ShowToken=at==0,ShowTrades=at==0,X=at,Y=at,Dim=at*90,Panel=at*100,Focus=at>0?"Base":"Topo"};s.Use(look);s.Back=s.Box=s.Accent=s.Text=at>0?"#F3BA2F":"#0B0D10";s.Clean();using(var b=CardArt.Draw(at>0?loss:win,s,back,null))Check(Strip524(b).SequenceEqual(mark),"nenhuma opcao muda a marca: "+format+" "+look+" "+at);
+    foreach(var look in CardStyle.Looks)foreach(double at in new[]{0.0,1.0}){var s=new CardStyle{Model=CardStyle.Classic,Format=format,HideMoney=at>0,ShowToken=at==0,ShowTrades=at==0,X=at,Y=at,Dim=at*90,Panel=at*100,Focus=at>0?"Base":"Topo"};s.Use(look);s.Back=s.Box=s.Accent=s.Text=at>0?"#F3BA2F":"#0B0D10";s.Clean();using(var b=CardArt.Draw(at>0?loss:win,s,back,null))Check(Strip524(b).SequenceEqual(mark),"nenhuma opcao muda a marca: "+format+" "+look+" "+at);
      var box=CardArt.Block(s.Canvas,win,s);Check(box.X>=0&&box.Y>=0&&box.Right<=s.Canvas.Width&&box.Bottom<=s.Canvas.Height-92,"bloco dentro da imagem e fora da marca "+format);}
    }
    Check(!typeof(CardStyle).GetFields().Any(f=>f.Name.IndexOf("paper",StringComparison.OrdinalIgnoreCase)>=0||f.Name.IndexOf("mark",StringComparison.OrdinalIgnoreCase)>=0),"o estilo gravado nao tem como desligar a marca");
@@ -92,7 +92,7 @@ namespace BNBIntelligence {
    // Background files: a valid picture, a turned photo, a text with the wrong name and an empty file.
    string pic=Path.Combine(dir,"fundo.jpg");using(var b=Quarters(400,200))b.Save(pic,ImageFormat.Png);using(var b=CardArt.Load(pic))Check(b.Width==400&&Like(At(b,.1,.1),Color.Red,3)&&Like(At(b,.9,.9),Color.White,3),"imagem de fundo");File.Delete(pic);
    foreach(var content in new[]{"isto nao e uma imagem",""}){File.WriteAllText(pic,content);bool refused=false;try{CardArt.Load(pic).Dispose();}catch(InvalidDataException){refused=true;}Check(refused,"arquivo que nao e imagem recusado");}
-   using(var wide=Quarters(800,100)){var s=new CardStyle{Format="Quadrado",Dim=0,Panel=0,ShowToken=false,ShowTrades=false,ShowBought=false,ShowSold=false,ShowDates=false,ShowDuration=false,ShowStrategy=false,Focus="Esquerda",Y=0};using(var b=CardArt.Draw(win,s,wide,null))Check(Like(At(b,.02,.02),Color.Red,3)&&Like(At(b,.98,.02),Color.Red,3)&&Like(At(b,.02,.88),Color.Blue,3),"fundo cobre tudo sem deformar, pela parte escolhida");}
+   using(var wide=Quarters(800,100)){var s=new CardStyle{Model=CardStyle.Classic,Format="Quadrado",Dim=0,Panel=0,ShowToken=false,ShowTrades=false,ShowBought=false,ShowSold=false,ShowDates=false,ShowDuration=false,ShowStrategy=false,Focus="Esquerda",Y=0};using(var b=CardArt.Draw(win,s,wide,null))Check(Like(At(b,.02,.02),Color.Red,3)&&Like(At(b,.98,.02),Color.Red,3)&&Like(At(b,.02,.88),Color.Blue,3),"fundo cobre tudo sem deformar, pela parte escolhida");}
    Directory.Delete(dir,true);
   }
 
@@ -112,7 +112,7 @@ namespace BNBIntelligence {
      if(Environment.OSVersion.Platform!=PlatformID.Win32NT){string film=Path.Combine(dir,"a.mp4");bool done=false;e.Film(film,()=>done=true);Pump(()=>done,20000,"falha do MP4");Check(!File.Exists(film)&&!e.Busy&&e.Message.Contains("Windows"),"sem Media Foundation: mensagem e PNG continua: "+e.Message);}
      e.Png(png);Check(File.Exists(png)&&e.Message.StartsWith("Salvo",StringComparison.Ordinal),"PNG depois da falha do video");e.Close();
     }
-    var again=f.LoadCard();Check(again.Format=="Horizontal"&&again.X==.25&&again.Background==pic,"estilo volta na proxima vez");File.WriteAllText(f.CardPath(),"{quebrado");Check(f.LoadCard().Format=="Vertical"&&!f.storageFault,"estilo ilegivel volta ao padrao sem bloquear nada");
+    var again=f.LoadCard();Check(again.Format=="Horizontal"&&again.X==.25&&again.Background==pic,"estilo volta na proxima vez");File.WriteAllText(f.CardPath(),"{quebrado");Check(f.LoadCard().Format==CardStyle.First().Format&&!f.LoadCard().IsClassic&&!f.storageFault,"estilo ilegivel volta ao padrao sem bloquear nada");
     Check(Directory.GetFiles(dir).Length==3,"so os arquivos pedidos: "+string.Join(", ",Directory.GetFiles(dir).Select(Path.GetFileName)));Directory.Delete(dir,true);Check(f.ReplayKey()==key&&State(f)==state,"o cartao nao muda parametros, carteiras nem operacoes");f.closing=true;
    }
   }
@@ -131,7 +131,7 @@ namespace BNBIntelligence {
    Check(clip.Length==8&&Math.Abs(length-1)<.15,"leitura de 1 s: "+clip.Length+" quadros, "+length);Check(clip[0].Width==128&&clip[0].Height==96,"tamanho lido "+clip[0].Size);foreach(var b in clip)Quarter(b,"orientacao e cores da leitura",Color.Red,Color.Lime,Color.Blue,Color.White);
    var side=CardArt.Sample(turned,1,2,640,out length);Check(side[0].Width==96&&side[0].Height==128,"video girado "+side[0].Size);Quarter(side[0],"video girado",Color.Lime,Color.White,Color.Red,Color.Blue);
    // The card is a layer over the whole video: the file has the length of the video, not the one of the selector. Read back frame by frame.
-   var s=new CardStyle{Format="Quadrado",Dim=0,Panel=0,Y=0,Seconds=5,ShowToken=false,ShowBought=false,ShowSold=false,ShowTrades=false,ShowDates=false,ShowDuration=false,ShowStrategy=false};var clock=Stopwatch.StartNew();var steps=new List<double>();CardArt.SaveVideo(film,d,s,plain,null,null,x=>{steps.Add(x);return true;});double took=clock.Elapsed.TotalSeconds;
+   var s=new CardStyle{Model=CardStyle.Classic,Format="Quadrado",Dim=0,Panel=0,Y=0,Seconds=5,ShowToken=false,ShowBought=false,ShowSold=false,ShowTrades=false,ShowDates=false,ShowDuration=false,ShowStrategy=false};var clock=Stopwatch.StartNew();var steps=new List<double>();CardArt.SaveVideo(film,d,s,plain,null,null,x=>{steps.Add(x);return true;});double took=clock.Elapsed.TotalSeconds;
    int frames=0;var strip=new List<string>();MediaFoundation.Run(()=>{using(var r=new VideoReader(film)){length=r.Seconds;for(int i=0;i<30;i+=3){var b=r.At(i/30.0);frames++;if(b.Width!=1080||b.Height!=1080)strip.Add("tamanho "+b.Size);if(!Like(At(b,.97,.94),Color.FromArgb(243,186,47),30))strip.Add("quadro "+i+" sem a faixa: "+CardStyle.Write(At(b,.97,.94)));if(!Like(At(b,.02,.02),Color.Red,45)||!Like(At(b,.98,.02),Color.Lime,45)||!Like(At(b,.02,.88),Color.Blue,45))strip.Add("quadro "+i+" com fundo errado: "+CardStyle.Write(At(b,.02,.02))+" "+CardStyle.Write(At(b,.98,.02))+" "+CardStyle.Write(At(b,.02,.88)));}}});
    Check(strip.Count==0,"MP4 gravado: "+string.Join("; ",strip.Take(4)));Check(Math.Abs(length-1)<=1.0/30&&steps.First()==0&&steps.Last()==1,"1 segundo, como a origem: "+length);
    // The strip of the video against the same strip of the PNG.
@@ -150,7 +150,7 @@ namespace BNBIntelligence {
    if(only!=null&&!only.Split(',').Any(x=>"46-cartao".StartsWith(x)||"47-cartao".StartsWith(x)))return;
    using(var f=Window(1366,768,1,40)){f.Show();Split524(f.books[W]);f.ledgerBook=null;var p=f.Positions().First(x=>x.Done&&x.Net>0&&x.Sells>1);var q=f.Positions().First(x=>x.Done&&x.Net<0);
     using(var e=f.Editor(p)){e.Show();Application.DoEvents();using(var b=Snap(e))b.Save(Path.Combine(folder,"46-cartao-editor.png"),ImageFormat.Png);e.Close();}
-    using(var all=new Bitmap(1560,800))using(var g=Graphics.FromImage(all)){g.Clear(Theme.Bg);int x=20;foreach(var s in new[]{new CardStyle{Format="Vertical"},new CardStyle{Format="Quadrado",HideMoney=true,Look="Azul"},new CardStyle{Format="Horizontal",Look="Claro",X=0}}){s.Use(s.Look);using(var b=CardArt.Draw(f.Card(s.Format=="Horizontal"?q:p),s,null,null,s.Format=="Vertical"?760.0/1920:s.Format=="Quadrado"?.42:.32)){g.DrawImageUnscaled(b,x,20);x+=b.Width+20;}}all.Save(Path.Combine(folder,"47-cartao-formatos.png"),ImageFormat.Png);}
+    using(var all=new Bitmap(1560,800))using(var g=Graphics.FromImage(all)){g.Clear(Theme.Bg);int x=20;foreach(var s in new[]{new CardStyle{Model=CardStyle.Classic,Format="Vertical"},new CardStyle{Model=CardStyle.Classic,Format="Quadrado",HideMoney=true,Look="Azul"},new CardStyle{Model=CardStyle.Classic,Format="Horizontal",Look="Claro",X=0}}){s.Use(s.Look);using(var b=CardArt.Draw(f.Card(s.Format=="Horizontal"?q:p),s,null,null,s.Format=="Vertical"?760.0/1920:s.Format=="Quadrado"?.42:.32)){g.DrawImageUnscaled(b,x,20);x+=b.Width+20;}}all.Save(Path.Combine(folder,"47-cartao-formatos.png"),ImageFormat.Png);}
     Console.WriteLine("captura 46 e 47");f.closing=true;}
   }
  }

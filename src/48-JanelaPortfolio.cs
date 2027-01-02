@@ -82,10 +82,10 @@ namespace BNBIntelligence {
    return unknown?(double?)null:sum;
   }
   string PeriodName(){var p=ShownPeriod();return period==4&&customPeriod.HasValue?p.From.ToLocalTime().ToString("dd/MM/yyyy")+" a "+p.To.ToLocalTime().AddDays(-1).ToString("dd/MM/yyyy"):period==3||period==4?"Todo o período":"Últimos "+(period==0?"24 h":period==1?"7 dias":"30 dias");}
-  CardData GeneralCard(BookStats totals,double? open,int isolated){return GeneralResult.Card(totals,open,isolated,ShownPeriod().To>DateTime.UtcNow,Names.Label(BookName()),PeriodName(),engineView.SelectedIndex>0?Convert.ToString(engineView.SelectedItem):"Todas as versões",setupView.SelectedIndex>0?Names.Label(Convert.ToString(setupView.SelectedItem)):"Todas",DateTime.UtcNow);}
+  CardData GeneralCard(BookStats totals,double? open,int isolated){var d=GeneralResult.Card(totals,open,isolated,ShownPeriod().To>DateTime.UtcNow,Names.Label(BookName()),PeriodName(),engineView.SelectedIndex>0?Convert.ToString(engineView.SelectedItem):"Todas as versões",setupView.SelectedIndex>0?Names.Label(Convert.ToString(setupView.SelectedItem)):"Todas",DateTime.UtcNow);var x=d.General;x.Filtered=Narrowed;x.Capital=Narrowed||book.Legacy!=null||BookIssue(book,InitialCash(BookName()))!=null?(double?)null:InitialCash(BookName());x.Scope="Carteira "+(d.Wallet.StartsWith("Carteira ",StringComparison.Ordinal)?d.Wallet.Substring(9):d.Wallet)+", BNB Chain";var end=ShownPeriod().To;if(end<d.Taken)d.To=end;return d;}
   // The card takes the numbers of the panel at the click and keeps them while the editor is open.
-  internal CardEditor GeneralEditor(){return generalCard==null?null:new CardEditor(generalCard,LoadCard(),null,KeepCard);}
-  void ShareGeneral(){using(var f=GeneralEditor())if(f!=null)f.ShowDialog(this);}
+  internal CardEditor GeneralEditor(){return generalCard==null?null:new CardEditor(Board(generalCard.Copy(),"bsc|"+BookName()),LoadCard(),KeepCard);}
+  void ShareGeneral(){using(var f=GeneralEditor())if(f!=null)ShowCard(f);}
   bool Sellable(Position p){return p!=null&&object.ReferenceEquals(book,books["Legado/manual"])&&SuspectPool(p)==null;}
   void SellButtons(){if(sellHalf==null)return;bool on=Sellable(Picked());if(sellHalf.Enabled!=on){sellHalf.Enabled=sellAll.Enabled=on;sellHalf.Invalidate();sellAll.Invalidate();}}
   // At most 600 points: enough for the widest screen. The first and the last are always kept.
