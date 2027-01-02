@@ -27,8 +27,18 @@ namespace BNBIntelligence {
     tab("Leituras",Frame(s.Low));
    }else if(name=="Agente"){
     s.Stage=G("Rede","Etapa","Quantidade","Atividade","Restrição atual").Widths(135,220,105,175,330);
-    tab("Central",new Deck(true,8).AddFixed(Frame(s.Main),160,100).Add(new Deck(false,8).Add(Frame(s.Bars),1,250).Add(Frame(s.Low),1.6,350),1,130));
-    tab("Decisões",new Timeline(()=>events.Where(e=>NetScope.Has(e.Chain)).ToList()){Open=OpenAddress});tab("Funil do ciclo",Frame(s.Stage));tab("Uso dos limites",Frame(s.ByChain));
+    s.AgentState=new StatePanel{BackColor=Theme.Panel};s.AgentRisk=new GaugePanel("Uso dos limites"){BackColor=Theme.Panel};
+    s.AgentFlow=new Pipeline{BackColor=Theme.Panel,Open=x=>s.Tabs.Index=1};s.AgentTimeline=new Timeline(()=>events.Where(e=>NetScope.Has(e.Chain)).ToList()){BackColor=Theme.Panel,Open=OpenAddress};
+    var top=new Deck(false,1).Add(Frame(s.AgentState),1.25,320).Add(Frame(s.AgentRisk),1,320);top.Locked=true;
+    var flow=new Deck(true,8).Add(Frame(s.AgentFlow),1.1,230).Add(Frame(s.AgentTimeline),1.1,170);
+    var commands=Strip(new Command(B("Limites e custos",()=>s.Tabs.Index=2,Tone.Quiet,"sliders-horizontal"),"Editar somente a rede escolhida"),new Command(B("Etapas por perfil",()=>s.Tabs.Index=3,Tone.Quiet,"filter"),"Perfis e limites próprios"));
+    commands.Padding=Theme.Pad(Theme.Gutter,10,12,0);((ToolStripRow)commands).Rule=false;
+    var center=new Deck(true,1).AddFixed(top,172).Add(Stack(flow,commands),1,240);center.Locked=true;
+    tab("Central",new ScrollPage(center,172+100+470));
+    s.RulePage=new Panel{BackColor=Theme.Bg,Dock=DockStyle.Fill};s.ProfilePage=new Panel{BackColor=Theme.Bg,Dock=DockStyle.Fill};
+    tab("Funil do ciclo",Frame(s.Stage));tab("Limites e custos",s.RulePage);tab("Etapas por perfil",s.ProfilePage);
+    tab("Resumo por rede",new Deck(true,8).AddFixed(Frame(s.Main),160,100).Add(new Deck(false,8).Add(Frame(s.Bars),1,250).Add(Frame(s.Low),1.6,350),1,130));
+    tab("Uso dos limites",Frame(s.ByChain));tab("Decisões",new Timeline(()=>events.Where(e=>NetScope.Has(e.Chain)).ToList()){Open=OpenAddress});
    }else if(name=="Laboratório"){
     s.Stage=G("Rede","Análise pós-operação","Shadow","Em teste","Encerradas","Último exame").Widths(120,165,100,90,95,520);
     tab("Resultados",new Deck(true,8).AddFixed(Frame(s.Main),165,100).Add(new Deck(false,8).Add(Frame(s.Bars),1,240).Add(Frame(s.Low),1.6,325),1,140));
@@ -89,6 +99,7 @@ namespace BNBIntelligence {
      s.Daily.Days=days;s.Daily.Invalidate();
     }
    }else if(page=="Agente"){
+    RefreshRulePages(s);RefreshAgentVisual(s,balances);
     if(s.Tabs.Page is Timeline)s.Tabs.Page.Invalidate();
     bars.Title="Mercados por etapa";var stages=new List<GridRow>();
     Action<string,string,int,string,string> stage=(chain,label,count,activity,why)=>{

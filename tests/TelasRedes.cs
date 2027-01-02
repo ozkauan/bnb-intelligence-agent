@@ -50,6 +50,13 @@ namespace BNBIntelligence {
       var chosen=list.First(v=>Remote(v));f.Pick(chosen);Check(f.MarketReport().View.Key==chosen.Key,"seleção preserva o mercado");continue;
      }
      if(p=="Configurações"){Check(!f.NetworkPage&&f.pages[p].Visible&&f.settingsScopes.Current==(net==NetScope.Everything?"Geral":NetScope.Title(net)),net+": configurações no escopo correto");f.settingsScopes.Index=5;Application.DoEvents();Check(f.settingsComparison.Main.Rows.Count>8&&f.settingsComparison.Low.Rows.Count>=3,"comparação preservada");continue;}var s=f.sheetOn;Check(f.NetworkPage&&!f.pages[p].Visible&&s.Root.Visible,net+", "+p+": a tela da rede");if(p!="Investigador")Check(s.Main.Rows.Count>0||p=="Portfólio"&&s.Low.Rows.Count>0,net+", "+p+": tem linhas");
+     if(p=="Agente"){
+      Check(s.RuleScope==net&&s.AgentState!=null&&s.AgentRisk!=null&&s.AgentFlow!=null&&s.Tabs.Tabs.Items.Contains("Limites e custos")&&s.Tabs.Tabs.Items.Contains("Etapas por perfil"),"central visual, limites e perfis no agente do filtro "+net);
+      var keys=f.desks.Where(w=>!w.Old).Select(w=>w.Trader.Rules.Key()).ToArray();
+      s.Tabs.Index=s.Tabs.Tabs.Items.IndexOf("Limites e custos");Application.DoEvents();Check(s.RulePage.Visible&&s.RulePage.Controls.Count==1,"pagina de limites acessivel");
+      s.Tabs.Index=s.Tabs.Tabs.Items.IndexOf("Etapas por perfil");Application.DoEvents();Check(s.ProfilePage.Visible&&s.ProfilePage.Controls.Count==1,"pagina de perfis acessivel");
+      Check(keys.SequenceEqual(f.desks.Where(w=>!w.Old).Select(w=>w.Trader.Rules.Key())),"abrir limites e perfis nao muda regras nem coortes");s.Tabs.Index=0;
+     }
      var cells=Cells(s.Main).Concat(Cells(s.Low)).ToArray();Check(!cells.Any(x=>x.Contains("NaN")||x.Contains("∞")),net+", "+p+": nenhum numero impossivel");
      if(net!=NetScope.Everything&&p!="Configurações"){string other=Chains.Find(net==Chains.Solana?Chains.Ethereum:Chains.Solana).Name;Check(!cells.Any(x=>x==other||x=="BNB Chain"),net+", "+p+": nada de outra rede");}
      if(net==NetScope.Everything&&(p=="Pulse"||p=="Agente"||p=="Laboratório"||p=="Diagnósticos"))Check(Cells(s.Main).Count(x=>x=="BNB Chain")==1&&cells.Contains("Solana")&&cells.Any(x=>x.StartsWith("Ethereum",StringComparison.Ordinal)),p+": as tres juntas");

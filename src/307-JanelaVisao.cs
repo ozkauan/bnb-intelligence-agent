@@ -29,7 +29,7 @@ namespace BNBIntelligence {
 
  // The pages of Solana, Ethereum and of the three networks together. Each one answers what the page of the same name answers for BNB Chain, whose own screens stay as they are.
  public partial class MainForm {
-  internal sealed class NetSheet {public LineChart Plot;public BarChart Bars;public ResultCalendar Daily;public Sections Tabs;public Grid ByChain,Stage;public PageBar Top;public Panel Root;public FigureStrip Figures;public Grid Main,Low;public RichTextBox Text;public Label Said;public Control[] Actions;}
+  internal sealed class NetSheet {public LineChart Plot;public BarChart Bars;public ResultCalendar Daily;public Sections Tabs;public Grid ByChain,Stage;public PageBar Top;public Panel Root,RulePage,ProfilePage;public string RuleScope;public StatePanel AgentState;public GaugePanel AgentRisk;public Pipeline AgentFlow;public Timeline AgentTimeline;public FigureStrip Figures;public Grid Main,Low;public RichTextBox Text;public Label Said;public Control[] Actions;}
   readonly Dictionary<string,NetSheet> netSheets=new Dictionary<string,NetSheet>(StringComparer.Ordinal);NetSheet sheetOn;DateTime sheetAt;AssetKey netToken;
   internal bool NetworkPage{get{return sheetOn!=null;}}
   partial void ScopeStart(){NetScope.Set(Prefs.Network);PageBar.PickNetwork=(owner,at)=>Ui.Drop(owner,Ui.Menu(NetScope.Keys.Select(k=>(ToolStripItem)Ui.Item(NetScope.Title(k),()=>ShowChain(k),NetScope.Shown==k)).ToArray()),at);}

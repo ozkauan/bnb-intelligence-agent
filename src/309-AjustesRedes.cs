@@ -31,7 +31,8 @@ namespace BNBIntelligence {
    var ops=new SettingGroup("Agente em Paper Mode","Ao desligar, novas compras param. Posições abertas continuam acompanhadas.",
     new SettingRow("Auto Paper", "Compras e vendas simuladas. Consulta a rede.",AutoToggle(chain)),
     new SettingRow("Regras e limites",()=> "Entrada "+Fmt.Money(desk().Trader.Rules.Entry)+" · uma alteração inicia outra amostra.",
-     B("Ver regras",()=>DeskEdit(desk()),Tone.Quiet,"sliders-horizontal")));
+     B("Editar regras",()=>DeskEdit(desk()),Tone.Quiet,"sliders-horizontal")),
+    new SettingRow("Limites por perfil","Liquidez, volume, oportunidade, market cap e idade do pool.",B("Editar perfis",()=>DeskLimits(desk()),Tone.Quiet,"filter")));
    var reading=new SettingGroup("Estudo de cobertura","Essa observação experimental é independente do scanner de operação.",
     StudyRow(observer),new SettingRow("Última avaliação",()=>Cap(DeskState(desk(),desk().Trader.View()))));
    return new SettingsPage(new[]{ops},new[]{reading},new[]{SharedReport()});

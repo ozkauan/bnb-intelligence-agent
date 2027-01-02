@@ -31,3 +31,10 @@ Rascunho de 02/01/2027 sobre a versão 530 (1a28350). Exclusivamente Paper Mode.
 - Histórico legado: movimentos das carteiras antigas BNB, Solana e Ethereum, painel de posições anteriores e CSV dos movimentos lidos. Preço desconhecido permanece ND; nenhum movimento altera o livro.
 - Contrato: preservados os hashes históricos e as provas originais; a equivalência BNB de 530 para o novo fingerprint é sustentada pelo CI do código de decisão exato, que não foi alterado por esta correção. As provas de origem mais antiga são explicitamente compostas. Hash de estudos novo, sem misturar resultados.
 - Pendente: estes ajustes e testes novos ainda precisam do CI Windows do commit final. O ambiente de revisão Linux não contém compilador/runtime WinForms. A paridade visual, equivalência completa das redes novas e validação do atualizador seguem abertas. Não publicar.
+
+## Central e edição de limites multichain
+
+- Reaproveita StatePanel, GaugePanel, Pipeline e Timeline da Central BNB no Agente das três seleções alternativas. O consolidado mostra mercados por rede, sem somar etapas de funis distintos, e o maior uso conhecido de cada limite, não a soma das margens. O resumo por rede e funil detalhado continuam acessíveis.
+- Limites e custos e Etapas por perfil agora têm abas com valores efetivos e editores por rede; em Configurações há acesso aos perfis. A edição reutiliza DeskEdit/DeskLimits e DeskSave, com nova coorte apenas quando há regra diferente e sem tocar em outra rede. Mantém stop loss por posição, limites de perda e demais valores atuais. Não há um novo modo de desativar limites, nem parâmetros automaticamente ampliados.
+- DeskSave rejeita uma regra de rede diferente antes de gravar, impede alteração de capital de um livro já iniciado e não grava nem limpa confirmações em uma edição sem mudança (exceto recuperação de regras ilegíveis). Testes de escopo, navegação e proteção de persistência adicionados.
+- Pendente: compilação, suíte completa e capturas deste commit no Windows. A paridade completa de outras páginas, custos e comportamento das redes novas ainda requer validação.
