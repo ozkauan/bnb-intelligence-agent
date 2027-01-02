@@ -1,7 +1,0 @@
-namespace BNBIntelligence{using System;using System.IO;using System.Linq;using System.Drawing;using System.Drawing.Imaging;
-static class Prova530{[STAThread]static int Main(string[] a){Theme.Init();string dir=a[0];
- foreach(var when in new[]{new DateTime(2026,12,25,4,26,31,DateTimeKind.Utc),DateTime.UtcNow.AddMinutes(-2)})foreach(var c in new[]{"BRL","BNB","SOL","ETH"})try{var r=CardRates.Get(c,when);Console.WriteLine("COTACAO "+when.ToString("u")+" "+c+" "+r.Words+" | "+r.Money(.55,true)+" | "+r.Source+" | "+r.At.ToString("u"));}catch(Exception e){Console.WriteLine("COTACAO "+c+" FALHOU "+e.GetType().Name+" "+e.Message);}
- var t=new DateTime(2026,12,25,4,26,31,DateTimeKind.Utc);var d=new CardData{Symbol="DENDE",Name="Dendê Modelo",Network="BNB Chain",Bought=5,Sold=5.55,Net=.55,Percent=11,Buys=1,Sells=1,Minutes=76,Strategy="New Pool",From=t.AddMinutes(-76),To=t,Taken=t};
- foreach(var f in CardStyle.Formats)try{var s=CardStyle.First();s.Format=f;string film=Path.Combine(dir,"video-"+f.ToLowerInvariant()+".mp4"),from=Path.Combine(a[1],"som-15s37.mp4");CardArt.SaveVideo(film,d,s,from,null,null,null);
-  MediaFoundation.Run(()=>{using(var r=new VideoReader(film)){Console.WriteLine("VIDEO "+f+" "+r.Seconds.ToString("0.00")+" s");foreach(double at in new[]{.2,r.Seconds-.3})r.At(at).Save(Path.Combine(dir,"video-"+f.ToLowerInvariant()+(at<1?"-inicio":"-fim")+".png"),ImageFormat.Png);}});}catch(Exception e){Console.WriteLine("VIDEO "+f+" FALHOU "+e);}
- return 0;}}}

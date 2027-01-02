@@ -93,6 +93,10 @@ Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo 
 | D | [Análise pós-operação e relatórios](../../REVISAO-P2-ANALISE.md), nas três redes |
 | E (P2.1) | [Hipóteses em Shadow](../../REVISAO-P2-HIPOTESES.md), desligadas |
 
+## Novo cartão de PnL
+
+Pedido pelo Kauan em 02/01/2027, para sair junto com a rodada P2 na build 530. **Aguardando revisão, aprovação visual e autorização.** Feito no [PR 67](https://github.com/ozkauan/bnb-intelligence-agent/pull/67), sobre o PR 66, e entra nele. Só a camada visual muda: decisões idênticas às da 529 e mesmo hash da decisão. [Relatório](../../REVISAO-530-CARTAO.md).
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
@@ -112,7 +116,7 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 | Decisão | De quem | O que falta |
 |---|---|---|
 | Ligar `relogio_protegido`, que corrige o atraso das saídas quando o relógio do Windows volta | Kauan | Pronto na P2, desligado. Ligado, é outra coorte. Ver [BUG_HISTORY](BUG_HISTORY.md) |
-| Publicar a P2 | Kauan | Só a autorização. Nenhum número de build foi atribuído |
+| Publicar a build 530, com a P2 e o novo cartão de PnL | Kauan | Aprovação visual do cartão e autorização expressa |
 | Conferir a passagem para a 529 | Kauan | Dizer se saldo, posições e horas de validação foram preservados. [Lista](../../REVISAO-529.md#6-o-que-conferir-depois-de-abrir) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |

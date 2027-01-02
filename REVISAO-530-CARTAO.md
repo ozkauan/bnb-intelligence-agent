@@ -46,7 +46,21 @@ Sem cotação que prove o momento, o cartão continua em US$ e o editor diz o mo
 
 ## 5. Testes
 
-@@TESTES@@
+| Teste | Resultado |
+|---|---|
+| Suíte completa no Linux | 389.954 verificações, nenhuma falha |
+| Suíte completa no Windows, atualizador e decisões com e sem os estudos | Nas verificações do PR 66, no commit integrado |
+| Textos, positivo, negativo, zero, perda total, valores enormes, nome longo, caracteres asiáticos, sem resultado | Conferidos nos três formatos. Nada sai das margens, encosta no logo ou chega ao rodapé. Nome longo termina em reticências, e um valor nunca é cortado |
+| Referências | O número e o selo do cartão quadrado ficam no lugar das imagens aprovadas, com até 24 pixels de tolerância em 1.080, e a comparação lado a lado foi feita |
+| MP4 em um Windows real, três formatos | Gravado e lido de volta. Duração igual à do vídeo de fundo, resultado em todos os quadros lidos, rodapé com diferença média de 2,9 em 255 |
+| Cotações nas fontes reais, no Windows | As quatro moedas responderam para 25/12/2026 e para o momento do teste |
+| Moeda: resposta do futuro, velha, quebrada ou ausente, e duas escolhas seguidas | O cartão fica em US$ ou com a última escolha. O registro não muda |
+| Totais | Iguais aos das telas. A soma dos dias, das semanas ou dos meses é o realizado |
+| Prévia e arquivo | Iguais ponto a ponto em cada formato, período, fundo e modelo testado |
+| Editor de 1.366 × 768 a 2.560 × 1.440, de 100% a 150% | Cabe, sem texto nem botão cortado |
+| Estilo antigo | Abre igual. Aplicar o novo leva as escolhas, e uma cor mudada depois não se perde ao repetir |
+
+Defeito encontrado e corrigido nesta rodada: no Windows, a camada escura atrás do editor era aberta desativada, o que o sistema recusa, e o editor não abriria. O teste agora passa pelo mesmo caminho dos botões.
 
 ## 6. Prova de que é só visual
 
@@ -63,4 +77,5 @@ Por isso o teste de seis horas do PR 66 não foi repetido.
 - A fonte do cartão é a Geist (licença OFL), com os caracteres latinos. Outros alfabetos usam as fontes do Windows.
 - Um editor de imagens externo ainda consegue cortar a marca de simulação.
 - O MP4 só existe no Windows e não funciona nas edições N.
+- Os cantos arredondados da janela do editor são feitos pelo Windows 11. O Windows do servidor de testes não os desenha, então as capturas mostram a janela com cantos retos. Os controles e a prévia já aparecem arredondados.
 - Não testado: o computador do Kauan, monitores com escalas misturadas, vídeos longos ou HEVC.
