@@ -28,7 +28,7 @@ namespace BNBIntelligence {
  // Global header: brand, navigation, search, wallet and agent state. What does not fit goes to "Mais", never to a scroll bar.
  public sealed class HeaderBar:Surface {
   // Keys of the pages. The first ones are in the bar; the others are always one click away, in "Mais". The keys are also used in the saved files and never change.
-  public static readonly string[] Pages={"Pulse","Descobrir","Investigador","Portfólio","Agente","Narrativas","Laboratório","Replay","Diagnósticos","Configurações"};public const int Main=5;
+  public static readonly string[] Pages={"Pulse","Descobrir","Investigador","Portfólio","Agente","Redes","Narrativas","Laboratório","Replay","Diagnósticos","Configurações"};public const int Main=5;
   public static string Title(string page){return page=="Descobrir"?"Scanner":page;}
   ShellState s=new ShellState();public Action<string> Go;public Action Search,Bell,StartPause,AgentMenu,WalletMenu;
   public HeaderBar(){ToolStripManager.Renderer=new MenuPainter();Dock=DockStyle.Top;Height=Theme.S(56);BackColor=Theme.Bg;AccessibleName="Navegação principal";}
@@ -75,23 +75,34 @@ namespace BNBIntelligence {
  public sealed class PageBar:Panel {
   readonly string title;readonly Control[] left,right;readonly bool chain;readonly HashSet<Control> hidden=new HashSet<Control>();public const int Line=48;
   public PageBar(string name,Control[] first,Control[] last,bool network){
-   title=name;left=first??new Control[0];right=last??new Control[0];chain=network;DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;BackColor=Theme.Bg;Margin=new Padding(0);Height=Theme.S(Line);AccessibleName=name;AutoSize=true;foreach(var c in left.Concat(right)){Controls.Add(c);c.SizeChanged+=delegate{PerformLayout();};}
+   title=name;left=first??new Control[0];right=last??new Control[0];chain=network||NetScope.Pages.Contains(name)||name=="Scanner";DoubleBuffered=true;ResizeRedraw=true;Dock=DockStyle.Top;BackColor=Theme.Bg;Margin=new Padding(0);Height=Theme.S(Line);AccessibleName=name;AutoSize=true;foreach(var c in left.Concat(right)){Controls.Add(c);c.SizeChanged+=delegate{PerformLayout();};}
   }
   // Control.Visible is false while the page is not on the screen, so what is hidden on purpose is kept here.
   public void Show(Control c,bool on){c.Visible=on;if(on?hidden.Remove(c):hidden.Add(c))PerformLayout();}
-  int Lead{get{return Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(12)+(chain?Theme.S(22)+Draw.Width("BNB Chain",Theme.Ui(13)):0);}}
+  // The network that the screens show. One click opens the choice, in the same place of every page that follows it.
+  public static Action<Control,Rectangle> PickNetwork;bool netHot;static string NetName{get{return NetScope.Title(NetScope.Shown);}}bool tight; // tight = only the mark of the network, when its name would push the controls to one more row
+  int NetWide{get{return !chain?0:Theme.S(44)+(tight?-Theme.S(8):Draw.Width(NetName,Theme.Ui(13)));}}
+  internal Rectangle NetBox{get{int x=Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(6);return !chain?Rectangle.Empty:new Rectangle(x,(Theme.S(Line)-Theme.S(30))/2,NetWide,Theme.S(30));}}
+  void NetOver(bool on){if(netHot==on)return;netHot=on;Cursor=on?Cursors.Hand:Cursors.Default;Invalidate();}
+  protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);NetOver(NetBox.Contains(e.Location));}
+  protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);NetOver(false);}
+  protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left&&PickNetwork!=null&&NetBox.Contains(e.Location))PickNetwork(this,NetBox);}
+  int Lead{get{return Theme.S(Theme.Gutter)+Draw.Width(title,Theme.Ui(17,true))+Theme.S(12)+NetWide;}}
   // The bar asks for one more row when its controls do not fit side by side, so nothing is ever cut.
   public override Size GetPreferredSize(Size proposed){int w=proposed.Width>1&&proposed.Width<30000?proposed.Width:Width;return new Size(w,Arrange(w,false));}
   protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);if(Width>0){int h=Arrange(Width,true);if(h!=Height)Height=h;}}
   int Arrange(int width,bool move){
+   if(!chain)return Rows(width,move);tight=false;int whole=Rows(width,false);tight=true;int small=Rows(width,false);if(small>=whole){tight=false;small=whole;}return move?Rows(width,true):small;
+  }
+  int Rows(int width,bool move){
    int gap=Theme.S(10),line=Theme.S(Line),step=Theme.S(40),edge=width-Theme.S(Theme.Gutter),x=Lead,row=0,start=x;Func<Control,bool> on=c=>!hidden.Contains(c);Action<Control,int> put=(c,at)=>{var p=new Point(at,row*step+(line-c.Height)/2);if(move&&c.Location!=p)c.Location=p;};
-   foreach(var c in left.Where(on)){if(x>start&&x+c.Width>edge||x+c.Width>edge&&row==0&&x==start&&start>Theme.S(Theme.Gutter)){row++;x=start=Theme.S(Theme.Gutter);}put(c,x);x+=c.Width+gap;}
+   foreach(var c in left.Where(on)){if(x>start&&x+c.Width>edge||x+c.Width>edge&&row==0&&x==start&&start>Theme.S(Theme.Gutter)){row++;x=start=Theme.S(Theme.Gutter);}put(c,x);if(c.Width>0)x+=c.Width+gap;}
    var last=right.Where(on).ToArray();if(last.Length>0){int all=last.Sum(c=>c.Width)+gap*(last.Length-1);if(x+Theme.S(10)+all<=edge){x=edge-all;foreach(var c in last){put(c,x);x+=c.Width+gap;}}else{if(x>start||row==0){row++;}x=start=Theme.S(Theme.Gutter);foreach(var c in last){if(x>start&&x+c.Width>edge){row++;x=start;}put(c,x);x+=c.Width+gap;}}}
    return line+row*step;
   }
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);var g=e.Graphics;int line=Theme.S(Line),x=Theme.S(Theme.Gutter),w=Draw.Width(title,Theme.Ui(17,true));Draw.Text(g,title,Theme.Ui(17,true),new Rectangle(x,0,w+2,line-1),Theme.Text);
-   if(chain){x+=w+Theme.S(12);Draw.Diamond(g,new Rectangle(x,(line-Theme.S(11))/2,Theme.S(11),Theme.S(11)));Draw.Text(g,"BNB Chain",Theme.Ui(13),new Rectangle(x+Theme.S(16),0,Theme.S(90),line-1),Theme.Text2);}
+   if(chain){var at=NetBox;if(netHot)Draw.Box(g,at,Theme.Hover,null,8);NetMarks.Paint(g,NetScope.Shown,new Rectangle(at.X+Theme.S(6),(line-Theme.S(11))/2,Theme.S(11),Theme.S(11)));if(!tight)Draw.Text(g,NetName,Theme.Ui(13),new Rectangle(at.X+Theme.S(22),0,at.Width,line-1),netHot?Theme.Text:Theme.Text2);Icons.Paint(g,"chevron-down",at.Right-Theme.S(18),line/2-Theme.S(7),14,Theme.Text2);}
    Draw.LineH(g,0,Height-1,Width,Theme.Border);
   }
  }

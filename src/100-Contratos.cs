@@ -176,9 +176,11 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Buyers,Front="B",Title="Bundles, insiders e snipers",Note="Compradores do início e carteiras possivelmente ligadas.",Asks=true},
    new StudySwitch{Key=Creators,Front="B",Title="Criadores e financiadores",Note="Memória por endereço, com o destino dos tokens anteriores.",Asks=true},
    new StudySwitch{Key=Coverage,Front="C",Title="Cobertura ampliada do Shadow",Note="Usa só a sobra da cota para acompanhar mais rejeitados.",Asks=true},
-   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}}.Concat(StudiesP1.All).ToArray();
+   new StudySwitch{Key=Collection,Front="D",Title="Base de dados para aprendizado",Note="Guarda o que o programa já recebe. Não faz consultas.",Default=true}}.Concat(StudiesP1.All).Concat(StudiesP2.All).ToArray();
+  // round = "" for the first studies, "P1" or "P2".
+  internal static IEnumerable<StudySwitch> Round(string round){return All.Where(s=>(s.Front.StartsWith("P1",StringComparison.Ordinal)?"P1":s.Front.StartsWith("P2",StringComparison.Ordinal)?"P2":"")==round);}
   static Dictionary<string,bool> chosen=new Dictionary<string,bool>();
-  public static StudySwitch Find(string key){var s=All.FirstOrDefault(x=>x.Key==key);if(s==null)throw new ArgumentException("estudo desconhecido: "+key);return s;}
+  public static StudySwitch Find(string key){var s=All.FirstOrDefault(x=>x.Key==key)??StudiesP2.Hidden.FirstOrDefault(x=>x.Key==key);if(s==null)throw new ArgumentException("estudo desconhecido: "+key);return s;}
   public static bool On(string key){var s=Find(key);bool on;return chosen.TryGetValue(key,out on)?on:s.Default;}
   internal static void Use(Dictionary<string,bool> saved){chosen=(saved??new Dictionary<string,bool>()).Where(x=>All.Any(s=>s.Key==x.Key)).ToDictionary(x=>x.Key,x=>x.Value);}
  }

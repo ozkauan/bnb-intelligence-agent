@@ -64,7 +64,7 @@ namespace BNBIntelligence {
      int hits;lock(net.Hits)hits=net.Hits.Values.Sum();string got=P0Session(f,150);lock(net.Hits)Check(net.Hits.Values.Sum()==hits,"nenhum pedido novo as fontes do motor");if(!on){off=got;Check(got.Split('|')[2].Split(';').Length>5,"a sessao tem operacoes");Check(chain.Requests==0,"desligado, nada e consultado");}
      else{Check(got==off,"com os oito estudos ligados e uma cadeia que mente e cai, a carteira e a mesma");Check(chain.Requests>10&&chain.Faults>0,"a cadeia foi usada e falhou: "+chain.Requests+", "+chain.Faults);Check(Moments.Listeners.Length>=3&&!Moments.Listeners.Any(x=>x.Out),"nenhum estudo caiu: "+string.Join(",",Moments.Listeners.Select(x=>x.Study+x.Faults)));
       string stage=NewFolder();f.ExportChainStudies(stage);string user=Environment.UserName;foreach(var file in Directory.GetFiles(stage,"*",SearchOption.AllDirectories).Where(x=>!x.EndsWith(".gz",StringComparison.Ordinal)&&!x.EndsWith(".zip",StringComparison.Ordinal))){string text=File.ReadAllText(file);Check(text.IndexOf(dir,StringComparison.OrdinalIgnoreCase)<0,"a exportacao nao leva o caminho do computador: "+Path.GetFileName(file));}Directory.Delete(stage,true);
-      Check(P0Samples(f).Count>=4,"as amostras foram gravadas");Check(f.ChainReports().Select(x=>x.Front).Distinct().Count()==4,"as quatro frentes tem relatorio");}
+      Check(P0Samples(f).Count>=4,"as amostras foram gravadas");Check(f.ChainReports().Select(x=>x.Front).Where(x=>x.Length==1).Distinct().OrderBy(x=>x).SequenceEqual(new[]{"A","B","C","D"}),"as quatro frentes da P0 tem relatorio");}
      f.closing=true;
     }
    }finally{P0Clean();}

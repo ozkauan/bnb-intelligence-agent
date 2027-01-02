@@ -1,6 +1,6 @@
 # Estado atual
 
-Atualizado em 01/01/2027. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
+Atualizado em 02/01/2027. É o único documento que diz o que vale **agora**. Se algo aqui divergir do GitHub, vale o GitHub.
 
 ## Palavras usadas aqui
 
@@ -19,6 +19,7 @@ Atualizado em 01/01/2027. É o único documento que diz o que vale **agora**. Se
 
 | Build | Motor | Situação |
 |---|---|---|
+| **530** | V7.4 | **Saindo pelo [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66)**, com visual, merge e publicação autorizados pelo Kauan em 02/01/2027. Rodada P2 e novo cartão de PnL. Vale como publicada quando o canal for conferido. [Relatório](../../REVISAO-530.md) |
 | **529** | V7.4 | **Publicada** em 31/12/2026 pelo [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`. Rodadas P1 e P1.1 e interface ZIKAO. Canal conferido: sai só no formato novo. **É a instalada**, confirmado pelo Kauan em 01/01/2027. [Relatório](../../REVISAO-529.md) |
 | 528 | V7.4 | Versão de transição. Continua em `update.json`, para quem tem o atualizador antigo. Publicada em 31/12/2026 pelo [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`. Canal conferido nos dois formatos |
 | 527 | V7.4 | Substituída pela 528 no canal. [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), `09ec19d`. O Kauan não confirmou a instalação |
@@ -82,6 +83,21 @@ Pedida pelo Kauan em 31/12/2026. Reformulação visual de todas as telas, sobre 
 
 Os PRs 38 a 47, 58 e 59 foram encerrados sem merge, porque o conteúdo saiu inteiro pelo PR 60.
 
+## Rodada P2
+
+Pedida pelo Kauan em 31/12/2026: BNB, Solana e Ethereum operando ao mesmo tempo em Paper Mode. **Sai na build 530, pelo [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66).** Em 01/01/2027 o Kauan enviou o documento completo da rodada e pediu para não publicar antes das novas mudanças, de outra revisão e de seis horas com dados reais. As três coisas foram feitas: o código de `5e468a1` foi aprovado tecnicamente por uma revisão independente do Claude, e as seis horas terminaram em 02/01/2027 sem interrupção. Solana e Ethereum vêm desligadas. O motor da BNB não mudou: decisões idênticas às da 529. [Relatório](../../REVISAO-RODADA-P2.md).
+
+| Frente | Conteúdo |
+|---|---|
+| A | Ciclo, carteiras, custos e tela Redes, e a integração |
+| B e C | [Scanner](../../REVISAO-P2-SCANNER.md) e [auditoria de segurança](../../REVISAO-P2-SEGURANCA.md) |
+| D | [Análise pós-operação e relatórios](../../REVISAO-P2-ANALISE.md), nas três redes |
+| E (P2.1) | [Hipóteses em Shadow](../../REVISAO-P2-HIPOTESES.md), desligadas |
+
+## Novo cartão de PnL
+
+Pedido pelo Kauan em 02/01/2027, para sair junto com a rodada P2 na build 530. **Revisado pelo Claude, no lugar do ChatGPT, e aprovado visualmente pelo Kauan no mesmo dia. Sai na build 530.** Feito no [PR 67](https://github.com/ozkauan/bnb-intelligence-agent/pull/67), sobre o PR 66, e entra nele. Só a camada visual muda: decisões idênticas às da 529 e mesmo hash da decisão. [Relatório](../../REVISAO-530-CARTAO.md).
+
 ## Outros pull requests abertos
 
 Todos experimentais e fora da rodada. Partem da branch antiga de integração e precisam trazer a `main` antes de qualquer junção.
@@ -100,7 +116,8 @@ No PR 21, sobre a 524, as decisões do motor ficaram idênticas. A ordem mais si
 
 | Decisão | De quem | O que falta |
 |---|---|---|
-| Corrigir o atraso das saídas quando o relógio do Windows volta | Kauan | Muda o motor. Ver [BUG_HISTORY](BUG_HISTORY.md) |
+| Ligar `relogio_protegido`, que corrige o atraso das saídas quando o relógio do Windows volta | Kauan | Pronto na P2, desligado. Ligado, é outra coorte. Ver [BUG_HISTORY](BUG_HISTORY.md) |
+| Instalar a 530 | Kauan | Depois de publicada. [Passos](../../REVISAO-530.md#4-como-atualizar) |
 | Conferir a passagem para a 529 | Kauan | Dizer se saldo, posições e horas de validação foram preservados. [Lista](../../REVISAO-529.md#6-o-que-conferir-depois-de-abrir) |
 | Ligar `filas_saida` e `scanner_corrigido` | Kauan | Prontos na P1.1. Cada combinação é uma coorte |
 | Aprovar os limites da prontidão e registrar a primeira janela | Kauan | Os marcados como proposta não têm base em dados do projeto |

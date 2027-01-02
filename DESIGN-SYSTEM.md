@@ -1,6 +1,6 @@
 # Sistema visual
 
-Identidade ZIKAO, a partir do protótipo ZIKAO 69. Atualizado em 31/12/2026. Tudo sai de `src/50-UiTema.cs` (cores, fontes, medidas, formatos) e `src/51-UiMarca.cs` (marca). Nenhuma tela cria cor ou fonte própria.
+Identidade ZIKAO, a partir do protótipo ZIKAO 69. Atualizado em 02/01/2027. Tudo sai de `src/50-UiTema.cs` (cores, fontes, medidas, formatos) e `src/51-UiMarca.cs` (marca). Nenhuma tela cria cor ou fonte própria.
 
 ## Princípios
 
@@ -15,7 +15,7 @@ Identidade ZIKAO, a partir do protótipo ZIKAO 69. Atualizado em 31/12/2026. Tud
 
 - Logo: Vigília 06, nos arquivos entregues, sem nenhuma alteração. `51-UiMarca.cs` guarda o PNG horizontal para fundo escuro e o ICO. O teste confere o SHA-256 dos dois e a proporção em todos os tamanhos.
 - Nunca redesenhar, recolorir, cortar, girar ou esticar. A largura sempre sai da proporção do arquivo.
-- Onde aparece: cabeçalho, título e ícone da janela, janelas secundárias e cartão de PnL com bloco escuro.
+- Onde aparece: cabeçalho, título e ícone da janela, janelas secundárias e cartão de PnL. No modelo ZIKAO, sempre no alto à direita. No clássico, só com bloco escuro.
 - O nome técnico do programa, as pastas, as chaves e o executável continuam os mesmos.
 
 ## Cores
@@ -35,13 +35,13 @@ Identidade ZIKAO, a partir do protótipo ZIKAO 69. Atualizado em 31/12/2026. Tud
 | `Amber` | `#FAEB66` | Espera, dado ausente ou atrasado |
 | `Purple` | `#AD85DA` | Risco do token acima do limite |
 | `Blue` | `#7F9FDB` | Observação e informação |
-| `Paper` | `#C6BDA9` | Só o selo `PAPER MODE` |
+| `Paper` | `#C6BDA9` | Só o selo `PAPER MODE`, na tela e no cartão |
 
 Um valor dentro do limite fica neutro. Rejeitado e "deixou de ser elegível" são cinza com ✕, porque recusar é o trabalho normal do agente, e não um problema.
 
 ## Texto
 
-Segoe UI, que já vem no Windows e tem algarismos de mesma largura. O protótipo usa a Geist, que teria de ser distribuída junto. Tamanhos em pixels lógicos: 11 a 12 para legendas, 12,5 a 13 para texto, 17 para o nome da tela, 20 ou mais para o número principal.
+Segoe UI, que já vem no Windows e tem algarismos de mesma largura. O protótipo usa a Geist. Ela só vai junto no cartão de PnL, em `93-CartaoFonte.cs`, com os caracteres latinos e a licença OFL. Tamanhos em pixels lógicos: 11 a 12 para legendas, 12,5 a 13 para texto, 17 para o nome da tela, 20 ou mais para o número principal.
 
 Formatos (`Fmt`): `$1.34M`, `+25.6%`, `$0.0₄1982` para preços muito pequenos, `ND` para ausente. Valor que não cabe nunca é cortado no meio: encolhe, perde casa decimal ou vai para o texto de ajuda.
 
@@ -74,6 +74,8 @@ O texto que aparece ao parar o mouse traz significado, cálculo, fonte, horário
 | `51-UiMarca.cs` | Logo e ícone originais |
 | `52-UiBase.cs` | Superfície com áreas clicáveis, dica, menu, rolagem, divisórias |
 | `53-UiControles.cs` | Botão, chave, campo de texto e número, seletor, abas, tabela, aviso |
+| `93-CartaoZikao.cs`, `93-CartaoMoeda.cs` | Desenho do cartão de PnL nos três formatos e a moeda de apresentação. As medidas partem do quadrado de 1080 das referências |
+| `94-EditorCartao.cs`, `94-CartaoResultados.cs` | Editor do cartão e os totais por período, carteira e rede |
 | `58` a `60` | Cartão, lista e tabela de tokens (só desenham o que está visível) |
 | `61-UiPainelFiltros.cs` | Filtros visuais, presets e janelas flutuantes |
 | `62-UiGraficos.cs` | Candles, linhas, barras, divisão do replay, mapa de transferências |

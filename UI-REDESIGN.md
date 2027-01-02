@@ -1,5 +1,9 @@
 # Interface
 
+## Cartão de PnL (02/01/2027, na build 530)
+
+Modelo ZIKAO, editor novo, moedas, períodos e cartões das três redes. Tudo em [REVISAO-530-CARTAO](REVISAO-530-CARTAO.md).
+
 ## Reformulação ZIKAO (31/12/2026, em revisão, sem número de versão)
 
 Todas as telas seguem o protótipo ZIKAO 69: identidade preta e laranja, logo Vigília 06 original, barra própria em cada tela, painéis com divisórias finas. Motor, regras, dados, arquivos e coorte não mudam. A matriz de cada função, os testes e o modo de desfazer estão em [REVISAO-ZIKAO.md](REVISAO-ZIKAO.md).

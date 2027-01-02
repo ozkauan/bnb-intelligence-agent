@@ -18,24 +18,26 @@ namespace BNBIntelligence {
   public static readonly Dictionary<string,string> Files=new Dictionary<string,string>{
    {Decision,"03 04 05 06 07 08 10 12 13 14 15 16 17 19 20 22 23 24 25 26 27 28 29 30 34 37 42 45 70 71 73 77 78 79 84-RelogioMundial 162 182 183 184 185 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259"},
    {Counting,"75"},
-   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 69 80 81 83-Rejeicoes 84-CotaExperimental 84-JanelaRejeicoes 85 86 87 88 97 98 100 101 102 103 104 105 106 107 108 109 111 112 113 114 115 116 117 118 119 121 122 123 124 125 126 127 128 129 131 132 133 134 135 136 137 138 139 150 151 152 153 154 155 156 157 158 159 160 161 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287 288 289 290 291 292 293 294 295 296 297 298 299"},
+   {Study,"02 09 11 31 33 35 36 38 39 41 43 44 69 80 81 83-Rejeicoes 84-CotaExperimental 84-JanelaRejeicoes 85 86 87 88 97 98 100 101 102 103 104 105 106 107 108 109 111 112 113 114 115 116 117 118 119 121 122 123 124 125 126 127 128 129 131 132 133 134 135 136 137 138 139 150 151 152 153 154 155 156 157 158 159 160 161 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287 288 289 290 291 292 293 294 295 296 297 298 299 300 301 302 303 304 305 306 307 308 309 310 311 312 313 314 315 316 317 318 319"},
    {Record,"01 18 32 40 72 74 83-RastroTela 90 95 96 99"},
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
-  // The decision code of round P1.1 with the ZIKAO interface, which only touches how 19, 22 and 23 build the window. Changing this line says that --decisoes is still equal to build 527 with every option of EngineLab off: run it before.
-  internal const string Round="e124a26040754603";
+  // The decision code of build 529 with one more screen in 22. Changing this line says that --decisoes is still equal to build 529 with every option of EngineLab off: run it before.
+  internal const string Round="09f173ac4c653056";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}};
+   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"0aedd826372b6ee2"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
    {"525",new Dictionary<string,string>{{Decision,"cc1dafadfd4059be"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // 0120187
    {"526",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"18823eeb06489e39"},{Study,"012cf2bfe8837a00"}}}, // c0e001a
    {"527",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"f700f3166a3e787c"}}}, // 09ec19d
-   {"528",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}}}  // 6e894f9
+   {"528",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}}}, // 6e894f9
+   {"529",new Dictionary<string,string>{{Decision,"e124a26040754603"},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}}}  // 1551b71
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
+  const string Screens="rodada P2: 14 guarda o preco do BNB das respostas que ja chegam, so para as telas. 22 mostra a rede escolhida. 24, 77, 250 e 252 trazem a opcao relogio_protegido, desligada: sem ela, um relogio que volta so e registrado. Comparacao com a build 529: 84.076 linhas de decisao iguais.";
   const string Later="rodada P1.1: as correcoes que mudam decisoes ficam em EngineLab, desligadas, e desligadas nao entram na chave. Com tudo desligado, as mesmas 84.076 linhas de decisao da build 527. Ligada, cada opcao muda a chave e abre outra coorte.";
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
@@ -45,6 +47,8 @@ namespace BNBIntelligence {
    new Proof{Part=Decision,From="e40193a7311eaaef",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="10463bed6ef8e08c",To=Round,Evidence=Later},
    new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam o titulo, a montagem e a pintura das telas, o rodape com a lista de decisoes e posicoes, e a faixa de precos atrasados. Em 22, ligar o monitor de saidas tambem apaga a marca de emergencia (emergency=false), como o scanner e o Auto Paper ja faziam: ela so escolhe o texto do estado do agente, e nenhuma regra a le. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From="035848323cb94315",To=Round,Evidence=Screens},
+   new Proof{Part=Decision,From="e124a26040754603",To=Round,Evidence="rodada P2: 22 so ganha a tela Redes e a escolha da rede nas outras. Solana e Ethereum tem ciclo, carteira e arquivos proprios, e o motor nao le nada deles. Comparacao com a build 529: 84.076 linhas de decisao iguais."},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 

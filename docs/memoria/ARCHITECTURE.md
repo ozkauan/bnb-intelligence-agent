@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 31/12/2026, sobre a build 529.
+Atualizado em 02/01/2027, sobre a build 529.
 
 ## Visão geral
 
@@ -55,7 +55,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `84` | Hora da rede |
 | `83` | Registro de atrasos da tela |
 | `85` a `89` | Inteligência social e J7 |
-| `90` a `94` | Portfólio, cartão de PNL e vídeo |
+| `90` a `94` | Portfólio, cartão de PNL (modelos ZIKAO e clássico, editor, moeda e totais) e vídeo |
 | `95`, `96` | Relatórios automáticos e preparo para análise externa, sem envio |
 | `97`, `98` | Laboratório de estratégias |
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
@@ -63,6 +63,8 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `136` a `139`, `150` a `229` | Rodada P1, na 529: modelos, redes, cotações, execução, scanner, operações, forense e a base comum (`200` e `201`). Só medem. Faixas e donos em [CONTRACTS-P1](CONTRACTS-P1.md) |
 | `164`, `175`, `202`, `230` a `233` | Rodada P1.1, na 529, só medem: evidências das saídas, conta das operações encerradas, fatos da prontidão e a aba Prontidão |
 | `182`, `183`, `240`, `241`, `250`, `251` | Rodada P1.1, **parte da decisão**: scanner corrigido, diário financeiro, opções do motor e filas. `162` também passou para ela. Ver [CONTRACTS-P11](CONTRACTS-P11.md) |
+| `252` | Rodada P2, **parte da decisão**: relógio que volta, desligado. Sem a opção, só registra |
+| `260` a `307` | Rodada P2, não publicada: scanner e nós (`260` a `264`), registro, relatórios e armazenamento (`270` a `278`), auditoria (`280` a `285`), hipóteses, controle e tamanhos (`290` a `299`), ciclo de Solana e Ethereum (`300` a `305`) e as telas por rede (`306` e `307`). O motor da BNB não lê nada daqui. Ver [CONTRACTS-P2](CONTRACTS-P2.md) |
 | `46` a `69` | Telas e componentes. Os `Ui*` não conhecem as regras |
 
 Os PRs experimentais acrescentam `69`, `83`, `84` e `99`. Dois PRs usam `83` e `84` com nomes diferentes, o que não causa conflito de arquivo.
@@ -104,6 +106,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Operacoes521` | Operações da 521 como regressão permanente |
 | `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
+| `Build530Cartao` | Cartão ZIKAO: textos, desenho, privacidade, moeda, estilo antigo, totais, redes, editor e vídeo |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
 | `InterfaceZikao` | Marca, F12, pausas, navegação, janelas pequenas e telas vazias. `--janela pasta` abre a janela com a escala real do Windows |
 | `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |

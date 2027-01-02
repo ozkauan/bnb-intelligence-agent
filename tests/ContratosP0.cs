@@ -75,7 +75,7 @@ namespace BNBIntelligence {
   }
   static void P0Switches(){
    Studies.Use(null);foreach(var s in Studies.All)Check(!(s.Asks&&s.Default)&&Studies.On(s.Key)==s.Default&&s.Title.Length>5&&s.Note.Length>10,"o que consulta a rede vem desligado: "+s.Key);Check(Throws(()=>Studies.On("nada")),"opcao desconhecida");
-   Check(Studies.All.Where(s=>s.Default).Select(s=>s.Key).SequenceEqual(new[]{Studies.Collection}),"so a coleta passiva vem ligada");Studies.Use(new Dictionary<string,bool>{{Studies.Access,true},{"antiga",true}});Check(Studies.On(Studies.Access)&&!Studies.On(Studies.Liquidity),"cada opcao e independente");Studies.Use(null);
+   Check(Studies.All.Where(s=>s.Default).Select(s=>s.Key).SequenceEqual(new[]{Studies.Collection,StudiesP2.Review}),"so a coleta e a analise passivas vem ligadas");Studies.Use(new Dictionary<string,bool>{{Studies.Access,true},{"antiga",true}});Check(Studies.On(Studies.Access)&&!Studies.On(Studies.Liquidity),"cada opcao e independente");Studies.Use(null);
    var js=new System.Web.Script.Serialization.JavaScriptSerializer();Check(js.Deserialize<UiPrefs>("{\"Version\":1}").Clean().Studies.Count==0&&js.Deserialize<UiPrefs>("{\"Studies\":null}").Clean().Studies!=null,"preferencias antigas abrem");
    using(var f=Open(P0Folder())){f.ChainStudiesTick(DateTime.UtcNow);f.ChainReports();string stage=NewFolder();f.ExportChainStudies(stage);f.CloseChainStudies();f.CloseChainStudies();Directory.Delete(stage,true);}
    var gone=Open(P0Folder());gone.Dispose();gone.CloseStudy("teste",()=>{throw new Exception("defeito ao fechar");});Check(gone.IsDisposed,"a falha de um estudo depois de fechar a janela nao derruba o programa");

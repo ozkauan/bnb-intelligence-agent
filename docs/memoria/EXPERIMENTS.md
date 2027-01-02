@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 31/12/2026. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 02/01/2027. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -116,6 +116,16 @@ Só simulação. Nenhuma rede nova foi consultada de verdade. Evidência em [REV
 | P1-E2 | O custo da rede inviabiliza operações de US$ 5 na Solana ou na Ethereum | Inconclusiva | Dias de leitura real do custo, somados à taxa do pool e ao impacto |
 | P1-E3 | As fontes gratuitas bastam para comparar as três redes | Inconclusiva | Cobertura real por rede. A amostra é só de projetos divulgados |
 
+### Rodada P2: scanner das redes
+
+Evidência em [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
+
+| # | Hipótese | Situação | Evidência ou o que falta |
+|---|---|---|---|
+| P2-B1 | Uma rede parada prejudica a outra ou as saídas | **Refutada na simulação** | `p2 scanner isolamento`. Em seis horas reais, 56 recusas de um nó da Solana não atrasaram as outras redes nem as saídas. Falta uma parada total |
+| P2-B2 | As listas do DEX Screener bastam para a Ethereum | **Refutada** na amostra de 31/12/2026 | Nenhum perfil da rede. Os contratos da Uniswap trazem os mercados novos |
+| P2-B3 | Os nós gratuitos aguentam as três redes por dias | Inconclusiva | Seis horas de uso real: o nó 1 da Solana recusou 2% das consultas e voltou em minutos. Falta medir dias. Ver a [seção 19 do relatório](../../REVISAO-RODADA-P2.md#19-dados-sintéticos-replays-e-rede-real) |
+
 ### Rodada P1, investigação de cada operação
 
 Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVISAO-P1-OPERACOES](../../REVISAO-P1-OPERACOES.md).
@@ -127,6 +137,16 @@ Regras de leitura, sem amostra para concluir sobre o mercado. Relatório: [REVIS
 | C3 | Um trailing da 521 vendeu por uma cópia antiga | Hipótese, um caso | Compatível com a cópia repetida, já corrigida |
 
 As comparações "E se" são só retrospectivas e nunca entram em decisão ou aprendizado.
+
+### Rodada P2.1, hipóteses em Shadow
+
+Em 31/12/2026, em PR rascunho e desligado por padrão. O programa escreve as próprias hipóteses a partir das operações e recusas encerradas de cada rede, e testa cada uma só com oportunidades posteriores. **Nenhuma hipótese foi escrita com dado real ainda.** Detalhes em [REVISAO-P2-HIPOTESES](../../REVISAO-P2-HIPOTESES.md).
+
+| Pergunta sobre o método | Situação | Evidência |
+|---|---|---|
+| O Shadow refaz as saídas do ciclo de Solana e Ethereum só com o registro | Confirmada **com preços fictícios**: 24 de 24 operações, com menos de 0,5 ponto de distância | Teste `p2 hipoteses ciclo` |
+| O acaso aprova uma hipótese sem diferença real | Em 1,0% de 1.500 amostras fictícias, com erro aceito de 2,5% | Teste `p2 hipoteses acaso` |
+| 60 contratos bastam para ver uma vantagem pequena | **Refutada**: 5 pontos por oportunidade só são reconhecidos em 18% das vezes, 10 pontos em 64% e 20 pontos em 98% | O mesmo teste. "Sem diferença provada" não quer dizer igual |
 
 ## Laboratórios
 
@@ -183,3 +203,15 @@ Relatório: [REVISAO-P11-PRONTIDAO](../../REVISAO-P11-PRONTIDAO.md). Nenhuma jan
 | Agrupar só por contrato e dia basta para medir a incerteza | **Refutada, em simulação** (31/12/2026) | O limite inferior errava até 13,1%, contra 2,5% prometidos. Com semana e criador, até 5,2%. Ver a [seção 8](../../REVISAO-P11-PRONTIDAO.md#8-laboratório-45-do-duet-o-que-foi-conferido) |
 | Uma única grande vitória aprova um motor que perde | **Refutada para a central** (31/12/2026) | 0 em 10.000 janelas, contra 14% só com as dez condições do roteiro |
 | As 72 h somadas valem como 72 h seguidas | **Refutada como critério** | Duas respostas separadas, com teste |
+
+### Rodada P2, segurança das redes novas
+
+Relatório: [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md). A auditoria roda, mas o efeito dela no resultado ainda não foi medido.
+
+| Hipótese | Situação | Evidência |
+|---|---|---|
+| Fontes gratuitas provam donos e liquidez na Solana e na Ethereum | **Confirmada, com limite** (31/12/2026) | 15 mercados da Solana e 11 da Ethereum lidos de verdade. Na Ethereum, só tokens com até cerca de 33 horas |
+| Oito carteiras com saldo quase igual e 10% da oferta indicam um só dono | **Inconclusiva** | Premissa escolhida antes de qualquer operação |
+| Bundles, snipers, insiders, criador e volume repetido avisam de um golpe | **Inconclusiva** (01/01/2027) | Só registrados, sem decidir. Nenhum tem precisão medida, e os do lançamento na Solana não foram vistos em um token real |
+| Algum token novo da Ethereum passa pelas regras sem afrouxar | **Ainda não observado** (01/01/2027) | Em 17 mercados reais, os 8 que chegaram à liquidez reprovaram: o dono podia retirar tudo |
+| 95% da liquidez presa evita a retirada | **Inconclusiva** | Premissa. Falta comparar com o que aconteceu depois |

@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 02/01/2027. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -14,8 +14,11 @@ Atualizado em 31/12/2026. Limites e preços mudam: confira a página oficial ant
 | Nós públicos da BNB Chain e NodeReal | Reserva e segunda prova de pool vazio | Não | A perda não é confirmada |
 | Cointelegraph RSS | Notícias | Não | Sem efeito nas regras |
 | `rpc-bsc.48.club`, `rpc-bsc.blockmachine.io` e `bsc.api.pocket.network` | Estudos da rodada P0, **desligados** | Não | Só os estudos param. Nunca testados na rede real |
-| `api.mainnet.solana.com` | Observação da Solana (P1), **desligada** | Não | Só essa rede para. Nunca testado na rede real |
-| `eth.drpc.org` e `rpc.flashbots.net` | Observação da Ethereum (P1), **desligada** | Não | O segundo assume. Nunca testados na rede real |
+| GoPlus e Honeypot.is nas redes novas | Auditoria de Solana e Ethereum (P2), **desligada** | Não | Sem compra na rede. A Honeypot.is é opcional |
+| DEX Screener, estudo `depois_da_venda` (P2) | Preço na BNB depois da venda ou da recusa, até 12 pedidos por minuto pela cota dos estudos | Não | O horizonte fica sem resposta. O motor não é afetado |
+| `api.mainnet-beta.solana.com` | Observação (P1) e operação simulada (P2) da Solana, **desligadas** | Não | `solana-rpc.publicnode.com` assume, depois `public.rpc.solanavibestation.com`. Sem nenhum por um minuto, a rede para de comprar |
+| `ethereum-rpc.publicnode.com` | Observação (P1) e operação simulada (P2) da Ethereum, **desligadas** | Não | `eth.drpc.org` assume, depois `rpc.flashbots.net`. Sem nenhum por um minuto, a rede para de comprar |
+| `data-api.binance.vision` e `olinda.bcb.gov.br` | Moeda do cartão de PnL, só com BNB, SOL, ETH ou R$ escolhido: na escolha e em cada abertura do editor. Fora do limitador do motor | Não | O cartão fica em US$ |
 | X, J7 e Axiom | Opcionais, desligados | Sim | Sem efeito nas regras |
 
 ## Uso medido
@@ -37,6 +40,10 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 
 ## Comportamentos que enganam
 
+- **GoPlus responde imposto zero antes de medir.** Só vale quando `is_in_dex` é 1 e o mercado exato está em `dex`. A lista de donos de um token novo também atrasa (31/12/2026, [REVISAO-P2-SEGURANCA](../../REVISAO-P2-SEGURANCA.md)).
+- **Nó público da Solana:** recusa um lote com duas buscas `getTokenAccountsByOwner` ou com cinco `getTransaction`, em qualquer ritmo (01/01/2027). `getTokenLargestAccounts` foi recusado em 5 de 5. `solana-rpc.publicnode.com` aceita no máximo 10 contas por pergunta e recusa mais com HTTP 403. `public.rpc.solanavibestation.com` encerrou a conexão em todas as tentativas feitas na nuvem e não foi provado. `getProgramAccounts` com filtro do token entrega todos os donos, até cerca de 14 mil registros.
+- **`ethereum-rpc.publicnode.com`:** aceitou 9.900 blocos de eventos de um endereço em uma consulta e recusou 50.400, pedindo chave.
+- **DEX Screener já recusou com HTTP 429 a menos de 30 pedidos por minuto** (01/01/2027, na nuvem, onde outros programas podem usar o mesmo endereço de internet). O limite das rotas de preço não é publicado.
 - **DEX Screener não informa a hora do preço** e repete a mesma resposta por 25 a 30 s em cada endereço consultado. Dois endereços podem trazer fotos de momentos diferentes. O conteúdo novo já nasce cerca de 11 s atrás da cadeia, medido em um só pool por 11 minutos (PR 24).
 - **O cabeçalho `Age` diz a idade da cópia, e a primeira resposta costuma vir sem ele.** Falta de `Age` não significa cotação nova.
 - **GoPlus pode devolver leitura antiga.** Criador em 100% com 0 ou 1 holder apareceu em centenas de contratos novos. A resposta não traz data, então a causa é hipótese.
@@ -52,13 +59,17 @@ Não aumente o uso da GeckoTerminal. A cota sem chave é [de cerca de 5 por minu
 
 - **Um HTTP 429 vale para o programa inteiro.** A pausa do DEX Screener é única: a recusa ao scanner também cala o monitor de saídas (ver BUG_HISTORY). Com a opção `filas_saida`, desligada de fábrica, cada uso tem a sua pausa, as saídas têm 24 lugares reservados e a soma não passa de 60 por minuto. Elas só contam o que este programa pergunta: outro programa no mesmo endereço de internet fica fora da conta. Depois de um 429 sem prazo, os estudos ficam 610 s sem perguntar, com ou sem a opção (medido em 31/12/2026).
 - **Origens de preço:** os endereços do DEX Screener são uma só, e os nós da BNB Chain também. As duas juntas são duas origens.
+- **As listas do DEX Screener são quase só da Solana:** 26 de 30 perfis, nenhum da Ethereum (31/12/2026). `/latest/dex/pairs/{rede}` aceita 20 a 30 mercados por consulta, e a resposta vale 30 s.
+- **PumpSwap tem reserva virtual.** O preço é (saldo real + reserva virtual) dividido pelo saldo do ativo. Sem ela, o erro foi de 6% a 21%. Ver [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
+
 ## Limites dos nós das outras redes
 
 Vistos em 12/2026. Os da Ethereum vêm de um [teste de terceiros](https://chainstack.com/learn/compare/free-ethereum-rpc/).
 
 | Nó | Limite | O que o programa usa |
 |---|---|---|
-| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção | Até 30 pedidos por minuto |
+| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção. `getTokenAccountsByOwner` em lote foi recusado com 429, e `getMultipleAccounts` não | Até 60 pedidos por minuto. Em 01/01/2027 os cabeçalhos mostraram cota por método a cada 10 s: 10 de `getProgramAccounts` e de `getSignaturesForAddress`, 50 de `getMultipleAccounts`. Recusou com cota sobrando e pediu 10 s. É o único gratuito que lista os donos de um token |
+| `ethereum-rpc.publicnode.com` | Não publica. Respondeu 10 perguntas por pedido e milhares de blocos de eventos | Até 60 pedidos por minuto, 20 perguntas e 300 blocos |
 | `eth.drpc.org` | 3 perguntas por pedido e 100 blocos de eventos | Até 30 pedidos por minuto |
 | `rpc.flashbots.net` | 200 `eth_call` em 5 minutos | Só reserva, até 4 pedidos por minuto |
 
@@ -78,7 +89,7 @@ Conferidos em 30/12/2026 e usados só pela execução simulada. A tabela com fai
 
 ## Proteções existentes
 
-Pausa compartilhada após HTTP 429, com respeito ao `Retry-After`. Pausa após falhas seguidas no Honeypot.is. Orçamento próprio para a GeckoTerminal, com prioridade para o que importa. Evidência vence: 2 minutos para cotação e 5 para auditoria.
+Pausa compartilhada após HTTP 429, com respeito ao `Retry-After`. Nas redes novas, um nó que diz o prazo volta em um a cinco minutos, e nunca antes do que pediu. Os outros chegam a uma hora. Pausa após falhas seguidas no Honeypot.is. Orçamento próprio para a GeckoTerminal, com prioridade para o que importa. Evidência vence: 2 minutos para cotação e 5 para auditoria.
 
 ## Se precisar de reserva para `eth_getLogs`
 

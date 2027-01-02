@@ -13,6 +13,7 @@ namespace BNBIntelligence {
  public enum ChainStart {Unknown,Launch,PoolOpening}
 
  public sealed class ChainFacts {
+  public double Pace=ChainAnalysis.BlockSeconds; // seconds of one block. Another network has its own
   public string Token="",Pair="",Creator="";public long From,To;public ChainStart Start;
   public bool Whole;          // every transfer between From and To was read
   public bool SwapsRead;      // the trades of the pool in the same blocks were read. False = a deposit of liquidity may look like a sale
@@ -68,7 +69,7 @@ namespace BNBIntelligence {
   public const double PeerShare=.1;              // in one transaction, a recipient of less than this part of the largest one is a fee or a tax
 
   public const double DustShare=1e-4;            // anyone can send a little of the token to anyone. Less than 0.01% of the supply links nobody
-  public static double Seconds(long from,long to){return (to-from)*BlockSeconds;}
+  public static double Seconds(long from,long to,double pace=BlockSeconds){return (to-from)*pace;}
   static double? Pct(double raw,double? supply){return supply>0?(double?)(100*raw/supply.Value):null;}
   static double? Sum(IEnumerable<double?> v){double s=0;foreach(var x in v){if(!x.HasValue)return null;s+=x.Value;}return s;}
 
@@ -100,7 +101,7 @@ namespace BNBIntelligence {
     double v,more;after.TryGetValue(w.Address,out more);bool same=f.BalancesAt>=f.Head,seen=now||f.Watched!=null&&f.Watched.Contains(w.Address);
     // Its own ledger when it is whole, or else the balance of the contract with what the wallet moved since. A contract that breaks its ledger is only believed when asked.
     if(rebuilt&&seen&&ledger.TryGetValue(w.Address,out v)&&v+more>-1e-9*f.Supply)w.Held=Math.Max(0,v+more);else if(!rebuilt&&f.Balances.TryGetValue(w.Address,out v)&&(same||seen&&!f.BadLedger))w.Held=Math.Max(0,v+more);
-    if(w.FirstBuy.HasValue&&r.StartBlock.HasValue){w.Seconds=Seconds(r.StartBlock.Value,w.FirstBuy.Value);w.Sniper=w.Seconds<=SniperSeconds&&!MultiEvidence.AddressEquals(w.Address,f.Creator);}
+    if(w.FirstBuy.HasValue&&r.StartBlock.HasValue){w.Seconds=Seconds(r.StartBlock.Value,w.FirstBuy.Value,f.Pace);w.Sniper=w.Seconds<=SniperSeconds&&!MultiEvidence.AddressEquals(w.Address,f.Creator);}
    }
    r.Wallets=wallets.Values.OrderBy(w=>w.FirstBuy??long.MaxValue).ThenBy(w=>w.Address,StringComparer.OrdinalIgnoreCase).ToList();
    if(r.StartBlock.HasValue)First(r,f,txs);
@@ -110,7 +111,7 @@ namespace BNBIntelligence {
   }
   static bool Zero(string a){return MultiEvidence.AddressEquals(a,ChainPlaces.Zero);}
   static long FirstIndex(Deal[] txs,long block){return txs.Where(t=>t.Block==block&&t.Buyers.Count>0).Select(t=>(long)t.Index).DefaultIfEmpty(long.MaxValue).Min();}
-  static bool Early(ChainFacts f,ChainReport r,long block){return r.StartBlock.HasValue&&Seconds(r.StartBlock.Value,block)<=EarlySeconds;}
+  static bool Early(ChainFacts f,ChainReport r,long block){return r.StartBlock.HasValue&&Seconds(r.StartBlock.Value,block,f.Pace)<=EarlySeconds;}
 
   // What one transaction did. Only the net change of each address counts, so a router in the middle is neither buyer nor seller.
   sealed class Deal {

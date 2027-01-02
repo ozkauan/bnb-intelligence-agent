@@ -39,7 +39,7 @@ namespace BNBIntelligence {
    header=new HeaderBar{Go=name=>Go(name),Search=OpenPalette,Bell=OpenNotices,StartPause=StartOrPause,AgentMenu=AgentMenu,WalletMenu=()=>WalletMenu(header)};bar=new StatusBar{Open=name=>Go(name),WalletMenu=()=>WalletMenu(bar),PresetMenu=PresetMenu,OpenList=ToggleDock};
    inspector=new Inspector(this){Close=()=>ToggleInspector(false),Evidence=()=>{Go("Investigador");evidencePages.Index=0;},Buy=()=>OpenTicket(),Audit=async delegate{await Audit();},Auditing=()=>busy};
    host=new Panel{BackColor=Theme.Bg,Margin=new Padding(0)};alert=new AlertStrip("Religar saídas",RestoreExits);work=new Deck(false,1);work.BackColor=Theme.Border;work.Add(host,1,480).AddFixed(inspector,Prefs.InspectorWidth,320);work.Resized=delegate{Prefs.InspectorWidth=Math.Max(320,Math.Min(560,work.SizeOf(inspector)));SavePrefs();};
-   Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
+   Add("Pulse",BuildPulse());Add("Descobrir",BuildDiscover());Add("Investigador",BuildInvestigator());Add("Narrativas",BuildNarratives());Add("Portfólio",BuildPortfolio());Add("Agente",BuildAgent());Add("Redes",BuildDesks());Add("Laboratório",BuildLab());Add("Replay",BuildReplay());Add("Diagnósticos",BuildDiagnostics());Add("Configurações",BuildSettings());
    toast=new Toast();Controls.Add(toast);Controls.Add(work);BuildDock();foot=new Stack(DockStyle.Bottom,new Control[]{dock,bar},()=>DockOpen?DockHeight():0,()=>Theme.S(StatusBar.High));Controls.Add(foot);strips=new Stack(DockStyle.Top,new Control[]{alert,late},()=>alert.Showing?Theme.S(38):0,()=>late.Showing?Theme.S(38):0);Controls.Add(strips);Controls.Add(header);FloatPanel();WireEngine();Go("Pulse");
    Log(BuildLabel+" • motor "+ObservationResearch.CurrentEngine+". Fontes públicas: DEX Screener, GeckoTerminal, GoPlus, Honeypot.is e nós públicos da BNB Chain. Axiom somente leitura experimental. Sem ordens reais.");
    RenderBook();UpdateAgent();
@@ -49,15 +49,16 @@ namespace BNBIntelligence {
   static readonly string[] TokenPages={"Pulse","Descobrir","Investigador","Narrativas"};
   void Go(string name,int section=-1){
    if(!pages.ContainsKey(name))return;TipWindow.Dismiss();if(name!=page)chartWide=false;if(name!="Portfólio")RestoreWallet(true);page=name;var s=pages[name] as Sections??pages[name].Controls.OfType<Sections>().FirstOrDefault();if(s!=null&&section>=0)s.Index=section;
-   host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();PlaceInspector();RenderPage();UpdateLiveUi();
+   host.SuspendLayout();pages[name].Visible=true;foreach(var p in pages)if(p.Key!=name)p.Value.Visible=false;host.ResumeLayout();pages[name].BringToFront();ShowNetwork();PlaceInspector();RenderPage();UpdateLiveUi();
   }
-  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page));work.PerformLayout();}
+  void PlaceInspector(){inspector.Deep=page=="Investigador";inspector.Over=PanelOver;work.Float(inspector,PanelOver);PanelButtons();work.Show(inspector,PanelOn&&!chartWide&&TokenPages.Contains(page)&&!NetworkPage);work.PerformLayout();}
   void ToggleInspector(bool open){PanelOn=open;PlaceInspector();SavePrefs();RenderInspector();PanelButtons();}
   // Only the page on the screen is drawn; the others are brought up to date when they open.
   void RenderPage(){
+   if(NetworkPage){RenderNetwork();return;}
    switch(page){
     case "Pulse":RenderPulse();break;case "Descobrir":RenderRadar();break;case "Investigador":ShowDetail();break;case "Narrativas":RenderNarratives();break;case "Portfólio":RenderBook();break;
-    case "Agente":RenderFunnel();RenderAgent();break;case "Laboratório":RenderResearch();break;case "Diagnósticos":RenderDiagnostics();break;
+    case "Agente":RenderFunnel();RenderAgent();break;case "Laboratório":RenderResearch();break;case "Diagnósticos":RenderDiagnostics();break;case "Redes":RenderDesks();break;
    }RenderInspector();
   }
 
