@@ -37,10 +37,11 @@ O motor da BNB continua V7.4, com a mesma coorte, filtros, limites, stops, alvos
 | Decisões contra a 529, com o número 530 | 84.076 linhas idênticas |
 | Suíte completa no Windows, em `2d34de0` | 389.346 verificações, 0 falhas. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/53321191660) |
 | Atualizador no Windows, 11 grupos, em `2d34de0` | 3.085 verificações, 0 falhas. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/53321191692) |
-| As duas, no commit do número 530 | Nas verificações do PR 66. O merge só acontece com elas verdes |
+| Suíte completa no Windows, no commit do número 530, `1a912d4` | 389.344 verificações, 0 falhas. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/53325055488) |
+| Atualizador no Windows, no mesmo commit | 3.140 verificações, 0 falhas, com a passagem da 528 e da 529 para a 530 e a volta. [Execução](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/53325055559) |
 | Seis horas com dados reais, três redes | Feitas em `ce732e9`, antes do cartão. Não repetidas: o que veio depois não muda motor, scanner nem ciclo |
 | Contrato de compatibilidade | Decisão `09f173ac4c653056`, contagem `18823eeb06489e39`, estudo `0aedd826372b6ee2`. Iguais aos de `2d34de0` |
-| Revisão independente | Feita pelo Claude, no lugar do ChatGPT. `2d34de0` aprovado. O merge só acontece depois da conferência da diferença |
+| Revisão independente | Feita pelo Claude, no lugar do ChatGPT. `2d34de0` e `1a912d4` aprovados |
 
 ## 4. Como atualizar
 
@@ -72,3 +73,16 @@ A 529 ignora a pasta `redes-paper`: as posições de Solana e Ethereum ficam par
 - **Não testado:** o computador do Kauan, dias seguidos com as três redes, um ciclo completo da Ethereum pelas regras de verdade e um cartão com uma operação real.
 - Nenhum resultado mostra vantagem depois dos custos, em nenhuma rede.
 - Os outros limites estão nos dois relatórios da seção 1.
+
+## 8. Publicação
+
+02/01/2027. Um único merge, `1a28350`, com os mesmos arquivos do commit testado, `1a912d4`. [Execução do workflow](https://github.com/ozkauan/bnb-intelligence-agent/actions/runs/53327606013).
+
+| Conferido no canal | Resultado |
+|---|---|
+| Versão em `v2/manifesto.json` | 530, só paper trading |
+| Assinatura | Válida, com a mesma chave das builds anteriores |
+| Código | 3.676.690 bytes, SHA-256 `e408e1f38cc697b7f03f5488c7f31aa73e092209d10c216fc5411081f958cce9` |
+| Pacote compactado | 1.209.154 bytes, SHA-256 `d32f6ba70f479df251789fe17fcd02fe7a447cac91c452fcd2cfc3b748c052f3`. Abre sem erro |
+| Correspondência com a `main` | Os 237 arquivos de `src/` são iguais |
+| Canal antigo, `update.json` | Não mudou um byte. Continua na 528, com o atualizador novo |

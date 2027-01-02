@@ -4,7 +4,7 @@ Atualizado em 02/01/2027. O número da build diz **quando** algo saiu. O motor (
 
 | Build | Publicada | Motor | O que trouxe | Referência |
 |---|---|---|---|---|
-| **530** | 02/01/2027 | V7.4 | Solana e Ethereum em Paper Mode, desligadas, com carteira, custos e relatórios próprios. Análise pós-operação. Cartão de PnL e editor novos | [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), [relatório](../../REVISAO-530.md) |
+| **530** | 02/01/2027 | V7.4 | Solana e Ethereum em Paper Mode, desligadas, com carteira, custos e relatórios próprios. Análise pós-operação. Cartão de PnL e editor novos | [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66), `1a28350`, [relatório](../../REVISAO-530.md) |
 | 529 | 31/12/2026 | V7.4 | Interface ZIKAO, integridade financeira das carteiras, aba Prontidão, investigação de operações e estudos da P1, desligados | [PR 60](https://github.com/ozkauan/bnb-intelligence-agent/pull/60), `1551b71`, [relatório](../../REVISAO-529.md) |
 | 528 | 31/12/2026 | V7.4 | Atualizador novo, com código de até 16 MiB e canal em dois formatos. Exportação da base de aprendizado que recusa apagar a última cópia das tabelas | [PR 57](https://github.com/ozkauan/bnb-intelligence-agent/pull/57), `6e894f9`, [relatório](../../REVISAO-INFRAESTRUTURA.md) |
 | 527 | 29/12/2026 | V7.4 | Rodada P0, só medição: risco de rug pull, carteiras ligadas, acesso próprio à BNB Chain e base de dados para aprendizado. Consultas novas desligadas | [PR 34](https://github.com/ozkauan/bnb-intelligence-agent/pull/34), [relatório](../../REVISAO-527.md) |
