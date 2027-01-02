@@ -57,7 +57,11 @@ namespace BNBIntelligence {
     f.Go("Pulse");f.ToggleDock(1);
     foreach(var chain in new[]{Chains.Bsc,Chains.Solana,Chains.Ethereum,NetScope.Everything,Chains.Bsc}){
      f.ShowChain(chain);f.RenderDock();
-     Check(f.dockGrid.Rows.Count==AgentTotal(f.Purse()).Held,"painel inferior soma posições do agente por filtro "+chain);
+     var totals=AgentTotal(f.Purse());
+     Check(f.dockGrid.Rows.Count==totals.Held,"painel inferior soma posições do agente por filtro "+chain);
+     f.lastBar=DateTime.MinValue;f.UpdateLiveUi();
+     Check(f.shell.Positions==totals.Held&&f.shell.AgentDay==Fmt.Signed(totals.Today),"cabeçalho e rodapé usam os livros ativos do filtro "+chain);
+     if(chain!=Chains.Bsc||!f.shell.Differs)Check(f.shell.Balance==Fmt.Money(totals.Equity)&&f.shell.DayPnl==Fmt.Signed(totals.Today),"patrimônio e realizado consolidam a mesma seleção "+chain);
      if(chain==Chains.Bsc)continue;
      var row=f.marketRows.First(v=>Remote(v));
      Check(f.Find(row.Market.Address).Any(i=>i.Token!=null&&i.Token.Address==row.Market.Address),"busca global encontra o mercado na rede correta");

@@ -23,9 +23,10 @@ namespace BNBIntelligence {
    {Interface,"21 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 76 82 89 91 92 93 94 140 141 142"}};
   // Parts of this build. Update with: Testes.exe --contrato
   // The decision code of build 529 with one more screen in 22. Changing this line says that --decisoes is still equal to build 529 with every option of EngineLab off: run it before.
-  internal const string Round="09f173ac4c653056";
+  internal const string Round="09f173ac4c653056"; // build 530: do not retarget the historical proofs
+  internal const string P21Decision="8c8f6201c36f07bf";
   public static readonly Dictionary<string,string> Current=new Dictionary<string,string>{
-   {Decision,Round},{Counting,"18823eeb06489e39"},{Study,"0aedd826372b6ee2"}};
+   {Decision,P21Decision},{Counting,"18823eeb06489e39"},{Study,"e5e2749361b5dcd5"}};
   // Builds published before this table existed, computed from their commits.
   internal static readonly Dictionary<string,Dictionary<string,string>> Published=new Dictionary<string,Dictionary<string,string>>{
    {"524",new Dictionary<string,string>{{Decision,"0e3f0802ac22810f"},{Counting,"b8e38dd6bcd3e7d0"},{Study,"eb5deab5f3e41f35"}}}, // b8c8de2
@@ -33,12 +34,17 @@ namespace BNBIntelligence {
    {"526",new Dictionary<string,string>{{Decision,"e40193a7311eaaef"},{Counting,"18823eeb06489e39"},{Study,"012cf2bfe8837a00"}}}, // c0e001a
    {"527",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"f700f3166a3e787c"}}}, // 09ec19d
    {"528",new Dictionary<string,string>{{Decision,"10463bed6ef8e08c"},{Counting,"18823eeb06489e39"},{Study,"29015836216eb2ca"}}}, // 6e894f9
-   {"529",new Dictionary<string,string>{{Decision,"e124a26040754603"},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}}}  // 1551b71
+   {"529",new Dictionary<string,string>{{Decision,"e124a26040754603"},{Counting,"18823eeb06489e39"},{Study,"98df9f987cdace5b"}}}, // 1551b71
+   {"530",new Dictionary<string,string>{{Decision,Round},{Counting,"18823eeb06489e39"},{Study,"0aedd826372b6ee2"}}} // 1a28350
   };
   // A change of code that was proven to keep the result. It joins two exact hashes of one part, with the proof. Without a line here, a different hash is a different part.
   public sealed class Proof {public string Part,From,To,Evidence;}
   const string Screens="rodada P2: 14 guarda o preco do BNB das respostas que ja chegam, so para as telas. 22 mostra a rede escolhida. 24, 77, 250 e 252 trazem a opcao relogio_protegido, desligada: sem ela, um relogio que volta so e registrado. Comparacao com a build 529: 84.076 linhas de decisao iguais.";
   const string Later="rodada P1.1: as correcoes que mudam decisoes ficam em EngineLab, desligadas, e desligadas nao entram na chave. Com tudo desligado, as mesmas 84.076 linhas de decisao da build 527. Ligada, cada opcao muda a chave e abre outra coorte.";
+  // The exact decision fingerprint below was compared with the published 530 by CI.
+  // The subsequent wallet/legacy fixes change only interface, study and record files.
+  const string P21Evidence="P2.1: arquivos 22 e 23 mudam selecao, navegacao e exibicao/eventos. CI 53347422579, head 14beb297 (decisao 8c8f6201c36f07bf): 84.076 linhas BNB identicas com/sem estudos e comparacao com main 530 identica. O hash de decisao permanece o mesmo nesta correcao. Nao prova equivalencia dos motores Solana/Ethereum.";
+  const string P21Chain="Prova composta, sem novo replay direto desta origem: a prova historica acima liga esta origem ao hash 09f173ac4c653056 da 530; deste hash ate 8c8f6201c36f07bf, "+P21Evidence;
   public static readonly Proof[] Proofs={
    new Proof{Part=Decision,From="cc1dafadfd4059be",To="e40193a7311eaaef",Evidence="19 e 25 so ligam o acompanhamento das rejeicoes (Shadow). Comparacao com a build 525: 12.000 tokens em 4 carteiras e 1.954 operacoes, 84.076 linhas iguais."},
    new Proof{Part=Decision,From="e40193a7311eaaef",To="10463bed6ef8e08c",Evidence="13, 14 e 15: a recusa que voltaria igual deixa de ser repetida, e os registros ganham a causa e as horas do bloco. O motor recebe a mesma leitura e, na recusa que voltaria igual, a mesma falha cerca de 1,4 s antes (testes \"rpc agente\" e \"rpc causas\"). A prova da cadeia nao e gravada, e a quarentena com gravacao, reabertura e fuso de Sao Paulo tem a mesma saida no codigo da 526 (\"horarios quarentena\"). Comparacao com a build 526: 84.076 linhas de decisao iguais."},
@@ -49,6 +55,13 @@ namespace BNBIntelligence {
    new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=Round,Evidence="interface ZIKAO: 19, 22 e 23 mudam o titulo, a montagem e a pintura das telas, o rodape com a lista de decisoes e posicoes, e a faixa de precos atrasados. Em 22, ligar o monitor de saidas tambem apaga a marca de emergencia (emergency=false), como o scanner e o Auto Paper ja faziam: ela so escolhe o texto do estado do agente, e nenhuma regra a le. Comparacao com a rodada P1.1 (4560645), sem a interface: 84.076 linhas de decisao iguais."},
    new Proof{Part=Decision,From="035848323cb94315",To=Round,Evidence=Screens},
    new Proof{Part=Decision,From="e124a26040754603",To=Round,Evidence="rodada P2: 22 so ganha a tela Redes e a escolha da rede nas outras. Solana e Ethereum tem ciclo, carteira e arquivos proprios, e o motor nao le nada deles. Comparacao com a build 529: 84.076 linhas de decisao iguais."},
+   new Proof{Part=Decision,From=Round,To=P21Decision,Evidence=P21Evidence},
+   new Proof{Part=Decision,From="cc1dafadfd4059be",To=P21Decision,Evidence=P21Chain},
+   new Proof{Part=Decision,From="e40193a7311eaaef",To=P21Decision,Evidence=P21Chain},
+   new Proof{Part=Decision,From="10463bed6ef8e08c",To=P21Decision,Evidence=P21Chain},
+   new Proof{Part=Decision,From="a1e2ab0af3f1c33d",To=P21Decision,Evidence=P21Chain},
+   new Proof{Part=Decision,From="035848323cb94315",To=P21Decision,Evidence=P21Chain},
+   new Proof{Part=Decision,From="e124a26040754603",To=P21Decision,Evidence=P21Chain},
    new Proof{Part=Counting,From="b8e38dd6bcd3e7d0",To="18823eeb06489e39",Evidence="com o relógio certo, 300 sequências aleatórias de batidas, falhas e quedas dão as mesmas paradas, os mesmos trechos e as mesmas horas que a contagem da 525 (teste \"526 contagem igual a da 525\"). A nova só acrescenta o contador que não segue o relógio e a pausa em atualização compatível."}
   };
 
