@@ -94,6 +94,10 @@ namespace BNBIntelligence {
    }finally{NetScope.Set(null);PublicApi.ForgetBnb();P2Clean();Directory.Delete(dir,true);}
   }
   // The price of BNB comes only from a pool that pays in BNB and has depth.
-  internal void DemoScope(string net,string page){DemoDesk();var k=desks.First(w=>w.Trader.Chain==(net==NetScope.Everything?Chains.Solana:net)).Trader.View().Held.Select(h=>h.Position).FirstOrDefault();ShowChain(net);Go(page);if(page=="Investigador"&&k!=null)netToken=k.Key(net==NetScope.Everything?Chains.Solana:net);RenderNetwork();}
+  internal void DemoScope(string net,string page){
+   DemoDesk();ShowChain(net);Go(page,0);
+   if(page=="Investigador"&&net!=Chains.Bsc){string chain=net==NetScope.Everything?Chains.Solana:net;var w=desks.FirstOrDefault(x=>!x.Old&&x.Trader.Chain==chain);var k=w==null?null:w.Trader.View().Held.Select(h=>h.Position).FirstOrDefault();if(k!=null)OpenNetToken(k.Key(chain));}
+   if(sheetOn!=null&&sheetOn.Tabs!=null)sheetOn.Tabs.Index=0;RenderPage();UpdateAgent();
+  }
  }
 }
