@@ -181,6 +181,9 @@ namespace BNBIntelligence {
      // Dragging, with the mouse of Windows replaced by its events.
      var at=e.View.Fit();Action<string,int,int> mouse=(name,mx,my)=>typeof(Control).GetMethod(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(e.View,new object[]{new MouseEventArgs(MouseButtons.Left,1,mx,my,0)});int px=at.X+at.Width/3,py=at.Y+at.Height/2;mouse("OnMouseDown",px,py);mouse("OnMouseMove",px+at.Width/2,py-at.Height);mouse("OnMouseUp",px,py);Check(e.Style.Side==1&&e.Style.Height==0,"arrastar muda o lado e a altura: "+e.Style.Side+" "+e.Style.Height);same("arrastado");e.Close();
     }
+    // The way of the buttons: dark layer, modal editor and the focus back to the program.
+    int seen=0;using(var t=new Timer{Interval=150}){t.Tick+=delegate{var o=Application.OpenForms.OfType<CardEditor>().FirstOrDefault();if(o==null)return;t.Stop();seen=Application.OpenForms.OfType<CardVeil>().Count(v=>v.Visible&&v.Bounds==f.RectangleToScreen(f.ClientRectangle));o.Close();};t.Start();using(var e=new CardEditor(Dende530(),CardStyle.First(),null,null))f.ShowCard(e);}
+    Check(seen==1&&!Application.OpenForms.OfType<CardVeil>().Any()&&f.Enabled,"camada escura so enquanto o editor esta aberto");
     var again=f.LoadCard();Check(again.Side==1&&again.Background==pic&&!again.IsClassic,"preferencias guardadas");Directory.Delete(dir,true);f.closing=true;
    }
   }

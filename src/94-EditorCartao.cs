@@ -212,8 +212,9 @@ namespace BNBIntelligence {
   protected override void Dispose(bool all){if(all){cancel=true;loading++;clock.Dispose();Drop(View.Picture as Bitmap,View.Clip);View.Picture=null;View.Clip=new Bitmap[0];if(View.Token!=null){View.Token.Dispose();View.Token=null;}foreach(var s in sources)s.Dispose();}base.Dispose(all);}
  }
 
+ // It stays enabled: Windows refuses to show a window that is not. It never takes the focus, and the editor is modal, so a click on it does nothing.
  sealed class CardVeil:Form {
-  public CardVeil(Form owner){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Bg;Opacity=.66;Bounds=owner.RectangleToScreen(owner.ClientRectangle);Enabled=false;}
+  public CardVeil(Form owner){FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;BackColor=Theme.Bg;Opacity=.66;Bounds=owner.RectangleToScreen(owner.ClientRectangle);}
   protected override bool ShowWithoutActivation{get{return true;}}
   protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x00000080;return p;}}
  }

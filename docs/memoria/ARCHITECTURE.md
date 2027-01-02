@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 31/12/2026, sobre a build 529.
+Atualizado em 02/01/2027, sobre a build 529.
 
 ## Visão geral
 
@@ -55,7 +55,7 @@ As regras de cada passo estão em [STRATEGIES](STRATEGIES.md).
 | `84` | Hora da rede |
 | `83` | Registro de atrasos da tela |
 | `85` a `89` | Inteligência social e J7 |
-| `90` a `94` | Portfólio, cartão de PNL e vídeo |
+| `90` a `94` | Portfólio, cartão de PNL (modelos ZIKAO e clássico, editor, moeda e totais) e vídeo |
 | `95`, `96` | Relatórios automáticos e preparo para análise externa, sem envio |
 | `97`, `98` | Laboratório de estratégias |
 | `100` a `139` | Estudos de cadeia, risco e dados da rodada P0. Só medem. Contratos em [CONTRACTS](CONTRACTS.md) |
@@ -106,6 +106,7 @@ Arquivo ilegível é preservado, nunca sobrescrito. Campos novos nas carteiras s
 | `Operacoes521` | Operações da 521 como regressão permanente |
 | `Portfolio524` | PnL geral, abas e cartão sobre vídeo. Usa os vídeos fictícios de `tests/midia/` |
 | `Social523`, `Build524*`, `Integracao*` | Social, portfólio, cartão, relatórios, laboratório e conjunto |
+| `Build530Cartao` | Cartão ZIKAO: textos, desenho, privacidade, moeda, estilo antigo, totais, redes, editor e vídeo |
 | `Interface`, `Decisoes` | Telas e comparação de decisões |
 | `InterfaceZikao` | Marca, F12, pausas, navegação, janelas pequenas e telas vazias. `--janela pasta` abre a janela com a escala real do Windows |
 | `Atualizador`, `tests/atualizador/` | Troca do atualizador pelo programa, e o atualizador inteiro no Windows, com servidor local e chave de teste |

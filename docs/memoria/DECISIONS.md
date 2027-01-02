@@ -1,6 +1,6 @@
 # Decisões
 
-Atualizado em 01/01/2027. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
+Atualizado em 02/01/2027. Uma linha por decisão em vigor. Para mudar uma delas, corrija a linha, com data e motivo.
 
 ## Do projeto
 
@@ -64,6 +64,8 @@ Tomadas pelo Kauan. Só ele muda.
 | T34 | Uma pergunta passa por desenvolvimento e por validação posterior antes de virar hipótese, com 45 contratos e 5 dias. Só o teste com contratos novos prova (01/01/2027, P2.1) | Escolher e conferir no mesmo período acha vantagem onde não há | [Hipóteses](../../REVISAO-P2-HIPOTESES.md) |
 | T35 | Pool vazio lido na cadeia é comprovado. Visto só por cotações, é suspeita. Nenhum dos dois prova intenção. Nenhum modelo é treinado com menos de 100 contratos independentes e 14 dias (01/01/2027, P2) | | [Análise](../../REVISAO-P2-ANALISE.md) |
 | T36 | A auditoria S2 recusa também lista, espera ou limite que o dono controla, honeypot do mesmo criador e mudança para pior depois da primeira leitura. Indicadores de bundle, sniper, insider e criador só são registrados (01/01/2027, P2) | Um indicador sem precisão medida não pode decidir. As amostras da S1 e da S2 não se misturam | [Segurança](../../REVISAO-P2-SEGURANCA.md) |
+| T37 | O cartão de PnL mostra o registro. Outra moeda é só apresentação, com uma cotação verificável do momento da operação. Sem ela, fica em US$. Sem capital comprovado não há percentual (02/01/2027, pedido do Kauan, em revisão) | Uma conversão inventada mudaria o que o registro prova | [REVISAO-530-CARTAO](../../REVISAO-530-CARTAO.md) |
+| T38 | O modelo ZIKAO do cartão é o padrão de quem começa. Quem já tem um estilo só muda quando pede, e pode voltar (02/01/2027, pedido do Kauan, em revisão) | Atualizar não pode apagar uma escolha | Teste `530 cartao estilo antigo` |
 | T16 | Etapas futuras não têm número de build | Os números 520 a 525 foram usados por outros conteúdos, e o roadmap ficava errado a cada publicação | [ROADMAP](../../ROADMAP.md#numeração) |
 
 ## Prazos da validação de 72 horas
