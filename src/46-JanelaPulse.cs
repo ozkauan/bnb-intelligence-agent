@@ -103,10 +103,15 @@ namespace BNBIntelligence {
   void EditColumns(){Choices("Colunas da tabela",TokenTable.All.Select(f=>f.Key).ToArray(),Prefs.TableColumns,1,k=>TokenTable.All.First(f=>f.Key==k).Label,TokenTable.Defaults,viewNear);}
   void Choices(string title,string[] all,List<string> on,int least,Func<string,string> name,string[] defaults,Control near){var f=new ChoiceList(title,all,on,least,name,defaults,()=>{SavePrefs();RenderPage();});if(near==null||!near.Visible)near=header;f.Place(near,near.ClientRectangle);f.Show(this);}
   void RenderPulse(bool force=false){
-   if(pulseTable==null||!Showing("Pulse"))return;if(!Prefs.TableMode){foreach(var c in pulseColumns)if(!c.Settings.Hidden){if(force)c.Refresh(true);else c.Load(shownViews);}return;}
-   string q=pulseSearch.Text.Trim();FillTable(pulseTable,shownViews.Where(v=>Searched(v,q)),force);
+   if(pulseTable==null||!Showing("Pulse"))return;var scoped=ScopeTokens();if(!Prefs.TableMode){foreach(var c in pulseColumns)if(!c.Settings.Hidden){c.Load(scoped);if(force)c.Refresh(true);}return;}
+   string q=pulseSearch.Text.Trim();FillTable(pulseTable,scoped.Where(v=>Searched(v,q)),force);
   }
-  static bool Searched(TokenView v,string q){return q.Length==0||MatchesSearch(v.T,q)||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;}
+  internal static bool Searched(TokenView v,string q){
+   if(q.Length==0)return true;
+   if(v.Market==null||v.Market.Chain!=Chains.Solana)return MatchesSearch(v.T,q)||(v.T.Pair??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
+   return v.Market.Address.IndexOf(q,StringComparison.Ordinal)>=0||v.Market.Pair.IndexOf(q,StringComparison.Ordinal)>=0||
+    (v.T.Symbol??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||(v.T.Name??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0;
+  }
   void FillTable(TokenTable table,IEnumerable<TokenView> rows,bool force){
    var target=TokenOrder.Sort(rows,table.Order.Sort,table.Order.Ascending).ToList();bool hover=!force&&Prefs.HoverFreeze&&table.IsHandleCreated&&table.Visible&&Form.ActiveForm!=null&&table.ClientRectangle.Contains(table.PointToClient(Cursor.Position));
    table.Loading=FirstLoad;table.EmptyText=Offline??"Nenhum token passa nos filtros.";table.Selected=SelectedAddress;table.Set(FrozenOrder.Apply(table.Rows,target,hover,out pulseWaiting));
@@ -116,14 +121,15 @@ namespace BNBIntelligence {
   // ---- Actions of a token. They always receive the token itself, never a position in a list.
   Token Live(TokenView v){Token t;return tokens.TryGetValue(v.Address,out t)?t:v.T;}
   void Choose(Token t){selected=t;string a=t.Address;foreach(var c in pulseColumns){c.List.Selected=a;c.List.Invalidate();}foreach(var table in new[]{pulseTable,radar})if(table!=null){table.Selected=a;table.Invalidate();}ShowQuote();RenderInspector();if(Showing("Investigador"))ShowDetail();}
-  public void Pick(TokenView v){Choose(Live(v));if(PanelOver&&!PanelOn&&Prefs.InspectorOpen&&page!="Narrativas"&&TokenPages.Contains(page))ToggleInspector(true);}
-  public void OpenToken(TokenView v){Choose(Live(v));Go("Investigador");}
-  public void ToggleFavorite(TokenView v){bool on=UiPrefs.Flip(Prefs.Favorites,v.Address);SavePrefs();Notify(on?v.Symbol+" nos favoritos":v.Symbol+" saiu dos favoritos","star",Theme.Focus,false);RenderTokens();RenderInspector();}
+  public void Pick(TokenView v){if(v.Market!=null){netToken=v.Market;foreach(var col in pulseColumns){col.List.Selected=v.Key;col.List.Invalidate();}radar.Selected=pulseTable.Selected=v.Key;radar.Invalidate();pulseTable.Invalidate();RenderInspector();}else Choose(Live(v));if(PanelOver&&!PanelOn&&Prefs.InspectorOpen&&page!="Narrativas"&&TokenPages.Contains(page))ToggleInspector(true);}
+  public void OpenToken(TokenView v){if(v.Market!=null){OpenNetToken(v.Market);return;}Choose(Live(v));Go("Investigador");}
+  public void ToggleFavorite(TokenView v){if(Remote(v)){FlipMarket(v,Prefs.Favorites);return;}bool on=UiPrefs.Flip(Prefs.Favorites,v.Address);SavePrefs();Notify(on?v.Symbol+" nos favoritos":v.Symbol+" saiu dos favoritos","star",Theme.Focus,false);RenderTokens();RenderInspector();}
   public void CopyText(string text,string what){if(string.IsNullOrEmpty(text))return;Clipboard.SetText(text);Notify(what,"check",Theme.Green,false);}
   public void OpenLink(string url){Uri u;if(Uri.TryCreate(url,UriKind.Absolute,out u)&&(u.Scheme=="https"||u.Scheme=="http"))using(Process.Start(u.AbsoluteUri)){}}
   public Bitmap Picture(Token t){return images==null?null:images.Get(t.Image);}
   public void TokenMenu(TokenView v){
-   var t=Live(v);Choose(t);string low=v.Address.ToLowerInvariant();bool followed=Prefs.Follow.Contains(low),hidden=Prefs.Ignored.Contains(low),pool=PublicApi.IsAddress(t.Pair);
+   if(Remote(v)){MarketMenu(v);return;}
+   var t=Live(v);if(v.Market!=null)netToken=v.Market;Choose(t);string low=v.Address.ToLowerInvariant();bool followed=Prefs.Follow.Contains(low),hidden=Prefs.Ignored.Contains(low),pool=PublicApi.IsAddress(t.Pair);
    Ui.Menu(Ui.Head(v.Symbol+"  "+Fmt.Short(v.Address)),Ui.Item("Investigar",()=>OpenToken(v)),Ui.Item("Por que o agente decidiu assim",()=>Explain(v)),Ui.Item("Simular compra…",OpenTicket),Ui.Line(),
     Ui.Item("Copiar contrato",()=>CopyText(v.Address,"Contrato copiado")),Ui.Item("Copiar pool",()=>CopyText(t.Pair,"Pool copiado"),false,!string.IsNullOrEmpty(t.Pair)),Ui.Line(),
     Ui.Item(v.Favorite?"Remover dos favoritos":"Favoritar",()=>ToggleFavorite(v)),Ui.Item(followed?"Parar de acompanhar":"Acompanhar na lista",()=>{UiPrefs.Flip(Prefs.Follow,low);SavePrefs();RenderTokens();}),Ui.Item(hidden?"Voltar a mostrar":"Ocultar da interface",()=>{UiPrefs.Flip(Prefs.Ignored,low);SavePrefs();PulseMode();RenderTokens();Notify(hidden?v.Symbol+" voltou às listas":v.Symbol+" oculto só na interface. O agente continua avaliando.","eye-off",Theme.Cyan,false);}),Ui.Line(),
@@ -138,7 +144,7 @@ namespace BNBIntelligence {
   void OpenTicket(){VisitManual();Go("Portfólio",1);ShowQuote();thesisField.Box.Focus();}
 
   // ---- Side panel: the same rules, in the same order the engine applies them.
-  void RenderInspector(){if(inspector==null||!work.Shown(inspector))return;inspector.Set(selected==null?null:Report(selected));}
+  void RenderInspector(){if(inspector==null||!work.Shown(inspector))return;if(NetScope.Shown!=Chains.Bsc&&(page=="Descobrir"||page=="Pulse")){inspector.Set(MarketReport());return;}inspector.Set(selected==null?null:Report(selected));}
   // Blocks of this token in the wallet of the agent that got furthest with it.
   internal List<Blocker> TokenBlockers(Token t){List<Blocker> list=null;foreach(var n in ActiveBookNames())ViewBook(n,()=>{var x=KnownBlockers(t);if(list==null||x.Count<list.Count)list=x;});return list??new List<Blocker>();}
   static readonly string[] ReportCosts={"Análise indisponível","Custo de entrar e sair","Alta para empatar","Alta até o take profit","Queda até o stop"};

@@ -30,11 +30,12 @@ namespace BNBIntelligence {
  // Several wallets together. Each one has its own virtual money, so what is added is the result and what is at risk. The capitals are only the base of the percentages,
  // and their sum is never shown as a balance nor as growth.
  public sealed class NetSum {
-  public int Wallets,Held,Places,Priced,Closed,Wins,Unknown,Unread;public double Reference,Limit;public double? Exposure,Realized,Open,Today,Costs,ResultPct,FallUsd,FallPct,WorstUsd,WorstPct;public string[] Missing=new string[0];
+  public int Wallets,Held,Places,Priced,Closed,Wins,Unknown,Unread;public double Reference,Limit;public double? Cash,Equity,Exposure,Realized,Open,Today,Costs,ResultPct,FallUsd,FallPct,WorstUsd,WorstPct;public string[] Missing=new string[0];
   public double? WinRate{get{return Closed==0||Unread>0?(double?)null:100.0*Wins/Closed;}}public string Count(int n){return Unread>0?Fmt.None:n.ToString();}
   static double? Add(IEnumerable<double?> all){double v=0;foreach(var x in all){if(!x.HasValue)return null;v+=x.Value;}return v;}
   public static NetSum Of(IEnumerable<NetPurse> lines){
    var a=lines.ToArray();var s=new NetSum{Wallets=a.Length,Held=a.Sum(x=>x.Held),Places=a.Sum(x=>x.Places),Priced=a.Sum(x=>x.Priced),Closed=a.Sum(x=>x.Closed),Wins=a.Sum(x=>x.Wins),Reference=a.Sum(x=>x.Start),Exposure=Add(a.Select(x=>x.Exposure)),Unread=a.Count(x=>x.Unread),Limit=a.Where(x=>!x.Old).Sum(x=>x.Limit)};if(a.Length==0)return s;
+   if(s.Unread==0){s.Cash=Add(a.Select(x=>x.Cash));s.Equity=Add(a.Select(x=>x.Equity));}
    s.Missing=a.Where(x=>!x.Realized.HasValue||!x.Open.HasValue).Select(x=>x.Name).ToArray();s.Unknown=s.Missing.Length;s.Realized=Add(a.Select(x=>x.Realized));s.Open=Add(a.Select(x=>x.Open));s.Today=Add(a.Select(x=>x.Today));s.Costs=Add(a.Select(x=>x.Costs));if(s.Reference>0)s.ResultPct=(s.Realized+s.Open)/s.Reference*100;
    // The falls follow the results in the order in which they really happened, over the capital of reference of all of them.
    double sum=0,top=0,worst=0,worstBase=s.Reference;foreach(var p in a.SelectMany(x=>x.Results).OrderBy(x=>x.At)){sum+=p.Usd;top=Math.Max(top,sum);if(top-sum>worst){worst=top-sum;worstBase=s.Reference+top;}}

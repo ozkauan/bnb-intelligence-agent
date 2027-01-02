@@ -9,7 +9,7 @@ namespace BNBIntelligence {
   HeaderBar header;StatusBar bar;AlertStrip alert;Panel host;Deck work;Inspector inspector;Toast toast;TokenImages images;
   readonly Dictionary<string,Control> pages=new Dictionary<string,Control>();string page="Pulse";bool chartWide;
   public bool Refreshing{get{return scanRunning;}} public string Offline{get{return tokens.Count==0&&scanFailed?"As fontes não responderam. "+(autoScan.Checked?"O scanner tenta de novo a cada 30 segundos.":"Use Atualizar para tentar de novo."):null;}} public bool FirstLoad{get{return tokens.Count==0&&!scanFailed&&(scanRunning||lastSuccessfulCycle==DateTime.MinValue&&autoScan.Checked);}}
-  public string SelectedAddress{get{return selected==null?null:selected.Address;}}
+  public string SelectedAddress{get{if(NetScope.Shown!=Chains.Bsc)return netToken==null?null:netToken.ToString();return selected==null?null:selected.Address;}}
 
   // The options of the engine, with the same values, limits and reactions of the earlier builds. Nothing here depends on a screen.
   void BuildEngine(){

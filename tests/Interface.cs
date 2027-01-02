@@ -96,7 +96,9 @@ namespace BNBIntelligence {
    foreach(var x in new[]{new[]{1366,768},new[]{1920,1080}})one("83-controle-"+x[0],x[0],x[1],1,f=>{f.DemoTwin();f.Go("Redes");f.netSections.Index=f.netPages.FindIndex(p=>p.Title==TwinTitle);Application.DoEvents();f.TwinRender();});
    foreach(var x in new[]{new[]{1366,768},new[]{1920,1080}})one("84-tamanhos-"+x[0],x[0],x[1],1,f=>{f.DemoSizes();f.Go("Redes");f.netSections.Index=f.netPages.FindIndex(p=>p.Title==SizeTitle);Application.DoEvents();f.SizeRender();});
    foreach(var x in new[]{new[]{1366,768},new[]{1920,1080}}){for(int k=1;k<5;k++){int at=k;one("81-redes-aba"+at+"-"+x[0],x[0],x[1],1,f=>{f.DemoDesk();f.Go("Redes");f.netSections.Index=at;Application.DoEvents();f.RenderDesks();});}for(int k=0;k<4;k++){int at=k;one("82-analise-"+at+"-"+x[0],x[0],x[1],1,f=>f.DemoPost(at));}}
-   foreach(var net in new[]{NetScope.Everything,Chains.Solana,Chains.Ethereum})foreach(var pg in NetScope.Pages)foreach(int w in new[]{1366,1920}){string n=net,q=pg;one("83-"+n+"-"+Array.IndexOf(NetScope.Pages,q)+"-"+w,w,w==1366?768:1080,1,f=>f.DemoScope(n,q));}
+   // P2.1: real application captures, four scopes x nine pages x two layouts.
+   foreach(var net in NetScope.Keys)foreach(var pg in NetScope.Pages)foreach(int w in new[]{1366,1920}){string n=net,q=pg;one("83-"+n+"-"+Array.IndexOf(NetScope.Pages,q)+"-"+w,w,w==1366?768:1080,w==1366?1.25:1,f=>f.DemoScope(n,q));}
+   foreach(var net in NetScope.Keys)foreach(int tab in new[]{2,3}){string n=net;int at=tab;one("83-"+n+"-agente-"+(at==2?"limites":"perfis"),1366,768,1.25,f=>{f.DemoScope(n,"Agente");if(n==Chains.Bsc)f.Go("Agente",at);else{f.sheetOn.Tabs.Index=at;f.RenderNetwork();}});}
    CapturesCase(folder,only);
    // Every page of the redesign at the four sizes that its reference pictures use.
    one("zikao-11-parada-f12-1366-100",1366,768,1,f=>{f.Go("Agente");Press(f,Keys.F12);});one("zikao-12-pulse-tabela-1366-125",1366,768,1.25,f=>f.TableMode(true));

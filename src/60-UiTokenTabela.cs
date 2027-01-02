@@ -45,8 +45,8 @@ namespace BNBIntelligence {
    Measure();var g=e.Graphics;g.Clear(BackColor);Hits.Clear();var cols=Shown();int h=RowHeight;
    for(int i=scroll.Offset/h;i<Rows.Count&&i*h<scroll.Offset+scroll.View.Height;i++){
     var v=Rows[i];var t=v.T;int y=Head+i*h-scroll.Offset;var row=new Rectangle(0,y,Width,h);bool hot=HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal);if(!e.ClipRectangle.IntersectsWith(row))continue;
-    Draw.Fill(g,row,v.Address==Selected?Theme.Selected:hot?Theme.Hover:Theme.Panel);Draw.LineH(g,0,y+h-1,Width,Theme.Border);if(v.Address==Selected)Draw.Fill(g,new Rectangle(0,y,Theme.S(3),h-1),Theme.Gold);
-    int side=Math.Min(h-Theme.S(8),Theme.S(prefs().Density=="Expandido"?34:26));TokenImages.Paint(g,host.Picture(t),t.Symbol,t.Address,new Rectangle(Theme.S(17),y+(h-side)/2,side,side));int x=Theme.S(27)+side;if(v.Favorite){Icons.Paint(g,"star",x,y+(h-Theme.S(12))/2,12,Theme.Focus,true);x+=Theme.S(17);}
+    Draw.Fill(g,row,(v.Market==null?v.Address:v.Key)==Selected?Theme.Selected:hot?Theme.Hover:Theme.Panel);Draw.LineH(g,0,y+h-1,Width,Theme.Border);if((v.Market==null?v.Address:v.Key)==Selected)Draw.Fill(g,new Rectangle(0,y,Theme.S(3),h-1),Theme.Gold);
+    int side=Math.Min(h-Theme.S(8),Theme.S(prefs().Density=="Expandido"?34:26));var imageBox=new Rectangle(Theme.S(17),y+(h-side)/2,side,side);TokenImages.Paint(g,host.Picture(t),t.Symbol,t.Address,imageBox);if(v.Market!=null)TokenImages.Mark(g,imageBox,false,null,Theme.Panel,v.Market.Chain);int x=Theme.S(27)+side;if(v.Favorite){Icons.Paint(g,"star",x,y+(h-Theme.S(12))/2,12,Theme.Focus,true);x+=Theme.S(17);}
     int sw=Math.Min(Draw.Width(v.Symbol,Theme.Ui(13,true))+2,Theme.S(TokenWidth-6)-x);Draw.Text(g,v.Symbol,Theme.Ui(13,true),new Rectangle(x,y,sw,h),v.Gone?Theme.Text3:Theme.Text);x+=sw+Theme.S(6);if(x<Theme.S(TokenWidth-30))Draw.Text(g,v.Name,Theme.Ui(12),new Rectangle(x,y,Theme.S(TokenWidth-6)-x,h),Theme.Text3);
     foreach(var c in cols)if(c.Key.Key=="estado"){var tint=v.Gone?Theme.Text3:TokenView.Tint(v.State);int cx=c.Value.X+Theme.S(8),end=c.Value.Right-Theme.S(12);string label=TokenView.Label(v.State);Icons.Paint(g,TokenView.Icon(v.State),cx,y+(h-Theme.S(14))/2,14,tint);cx+=Theme.S(20);int lw=Math.Min(Draw.Width(label,Theme.Ui(13))+2,end-cx);Draw.Text(g,label,Theme.Ui(13),new Rectangle(cx,y,lw,h),tint);cx+=lw+Theme.S(8);if(end-cx>Theme.S(30))Draw.Text(g,v.Reason,Theme.Ui(13),new Rectangle(cx,y,end-cx,h),Theme.Text3);}
     else Draw.Text(g,c.Key.Text(v),Theme.Ui(13),new Rectangle(c.Value.X+Theme.S(6),y,c.Value.Width-Theme.S(12),h),v.Gone?Theme.Text3:c.Key.Tint==null?Theme.Text2:c.Key.Tint(v),c.Key.Align);
@@ -68,7 +68,7 @@ namespace BNBIntelligence {
   protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);int i=(e.Y-Head+scroll.Offset)/RowHeight;if(e.Button==MouseButtons.Left&&e.Y>=Head&&i<Rows.Count)host.OpenToken(Rows[i]);}
   protected override bool IsInputKey(Keys k){return k==Keys.Up||k==Keys.Down||base.IsInputKey(k);}
   protected override void OnKeyDown(KeyEventArgs e){
-   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>v.Address==Selected);if(e.KeyCode==Keys.Enter){if(i>=0)host.OpenToken(Rows[i]);return;}if(e.KeyCode!=Keys.Up&&e.KeyCode!=Keys.Down)return;
+   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>(v.Market==null?v.Address:v.Key)==Selected);if(e.KeyCode==Keys.Enter){if(i>=0)host.OpenToken(Rows[i]);return;}if(e.KeyCode!=Keys.Up&&e.KeyCode!=Keys.Down)return;
    i=Math.Max(0,Math.Min(Rows.Count-1,i+(e.KeyCode==Keys.Down?1:-1)));host.Pick(Rows[i]);int y=i*RowHeight;if(y<scroll.Offset)scroll.Jump(y);else if(y+RowHeight>scroll.Offset+scroll.View.Height)scroll.Jump(y+RowHeight-scroll.View.Height);e.Handled=true;
   }
  }

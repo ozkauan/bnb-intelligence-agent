@@ -34,7 +34,7 @@ namespace BNBIntelligence {
    double t=deskClock.Elapsed.TotalSeconds;foreach(var w in desks){
     var x=w;bool on=!w.Old&&Studies.On(w.Switch);if(Free(ref w.Exits,w)&&t>=w.NextExit){w.NextExit=t+5;w.Exits=NetRun(()=>x.Trader.ExitStep());}
     if(Free(ref w.Entries,w)&&t>=w.NextEntry){w.NextEntry=t+(on?4:15);string pause=DeskPause(w);w.Entries=NetRun(()=>x.Trader.EntryStep(on,pause));}
-    foreach(var n in w.Trader.TakeNews()){Event(null,null,n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Text2);Notify(n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Cyan);Log(n.Text);}
+    foreach(var n in w.Trader.TakeNews()){Event(null,null,n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Text2,null,w.Trader.Chain);Notify(n.Text,n.Icon,n.Bad?Theme.Amber:Theme.Cyan);Log(n.Text);}
    }
    if(page=="Redes"&&netSections!=null&&netPages[netSections.Index].Title==DeskTitle)RenderDesk();
   }
@@ -42,7 +42,7 @@ namespace BNBIntelligence {
   bool Free(ref Task t,DeskWork w){
    if(t==null)return true;if(!t.IsCompleted)return false;if(t.IsFaulted){var e=t.Exception.GetBaseException();w.Faults++;w.Error=e.GetType().Name;if(w.Faults<=5||w.Faults%100==0)Crash("Operação em "+Chains.Find(w.Trader.Chain).Name,e);}else w.Error=null;t=null;return true;
   }
-  void DeskSwitch(bool on,string only=null){foreach(var w in desks)if(only==null||w.Switch==only)Prefs.Studies[w.Switch]=on;if(on)Prefs.Studies[StudiesP2.After]=true;Studies.Use(Prefs.Studies);SavePrefs();foreach(var x in prefSync)x();}
+  void DeskSwitch(bool on,string only=null){foreach(var w in desks)if(only==null||w.Switch==only)Prefs.Studies[w.Switch]=on;Studies.Use(Prefs.Studies);SavePrefs();foreach(var x in prefSync)x();}
   partial void DeskClose(){if(desks!=null)foreach(var w in desks){var x=w;CloseStudy("Operação em "+w.Trader.Chain,()=>x.Trader.Stop());}}
 
   // ---- Screen
@@ -108,7 +108,12 @@ namespace BNBIntelligence {
   internal static double[] Limits(NetProfile p){return new[]{p.MinLiq,p.MinVol,p.MinScore,p.MinCap,p.MaxCap,p.MinAge,p.MaxAge};}
   internal static NetProfile WithLimits(string name,double[] v){return new NetProfile{Name=name,MinLiq=v[0],MinVol=v[1],MinScore=v[2],MinCap=v[3],MaxCap=v[4],MinAge=v[5],MaxAge=v[6]};}
   internal string DeskSave(DeskWork w,NetRules next){
-   if(w.Old)return "A carteira anterior não compra mais, e as regras dela não mudam.";next.Scenario=NetRules.ScenarioOf(next.Start);string why=next.Flaw();if(why!=null)return "Revise os valores: "+why+".";try{Directory.CreateDirectory(Path.GetDirectoryName(w.RulesPath));Atomic(w.RulesPath,js.Serialize(next));}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return e.Message;}
+   if(w==null||w.Old)return "A carteira anterior não compra mais, e as regras dela não mudam.";
+   if(next==null||next.Chain!=w.Trader.Chain)return "As regras pertencem a outra rede.";
+   var current=w.Trader.Rules;if(w.Trader.Started&&next.Start!=current.Start)return "O saldo inicial já foi utilizado e não pode ser alterado.";
+   next.Scenario=NetRules.ScenarioOf(next.Start);string why=next.Flaw();if(why!=null)return "Revise os valores: "+why+".";
+   if(w.RulesFault==null&&next.Key()==current.Key())return null; // opening and saving unchanged must not clear the confirmations
+   try{Directory.CreateDirectory(Path.GetDirectoryName(w.RulesPath));Atomic(w.RulesPath,js.Serialize(next));}catch(Exception e){if(!(e is IOException||e is UnauthorizedAccessException))throw;return e.Message;}
    string before=w.Trader.Cohort;why=w.Trader.Change(next);if(why!=null)return why;w.RulesFault=null;if(w.Trader.Cohort!=before)DiagnosticsLog.Write("redes_regras","rede,antes,depois,regras",w.Trader.Chain,before,w.Trader.Cohort,next.Key());return null;
   }
 

@@ -67,11 +67,11 @@ namespace BNBIntelligence {
   }
   // The sign on the edge of the picture tells where the token trades: a check for a pool with migration confirmed in the contract, the diamond of BNB Chain for the others.
   // The ring is the progress of the launch curve, and appears only when the curve told it.
-  public static void Mark(Graphics g,Rectangle box,bool migrated,double? curve,Color under){
+  public static void Mark(Graphics g,Rectangle box,bool migrated,double? curve,Color under,string chain=Chains.Bsc){
    if(g==null)return;var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
    if(Fmt.Known(curve)){int d=Theme.S(3);var r=new Rectangle(box.X-d,box.Y-d,box.Width+2*d-1,box.Height+2*d-1);g.DrawEllipse(Theme.Pen(Theme.BorderStrong,20),r);float turn=(float)(360*Math.Max(0,Math.Min(100,curve.Value))/100);if(turn>0)g.DrawArc(Theme.Pen(Theme.Purple,20),r,-90,turn);}
    int s=Theme.S(15);var m=new Rectangle(box.Right-s+Theme.S(3),box.Bottom-s+Theme.S(2),s,s);g.FillEllipse(Theme.Brush(under),m);g.SmoothingMode=old;
-   if(migrated)Icons.Paint(g,"check",m.X+Theme.S(2),m.Y+Theme.S(2),11,Theme.Text);else Draw.Diamond(g,new Rectangle(m.X+Theme.S(2),m.Y+Theme.S(2),Theme.S(11),Theme.S(11)));
+   if(migrated)Icons.Paint(g,"check",m.X+Theme.S(2),m.Y+Theme.S(2),11,Theme.Text);else NetMarks.Paint(g,chain,new Rectangle(m.X+Theme.S(2),m.Y+Theme.S(2),Theme.S(11),Theme.S(11)));
   }
  }
 }

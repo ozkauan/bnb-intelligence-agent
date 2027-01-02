@@ -71,8 +71,8 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Fills,Front="P1-D",Title="Execução simulada com custos completos",Note="Refaz cada operação em um simulador à parte. Não muda o saldo e não faz consultas."},
    new StudySwitch{Key=FillsChain,Front="P1-D",Title="Reservas do pool para a execução simulada",Note="Lê as reservas na BNB Chain. Exige também o acesso experimental.",Asks=true},
    new StudySwitch{Key=Bsc,Front="P1-E",Title="Observação da BNB Chain",Note="A mesma coleta das outras redes, para comparar a cobertura.",Asks=true},
-   new StudySwitch{Key=Solana,Front="P1-E",Title="Observação da Solana",Note="Só coleta e mede. Não existe compra nesta rede.",Asks=true},
-   new StudySwitch{Key=Ethereum,Front="P1-E",Title="Observação da Ethereum",Note="Só coleta e mede. Não existe compra nesta rede.",Asks=true},
+   new StudySwitch{Key=Solana,Front="P1-E",Title="Observação da Solana",Note="Este estudo só coleta dados. O Auto Paper da rede controla as compras simuladas.",Asks=true},
+   new StudySwitch{Key=Ethereum,Front="P1-E",Title="Observação da Ethereum",Note="Este estudo só coleta dados. O Auto Paper da rede controla as compras simuladas.",Asks=true},
    new StudySwitch{Key=Forensic,Front="P1-F",Title="Sinais forenses experimentais",Note="Junta o que os outros estudos já leram. Não faz consultas."},
    new StudySwitch{Key=Families,Front="P1-F",Title="Famílias de contratos",Note="Lê o código dos contratos na BNB Chain. Exige também o acesso experimental.",Asks=true},
    new StudySwitch{Key=Models,Front="P1-G",Title="Modelos em observação",Note="Calcula previsões e registra o acerto. Nenhum modelo muda uma decisão."}};

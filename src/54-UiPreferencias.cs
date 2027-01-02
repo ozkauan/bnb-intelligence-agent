@@ -32,7 +32,13 @@ namespace BNBIntelligence {
    foreach(var p in Presets)p.Filter.Clean();if(!Presets.Any(p=>p.Name=="Todos"))Presets.Insert(0,FilterPreset.Defaults()[0]);
    return this;
   }
-  static List<string> Addresses(List<string> list){return (list??new List<string>()).Where(PublicApi.IsAddress).Select(x=>x.ToLowerInvariant()).Distinct().Take(500).ToList();}
+  static List<string> Addresses(List<string> list){return (list??new List<string>()).Select(PrefAddress).Where(x=>x!=null).Distinct(StringComparer.Ordinal).Take(500).ToList();}
+  static string PrefAddress(string key){
+   if(string.IsNullOrEmpty(key))return null;
+   if(PublicApi.IsAddress(key))return key.ToLowerInvariant();
+   var p=key.Split('|');if(p.Length!=4||!StudiesP2.Networks.Contains(p[0]))return null;
+   try{return new AssetKey(p[1],p[2],p[3],p[0]).ToString();}catch(ArgumentException){return null;}
+  }
   public static bool Flip(List<string> list,string address){string a=address.ToLowerInvariant();if(list.Remove(a))return false;list.Add(a);return true;}
  }
 

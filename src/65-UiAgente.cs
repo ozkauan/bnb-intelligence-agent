@@ -125,7 +125,7 @@ namespace BNBIntelligence {
   }
  }
 
- public sealed class AgentEvent {public DateTime Time;public string Text,Symbol,Address,Icon,Detail;public Color Tint;}
+ public sealed class AgentEvent {public string Chain=Chains.Bsc;public DateTime Time;public string Text,Symbol,Address,Icon,Detail;public Color Tint;}
  public sealed class Timeline:Surface {
   readonly Scroller scroll;readonly Func<IList<AgentEvent>> source;public Action<string> Open;public string Title="Linha do tempo de decisões";public Predicate<AgentEvent> Only;public bool Bare;public string EmptyText="Nenhum evento registrado nesta sessão.";
   public Timeline(Func<IList<AgentEvent>> rows){source=rows;Dock=DockStyle.Fill;scroll=new Scroller(this);}

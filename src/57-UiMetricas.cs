@@ -10,10 +10,11 @@ namespace BNBIntelligence {
 
  // What the lists show about one token. The token object belongs to the engine; nothing here writes to it.
  public sealed class TokenView {
+  public AssetKey Market;public TokenView InScope(AssetKey k){var v=(TokenView)MemberwiseClone();v.Market=k;v.Key=k.ToString();return v;}
   public Token T;public string Key,Address,Reason="",Strategy;public AgentState State;public bool Favorite,Followed,Tracked;
   public DateTime FlashUntil;public bool FlashUp,Gone;
   public string Symbol{get{return string.IsNullOrWhiteSpace(T.Symbol)?"Sem ticker":T.Symbol.Trim();}}
-  public string Name{get{return (T.Name??"").Trim();}}
+  public string Name{get{return (Market==null?"":NetScope.Title(Market.Chain)+" · ")+(T.Name??"").Trim();}}
   public static string Label(AgentState s){
    switch(s){case AgentState.Bought:return "Comprado";case AgentState.Queued:return "Em fila";case AgentState.Watching:return "Em observação";case AgentState.Eligible:return "Elegível";case AgentState.Suspect:return "Liquidez suspeita";case AgentState.WaitingAudit:return "Aguardando auditoria";case AgentState.MissingData:return "Dados insuficientes";case AgentState.Rejected:return "Rejeitado";default:return "Sem avaliação";}
   }

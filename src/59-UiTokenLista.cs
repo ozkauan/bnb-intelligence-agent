@@ -31,7 +31,7 @@ namespace BNBIntelligence {
    Measure();var g=e.Graphics;g.Clear(BackColor);PaintedCards=0;var p=prefs();
    if(Rows.Count==0){if(Loading)Skeleton(g);else Empty(g);return;}
    int h=CardHeight;for(int i=scroll.Offset/h;i<Rows.Count&&i*h<scroll.Offset+Height;i++){var box=CardBox(i);if(!e.ClipRectangle.IntersectsWith(box))continue;var v=Rows[i];
-    TokenCard.Render(g,v,box,p.Density,p.Metrics,v.Address==Selected,HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal),HotId,null,host);PaintedCards++;}
+    TokenCard.Render(g,v,box,p.Density,p.Metrics,(v.Market==null?v.Address:v.Key)==Selected,HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal),HotId,null,host);PaintedCards++;}
    scroll.Paint(g);if(Focused&&ShowFocusCues)Draw.Ring(g,ClientRectangle,4);
   }
   void Empty(Graphics g){int w=Math.Min(Width-Theme.S(32),Theme.S(280)),x=(Width-w)/2,y=Math.Max(Theme.S(24),Height/4);Icons.Paint(g,"radar",(Width-Theme.S(22))/2,y,22,Theme.BorderStrong);int th=Draw.WrapHeight(EmptyText,Theme.Ui(12.5),w);
@@ -54,7 +54,7 @@ namespace BNBIntelligence {
   protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button!=MouseButtons.Left)return;int i=(e.Y+scroll.Offset)/CardHeight;var h=Find(e.Location);if(h!=null&&i<Rows.Count&&!h.Id.EndsWith("|ca",StringComparison.Ordinal)&&!h.Id.EndsWith("|star",StringComparison.Ordinal)&&!h.Id.EndsWith("|menu",StringComparison.Ordinal)&&!h.Id.EndsWith("|open",StringComparison.Ordinal))host.OpenToken(Rows[i]);}
   protected override bool IsInputKey(Keys k){return k==Keys.Up||k==Keys.Down||k==Keys.Home||k==Keys.End||base.IsInputKey(k);}
   protected override void OnKeyDown(KeyEventArgs e){
-   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>v.Address==Selected);
+   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>(v.Market==null?v.Address:v.Key)==Selected);
    if(e.KeyCode==Keys.Enter){if(i>=0)host.OpenToken(Rows[i]);return;}
    if(e.KeyCode==Keys.Down)i++;else if(e.KeyCode==Keys.Up)i=Math.Max(0,i-1);else if(e.KeyCode==Keys.Home)i=0;else if(e.KeyCode==Keys.End)i=Rows.Count-1;else return;
    i=Math.Max(0,Math.Min(Rows.Count-1,i));host.Pick(Rows[i]);Reveal(Rows[i].Key);e.Handled=true;
@@ -66,7 +66,7 @@ namespace BNBIntelligence {
  // Order of a list that can be frozen: values keep updating, but no token changes place under the mouse.
  public static class FrozenOrder {
   public static List<TokenView> Apply(List<TokenView> shown,List<TokenView> target,bool frozen,out int waiting){
-   waiting=0;if(!frozen||shown.Count==0)return target;var fresh=target.ToDictionary(v=>v.Key);
+   waiting=0;if(!frozen||shown.Count==0||shown.Any(v=>v.Market==null?NetScope.Shown!=Chains.Bsc:NetScope.Shown==Chains.Bsc||!NetScope.Has(v.Market.Chain)))return target;var fresh=target.ToDictionary(v=>v.Key);
    var result=new List<TokenView>(shown.Count);foreach(var old in shown){TokenView v;if(fresh.TryGetValue(old.Key,out v)){result.Add(v);fresh.Remove(old.Key);}else{old.Gone=true;result.Add(old);}}
    waiting=fresh.Count;return result;
   }
@@ -110,7 +110,7 @@ namespace BNBIntelligence {
   // Called with the views of every token. force = the person asked for a new order.
   public void Load(List<TokenView> views){all=views;Refresh(false);}
   internal void Refresh(bool force){
-   string q=Search.Text.Trim();var target=TokenOrder.Sort(all.Where(v=>TokenViews.Match(prefs.View,v)&&(q.Length==0||v.T.Pair!=null&&v.T.Pair.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||MainForm.MatchesSearch(v.T,q))&&prefs.Filter.Pass(v)),prefs.Sort,prefs.Ascending).ToList();
+   string q=Search.Text.Trim();var target=TokenOrder.Sort(all.Where(v=>TokenViews.Match(prefs.View,v)&&MainForm.Searched(v,q)&&prefs.Filter.Pass(v)),prefs.Sort,prefs.Ascending).ToList();
    List.Loading=host.FirstLoad;List.EmptyText=host.Offline!=null?host.Offline:q.Length>0||prefs.Filter.Active>0?"Nenhum token passa na busca e nos filtros desta coluna.":TokenViews.Empty(prefs.View);
    List.Selected=host.SelectedAddress;List.Set(FrozenOrder.Apply(List.Rows,target,!force&&Frozen,out waiting));head.Invalidate();
   }
