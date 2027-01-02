@@ -15,7 +15,7 @@ namespace BNBIntelligence {
    new StudySwitch{Key=Solana,Front="P2",Title="Operar na Solana (simulado)",Note="Scanner, auditoria, compras e vendas simuladas, com carteira própria. Desligar para as compras; as posições abertas seguem até a saída.",Asks=true},
    new StudySwitch{Key=Ethereum,Front="P2",Title="Operar na Ethereum (simulado)",Note="Scanner, auditoria, compras e vendas simuladas, com carteira própria. Desligar para as compras; as posições abertas seguem até a saída.",Asks=true},
    new StudySwitch{Key=Review,Front="P2",Title="Análise pós-operação",Note="Registra os motivos, os acertos e os erros de cada operação simulada, nas três redes. Não faz consultas.",Default=true},
-   new StudySwitch{Key=After,Front="P2",Title="Preço depois da venda e das rejeitadas",Note="Segue por até 24 horas o que foi vendido ou rejeitado, com a sobra da cota. Liga junto com a rede no botão da tela Redes.",Asks=true},
+   new StudySwitch{Key=After,Front="P2",Title="Preço depois da venda e das rejeitadas",Note="Segue por até 24 horas o que foi vendido ou rejeitado, com a sobra da cota. Opção geral, independente do Auto Paper.",Asks=true},
    new StudySwitch{Key=Ideas,Front="P2",Title="Hipóteses de melhoria",Note="Testa alternativas ao lado da regra em vigor. Nunca muda uma regra. Não faz consultas."}};
   internal static readonly StudySwitch[] Hidden={new StudySwitch{Key=Positions,Front="P2-A",Title="Preço das posições das redes",Note="Cotações das posições simuladas abertas.",Asks=true,Default=true}};
   public static string Operate(string chain){if(chain==Chains.Solana)return Solana;if(chain==Chains.Ethereum)return Ethereum;throw new ArgumentException("esta rede nao opera no ciclo novo: "+chain);}

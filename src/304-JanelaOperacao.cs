@@ -42,7 +42,7 @@ namespace BNBIntelligence {
   bool Free(ref Task t,DeskWork w){
    if(t==null)return true;if(!t.IsCompleted)return false;if(t.IsFaulted){var e=t.Exception.GetBaseException();w.Faults++;w.Error=e.GetType().Name;if(w.Faults<=5||w.Faults%100==0)Crash("Operação em "+Chains.Find(w.Trader.Chain).Name,e);}else w.Error=null;t=null;return true;
   }
-  void DeskSwitch(bool on,string only=null){foreach(var w in desks)if(only==null||w.Switch==only)Prefs.Studies[w.Switch]=on;if(on)Prefs.Studies[StudiesP2.After]=true;Studies.Use(Prefs.Studies);SavePrefs();foreach(var x in prefSync)x();}
+  void DeskSwitch(bool on,string only=null){foreach(var w in desks)if(only==null||w.Switch==only)Prefs.Studies[w.Switch]=on;Studies.Use(Prefs.Studies);SavePrefs();foreach(var x in prefSync)x();}
   partial void DeskClose(){if(desks!=null)foreach(var w in desks){var x=w;CloseStudy("Operação em "+w.Trader.Chain,()=>x.Trader.Stop());}}
 
   // ---- Screen

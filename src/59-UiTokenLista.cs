@@ -31,7 +31,7 @@ namespace BNBIntelligence {
    Measure();var g=e.Graphics;g.Clear(BackColor);PaintedCards=0;var p=prefs();
    if(Rows.Count==0){if(Loading)Skeleton(g);else Empty(g);return;}
    int h=CardHeight;for(int i=scroll.Offset/h;i<Rows.Count&&i*h<scroll.Offset+Height;i++){var box=CardBox(i);if(!e.ClipRectangle.IntersectsWith(box))continue;var v=Rows[i];
-    TokenCard.Render(g,v,box,p.Density,p.Metrics,v.Address==Selected,HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal),HotId,null,host);PaintedCards++;}
+    TokenCard.Render(g,v,box,p.Density,p.Metrics,(v.Market==null?v.Address:v.Key)==Selected,HotId!=null&&HotId.StartsWith(v.Key,StringComparison.Ordinal),HotId,null,host);PaintedCards++;}
    scroll.Paint(g);if(Focused&&ShowFocusCues)Draw.Ring(g,ClientRectangle,4);
   }
   void Empty(Graphics g){int w=Math.Min(Width-Theme.S(32),Theme.S(280)),x=(Width-w)/2,y=Math.Max(Theme.S(24),Height/4);Icons.Paint(g,"radar",(Width-Theme.S(22))/2,y,22,Theme.BorderStrong);int th=Draw.WrapHeight(EmptyText,Theme.Ui(12.5),w);
@@ -54,7 +54,7 @@ namespace BNBIntelligence {
   protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button!=MouseButtons.Left)return;int i=(e.Y+scroll.Offset)/CardHeight;var h=Find(e.Location);if(h!=null&&i<Rows.Count&&!h.Id.EndsWith("|ca",StringComparison.Ordinal)&&!h.Id.EndsWith("|star",StringComparison.Ordinal)&&!h.Id.EndsWith("|menu",StringComparison.Ordinal)&&!h.Id.EndsWith("|open",StringComparison.Ordinal))host.OpenToken(Rows[i]);}
   protected override bool IsInputKey(Keys k){return k==Keys.Up||k==Keys.Down||k==Keys.Home||k==Keys.End||base.IsInputKey(k);}
   protected override void OnKeyDown(KeyEventArgs e){
-   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>v.Address==Selected);
+   base.OnKeyDown(e);if(Rows.Count==0)return;int i=Rows.FindIndex(v=>(v.Market==null?v.Address:v.Key)==Selected);
    if(e.KeyCode==Keys.Enter){if(i>=0)host.OpenToken(Rows[i]);return;}
    if(e.KeyCode==Keys.Down)i++;else if(e.KeyCode==Keys.Up)i=Math.Max(0,i-1);else if(e.KeyCode==Keys.Home)i=0;else if(e.KeyCode==Keys.End)i=Rows.Count-1;else return;
    i=Math.Max(0,Math.Min(Rows.Count-1,i));host.Pick(Rows[i]);Reveal(Rows[i].Key);e.Handled=true;

@@ -4,6 +4,8 @@ Atualizado em 02/01/2027. Resume causa e correção. A prova completa está no r
 
 ## Conhecidos e ainda abertos
 
+- **P2.1 em revisão, 02/01/2027.** A seleção de redes substituía o Pulse e as preferências por grades, o cabeçalho permanecia na BNB e o cartão somava livros anteriores. Correções e limites no [relatório](../../REVISAO-P21.md).
+
 | Defeito ou limite | Onde afeta | Situação |
 |---|---|---|
 | Venda atrasada em queda rápida: mediana simulada de cerca de 26 s na 524 e 20 s com a regra da 521. A causa principal é a cópia guardada pelo DEX Screener. A espera por ordem incerta soma cerca de 6 s | 521 e 524. A espera é só da 524 | Sem correção no motor. Alternativa medida no PR 24 |

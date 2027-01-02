@@ -94,10 +94,10 @@ namespace BNBIntelligence {
    discoverPages=new Sections(new[]{"Radar completo","Axiom / Brave","Outras redes"},Stack(Frame(radar),bar),axiom,BuildNetworks());discoverPages.Changed=i=>RenderRadar();return Stack(discoverPages,Page("Scanner",null,new Control[]{look,RefreshButton(),PanelButton()},true));
   }
   void RenderRadar(bool force=false){
-   if(radar==null||!Showing("Descobrir")||discoverPages.Index!=0)return;string q=search.Text.Trim();double min=(double)minL.Value;IEnumerable<TokenView> rows=shownViews.Where(v=>Searched(v,q)&&(min==0||(v.T.Liquidity??0)>=min));
-   if(poolFilter.SelectedIndex!=1)rows=rows.Where(v=>poolFilter.SelectedIndex==0?PoolIdentity.Executable(v.T):PoolIdentity.Kind(v.T)==Convert.ToString(poolFilter.SelectedItem));
+   if(radar==null||!Showing("Descobrir")||discoverPages.Index!=0)return;string q=search.Text.Trim();double min=(double)minL.Value;var scoped=ScopeTokens();IEnumerable<TokenView> rows=scoped.Where(v=>Searched(v,q)&&(min==0||(v.T.Liquidity??0)>=min));
+   if(poolFilter.SelectedIndex!=1)rows=rows.Where(v=>poolFilter.SelectedIndex==0?(Remote(v)?v.T.Price>0&&v.T.Liquidity>0:PoolIdentity.Executable(v.T)):PoolIdentity.Kind(v.T)==Convert.ToString(poolFilter.SelectedItem));
    if(migrationFilter.SelectedIndex!=0)rows=rows.Where(v=>migrationFilter.SelectedIndex==1?v.T.FreshMigration&&v.T.Migrated==true:migrationFilter.SelectedIndex==2?v.T.FreshMigration&&v.T.Migrated==false:!v.T.FreshMigration||!v.T.Migrated.HasValue);
-   FillTable(radar,rows,force);radarCount.Text=radar.Rows.Count+" de "+shownViews.Count+" tokens";
+   FillTable(radar,rows,force);radarCount.Text=radar.Rows.Count+" de "+scoped.Count+" tokens";
   }
   Control BuildNetworks(){
    var term=new TextField(230,"Nome ou ticker","search");term.Text="meme";var market=G("Rede","Token","Preço","Liquidez","Vol. 5m","5m","DEX","Contrato","Pool").Right(2,3,4,5);market.Empty="Busque um nome para comparar pares em BSC, Ethereum, Base e Solana.";var msg=L("Só leitura, sem auditoria de contrato nesta aba.");Panel body=new Panel{BackColor=Theme.Bg};

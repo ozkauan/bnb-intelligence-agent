@@ -28,7 +28,7 @@ namespace BNBIntelligence {
   public string Label(string scope){if(scope==Everything)return "Todas as redes";if(scope.StartsWith(Network,StringComparison.Ordinal))return "Rede "+Chains.Find(scope.Substring(Network.Length)).Name;var p=Purses.First(x=>x.Key==scope);return "Carteira "+(p.Name.StartsWith("Carteira ",StringComparison.Ordinal)?p.Name.Substring(9):p.Name);}
   CardPurse[] Of(string scope){return scope==Everything?Purses.Where(Counted).ToArray():scope.StartsWith(Network,StringComparison.Ordinal)?Purses.Where(p=>p.Chain==scope.Substring(Network.Length)&&Counted(p)).ToArray():Purses.Where(p=>p.Key==scope).ToArray();}
   // The pages of the networks add the wallets that the agent uses. The old ones of BNB are experiments apart.
-  static bool Counted(CardPurse p){return p.Chain!=Chains.Bsc||p.Agent;}
+  static bool Counted(CardPurse p){return p.Agent;}
   public bool OnScreen{get{return Span=="Tela"&&Screen!=null;}}
   public DateTime First{get{var d=Day.Date;return Span=="Dia"?d:Span=="Semana"?d.AddDays(-(((int)d.DayOfWeek+6)%7)):Span=="Mês"?new DateTime(d.Year,d.Month,1):DateTime.MinValue;}}
   public DateTime Last{get{var f=First;return Span=="Dia"?f:Span=="Semana"?f.AddDays(6):Span=="Mês"?f.AddMonths(1).AddDays(-1):DateTime.MaxValue;}}

@@ -19,7 +19,7 @@ namespace BNBIntelligence {
    funnelGrid=G("Perfil","Radar","Mercado","Contrato","RPC","Gráfico","Transferências","Setup e custo","2ª cotação","Carteira","Fila").Widths(130).Right(1,2,3,4,5,6,7,8,9,10);funnelBlocks=G("Perfil","Primeiro bloqueio","Tokens").Widths(90,280,50).Right(2);funnelSummary=L("");limitSummary=L("");
    var funnel=new Deck(true,8);funnel.Add(Frame(funnelGrid),1,120).Add(Frame(funnelBlocks),1.4,140);
    var profiles=Stack(funnel,Strip(B("Limites por perfil",ConfigureProfiles,Tone.Quiet,"sliders-horizontal"),B("Atualizar",RenderFunnel,Tone.Quiet,"refresh-cw"),funnelSummary),Strip(limitSummary));
-   agentPages=new Sections(new[]{"Central","Funil do ciclo","Limites e custos","Etapas por perfil"},agentPage,BuildCycleFunnel(),Frame(BuildLimits()),profiles);funnelGrid.Fixed=true;agentPages.Changed=i=>{RenderFunnel();RenderAgent();};RefreshProfileLimits();return Stack(agentPages,Page("Agente",null,new Control[]{new Picker(strategyMode,210,"Modo"),new NumberField(amount,150,"US$","Entrada"),new SegmentBar(quick.ToArray())},true));
+   agentPages=new Sections(new[]{"Central","Funil do ciclo","Limites e custos","Etapas por perfil"},agentPage,BuildCycleFunnel(),Frame(BuildLimits()),profiles);funnelGrid.Fixed=true;agentPages.Changed=i=>{RenderFunnel();RenderAgent();};RefreshProfileLimits();return Stack(agentPages,Page("Agente",null,new Control[]{Note("Carteira do agente"),new NumberField(amount,150,"US$","Entrada"),new SegmentBar(quick.ToArray())},true));
   }
   Control BuildLimits(){
    var list=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=true,AutoScroll=true,Padding=Theme.Pad(Theme.Gutter,8,12,12),BackColor=Theme.Panel};Theme.DarkScroll(list);
