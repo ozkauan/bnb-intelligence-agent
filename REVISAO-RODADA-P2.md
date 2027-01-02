@@ -195,7 +195,7 @@ Medidos nas seis horas com as três redes ligadas e dados reais, no Linux. O Win
 | Memória | 184 MB com 20 minutos, 251 MB com 4 horas e 265 MB no fim. Maior valor: 277 MB |
 | Processador | 4,4% de um núcleo em média, 5,9% no pior momento |
 | Maior espera da janela | 0,42 s |
-| Disco | 94 MB em seis horas. Perto de 5 MB são das redes novas, 4 MB da análise nova da BNB, e o resto é registro que já existia. Boa parte ainda não tinha sido compactada, porque o programa compacta aos poucos |
+| Disco | 94 MB em seis horas. São 5,4 MB das redes novas, 4,6 MB da análise nova da BNB, e o resto é registro que já existia. Boa parte ainda não tinha sido compactada, porque o programa compacta aos poucos |
 | Limite de armazenamento | O Kauan define. Vale para a pasta inteira, com aviso antes |
 
 A memória sobe devagar, perto de 10 MB por hora no fim do teste. Uma medição de 21 minutos, com os mesmos dados, mostrou o que mais ocupa: as leituras guardadas para o replay da BNB e os textos delas. Isso já existe na 529 e tem teto de 3.000 ciclos, perto de um dia neste ritmo. As leituras das redes novas também têm teto, por mercado. **Depois do teto a memória deve parar de subir, mas isso é conta, e não medida.** Falta ver um dia inteiro.
@@ -405,7 +405,7 @@ As quatro vendas da Solana, com a conta refeita à mão: 300 − 4 × 5 + 3,8855
 | Nó 1 da Ethereum | 1.161 | 0 | 0 | 1 min 02 s |
 | Nó da BNB | 830 | 0 | 0 | |
 | GoPlus, três redes | 572 | 0 | 0 | |
-| GeckoTerminal, só BNB | 262 pela rede | 78 | 0 | 8 min |
+| GeckoTerminal, só BNB | 242 pela rede | 58 | 0 | 8 min |
 
 O nó 1 da Solana recusou 2% das consultas e voltou sempre em minutos. Antes da correção ele ficava até uma hora de fora. O DEX Screener ficou em 36 consultas por minuto em média, com pico de 43, e não recusou nenhuma. A GeckoTerminal divide a cota com outros programas do mesmo endereço da nuvem.
 
