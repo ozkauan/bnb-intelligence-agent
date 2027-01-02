@@ -1,6 +1,6 @@
 # Fontes de dados
 
-Atualizado em 01/01/2027. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
+Atualizado em 02/01/2027. Limites e preços mudam: confira a página oficial antes de decidir. Preços e links de cada fonte estão no [ROADMAP](../../ROADMAP.md#fontes-de-dados-e-custo).
 
 ## Em uso
 
@@ -67,7 +67,7 @@ Vistos em 12/2026. Os da Ethereum vêm de um [teste de terceiros](https://chains
 
 | Nó | Limite | O que o programa usa |
 |---|---|---|
-| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção. `getTokenAccountsByOwner` em lote foi recusado com 429, e `getMultipleAccounts` não | Até 60 pedidos por minuto |
+| Solana, público oficial | [100 pedidos em 10 s, e 40 do mesmo método](https://solana.com/docs/references/clusters). Não é feito para produção. `getTokenAccountsByOwner` em lote foi recusado com 429, e `getMultipleAccounts` não | Até 60 pedidos por minuto. Em 01/01/2027 os cabeçalhos mostraram cota por método a cada 10 s: 10 de `getProgramAccounts` e de `getSignaturesForAddress`, 50 de `getMultipleAccounts`. Recusou com cota sobrando e pediu 10 s. É o único gratuito que lista os donos de um token |
 | `ethereum-rpc.publicnode.com` | Não publica. Respondeu 10 perguntas por pedido e milhares de blocos de eventos | Até 60 pedidos por minuto, 20 perguntas e 300 blocos |
 | `eth.drpc.org` | 3 perguntas por pedido e 100 blocos de eventos | Até 30 pedidos por minuto |
 | `rpc.flashbots.net` | 200 `eth_call` em 5 minutos | Só reserva, até 4 pedidos por minuto |
@@ -88,7 +88,7 @@ Conferidos em 30/12/2026 e usados só pela execução simulada. A tabela com fai
 
 ## Proteções existentes
 
-Pausa compartilhada após HTTP 429, com respeito ao `Retry-After`. Pausa após falhas seguidas no Honeypot.is. Orçamento próprio para a GeckoTerminal, com prioridade para o que importa. Evidência vence: 2 minutos para cotação e 5 para auditoria.
+Pausa compartilhada após HTTP 429, com respeito ao `Retry-After`. Nas redes novas, um nó que diz o prazo volta em um a cinco minutos, e nunca antes do que pediu. Os outros chegam a uma hora. Pausa após falhas seguidas no Honeypot.is. Orçamento próprio para a GeckoTerminal, com prioridade para o que importa. Evidência vence: 2 minutos para cotação e 5 para auditoria.
 
 ## Se precisar de reserva para `eth_getLogs`
 

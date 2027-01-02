@@ -1,6 +1,6 @@
 # Rodada P2: BNB, Solana e Ethereum ao mesmo tempo em Paper Mode
 
-Atualizado em 01/01/2027. Relatório único da rodada, para a revisão. O detalhe de cada frente está no relatório dela. **Só Paper Mode. Sem merge, publicação, instalação ou número de build.**
+Atualizado em 02/01/2027. Relatório único da rodada, para a revisão. O detalhe de cada frente está no relatório dela. **Só Paper Mode. Sem merge, publicação, instalação ou número de build.**
 
 ## Resumo
 
@@ -8,7 +8,8 @@ Atualizado em 01/01/2027. Relatório único da rodada, para a revisão. O detalh
 - **As redes novas vêm desligadas**, e cada uma liga e desliga sozinha.
 - **O documento completo da rodada chegou em 01/01/2027.** A versão anterior deste relatório dizia que as instruções originais não tinham chegado. Isso está corrigido: a seção 18 compara cada exigência com o código.
 - **Nada aqui prova lucro.** A rodada entrega a operação e o registro. A resposta depende de semanas de amostra.
-- **A Solana compra e vende sozinha com dados reais.** A Ethereum procura, pesa e recusa, mas ainda não comprou pelas regras de verdade. O motivo está na seção 6, e nenhuma regra foi afrouxada.
+- **Seis horas seguidas com dados reais, sem interrupção.** A BNB fechou um ciclo e a Solana quatro, todos com perda pequena. A Ethereum viu 55 ativos e não comprou. Os motivos estão nas seções 6 e 19, e nenhuma regra foi afrouxada.
+- **Os testes longos acharam dois defeitos que a suíte não mostrava.** Os dois foram corrigidos antes das seis horas.
 - **A BNB não mudou:** decisões idênticas às da 529 em 84.076 linhas. A única mudança dentro do motor dela é uma opção nova, desligada.
 
 ## 1. Arquitetura
@@ -36,7 +37,12 @@ Tudo está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66)
 |---|---|---|
 | Primeira entrega | `9b24506` | Revisão independente achou nove defeitos |
 | Correções | `a7af5e3` e `9a8ad76` | `9a8ad76` aprovado tecnicamente em 31/12/2026 |
-| Documento completo | De `ff3cd90` ao topo do PR | Precisa de nova revisão. A aprovação de `9a8ad76` não vale para ela |
+| Documento completo | De `ff3cd90` a `9e3282f` | Revisão independente achou quatro defeitos pequenos e um risco |
+| Correções e leitura dividida da Solana | `8102bd7` e `0f015ed` | `0f015ed` aprovado tecnicamente em 01/01/2027. O primeiro teste longo rodou com ele, por 2 h 33, e achou um defeito |
+| Preço depois da venda | `b2a2ccb` e `a820ce6` | `a820ce6` aprovado tecnicamente em 01/01/2027. O segundo teste longo rodou com ele, por 2 h 31, e achou outro defeito |
+| Espera do nó da Solana | `ce732e9` | **Aprovado tecnicamente** pelo revisor em 01/01/2027, na versão `5e468a1`. O teste de seis horas recomeçou do zero com esse código |
+| Teste das saídas que falhava às vezes | `5e468a1` | Só teste. O programa é o mesmo de `ce732e9` |
+| Resultado das seis horas | O topo do PR | Só documentos |
 
 Os PRs 62, 64 e 65 entraram na branch do PR 66, e não na `main`. O PR 63, das hipóteses, foi encerrado sem merge próprio, porque o conteúdo dele já está no PR 66.
 
@@ -93,6 +99,7 @@ Todas as fontes são públicas, gratuitas e sem conta. Nenhuma chave existe no c
 - **O nó próprio fica cifrado pelo Windows** para aquele usuário. O endereço não aparece em tela, registro, ZIP ou relatório: em todo lugar ele é "nó próprio".
 - **A escolha é por saúde:** identidade da rede, atraso do bloco, pausa que cresce com variação e volta gradual. Um método recusado não pausa o nó inteiro.
 - **A falha constante da Solana na 529 tinha uma causa só:** um pedido com duas buscas por dono no mesmo lote, que o nó público recusa em qualquer ritmo. Não era excesso de uso.
+- **Os nós gratuitos não são iguais.** O segundo da Solana só aceita dez contas por pedido, e por isso a leitura é dividida, sem separar as três contas de um mesmo mercado. O terceiro da Solana não pôde ser provado: a conexão caiu em todas as tentativas feitas do ambiente de teste.
 - **A telemetria tem uma linha por fonte**, com rede, operador e quem perguntou.
 
 ## 5. DEXs suportadas
@@ -128,7 +135,7 @@ Uma reprovação recusa, uma dúvida espera, e só tudo provado aprova. A Solana
 
 - **Defeito achado e corrigido:** a primeira versão das regras não lia listas, espera nem limites que o dono controla na Ethereum. As regras agora são S2, e as amostras da S1 não se misturam.
 - **Renúncia ou trava não bastam:** cada uma é só uma das 16 verificações.
-- **Por que a Ethereum não compra:** em 17 mercados reais, 6 eram de um formato sem leitura, 3 davam poderes perigosos ao dono, e **os 8 que chegaram à liquidez reprovaram, porque o dono podia retirar tudo.** É um fato lido na cadeia, e a regra não foi afrouxada.
+- **Por que a Ethereum não compra:** em 17 mercados reais, 6 eram de um formato sem leitura, 3 davam poderes perigosos ao dono, e **os 8 que chegaram à liquidez reprovaram, porque o dono podia retirar tudo.** É um fato lido na cadeia, e a regra não foi afrouxada. Nas seis horas com dados reais, a maioria parou antes, nos filtros de mercado, e os dois auditados foram recusados. A contagem por filtro está na [seção 19](#19-dados-sintéticos-replays-e-rede-real).
 - **Nenhum indicador experimental tem precisão medida.** Os do lançamento na Solana nunca foram vistos em um token real.
 
 ## 7. Custos e viabilidade por tamanho
@@ -169,24 +176,31 @@ Com pouco dinheiro pesa a taxa fixa, e com muito pesa o impacto. **Seis mercados
 | Verificação | Resultado |
 |---|---|
 | Decisões do motor contra a 529 | Idênticas, 84.076 linhas, no Linux e no Windows |
-| Suíte completa no Windows, `9e3282f` | 383.630 verificações, sem falhas |
-| Atualizador no Windows, `9e3282f` | 3.085 verificações, sem falhas. Inclui a passagem da 529 para esta versão, queda no meio da escrita e disco cheio |
-| Suíte completa no Linux, `9786dbe` | 380.747 verificações, sem falhas |
+| Suíte completa no Windows, `5e468a1` | 383.730 verificações, sem falhas |
+| Atualizador no Windows, `5e468a1` | 3.085 verificações, sem falhas. Inclui a passagem da 529 para esta versão, queda no meio da escrita e disco cheio |
+| Suíte completa no Linux, `ce732e9` | 384.436 verificações, sem falhas |
 | Tamanho do programa | 3,55 MB de código, 1,16 MB comprimido. O limite do atualizador instalado é 16 MiB |
 | Telas | Conferidas em imagem a 1366 e 1920, uma por rede e no total |
 
-O resultado do commit final está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66).
+Depois de `5e468a1` só documentos mudaram. O resultado do topo está no [PR 66](https://github.com/ozkauan/bnb-intelligence-agent/pull/66).
 
-**Testes antigos que mudaram nesta etapa, com motivo:** `p2 controle reabrir` compara com tolerância, porque um número lido de volta do arquivo pode mudar no último dígito. `p0 conjunto` confere as quatro frentes do P0, e não conta mais relatórios, porque agora existe um a mais. Nenhum teste foi apagado ou pulado.
+**Testes antigos que mudaram nesta etapa, com motivo:** `p2 controle reabrir` compara com tolerância, porque um número lido de volta do arquivo pode mudar no último dígito. `p0 conjunto` confere as quatro frentes do P0, e não conta mais relatórios, porque agora existe um a mais. `p2 seguranca natureza e filtros` falhava entre 22h e 24h UTC, porque o dia vira no meio dele e o programa grava um arquivo por dia. Agora ele lê os dois. `p1.1 saidas evidencias` falhou uma vez no Windows, e o revisor repetiu a falha em 3 de 80 vezes com o computador carregado. O registro da queda estava certo. O teste exigia que ele fosse o último, e às vezes a conferência do custo chegava depois. Agora ele exige a queda uma vez só, e o custo em seguida. Nenhum teste foi apagado ou pulado.
 
 ## 9. Recursos e armazenamento
 
+Medidos nas seis horas com as três redes ligadas e dados reais, no Linux. O Windows ainda precisa ser medido no computador do Kauan.
+
 | Medida | Resultado |
 |---|---|
-| Memória, três redes ligadas | 140 a 150 MB nos ensaios |
-| Processador | Cerca de 2% de um núcleo |
-| Maior espera da janela | 0,22 s |
+| Memória | 184 MB com 20 minutos, 251 MB com 4 horas e 265 MB no fim. Maior valor: 277 MB |
+| Processador | 4,4% de um núcleo em média, 5,9% no pior momento |
+| Maior espera da janela | 0,42 s |
+| Disco | 94 MB em seis horas. Perto de 5 MB são das redes novas, 4 MB da análise nova da BNB, e o resto é registro que já existia. Boa parte ainda não tinha sido compactada, porque o programa compacta aos poucos |
 | Limite de armazenamento | O Kauan define. Vale para a pasta inteira, com aviso antes |
+
+A memória sobe devagar, perto de 10 MB por hora no fim do teste. Uma medição de 21 minutos, com os mesmos dados, mostrou o que mais ocupa: as leituras guardadas para o replay da BNB e os textos delas. Isso já existe na 529 e tem teto de 3.000 ciclos, perto de um dia neste ritmo. As leituras das redes novas também têm teto, por mercado. **Depois do teto a memória deve parar de subir, mas isso é conta, e não medida.** Falta ver um dia inteiro.
+
+O uso do processador sobe porque dois arquivos da BNB crescem e são regravados inteiros, `shadow-v57.json` e a carteira. Já era assim na 529.
 
 O ritmo do disco aparece em Redes, Análise, Relatórios, "Armazenamento", por rede.
 
@@ -207,9 +221,10 @@ Com as redes desligadas, o que muda para quem só usa a BNB: o registro da volta
 
 ## 11. Limitações conhecidas
 
-- **Nós públicos e gratuitos**, sem garantia. Horas de uso não dizem como se comportam em dias.
+- **Nós públicos e gratuitos**, sem garantia. Seis horas não dizem como se comportam em dias. **Na Solana, só um nó gratuito lista os donos de um token.** Quando ele recusa, as compras esperam minutos. Um nó próprio resolve.
 - **Ethereum:** só pools da Uniswap, e tokens com até cerca de 33 horas, porque o nó gratuito não entrega eventos mais antigos. **É possível que fique dias sem comprar.**
 - **V4:** todos os pools dividem um contrato, e a cadeia não prova que um deles ficou vazio.
+- **DEX Screener:** recusou duas vezes com HTTP 429 no primeiro teste longo, com cerca de 20 consultas por minuto, e nenhuma nas seis horas. Com `filas_saida` desligada, uma recusa dessas deixa a BNB sem preço por cerca de um minuto, como já acontece na 529.
 - **BNB:** o preço continua com a granularidade do DEX Screener, de 30 s ou mais. Mudar isso é mudar o motor.
 - **Ordens simuladas:** as falhas e a demora entram como valor esperado. O programa não simula uma ordem que fica presa nem a disputa por um bloco.
 - **Queda muito rápida:** a venda simulada recebe o preço do pool menos 1%. Uma venda real poderia exigir mais tolerância, ou falhar.
@@ -334,9 +349,67 @@ São três coisas diferentes, e o relatório nunca as soma:
 | 31/12/2026, 40 min | Uma compra e uma venda | Nada passou no mercado |
 | 01/01/2027, 50 min, hipóteses | Uma compra, aberta no fim | Dois mercados chegaram à segurança e foram recusados |
 | 01/01/2027, 27 min, ensaio do conjunto | Uma compra, aberta no fim. O nó 1 limitou três vezes, e o nó 2 assumiu | 13 mercados, nenhum passou nos filtros |
-| Seis horas, as três redes | A fazer no commit revisado | A fazer no commit revisado |
+| 01/01/2027, 25 min, conjunto | Nenhuma compra | Nada passou no mercado |
+| 01/01/2027, 2 h 33, primeiro teste longo | Dois ciclos completos, os dois no stop: −US$ 1,0577 e −US$ 1,2750 | 29 mercados, nenhum passou nos filtros |
+| 01/01/2027, 2 h 31, segundo teste longo | 13 confirmações, nenhuma compra. O nó principal ficou de fora boa parte do tempo | Nada passou no mercado |
+| **Seis horas, 01 e 02/01/2027** | Quatro ciclos completos, os quatro no stop: −US$ 4,2591 | 55 ativos, nenhuma compra |
 
-**A operação da Solana usou só dados reais e as regras de verdade.** Foi o primeiro ciclo completo assim:
+### As seis horas, com as três redes ao mesmo tempo
+
+De 23h03 a 05h04, horário de Brasília, 6 h 01 seguidas, com o programa de `ce732e9` inteiro, os sites públicos e as regras de verdade. Não houve queda, falha de gravação ou rede parada. Os dois testes anteriores foram interrompidos de propósito, porque cada um achou um defeito, e as seis horas recomeçaram do zero.
+
+| | BNB | Solana | Ethereum |
+|---|---|---|---|
+| Ciclos completos | 1 | 4 | 0 |
+| Resultado simulado | −US$ 1,0403 | −US$ 4,2591 | US$ 0 |
+| Caixa no fim | US$ 298,9597 | US$ 295,7409 | US$ 1.500 |
+| Posições no fim | 0 | 0 | 0 |
+
+As quatro vendas da Solana, com a conta refeita à mão: 300 − 4 × 5 + 3,8855 + 3,9870 + 3,8956 + 3,9728 = 295,7409.
+
+| Venda da Solana | Recebido | Resultado | Última leitura antes do stop | Da leitura que violou até a venda |
+|---|---|---|---|---|
+| 23h32 | 3,8855 | −1,1145 | −17,0%, 11 s antes | 3,7 s |
+| 00h09 | 3,9870 | −1,0130 | −18,9%, 10 s antes | 3,7 s |
+| 01h04 | 3,8956 | −1,1044 | −19,2%, 10 s antes | 2,2 s |
+| 01h49 | 3,9728 | −1,0272 | +7,1%, 10 s antes | 2,6 s |
+
+- **Cada stop saiu na primeira leitura abaixo dele**, com o preço lido na cadeia. Na última, o preço caiu de +7% para −21% em dez segundos.
+- **Depois da terceira perda seguida no dia a Solana parou de comprar sozinha**, às 01h49. É a regra de risco. A primeira venda foi no dia anterior, e por isso não contou. O scanner e as auditorias seguiram.
+- **O preço depois da venda chegou em todos os prazos que venceram**, 5, 15, 30 e 60 minutos nas cinco vendas e 4 horas nas três que já tinham essa idade. Era o primeiro defeito achado.
+- **Três das quatro vendas da Solana subiram mais de 40% em 15 minutos**, e uma hora depois só uma seguia acima do preço da venda. Na BNB o preço continuou caindo, −75% em quatro horas. São cinco casos, e não dizem se o stop está certo.
+
+**Onde cada ativo parou, contado uma vez:**
+
+| | Solana | Ethereum |
+|---|---|---|
+| Ativos diferentes | 215 | 55 |
+| Só sem preço | 0 | 4 |
+| Com preço, sem 12 minutos de gráfico | 60 | 11 |
+| Recusado no mercado | 111 | 38 |
+| Auditado e não aprovado | 36 | 2 |
+| Passou no mercado e na auditoria | 8 | 0 |
+
+**Por que a Ethereum não comprou.** Dos 38 recusados no mercado, nenhum tinha um motivo só. Os mais comuns, na melhor tentativa de cada ativo: oportunidade abaixo de 35 (42, contando os sem gráfico), liquidez abaixo de US$ 15.000 (33), variação ou negócios de 5 minutos não informados (30), volume de 5 minutos não informado (29), pool antigo (25) e market cap acima de US$ 1 milhão (23). Os dois que chegaram à auditoria foram recusados: em um, o dono pode bloquear carteiras, e no outro parte da liquidez pode ser retirada. Nenhum limite foi mudado por causa disso.
+
+**Por que a Solana não comprou mais.** Dos 36 auditados e não aprovados, 21 foram recusados, a maioria por transações no mesmo bloco, e 15 ficaram sem prova, quase sempre sobre quem está atrás do criador ou por limite do nó. Dúvida não compra.
+
+**Saúde das fontes em seis horas:**
+
+| Fonte | Consultas | Recusas 429 | Outras falhas | Maior silêncio |
+|---|---|---|---|---|
+| DEX Screener, tudo | 12.965 | 0 | 13 | 17 s no motor da BNB |
+| Nó 1 da Solana | 2.884 | 56 | 26 | 6 min 12 s |
+| Nó 2 da Solana | 1.554 | 5 | 18 | |
+| Nó 3 da Solana | 13 | 0 | 13 | Nunca respondeu deste ambiente |
+| Nó 1 da Ethereum | 1.161 | 0 | 0 | 1 min 02 s |
+| Nó da BNB | 830 | 0 | 0 | |
+| GoPlus, três redes | 572 | 0 | 0 | |
+| GeckoTerminal, só BNB | 262 pela rede | 78 | 0 | 8 min |
+
+O nó 1 da Solana recusou 2% das consultas e voltou sempre em minutos. Antes da correção ele ficava até uma hora de fora. O DEX Screener ficou em 36 consultas por minuto em média, com pico de 43, e não recusou nenhuma. A GeckoTerminal divide a cota com outros programas do mesmo endereço da nuvem.
+
+**A operação da Solana usou só dados reais e as regras de verdade.** Foi o primeiro ciclo completo assim, em 31/12/2026:
 
 | Passo | O que ficou registrado |
 |---|---|
@@ -394,3 +467,12 @@ A mesma conversa que fez as duas primeiras revisou tudo o que mudou depois de `9
 | "Custos pagos" somava a perda inteira de um token que ninguém pode vender | Os US$ 25 perdidos apareciam como custo. O resultado estava certo | A perda fica só no resultado | `p2 revisao custo bloqueada` |
 | O caminho da pasta aparecia em dois relatórios quando o livro estava ilegível | No Windows, ele traz o nome do usuário. Não ia no ZIP | A mensagem diz só a pasta do programa | `p2 revisao caminho` |
 | Risco: uma só resposta vazia da rede zerava uma posição da Ethereum | Um nó com defeito bastaria para contar perda total | Um segundo nó precisa dizer o mesmo. Sem ele, fica a dúvida | `p2 seguranca posicao` |
+
+### Achados nos testes longos com dados reais
+
+| Defeito | Causa e impacto | Correção | Teste |
+|---|---|---|---|
+| O preço depois da venda quase nunca chegava | Confirmado **só com o scanner cheio**. Com 150 mercados, a cota da rede no DEX Screener acaba a cada minuto, e o vendido pedia com a prioridade mais baixa. Na primeira venda, 15 e 30 min depois ficaram sem cotação. Nenhuma compra, saída ou conta usa esse preço, só a análise | O vendido é pedido antes do scanner, uma vez por minuto na primeira hora e quinze. Os recusados seguem com a sobra | `p2 revisao vendido com fila`: nenhuma leitura em 65 min no código antigo, e pelo menos 55 no novo |
+| O nó principal da Solana ficava até uma hora de fora | Confirmado. O nó público recusa às vezes e pede 10 segundos. O programa dobrava a espera a cada recusa, até uma hora, enquanto o nó respondia 80 de 80 consultas avulsas. Só ele lista os donos de um token, então as auditorias esperavam: em duas horas, 2 ativos aprovados e 17 em espera. Seguro, mas a Solana parava de comprar | Quando um nó diz o prazo, a espera vai de um a cinco minutos, e nunca é menor que a pedida. DEX Screener e GeckoTerminal seguem com a espera longa | `p2 scanner nos metodo` |
+
+As duas correções foram confirmadas com dados reais nas seis horas seguintes. Ver a seção 19.

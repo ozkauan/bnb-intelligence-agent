@@ -1,6 +1,6 @@
 # Hipóteses e experimentos
 
-Atualizado em 01/01/2027. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
+Atualizado em 02/01/2027. **Nada aqui influencia compras ou saídas.** Uma hipótese só vira regra com amostra suficiente, validação em período separado, autorização e coorte nova.
 
 ## Hipóteses
 
@@ -122,9 +122,9 @@ Evidência em [REVISAO-P2-SCANNER](../../REVISAO-P2-SCANNER.md).
 
 | # | Hipótese | Situação | Evidência ou o que falta |
 |---|---|---|---|
-| P2-B1 | Uma rede parada prejudica a outra ou as saídas | **Refutada na simulação** | `p2 scanner isolamento`. Falta uma falha real |
+| P2-B1 | Uma rede parada prejudica a outra ou as saídas | **Refutada na simulação** | `p2 scanner isolamento`. Em seis horas reais, 56 recusas de um nó da Solana não atrasaram as outras redes nem as saídas. Falta uma parada total |
 | P2-B2 | As listas do DEX Screener bastam para a Ethereum | **Refutada** na amostra de 31/12/2026 | Nenhum perfil da rede. Os contratos da Uniswap trazem os mercados novos |
-| P2-B3 | Os nós gratuitos aguentam as três redes por dias | Inconclusiva | Só minutos de uso real, sem nenhuma recusa |
+| P2-B3 | Os nós gratuitos aguentam as três redes por dias | Inconclusiva | Seis horas de uso real: o nó 1 da Solana recusou 2% das consultas e voltou em minutos. Falta medir dias. Ver a [seção 19 do relatório](../../REVISAO-RODADA-P2.md#19-dados-sintéticos-replays-e-rede-real) |
 
 ### Rodada P1, investigação de cada operação
 

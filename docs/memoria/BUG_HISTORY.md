@@ -1,6 +1,6 @@
 # Histórico de defeitos
 
-Atualizado em 01/01/2027. Resume causa e correção. A prova completa está no relatório de cada build.
+Atualizado em 02/01/2027. Resume causa e correção. A prova completa está no relatório de cada build.
 
 ## Conhecidos e ainda abertos
 
@@ -42,6 +42,10 @@ Seis defeitos achados na integração, nove na revisão independente e um na su�
 | Carteira que não pôde ser lida mostrava o saldo de fábrica e custos zero | O desconhecido virava número. Teste `p2 revisao carteira nao lida` |
 | Limite por operação do contrato comparado depois do imposto | O contrato limita o que sai do pool. Teste `p2 revisao limite com imposto` |
 | Ordens que falham na Ethereum custavam zero | A tabela não tinha a medida, e o desconhecido virou zero. Teste `p2 contrato falhas` |
+| O preço depois da venda quase nunca chegava com o scanner cheio | O vendido pedia por último, e a cota da rede já tinha acabado. Agora pede antes do scanner. Só a análise usa esse preço. Achado no teste longo com dados reais. Teste `p2 revisao vendido com fila` |
+| O nó principal da Solana ficava até uma hora de fora | A espera dobrava a cada recusa, mesmo quando o nó pedia 10 s. Só ele lista os donos, e as auditorias paravam. Achado no teste longo com dados reais. Teste `p2 scanner nos metodo` |
+| `p2 seguranca natureza e filtros` falhava entre 22h e 24h UTC | Só do teste: o dia virava no meio dele |
+| `p1.1 saidas evidencias` falhava às vezes em computador lento | Só do teste, desde a 529: ele exigia que a queda fosse o último fato, e um relógio de um segundo publicava o custo em seguida |
 
 ## Corrigidos e publicados na 528
 
