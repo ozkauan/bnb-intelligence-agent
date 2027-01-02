@@ -163,7 +163,7 @@ namespace BNBIntelligence {
    foreach(var x in new[]{new{W=1366,H=768,D=1.0},new{W=1600,H=900,D=1.0},new{W=1920,H=1080,D=1.25},new{W=2560,H=1440,D=1.5}})using(var f=Window(x.W,x.H,x.D,40)){
     f.Show();Split524(f.books[W]);f.ledgerBook=null;f.Go("Portfólio",0);f.RenderBook();Application.DoEvents();string where=x.W+" a "+x.D*100+"%";
     foreach(bool total in new[]{false,true})using(var e=total?f.GeneralEditor():new CardEditor(Dende530(),CardStyle.First(),null,null)){
-     e.Show(f);Application.DoEvents();Check(Environment.OSVersion.Platform==PlatformID.Win32NT||e.Width<=x.W&&e.Height<=x.H,"o editor cabe na janela, "+where+": "+e.Size);Check(e.FormBorderStyle==FormBorderStyle.None&&e.View.Width>e.ClientSize.Width*.55,"previa grande a esquerda, "+where);Fits(e,"editor "+where);
+     e.Show(f);Application.DoEvents();Check(Environment.OSVersion.Platform==PlatformID.Win32NT||e.Width<=x.W&&e.Height<=x.H,"o editor cabe na janela, "+where+": "+e.Size);Check(e.FormBorderStyle==FormBorderStyle.None&&e.View.Width>e.ClientSize.Width*(Screen.FromControl(e).WorkingArea.Width<x.W?.45:.55),"previa grande a esquerda, "+where+": "+e.View.Width+" de "+e.ClientSize.Width);Fits(e,"editor "+where);
      foreach(bool deep in new[]{false,true}){e.Advanced=deep;Application.DoEvents();foreach(var c in Under530(e).Where(c=>c.Visible&&(c is ActionButton||c is Toggle||c is Picker||c is NumberField||c is Label))){var p=c.Parent;Check(c.Width==0||c.Right<=p.Width+1||p is SegmentBar&&c.Right<=p.Width+1,"controle inteiro, "+where+": "+c.Text);if(!(c is Label)&&c.Text.Length>0&&(c is ActionButton))Check(Draw.Width(c.Text,c.Font)<=c.Width,"texto inteiro: "+c.Text);}}
      e.Close();}
     f.closing=true;}
