@@ -16,6 +16,7 @@ namespace BNBIntelligence {
   public int PerMinute; // what the whole program may ask, by the lowest documented limit. Say in the code where the number comes from
   public int Reserve; // never used by a study: what the engine may need at any moment. Zero in a source that the engine does not use
   public string[] Networks; // the networks that may use it. Each one has PerMinute minus Reserve, divided by the number of networks
+  public bool Node; // a node of Solana or Ethereum
   public string Operator; // the company behind it. Two addresses of the same one share its limit, and never confirm each other. Null = only this address
  }
  public sealed class WebAsk {public string Study,Chain,Url,Body;public StudyPriority Priority=StudyPriority.Normal;public bool Exit;public string Methods;} // Methods = what a node is asked, in order and joined by "+", so that a limit of one of them does not silence the others. Exit = the price of an open position in the networks of round P2: its own place, its own pauses and less waiting. Body = JSON of a POST. Null = GET. Never a key, a wallet or anything personal
@@ -47,7 +48,7 @@ namespace BNBIntelligence {
   // What one operator may receive in a minute from everything that runs here, the engine included. Allnodes (PublicNode) does not publish its number: this one is a prudent guess, well below what was seen to work.
   public static readonly Dictionary<string,int> PerOperator=new Dictionary<string,int>(StringComparer.Ordinal){{"Allnodes",120}};
   public static string OperatorOf(string host){WebSource s;return sources.TryGetValue(host??"",out s)&&s.Operator!=null?s.Operator:(host??"").EndsWith(".publicnode.com",StringComparison.OrdinalIgnoreCase)?"Allnodes":null;}
-  public const int RampSeconds=600;internal Func<WebAsk,WebAnswer> Wire; // the internet of a test that simulates a day, with every limit and pause of here
+  public const int RampSeconds=600,SaidMost=300;internal Func<WebAsk,WebAnswer> Wire; // the internet of a test that simulates a day, with every limit and pause of here
   public const int MaxBytes=4194304,TimeoutMs=6000,DeadlineMs=15000,Together=2,ExitTimeoutMs=4000,ExitDeadlineMs=8000,ExitLongest=30;
   // Need = places of each minute that belong to the open positions of this network. The fields that begin with Exit are theirs: a failure or a limit of a scan never silences them.
   sealed class Lane {public readonly Queue<double> Sent=new Queue<double>(),Exits=new Queue<double>();public int Flying,Failures,Need,ExitFlying,ExitFailures;public double Until,ExitUntil,LastExit=double.NegativeInfinity;public string Why;public int Unmet{get{return Math.Max(0,Need-Exits.Count);}}}
@@ -113,7 +114,7 @@ namespace BNBIntelligence {
    lock(gate){
     double now=seconds();if(ask.Exit)l.ExitFlying--;else l.Flying--;string key=MethodKey(ask,s);
     // The address goes on answering the other questions, so only this one waits.
-    if(r.OnlyMethod){int n;methodLimits.TryGetValue(key,out n);methodLimits[key]=++n;methodLimited[key]=now+Spread(Math.Max(retry??0,ask.Exit?Math.Min(ExitLongest,5*Math.Pow(2,Math.Min(6,n-1))):Math.Min(3600,60*Math.Pow(2,Math.Min(6,n-1)))));}
+    if(r.OnlyMethod){int n;methodLimits.TryGetValue(key,out n);methodLimits[key]=++n;methodLimited[key]=now+Spread(Math.Max(retry??0,ask.Exit?Math.Min(ExitLongest,5*Math.Pow(2,Math.Min(6,n-1))):Growing(s,retry,n)));}
     else if(r.Ok&&key!=null)methodLimits.Remove(key);
     if(r.OnlyMethod){}else if(ask.Exit){
      if(r.Issue==AskIssue.Limited){int n;exitLimits.TryGetValue(s.Host,out n);exitLimits[s.Host]=++n;double said;double until=now+(retry.HasValue?Spread(retry.Value):Math.Min(ExitLongest,Spread(5*Math.Pow(2,Math.Min(6,n-1)))));if(!retry.HasValue&&stated.TryGetValue(s.Host,out said)&&said>until)until=said;exitLimited[s.Host]=until;}
@@ -123,7 +124,7 @@ namespace BNBIntelligence {
     if(r.Issue==AskIssue.Limited&&!r.OnlyMethod&&retry.HasValue)stated[s.Host]=now+retry.Value;
     // The limit belongs to the address of the internet, so it stops every network in this source. A failure belongs to one network.
     if(r.OnlyMethod){}
-    else if(r.Issue==AskIssue.Limited){int n;limits.TryGetValue(s.Host,out n);limits[s.Host]=++n;limited[s.Host]=now+Spread(Math.Max(retry??0,Math.Min(3600,60*Math.Pow(2,Math.Min(6,n-1)))));}
+    else if(r.Issue==AskIssue.Limited){int n;limits.TryGetValue(s.Host,out n);limits[s.Host]=++n;limited[s.Host]=now+Spread(Math.Max(retry??0,Growing(s,retry,n)));}
     else if(ask.Exit){}
     else if(r.Issue==AskIssue.Transient){if(++l.Failures>=3){double rest=Math.Ceiling(Spread(Math.Min(1800,60*Math.Pow(2,Math.Min(5,l.Failures-3)))));l.Until=now+rest;l.Why="três falhas seguidas ou mais. Espera de "+rest+" s";}}
     else{l.Failures=0;if(r.Ok&&limits.ContainsKey(s.Host)&&now-limited[s.Host]>RampSeconds)limits.Remove(s.Host);}
@@ -132,6 +133,9 @@ namespace BNBIntelligence {
   }
   // The public node of Solana says what was left of this question and of the whole address. "Too many requests for a specific RPC call" came on 01/01/2027 from two searches by owner in one
   // request, every time, at any pace, while everything else was answered. The address was being silenced for an hour because of one question.
+  // Each limit in a row doubles the pause, up to an hour. A node that says when to come back (the one of Solana says 10 seconds) is never believed for less than a minute, but after five minutes the
+  // silence protects nobody: in the long run of 01/01/2027 it was away for most of two hours while it answered everybody, and no audit of Solana could be finished.
+  static double Growing(WebSource s,double? said,int n){return Math.Min(s.Node&&said.HasValue?SaidMost:3600,60*Math.Pow(2,Math.Min(6,n-1)));}
   static bool OneMethod(HttpWebResponse h){
    double left,all;var inv=System.Globalization.CultureInfo.InvariantCulture;if(double.TryParse(h.Headers["x-ratelimit-method-remaining"],System.Globalization.NumberStyles.Float,inv,out left)&&double.TryParse(h.Headers["x-ratelimit-rps-remaining"],System.Globalization.NumberStyles.Float,inv,out all))return left<=0&&all>0;
    return Start(h).IndexOf("specific RPC call",StringComparison.OrdinalIgnoreCase)>=0;

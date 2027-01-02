@@ -90,7 +90,7 @@ namespace BNBIntelligence {
   static NetNode Make(string chain,string url){
    var n=new NetNode("Nó próprio "+Chains.Find(chain).Name,url.Trim(),Batch,chain==Chains.Solana?1:EthereumAdapter.LogBlocks,PerMinute,null,0,true);
    // The same company may serve the free address and the one of the person. Then the limit is one.
-   var had=SpareWeb.Sources.FirstOrDefault(s=>string.Equals(s.Host,n.Host,StringComparison.OrdinalIgnoreCase));if(had==null)SpareWeb.Register(new WebSource{Host=n.Host,Name="Nó próprio",PerMinute=PerMinute,Reserve=0,Networks=new[]{chain}});else if(!had.Networks.Contains(chain))SpareWeb.Register(new WebSource{Host=had.Host,Name=had.Name,PerMinute=had.PerMinute,Reserve=had.Reserve,Operator=had.Operator,Networks=had.Networks.Concat(new[]{chain}).ToArray()});return n;
+   var had=SpareWeb.Sources.FirstOrDefault(s=>string.Equals(s.Host,n.Host,StringComparison.OrdinalIgnoreCase));if(had==null)SpareWeb.Register(new WebSource{Host=n.Host,Name="Nó próprio",PerMinute=PerMinute,Reserve=0,Networks=new[]{chain},Node=true});else if(!had.Networks.Contains(chain))SpareWeb.Register(new WebSource{Host=had.Host,Name=had.Name,PerMinute=had.PerMinute,Reserve=had.Reserve,Operator=had.Operator,Node=had.Node,Networks=had.Networks.Concat(new[]{chain}).ToArray()});return n;
   }
   // False = the file exists and cannot be read: another user, another computer or damage. The public nodes go on.
   public static bool Load(string folder){

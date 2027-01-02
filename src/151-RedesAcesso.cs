@@ -46,7 +46,7 @@ namespace BNBIntelligence {
   public bool Exit;public int DayLimit=PerDay,Rest=RestSeconds;public volatile string Stopped;public DateTime Day=DateTime.MinValue;public int Today;
   public NetAccess(ChainInfo chain,string study,NetNode[] nodes,Func<double> clock=null,Func<DateTime> utc=null){
    Chain=chain;Study=study;this.utc=utc??(()=>DateTime.UtcNow);this.nodes=nodes;this.clock=clock??Mono;Source(DexHost);
-   foreach(var n in nodes){Source(n.Host);SpareWeb.Register(new WebSource{Host=n.Host,Name=n.Name,PerMinute=n.PerMinute,Reserve=0,Networks=new[]{chain.Id},Operator=n.Operator});}
+   foreach(var n in nodes){Source(n.Host);SpareWeb.Register(new WebSource{Host=n.Host,Name=n.Name,PerMinute=n.PerMinute,Reserve=0,Networks=new[]{chain.Id},Operator=n.Operator,Node=true});}
   }
   // The node of the person goes first. An access that was created without nodes does not use it.
   public NetNode[] Nodes{get{var own=nodes.Length==0?null:OwnNode.Of(Chain.Id);return own==null?nodes:new[]{own}.Concat(nodes).ToArray();}}
